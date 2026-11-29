@@ -221,6 +221,7 @@ from __future__ import annotations
 
 import bisect
 import dataclasses
+import os
 import struct
 
 from catpart.geometry.errors import ExportError
@@ -1504,6 +1505,22 @@ def _loop_triangles_split(mk, idxs, points):
     return real, len(degen), degen
 
 
+#: The dup-pin weld's ablation toggle (debt #1 of the honesty audit,
+#: docs/evidence/audit-honesty.md). ``CATPART_DISABLE_DUP_PIN=1`` in the
+#: environment at import — or flipping :data:`DUP_PIN_DISABLED` in-process —
+#: short-circuits :func:`_e0b_dup_pin` to the conservative rule it relaxes:
+#: every dropped curve-entry loop stays dropped, none is welded. The law
+#: and its battery are untouched, and no other code path reads the flag, so
+#: an ablated run differs from its baseline only by the weld (the
+#: monkey-patch of scripts/ablate_dup_pin.py produces the same output).
+DUP_PIN_DISABLED = os.environ.get("CATPART_DISABLE_DUP_PIN", "").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+
+
 def _e0b_dup_pin(elements, points, written_rank, dropped, triangles):
     """The dup-pin weld, evaluated PER LOOP behind a mesh guard
     (2026-11-18, #34).
@@ -1548,6 +1565,14 @@ def _e0b_dup_pin(elements, points, written_rank, dropped, triangles):
     the W16 A4 split moves the collapsed halves to
     ``split_skips``), the split-off count, the welded-loop count
     and the refused-loop count."""
+    if DUP_PIN_DISABLED:
+        return {
+            "triangles": [],
+            "degenerate": 0,
+            "split_skips": 0,
+            "loops": 0,
+            "refused": len(dropped),
+        }
     welded_triangles = []
     degenerate = 0
     split_skips = 0
