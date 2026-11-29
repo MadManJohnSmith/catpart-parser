@@ -302,6 +302,7 @@ def _l2_failure(error_class: str | None, error: str | None) -> dict:
         "mesh": None,
         "bounding_box": None,
         "warnings": None,
+        "quality": None,
     }
 
 
@@ -360,6 +361,7 @@ def _score_export(summary: dict) -> dict:
         },
         "bounding_box": bbox if _bbox_plausible(bbox) else None,
         "warnings": summary["warnings"],
+        "quality": summary.get("quality"),
     }
 
 
