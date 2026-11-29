@@ -150,11 +150,13 @@ pub fn decode_export(bytes: &[u8]) -> Result<JsValue, JsValue> {
     }
     let outcome =
         export_data(bytes).map_err(|exc| classified_error(exc.error_class, &exc.detail))?;
-    // Maps (the quality block's ``declined``) cross as plain objects, as
-    // the twin's JSON dict does: the default serializer emits an ES2015
-    // ``Map``, which ``Object.keys`` and ``JSON.stringify`` read as empty
-    // (found by scripts/wasm_parity.py, 2026-11-29).
-    let serializer = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
+    // The summary crosses with serde_json's semantics, the native seam
+    // the twin is proven against: maps (the quality block's ``declined``)
+    // as plain objects — the default emits an ES2015 ``Map``, which
+    // ``Object.keys`` and ``JSON.stringify`` read as empty — and ``None``
+    // as ``null`` rather than a missing key (``no_surface_display.block``).
+    // Both found by scripts/wasm_parity.py, 2026-11-29.
+    let serializer = serde_wasm_bindgen::Serializer::json_compatible();
     let summary = outcome.summary.serialize(&serializer).map_err(|err| {
         classified_error(IO_ERROR, &format!("cannot serialize the summary: {err}"))
     })?;

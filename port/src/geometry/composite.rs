@@ -2887,12 +2887,17 @@ fn e0b_dup_pin(
             // their own stat so the corpus invariant degenerate == 0
             // on passing parts holds by construction.
             deg = 0;
-            split_skips += deg2;
             let _ = degen_tris;
             if tris.is_empty() {
                 refused += 1;
                 continue;
             }
+            // Counted only for a loop that keeps a real remainder, as the
+            // twin does (``split_skips += len(deg_tris)`` after its
+            // ``if not tris`` refusal; the full-corpus fidelity run of
+            // 2026-11-29 found 5 parts where the port counted the
+            // collapsed halves of fully-collapsed, refused loops).
+            split_skips += deg2;
         }
         if !guard.admit(&tris) {
             refused += 1;
@@ -5537,6 +5542,9 @@ mod tests {
         let pin = e0b_dup_pin(&elements, &points, &written_rank, &all_degen, &[]);
         assert_eq!(pin.loops, 0);
         assert_eq!(pin.refused, 1);
+        // ...and its collapsed halves are not counted as split skips (the
+        // twin counts after its refusal; fidelity run 2026-11-29).
+        assert_eq!(pin.split_skips, 0);
     }
 
     /// The stage-15 unordered-triangle dedup: fires on a not-manifold

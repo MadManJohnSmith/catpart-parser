@@ -2950,3 +2950,29 @@ def test_composite_e0b_degenerate_quad_split_welds_real_remainder(tmp_path, caps
     # (ranks 0, 1, 3 flipped -> (3, 1, 0))
     _, faces = parse_ply(ply_path)
     assert sorted(faces) == [(3, 1, 0)]
+
+
+def test_dup_pin_split_skips_count_only_loops_with_a_real_remainder():
+    # The W16 A4 split, twin of the port's
+    # dup_pin_degenerate_quad_splits_the_real_remainder: a strip
+    # (P, X, P, Y) keeps its real half and counts one split skip; a loop
+    # whose every triangle collapses stays dropped and counts none (the
+    # 2026-11-29 full-corpus fidelity run found the port counting them).
+    from catpart.geometry.composite import _e0b_dup_pin
+
+    elements = [
+        (0, (0.0, 10.0, 0.0)),
+        (0, (0.0, 10.0, 30.0)),
+        (1, None),  # skip -> pins to element 1
+        (0, (0.0, 10.0, 60.0)),
+        (0, (0.0, 110.0, 0.0)),
+    ]
+    written_rank = {}
+    for i, (_v, pt) in enumerate(elements):
+        if pt is not None:
+            written_rank[i] = len(written_rank)
+    points = [pt for _v, pt in elements if pt is not None]
+    pin = _e0b_dup_pin(elements, points, written_rank, [(0x42, None, [2, 0, 1, 4])], [])
+    assert (pin["loops"], pin["refused"], pin["split_skips"]) == (1, 0, 1)
+    pin = _e0b_dup_pin(elements, points, written_rank, [(0x42, None, [2, 0, 1, 3])], [])
+    assert (pin["loops"], pin["refused"], pin["split_skips"]) == (0, 1, 0)
