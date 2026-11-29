@@ -137,6 +137,16 @@ Exclusions:
 - 3 fail L1 (`missing-invariant`);
 - 0 are git-LFS pointers.
 
+The census L1 rate is therefore 780/783 = 99.62%. Baseline B's 319/319 L1 is
+by construction, because the 3 L1 failures were excluded before the freeze.
+
+**No redistribution.** No byte of any held-out v2, reserve or over-cap file
+is committed to the repository, published on the site or used in the
+gallery, whatever the source's license. The manifest and
+`fitness/heldout-v2/` carry only metadata: sha256, blob sha, commit, source
+URL, license and scores. Reproducing the files means fetching them from their
+`source_url`.
+
 That leaves **780 eligible parts from 44 owners**. The full L1 census
 (`runner._classify_file` plus the `V5Rnn` token scan) assigns the bands.
 

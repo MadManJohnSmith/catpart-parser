@@ -139,7 +139,7 @@ passes 14/29 (48.3%).
 | Baseline | Population | L1 | L2 | Run |
 |---|---|---:|---:|---|
 | **A, legacy** | Dev 1,381 parts; held-out 61 parts, one repository (Motor-V6, R20/R21) | Dev 1,745/1,751; held-out 73/73 | Dev **1,247/1,381 (90.30%)**; held-out **57/61 (93.44%)** | `20261125T161156Z-c85026` |
-| **B, held-out v2** | 319 never-seen parts, 26 owners, frozen 2026-11-29; 72 of them R25–R32 | 319/319 | **292/319 (91.54%)** | `20261129T180334Z-7897bb` (once, read-only) |
+| **B, held-out v2** | 319 never-seen parts, 26 owners, frozen 2026-11-29; 72 of them R25–R32 | 319/319 (by construction: the census excluded the 3 of 783 candidates that failed L1, a census L1 rate of 780/783 = 99.62%) | **292/319 (91.54%)** | `20261129T180334Z-7897bb` (once, read-only) |
 
 Baseline B by band:
 
@@ -159,7 +159,9 @@ in no baseline A row. Of B's 292 passes, `quality` is `complete` on 103,
 `inferred` on 166, `partial+inferred` on 20 and `partial` on 3. Baseline B
 was measured once and no code or rule was changed from its results. R33–R35
 remain untested: no source was found
-([held-out v2](docs/design/heldout-v2.md)).
+([held-out v2](docs/design/heldout-v2.md)). Held-out v2 files, like the corpus, are
+used locally only. The repository and the public site carry their metadata
+(sha256, source URL, license) and none of their bytes.
 
 Notes:
 
