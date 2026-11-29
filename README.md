@@ -61,21 +61,32 @@ the exporter itself refuses any record that would break the manifold
 check and filters degenerate members, so the manifold and degenerate
 checks never fail. An L2 pass therefore means "the part produced a
 non-empty mesh"; it does not measure completeness or distance to the
-real geometry. Exclusive classes (each part counted once; from
-`fitness/reports/20261125T161156Z-c85026.json`):
+real geometry. Exclusive classes (each part counted once). L2 status comes
+from run `20261129T151242Z-1cd630`, which reproduces the committed row
+`c85026`: 1,247/1,381. Loss and inference come from the export summary's
+`quality` block on `e6b80b4`, the same definition the viewer's badge uses:
 
 | Class | Parts | Share |
 |---|---:|---:|
-| Pass, no loss warning and no inferred geometry | 467 | 33.8% |
-| Pass, declined / unexported geometry only | 48 | 3.5% |
-| Pass, `dup-pin` inferred welds only | 659 | 47.7% |
-| Pass, declined geometry **and** `dup-pin` welds | 73 | 5.3% |
+| Pass, `quality` complete: nothing declined, nothing inferred | 486 | 35.2% |
+| Pass, declined geometry only | 29 | 2.1% |
+| Pass, `dup-pin` inferred welds only | 672 | 48.7% |
+| Pass, declined geometry **and** `dup-pin` welds | 60 | 4.3% |
 | Fail — no mesh (`empty-mesh` 105, `missing-geometry-store` 19, `empty-geometry-store` 10) | 134 | 9.7% |
 | **Total** | **1,381** | 100% |
 
-Overlapping views of the same rows: 121 passing parts report declined or
-unexported geometry (48 + 73) and 732 depend on the `dup-pin` inference
-(659 + 73). `dup-pin` welds a curve-entry skip slot to the preceding
+Overlapping views of the same rows: 89 passing parts declined geometry
+(29 + 60) and 732 depend on the `dup-pin` inference (672 + 60).
+
+**Two counts, two definitions.** The 89 are parts whose `quality` block
+names any declined unit. That includes curve-entry loops with no
+coordinates and refused route records, which have no measurable area.
+`F_int` counts the **53** passing Dev parts where a refused unit has
+measurable area > 0; all 53 are among the 89. The honesty audit's earlier
+"121" used a different set of warning classes: it counted
+`unused-pool-vertices` and degenerate `members-filtered` warnings, which
+lose no surface, and left out refused route records. It is superseded by
+the 89. `dup-pin` welds a curve-entry skip slot to the preceding
 written vertex; its own evidence rates it 95.6% on the loops that can be
 checked, and 90.4% of the welded loops cannot be checked
 ([curve-entry analysis](docs/evidence/2026-11-12-curve-entry-analysis.md)).
@@ -84,7 +95,7 @@ Only two external references are the same tessellation as their part
 (Audi R8, Ducati Motor). On the current decoder both are complete to within
 1 mm: **net missing area 0.02% (Audi) and 0.00% (Ducati)**. These figures
 hold **only for those two parts**, not for the rest of the corpus, where
-121 passing Dev parts report declined geometry and the 80 W26 see-body parts
+89 passing Dev parts declined geometry and the 80 W26 see-body parts
 (one repository) have no oracle at all. On the two oracles, surface distance
 ours→ref is p95 0.00026 / max 0.00099 mm (Audi) and p95 0.000035 / max
 0.00081 mm (Ducati). Ref→ours max is 18.5 mm on Audi, at the 15 reference
@@ -111,12 +122,12 @@ held-out v2 drawn only from never-seen repositories is proposed separately
 
 | Version | Parts | Pass | Pass % | Clean | Declined only | `dup-pin` only | Declined + `dup-pin` | No mesh |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| R19–R21 | 948 | 925 | 97.6% | 238 | 4 | 611 | 72 | 23 |
-| R15–R18 | 158 | 127 | 80.4% | 99 | 2 | 25 | 1 | 31 |
-| No version marker (154 carry only V5R8–R14 tokens) | 240 | 162 | 67.5% | 105 | 42 | 15 | 0 | 78 |
+| R19–R21 | 948 | 925 | 97.6% | 239 | 3 | 623 | 60 | 23 |
+| R15–R18 | 158 | 127 | 80.4% | 101 | 0 | 26 | 0 | 31 |
+| No version marker (154 carry only V5R8–R14 tokens) | 240 | 162 | 67.5% | 121 | 26 | 15 | 0 | 78 |
 | R23–R24 | 30 | 28 | 93.3% | 22 | 0 | 6 | 0 | 2 |
 | R25+ (R25, R26, R28, R32) | 5 | 5 | 100% | 3 | 0 | 2 | 0 | 0 |
-| **All** | **1,381** | **1,247** | **90.30%** | **467** | **48** | **659** | **73** | **134** |
+| **All** | **1,381** | **1,247** | **90.30%** | **486** | **29** | **672** | **60** | **134** |
 
 **Version blind spot:** modern releases are barely represented — R25–R32
 total **5 parts (6 files) in Dev and none in held-out**, and there is **no
@@ -150,7 +161,7 @@ Notes:
 - **Exact geometry / manufacturing (B-rep, STEP AP203/AP214 solids):** the
   output is triangles. Exact STEP solids: 0 of 1,442 parts.
 - **Metrology and tolerances:** L2 never measures distance to the real
-  geometry, 121 passing Dev parts report declined geometry, and only two
+  geometry, 89 passing Dev parts declined geometry, and only two
   parts have a valid external reference; always read the export summary's
   `quality` block and warnings.
 - **CATIA V5 R18, pre-R15 or R25+ files:** R18 passes 48.3%; files with no

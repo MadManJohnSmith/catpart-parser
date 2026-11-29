@@ -1,8 +1,8 @@
 # Held-out v2: design proposal (ADR-0001 follow-up)
 
-Status: **proposal**, not adopted. No file in it has been decoded beyond the L1
-version census described below, and no code has been tuned on it. Date:
-2026-11-29. Measured on `e6b80b4` (`src/` = `e18e832`).
+Status: **adopted and frozen** on 2026-11-29 (owner approval), with
+baseline B measured once (§7). No code has been tuned on it. The census was
+measured on `e6b80b4` (`src/` = `e18e832`).
 
 ## 1. Why the current held-out cannot do its job
 
@@ -94,9 +94,12 @@ repository gets the same L1 census.
   never decoded, and it replaces held-out files that get burned (§5).
 - **Freezing:** owner, repository, commit SHA and blob sha for every file, in a
   new `manifests/heldout-v2-manifest.csv`. Files stay local-only, as the corpus
-  does (ADR-0003). Licenses must be checked per repository before any file is
-  used. Several candidates carry no license file; those are listed and skipped
-  unless the owner permits use.
+  does (ADR-0003). Licenses are recorded per file. Owner decision
+  (2026-11-29): the corpus precedent applies, and public repositories are
+  admitted with or without a license file, used locally only and never
+  redistributed. Of the 54 candidate repositories, 9 declare a license (MIT 4,
+  Apache-2.0 2, LGPL-3.0 2, GPL-2.0 1) and 45 do not, as is the case for 9 of
+  the 12 repositories already in the corpus, including the current held-out.
 
 ## 5. Discipline
 
@@ -121,3 +124,50 @@ A B number is never added to, averaged with or compared as a delta against an
 A number. The site and README print them as separate rows with their
 populations. Until the first B row exists, the project claims nothing about
 generalization beyond what A shows.
+
+## 7. Freeze (2026-11-29)
+
+All 792 `.CATPart` blobs of the 54 repositories were downloaded, 784 of them
+unique. For every file, the git blob sha1 of the downloaded bytes equals the
+tree's blob sha (0 mismatches). Each repository's `HEAD` commit is recorded.
+Exclusions:
+
+- 1 file is byte-identical (sha256) to a corpus file;
+- 0 match the benchmark, submarine or knurling files (768 sha256 checked);
+- 3 fail L1 (`missing-invariant`);
+- 0 are git-LFS pointers.
+
+That leaves **780 eligible parts from 44 owners**. The full L1 census
+(`runner._classify_file` plus the `V5Rnn` token scan) assigns the bands.
+
+Selection, as designed: every owner with an R25–R35, R18, pre-R15-token or
+R22–R24 file (14 owners, 149 files), then R19–R21 owners in sha256(owner)
+order, at most 40 files per owner (by blob sha), stopping at 18% of the
+combined corpus.
+
+| Assignment | Parts |
+|---|---:|
+| **heldout-v2** | **319** (26 owners; 18.1% of 1,442 + 319) |
+| reserve (never opened) | 458 |
+| excluded-over-cap (same owner as a held-out file) | 3 |
+
+Held-out v2 by band:
+
+| Band | Parts |
+|---|---:|
+| R25–R32 | 72 |
+| R22–R24 | 29 |
+| R18 | 6 |
+| R15–R17 | 20 |
+| pre-R15 tokens | 3 |
+| R19–R21 | 182 |
+| no marker | 7 |
+
+R33–R35: 0. Files are local-only, under
+`<corpus-root>/heldout-v2/<owner>/<repo>/<path>`; the manifest records the
+`source_url`, commit and blob sha that reproduce them.
+
+Baseline B is scored by `scripts/fitness_heldout_v2.py`. It refuses to run
+with a dirty `src/` or with any sha256 mismatch, uses the runner's own L1 and
+L2 seams, and writes `fitness/heldout-v2/`. It was run **once**. Its results
+are recorded below and no code or rule was changed from them.

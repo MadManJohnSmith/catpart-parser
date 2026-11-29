@@ -62,21 +62,32 @@ propio exporter rechaza cualquier registro que rompería el chequeo de
 manifold y filtra los miembros degenerados, así que esos dos chequeos
 nunca fallan. Pasar L2 significa por tanto "la pieza produjo una malla no
 vacía"; no mide completitud ni distancia a la geometría real. Clases
-exclusivas (cada pieza contada una vez; de
-`fitness/reports/20261125T161156Z-c85026.json`):
+exclusivas (cada pieza contada una vez). El estado L2 viene de la corrida
+`20261129T151242Z-1cd630`, que reproduce la fila comprometida `c85026`
+(1,247/1,381). Pérdida e inferencia vienen del bloque `quality` del resumen
+de exportación sobre `e6b80b4`, la misma definición que usa el aviso del
+visor:
 
 | Clase | Piezas | Proporción |
 |---|---:|---:|
-| Pasa, sin aviso de pérdida ni geometría inferida | 467 | 33.8% |
-| Pasa, solo geometría declinada / no exportada | 48 | 3.5% |
-| Pasa, solo soldaduras inferidas `dup-pin` | 659 | 47.7% |
-| Pasa, geometría declinada **y** soldaduras `dup-pin` | 73 | 5.3% |
+| Pasa, `quality` complete: nada declinado ni inferido | 486 | 35.2% |
+| Pasa, solo geometría declinada | 29 | 2.1% |
+| Pasa, solo soldaduras inferidas `dup-pin` | 672 | 48.7% |
+| Pasa, geometría declinada **y** soldaduras `dup-pin` | 60 | 4.3% |
 | Falla — sin malla (`empty-mesh` 105, `missing-geometry-store` 19, `empty-geometry-store` 10) | 134 | 9.7% |
 | **Total** | **1,381** | 100% |
 
-Vistas solapadas de las mismas filas: 121 piezas que pasan reportan
-geometría declinada o no exportada (48 + 73) y 732 dependen de la
-inferencia `dup-pin` (659 + 73). `dup-pin` suelda un skip-slot de entrada
+Vistas solapadas de las mismas filas: 89 piezas que pasan declinaron
+geometría (29 + 60) y 732 dependen de la inferencia `dup-pin` (672 + 60).
+
+**Dos conteos, dos definiciones.** Las 89 son piezas cuyo bloque `quality`
+nombra alguna unidad declinada, incluidos loops de entrada de curva sin
+coordenadas y registros de ruta rechazados, que no tienen área medible.
+`F_int` cuenta las **53** piezas Dev que pasan con un rechazo de área
+medible > 0; las 53 están entre las 89. El "121" anterior de la auditoría
+usaba otro conjunto de clases de warning: contaba `unused-pool-vertices` y
+los `members-filtered` degenerados, que no pierden superficie, y omitía los
+registros de ruta rechazados. Lo reemplaza el 89. `dup-pin` suelda un skip-slot de entrada
 de curva al vértice escrito anterior; su propia evidencia lo cifra en
 95.6% sobre los loops verificables, y el 90.4% de los loops soldados no se
 puede verificar ([análisis de curve-entry](docs/evidence/2026-11-12-curve-entry-analysis.md)).
@@ -85,7 +96,7 @@ Solo dos referencias externas son la misma teselación que su pieza (Audi
 R8, Ducati Motor). Con el decodificador actual ambas están completas a
 menos de 1 mm: **área neta faltante 0.02% (Audi) y 0.00% (Ducati)**. Esas
 cifras valen **solo para esas dos piezas**, no para el resto del corpus,
-donde 121 piezas Dev que pasan reportan geometría declinada y las 80 piezas
+donde 89 piezas Dev que pasan declinaron geometría y las 80 piezas
 see-body de W26 (un solo repositorio) no tienen ningún oráculo. En los dos
 oráculos, la distancia de superficie nuestra→ref es p95 0.00026 / máx
 0.00099 mm (Audi) y p95 0.000035 / máx 0.00081 mm (Ducati). El máximo
@@ -116,12 +127,12 @@ nunca vistos se propone aparte
 
 | Versión | Piezas | Pasan | % | Limpias | Solo declinada | Solo `dup-pin` | Declinada + `dup-pin` | Sin malla |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| R19–R21 | 948 | 925 | 97.6% | 238 | 4 | 611 | 72 | 23 |
-| R15–R18 | 158 | 127 | 80.4% | 99 | 2 | 25 | 1 | 31 |
-| Sin marcador de versión (154 traen solo tokens V5R8–R14) | 240 | 162 | 67.5% | 105 | 42 | 15 | 0 | 78 |
+| R19–R21 | 948 | 925 | 97.6% | 239 | 3 | 623 | 60 | 23 |
+| R15–R18 | 158 | 127 | 80.4% | 101 | 0 | 26 | 0 | 31 |
+| Sin marcador de versión (154 traen solo tokens V5R8–R14) | 240 | 162 | 67.5% | 121 | 26 | 15 | 0 | 78 |
 | R23–R24 | 30 | 28 | 93.3% | 22 | 0 | 6 | 0 | 2 |
 | R25+ (R25, R26, R28, R32) | 5 | 5 | 100% | 3 | 0 | 2 | 0 | 0 |
-| **Todas** | **1,381** | **1,247** | **90.30%** | **467** | **48** | **659** | **73** | **134** |
+| **Todas** | **1,381** | **1,247** | **90.30%** | **486** | **29** | **672** | **60** | **134** |
 
 **Punto ciego de versiones:** las versiones modernas casi no están
 representadas — R25–R32 suman **5 piezas (6 archivos) en Dev y ninguna en
@@ -156,7 +167,7 @@ Notas:
 - **Geometría exacta / manufactura (B-rep, sólidos STEP AP203/AP214):** la
   salida son triángulos. Sólidos STEP exactos: 0 de 1,442 piezas.
 - **Metrología y tolerancias:** L2 nunca mide la distancia a la geometría
-  real, 121 piezas Dev que pasan reportan geometría declinada y solo dos
+  real, 89 piezas Dev que pasan declinaron geometría y solo dos
   piezas tienen una referencia externa válida; revisa siempre el bloque
   `quality` y los avisos del resumen de exportación.
 - **Archivos CATIA V5 R18, pre-R15 o R25+:** R18 pasa el 48.3%; los
