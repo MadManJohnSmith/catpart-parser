@@ -134,6 +134,33 @@ total **5 parts (6 files) in Dev and none in held-out**, and there is **no
 coverage of R33–R35** (V5-6R2023 and later). Within R15–R18, R18 alone
 passes 14/29 (48.3%).
 
+### Two baselines, never mixed
+
+| Baseline | Population | L1 | L2 | Run |
+|---|---|---:|---:|---|
+| **A, legacy** | Dev 1,381 parts; held-out 61 parts, one repository (Motor-V6, R20/R21) | Dev 1,745/1,751; held-out 73/73 | Dev **1,247/1,381 (90.30%)**; held-out **57/61 (93.44%)** | `20261125T161156Z-c85026` |
+| **B, held-out v2** | 319 never-seen parts, 26 owners, frozen 2026-11-29; 72 of them R25–R32 | 319/319 | **292/319 (91.54%)** | `20261129T180334Z-7897bb` (once, read-only) |
+
+Baseline B by band:
+
+| Band | L2 pass |
+|---|---:|
+| R25–R32 | 67/72 |
+| R22–R24 | 29/29 |
+| R19–R21 | 168/182 |
+| R18 | 6/6 |
+| R15–R17 | 19/20 |
+| pre-R15 tokens | 3/3 |
+| no marker | 0/7 |
+
+Its 27 failures are 13 `empty-mesh`, 8 `empty-geometry-store`, 4
+`missing-geometry-store` and **2 `not-manifold`**. That last class appears
+in no baseline A row. Of B's 292 passes, `quality` is `complete` on 103,
+`inferred` on 166, `partial+inferred` on 20 and `partial` on 3. Baseline B
+was measured once and no code or rule was changed from its results. R33–R35
+remain untested: no source was found
+([held-out v2](docs/design/heldout-v2.md)).
+
 Notes:
 
 - The L2 population is parts-only: sampled products carry no geometry

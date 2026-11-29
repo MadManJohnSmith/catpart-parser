@@ -171,3 +171,34 @@ Baseline B is scored by `scripts/fitness_heldout_v2.py`. It refuses to run
 with a dirty `src/` or with any sha256 mismatch, uses the runner's own L1 and
 L2 seams, and writes `fitness/heldout-v2/`. It was run **once**. Its results
 are recorded below and no code or rule was changed from them.
+
+### Baseline B, first and only row
+
+Run `20261129T180334Z-7897bb`, on commit
+`7897bb660e104ce953658a0dac8ee4dd4e9908d4`, manifest sha256
+`0d3b9ed55d9c74a37c0e0e0c735e5b1995ed83baf2e509398adce8951441f242`. Series:
+`fitness/heldout-v2/history.jsonl`; per-file report:
+`fitness/heldout-v2/reports/20261129T180334Z-7897bb.json`.
+
+| | Result |
+|---|---|
+| L1 | 319/319 |
+| **L2** | **292/319 (91.54%)** |
+| L2 failures | 13 `empty-mesh`, 8 `empty-geometry-store`, 4 `missing-geometry-store`, 2 `not-manifold` |
+| `quality` of the passes | 103 complete, 166 inferred, 20 partial+inferred, 3 partial |
+
+L2 by band:
+
+| Band | Pass |
+|---|---:|
+| R25–R32 | 67/72 |
+| R22–R24 | 29/29 |
+| R19–R21 | 168/182 |
+| R18 | 6/6 |
+| R15–R17 | 19/20 |
+| pre-R15 tokens | 3/3 |
+| no marker | 0/7 |
+
+The 2 `not-manifold` failures are a class that baseline A never shows: all
+134 of A's Dev failures are "no mesh". Per §5, they are not investigated on
+these files.

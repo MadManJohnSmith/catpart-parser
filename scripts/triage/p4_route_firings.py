@@ -78,12 +78,7 @@ def _install() -> None:
             _CALLS["grid-candidates"] += 1
         return out
 
-    grid.scan_part = scan_wrapped
-    # export imports grid's scan by module attribute or by name; cover both.
-    from catpart.geometry import export
-
-    if getattr(export, "scan_grid", None) is scan:
-        export.scan_grid = scan_wrapped
+    grid.scan_part = scan_wrapped  # export calls it as grid.scan_part
     relaxed = grid._relaxed_triangles
 
     def relaxed_wrapped(*args, **kwargs):

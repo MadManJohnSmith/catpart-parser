@@ -139,6 +139,33 @@ representadas — R25–R32 suman **5 piezas (6 archivos) en Dev y ninguna en
 held-out**, y **no hay cobertura de R33–R35** (V5-6R2023 en adelante).
 Dentro de R15–R18, R18 sola pasa 14/29 (48.3%).
 
+### Dos baselines, nunca mezclados
+
+| Baseline | Población | L1 | L2 | Corrida |
+|---|---|---:|---:|---|
+| **A, legado** | Dev 1,381 piezas; held-out 61 piezas, un solo repositorio (Motor-V6, R20/R21) | Dev 1,745/1,751; held-out 73/73 | Dev **1,247/1,381 (90.30%)**; held-out **57/61 (93.44%)** | `20261125T161156Z-c85026` |
+| **B, held-out v2** | 319 piezas nunca vistas, 26 dueños, congelado el 2026-11-29; 72 de ellas R25–R32 | 319/319 | **292/319 (91.54%)** | `20261129T180334Z-7897bb` (una vez, solo lectura) |
+
+Baseline B por banda:
+
+| Banda | Pasan L2 |
+|---|---:|
+| R25–R32 | 67/72 |
+| R22–R24 | 29/29 |
+| R19–R21 | 168/182 |
+| R18 | 6/6 |
+| R15–R17 | 19/20 |
+| tokens pre-R15 | 3/3 |
+| sin marcador | 0/7 |
+
+Sus 27 fallas son 13 `empty-mesh`, 8 `empty-geometry-store`, 4
+`missing-geometry-store` y **2 `not-manifold`**. Esa última clase no aparece
+en ninguna fila del baseline A. De las 292 piezas que pasan, `quality` es
+`complete` en 103, `inferred` en 166, `partial+inferred` en 20 y `partial`
+en 3. El baseline B se midió una vez y no se cambió ningún código ni regla a
+partir de sus resultados. R33–R35 siguen sin probar: no se encontró ninguna
+fuente ([held-out v2](docs/design/heldout-v2.md)).
+
 Notas:
 
 - La población L2 es solo de piezas: los products muestreados no llevan

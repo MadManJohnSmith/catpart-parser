@@ -118,6 +118,14 @@ catpart-inspect bracket.CATPart</pre>
   </table>
   <p class="section-sub"><strong>Version blind spot:</strong> R25–R32 total 5 parts (6 files) in Dev and none in held-out; there is no coverage of R33–R35. R18 alone passes 14/29 (48.3%).</p>
 
+  <h2 class="section">Two baselines, never mixed</h2>
+  <table class="road" id="baselines">
+    <tr><th>Baseline</th><th>Population</th><th>L1</th><th>L2</th><th>Run</th></tr>
+    <tr><td>A, legacy</td><td>Dev 1,381 parts; held-out 61 parts, one repository (Motor-V6, R20/R21)</td><td>Dev 1,745/1,751; held-out 73/73</td><td>Dev 1,247/1,381; held-out 57/61</td><td>20261125T161156Z-c85026</td></tr>
+    <tr id="baseline-b"><td>B, held-out v2</td><td>319 never-seen parts, 26 owners, frozen 2026-11-29; 72 of them R25–R32</td><td>319/319</td><td>292/319</td><td>20261129T180334Z-7897bb (once, read-only)</td></tr>
+  </table>
+  <p class="section-sub">Baseline B by band: R25–R32 67/72, R22–R24 29/29, R19–R21 168/182, R18 6/6, R15–R17 19/20, pre-R15 tokens 3/3, no marker 0/7. Its 27 failures include 2 <code>not-manifold</code>, a class that appears in no baseline A row. It was measured once and nothing was tuned on it; R33–R35 remain untested (no source found).</p>
+
   <h2 class="section">When NOT to use this</h2>
   <ul class="section-sub">
     <li><strong>Exact geometry / manufacturing:</strong> output is triangles (faceted STEP); exact STEP solids 0 of 1,442.</li>

@@ -302,3 +302,19 @@ def test_grind_headline_quotes_the_last_accepted_l2_rate() -> None:
     match = re.search(r"to (\d+\.\d{2})% ", lead)
     assert match, f"{GRIND_PATH}: the climb headline no longer quotes a percentage"
     assert match.group(1) == pct(l2["dev"]["rate"])
+
+
+HELDOUT_V2_HISTORY = REPO_ROOT / "fitness" / "heldout-v2" / "history.jsonl"
+
+
+def test_baseline_b_is_quoted_from_its_own_series() -> None:
+    # Baseline B (held-out v2) has its own history; the site and README
+    # quote its last row, never folded into baseline A's scalars.
+    lines = [ln for ln in HELDOUT_V2_HISTORY.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    row = __import__("json").loads(lines[-1])
+    l1, l2 = row["L1"], row["L2"]
+    page = INDEX_PATH.read_text(encoding="utf-8")
+    assert f"<td>{l1['clean']}/{l1['total']}</td><td>{l2['pass']}/{l2['total']}</td><td>{row['run_id']}" in page
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"**{l2['pass']}/{l2['total']} ({pct(l2['rate'])}%)**" in readme
+    assert row["run_id"] in readme

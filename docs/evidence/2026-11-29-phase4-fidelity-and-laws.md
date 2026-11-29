@@ -85,6 +85,15 @@ no oracle. The viewer keeps its `inferred` badge.
 
 ## 2. F_int: declined geometry in mm²
 
+> **53 vs 89.** README and site count **89** passing Dev parts with declined
+> geometry: parts whose `quality` block names any declined unit. That
+> includes curve-entry loops with no coordinates and refused route records,
+> which have no measurable area. F_int counts the **53** passing Dev parts
+> where a refused unit has measurable area > 0, and all 53 are among the 89.
+> The audit's earlier "121" counted a different warning set: it included
+> `unused-pool-vertices` and degenerate `members-filtered`, which lose no
+> surface, and left out refused route records. It is superseded.
+
 `scripts/f_int.py` wraps `EdgeGuard.admit` for one process; `src/` is
 unchanged. It measures each refused unit against the emission site's own
 `points`:
@@ -163,7 +172,23 @@ either by the rule's own export warning (run `20261129T151242Z-1cd630`, same
 |---|---|
 | **law** | dup-pin weld (788 / 10), T3 0x44/0x41 (296 / 10), #64 P1g-escaped headers (50 / 5), B-spline tessellation (34 / 3), extended-header member filter (9 / 4) |
 | **candidate**, one repository | W26 see-body (80 / 1), #63 face-GP (14 / 1), primary seam (14 / 1), W4 0x50 counter table (9 / 1), surface-members-filtered (2 / 1), W9 law R (2 placements, submarine), acc-Cont-Lft (1, submarine) |
-| **candidate**, no adopter on HEAD | #70 relist skip and #72 tiebreak, L1.1, stage-15 dedup, W1-B multi-region, T1/T2 grids: each fires on 0 exporting parts. #72 has no separate switch and is not measured |
+| **candidate**, no adopter on HEAD | #70 relist skip and #72 tiebreak, L1.1, stage-15 dedup, W1-B multi-region, T1/T2 grids (runtime firings below) |
+
+**Zero adopters: zero firings or zero effect?**
+`scripts/triage/p4_route_firings.py` (on `98ca056`, `src/` = `e18e832`, all
+1,442 parts) wraps each route's entry point and separates invoked, adopted and
+declined:
+
+| Route | Invoked | Adopted | Reading |
+|---|---:|---:|---|
+| #70 relist skip (and L1.1 and #72, which ride on it) | 0 parts | 0 | never runs: its trigger (chosen mesh not manifold with kept primary loops) never occurs |
+| stage-15 dedup | 1,064 parts | 0 | runs as a check; 0 drops and 0 explicit declines |
+| W1-B multi-region | 128 parts | 0 | the reading returns ok on 0 |
+| T1/T2 grids | 232 scans | 0 | candidates on 1 part, refused by its gate |
+
+So these are not "0 L2 flips with hidden effect": none of them changes any
+exported part on HEAD. The registry records this per row (`runtime_firings`).
+They stay in the code for now, unremoved.
 
 The audit's ≤ 3-part list is refined, not confirmed:
 
