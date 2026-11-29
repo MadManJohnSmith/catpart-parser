@@ -60,9 +60,9 @@ Artifact: [`data/w28-eval-fidelity-claims.csv`](data/w28-eval-fidelity-claims.cs
 
 Baseline B was run once on this branch and only its aggregate row was read.
 No held-out v2 failure and no per-file result was opened, including the two
-`not-manifold` failures. The W28 run of the B series is recorded only on this
-branch (`fitness/heldout-v2/history.jsonl`); it is not baseline B's
-reference row on `main`.
+`not-manifold` failures. The W28 run is recorded separately, in
+`fitness/heldout-v2/eval-w28.jsonl` and its report. The official series
+`fitness/heldout-v2/history.jsonl` keeps baseline B's single reference row.
 
 ## Verdict
 
