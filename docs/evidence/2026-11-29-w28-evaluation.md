@@ -71,4 +71,8 @@ No held-out v2 failure and no per-file result was opened, including the two
 - **Unverified:** no oracle reaches the route, so the claim that the 9,636
   triangles are real surface stays unproven.
 - **Status `candidate`:** the rule has one repository of adopters.
-- **Not merged to `main`.** That is the owner's decision.
+- **Merged to `main` (2026-11-29).** The owner delegated the decision. It is
+  merged because it is safe, it extends an existing `candidate` route under
+  the same byte-exact gates, and it is labelled `candidate` in the registry.
+  The accepted fitness row is `20261129T192008Z-6b280b`: L2 Dev 1,249/1,381,
+  `dev_rose`, held-out flat. README and site figures move to that row.
