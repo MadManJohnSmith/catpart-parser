@@ -115,7 +115,11 @@ Notas:
 - Las transformaciones no decodificables se clasifican como tales y las
   piezas no resueltas se preservan en el árbol de instancias; contra el
   oráculo STEP del submarino ninguna instancia rotada se muestra como
-  `identity` (corregido 2026-11-29).
+  `identity` (corregido 2026-11-29: identidades refutadas 3 → 0). Costo:
+  20 instancias de `MD-MTU-16V-652-MB81` pasaron de `identity` a
+  `undecodable`, 17 de ellas hermanas cuya colocación STEP es identidad
+  pero no se puede derivar de los bytes
+  ([corrección W9](docs/evidence/2026-11-22-w9-step-assemblies.md)).
 - El visor de piezas muestra un aviso visible cuando una exportación es
   parcial (registros declinados) o inferida (soldaduras `dup-pin`,
   conectividad de grilla inferida, superficies B-spline sin recortar),

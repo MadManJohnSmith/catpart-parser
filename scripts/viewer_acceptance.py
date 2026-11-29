@@ -247,6 +247,18 @@ def check(playwright, base: str, fixture_dir: Path, gen) -> list[str]:
         assert needle in badge, f"quality badge missing {needle!r}: {badge!r}"
     results.append("quality badge: partial+inferred fixture shows " + " | ".join(badge.splitlines()))
 
+    # Pure inference, nothing declined: the badge must still show (the
+    # dup-pin weld is inferred connectivity even when no record is lost).
+    status = load_variant("geometry-composite-law-e0b-dup-pin")
+    assert status == "loaded", "the dup-pin fixture must load"
+    quality = page.evaluate("window.viewer.summary.quality")
+    assert quality["status"] == "inferred" and quality["declined_total"] == 0, quality
+    assert page.is_visible("#quality-badge"), "an inferred-only export must show its badge"
+    badge = page.inner_text("#quality-badge")
+    assert "Inferred welds (dup-pin) · 2 loops" in badge, badge
+    assert "Partial mesh" not in badge, badge
+    results.append("quality badge: inferred-only (dup-pin) fixture shows " + " | ".join(badge.splitlines()))
+
     # --- 5. corrupted fixture: classified failure, never blank --------
     status = load_variant("geometry-nan-coords")
     assert status == "failed", "the corrupted fixture must fail the decode"

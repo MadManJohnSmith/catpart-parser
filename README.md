@@ -113,7 +113,11 @@ Notes:
   on branch `p4/reference-plane-negative`).
 - Undecodable transforms are classified as such and unresolved parts are
   preserved in the instance tree; against the submarine STEP oracle no
-  rotated instance is shown as `identity` (fixed 2026-11-29).
+  rotated instance is shown as `identity` (fixed 2026-11-29: refuted
+  identities 3 → 0). Cost: 20 instances of `MD-MTU-16V-652-MB81` moved
+  from `identity` to `undecodable`, 17 of them siblings whose STEP
+  placement is identity but not derivable from the bytes
+  ([W9 correction](docs/evidence/2026-11-22-w9-step-assemblies.md)).
 - The part viewer shows a visible badge when an export is partial
   (declined records) or inferred (`dup-pin` welds, inferred grid
   connectivity, untrimmed B-spline surfaces), from the summary's

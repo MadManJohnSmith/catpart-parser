@@ -32,9 +32,9 @@
 
     <div class="stats">
       <div class="stat"><div class="k">L1 clean-parse (Dev)</div><div class="v good">99.66<span class="unit">%</span></div><div class="d">1,745 / 1,751 files · held-out 73/73</div></div>
-      <div class="stat"><div class="k">L2 geometry-sanity (Dev)</div><div class="v accent" id="stat-l2">…<span class="unit">%</span></div><div class="d">1,247 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%</div></div>
+      <div class="stat"><div class="k">L2 geometry-sanity (Dev)</div><div class="v accent" id="stat-l2">90.30<span class="unit">%</span></div><div class="d">1,247 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%</div></div>
       <div class="stat"><div class="k">L2 held-out</div><div class="v good">93.44<span class="unit">%</span></div><div class="d">57 / 61 parts · one repository (Guilherme115/Motor-V6, R20/R21)</div></div>
-      <div class="stat"><div class="k">Phase 6 Assemblies</div><div class="v good">100<span class="unit">%</span></div><div class="d">Product pairing &amp; 3D instancing · P4 bar met on the 2026-11-16 set · STEP-refuted identities fixed 2026-11-29</div></div>
+      <div class="stat"><div class="k">Phase 6 Assemblies</div><div class="v good">100<span class="unit">%</span></div><div class="d">Product pairing &amp; 3D instancing · P4 bar met on the 2026-11-16 set · STEP-refuted identities 3 → 0 (2026-11-29), at the cost of 20 MB81 instances now undecodable (17 STEP-identity siblings)</div></div>
     </div>
   </header>
 
@@ -123,7 +123,7 @@ catpart-inspect bracket.CATPart</pre>
     <li><strong>Exact geometry / manufacturing:</strong> output is triangles (faceted STEP); exact STEP solids 0 of 1,442.</li>
     <li><strong>Metrology and tolerances:</strong> a part can pass L2 and still miss 12–17% of its surface (Audi R8, Ducati Motor) with no error raised.</li>
     <li><strong>CATIA V5 R18, pre-R15 or R25+:</strong> R18 passes 48.3%, pre-R15 67.5%; R25–R32 are 5 parts and R33–R35 are untested.</li>
-    <li><strong>Assemblies with unattributable placements:</strong> such instances are classified <code>undecodable</code> and shown without a placement.</li>
+    <li><strong>Assemblies with unattributable placements:</strong> such instances are classified <code>undecodable</code> and shown without a placement (20 in the submarine's MD-MTU-16V-652-MB81, 17 of which STEP places at identity).</li>
   </ul>
   <p class="section-sub">Project status: <strong>active</strong> (ADR-0004, amended 2026-11-29) — the phased plan closed at v1.0; the decoder and the viewer remain maintained.</p>
 

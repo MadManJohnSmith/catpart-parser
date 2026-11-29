@@ -33,3 +33,8 @@ test("inferred grids and untrimmed surfaces are labelled", () => {
     "Untrimmed B-spline surfaces · 4",
   ]);
 });
+
+test("dup-pin welds alone (nothing declined) still show a badge", () => {
+  const badges = qualityBadges({ status: "inferred", declined: {}, declined_total: 0, dup_pin_loops: 2, inferred_grid_meshes: 0, untrimmed_bspline_surfaces: 0 });
+  assert.deepEqual(badges.map((b) => [b.kind, b.text]), [["inferred", "Inferred welds (dup-pin) · 2 loops"]]);
+});

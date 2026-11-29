@@ -1,8 +1,8 @@
 """The public site's hard-coded fitness quotes, pinned to the committed row.
 
-``site/index.html`` carries the L1 headline as static markup and rewrites
-only the L2 Dev percentage at publish time from the embedded history
-payload (``site/fitness.js``). The rest is hand-written, so it drifts
+``site/index.html`` carries the L1 headline as static markup; the L2 Dev
+percentage carries a static fallback from the committed row and is
+rewritten live from the embedded history payload (``site/fitness.js``). The rest is hand-written, so it drifts
 silently: the L2 held-out tile kept ``90.16% / 55 of 61`` for the whole
 stage-15 landing even though run ``20261113T231506Z-c2ab64`` moved the
 scalar to ``56/61``.
@@ -26,8 +26,14 @@ decimals, pass/total counts with thousands separators on the index tiles.
 
 from __future__ import annotations
 
+import importlib.util
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from catpart.fitness.history import load_last_accepted_row
 
@@ -35,6 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 HISTORY_PATH = REPO_ROOT / "fitness" / "history.jsonl"
 INDEX_PATH = REPO_ROOT / "site" / "index.html"
 GRIND_PATH = REPO_ROOT / "site" / "grind.html"
+PUBLISH_PATH = REPO_ROOT / "scripts" / "publish_fitness.py"
 
 #: One index stat tile: label, value cell (the unit span carries the '%'),
 #: detail line. Pages never nest markup inside these three cells.
@@ -134,22 +141,70 @@ def test_l2_held_out_tile_quotes_the_last_accepted_row() -> None:
     assert detail == f"{held_out['pass']} / {held_out['total']} parts · {HELD_OUT_SCOPE}"
 
 
-def test_l2_dev_tile_keeps_one_live_source() -> None:
-    # Dev is rewritten from the published payload, so its value cell must
-    # stay a placeholder: a second hard-coded copy is how the held-out tile
-    # went stale. The caption is static and must match the committed row.
+def test_l2_dev_tile_has_a_static_fallback_from_the_committed_row() -> None:
+    # The value cell carries the committed rate so the page reads without
+    # JavaScript; fitness.js overwrites it live (pinned below). The caption
+    # is static and must match the committed row.
     l2 = last_row()["scalars"]["L2"]
     dev = l2["dev"]
     value, detail = stat_tiles(INDEX_PATH.read_text(encoding="utf-8"))["L2 geometry-sanity (Dev)"]
 
-    assert not any(char.isdigit() for char in value), (
-        f"the L2 Dev value cell hard-codes {value!r}; it is filled at publish time"
-    )
+    assert value == pct(dev["rate"])
     assert detail == (
         f"{num(dev['pass'])} / {num(dev['total'])} parts · non-empty mesh"
         f" · bar {L2_READJUSTED_BAR}% ({L2_READJUSTED_DATE}), original {L2_ORIGINAL_BAR}%"
     )
     assert "bar re-adjusted" not in detail, "the current rate is not a bar"
+
+
+def _publish_module():
+    spec = importlib.util.spec_from_file_location("publish_fitness", PUBLISH_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _render_stat_l2(fitness_js: str, page: str) -> str:
+    """Run the published fitness.js and the index's inline script in node
+    against a stub DOM; return what ends up in ``#stat-l2``."""
+    tag = '<script src="common.js"></script>'
+    inline = page[page.index(tag) + len(tag) :]
+    inline = inline[inline.index("<script>") + len("<script>") : inline.index("</script>")]
+    harness = (
+        "const window = {}; const els = {'stat-l2': {innerHTML: 'STATIC'}};\n"
+        "const document = {getElementById: (id) => els[id] || null};\n"
+        + fitness_js
+        + "\n"
+        + inline
+        + "\nprocess.stdout.write(els['stat-l2'].innerHTML);\n"
+    )
+    done = subprocess.run(
+        ["node", "-e", harness], capture_output=True, text=True, timeout=30, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_fitness_js_overwrites_the_l2_dev_cell_from_the_live_history() -> None:
+    # The live source: the published history document, not the static copy.
+    publish = _publish_module()
+    runs = publish._accepted_runs(publish.read_history(HISTORY_PATH))
+    files = publish._site_files(REPO_ROOT, runs)
+    page = files["index.html"].decode("utf-8")
+    shown = _render_stat_l2(files["fitness.js"].decode("utf-8"), page)
+    assert shown == f'{pct(last_row()["scalars"]["L2"]["dev"]["rate"])}<span class="unit">%</span>'
+
+    # Proven live, not coincidentally equal to the fallback: a different
+    # payload rewrites the cell to its own rate.
+    doc = publish._history_document(runs)
+    doc["runs"][-1]["l2"]["dev"]["pct"] = 12.345
+    fake = "window.FITNESS_HISTORY = " + json.dumps(doc) + ";"
+    assert _render_stat_l2(fake, page) == '12.35<span class="unit">%</span>'
+
+    # Unpublished (null history): the static fallback stays.
+    unpublished = (REPO_ROOT / "site" / "fitness.js").read_text(encoding="utf-8")
+    assert _render_stat_l2(unpublished, page) == "STATIC"
 
 
 def test_l3_pill_and_support_quote_the_last_accepted_l3_row() -> None:
