@@ -1,6 +1,6 @@
 claim,statement,observations,passes,rate,label,detail
-RP-01,kind=part rows measured (sha-verified),234,234,,fact,manifest kind=part 1442; missing locally 1208; sha mismatch 0
-RP-02,L2-fail rows whose only B-rep faces are unbounded reference planes,136,44,0.3235,fact,every E5 face's loop parameters at |v|>=1e6; no A/B 0x5f/0x62 frame; no FBB run>=3; dev 44 held-out 0
-RP-03,L2-pass rows with the same verdict (control),98,0,0.0000,fact,a passing part never has only unbounded faces
-RP-04,L2-fail rows with >=1 bounded E5 face (meshable in principle),136,39,,fact,the point-4 target population
-RP-05,faces left unresolved by the traversal (all measured rows),13180,149,,fact,0 means every face reached its parameter records
+RP-01,kind=part rows measured (sha-verified),1442,1442,,fact,manifest kind=part 1442; missing locally 0; sha mismatch 0
+RP-02,L2-fail rows whose only B-rep faces are unbounded reference planes,138,44,0.3188,fact,every E5 face's loop parameters at |v|>=1e6; no A/B 0x5f/0x62 frame; no FBB run>=3; dev 44 held-out 0
+RP-03,L2-pass rows with the same verdict (control),1304,0,0.0000,fact,a passing part never has only unbounded faces
+RP-04,L2-fail rows with >=1 bounded E5 face (meshable in principle),138,39,,fact,the point-4 target population
+RP-05,faces left unresolved by the traversal (all measured rows),104980,1226,,fact,0 means every face reached its parameter records

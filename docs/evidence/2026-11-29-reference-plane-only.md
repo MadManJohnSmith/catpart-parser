@@ -1,18 +1,19 @@
 # Evidence: 44 L2 failures carry only unbounded reference planes — a documented negative and the honest L2 ceiling (2026-11-29)
 
 **Date**: 2026-11-29
-**Status**: COMPLETE on the locally measured population (136/138 L2-fail rows,
-98 sampled L2-pass controls); **pending** the corpus-wide pass-side re-run
-(RP-03 on all 1,304 L2-pass rows). Documented negative: nothing is decoded,
-nothing in `src/` or the exporter changes, no fitness scalar changes.
+**Status**: COMPLETE corpus-wide (all 1,442 sha-verified `kind=part` manifest
+rows measured: 138/138 L2-fail rows and all 1,304 L2-pass rows; RP-03 corpus-wide
+0 / 1,304; RP-01 missing locally 0, sha mismatch 0). Documented negative: nothing
+is decoded, nothing in `src/` or the exporter changes, no fitness scalar changes.
 **Target**: the point-4 question "which L2 failures could a B-rep mesher
 open without inventing extent?" (census `~/.local/state/catpart-parser/census-1128/`,
 row-level why-census A, variant census V).
 **Method**: probe `scripts/triage/probe_reference_plane_only.py` over every
-sha-verified `kind=part` manifest row available locally, labelled with the
+sha-verified `kind=part` manifest row (corpus-wide: 1,442 rows, missing locally
+0, sha mismatch 0), labelled with the
 L2 status of `fitness/reports/20261125T161156Z-c85026.json`; corpus-free tests
 `tests/test_reference_plane_only.py` (5); per-part data
-`docs/evidence/data/reference-plane-only-parts.csv` (234 rows); claims
+`docs/evidence/data/reference-plane-only-parts.csv` (1,442 rows); claims
 `docs/evidence/data/reference-plane-only-claims.csv` (`RP-01`..`RP-05`).
 Read-only over the corpus.
 
@@ -28,11 +29,11 @@ refinement is recorded below (§2).
 
 | claim | measurement |
 | :--- | ---: |
-| RP-01 kind=part rows measured (sha-verified) | 234 (136 L2-fail, 98 L2-pass) |
-| **RP-02 L2-fail rows whose only B-rep faces are unbounded** | **44 / 136** (all dev; 39 `empty-mesh`, 5 `empty-geometry-store`) |
-| RP-03 L2-pass rows with the same verdict (control) | **0 / 98** |
-| RP-04 L2-fail rows with ≥ 1 bounded E5 face (the point-4 target) | 39 / 136 |
-| RP-05 faces the traversal could not resolve | 149 / 13,180 — all in L2-pass files, 0 in L2-fail files |
+| RP-01 kind=part rows measured (sha-verified) | 1,442 corpus-wide (138 L2-fail, 1,304 L2-pass); missing locally 0, sha mismatch 0 |
+| **RP-02 L2-fail rows whose only B-rep faces are unbounded** | **44 / 138** (all dev; 39 `empty-mesh`, 5 `empty-geometry-store`) |
+| RP-03 L2-pass rows with the same verdict (control) | **0 / 1,304** |
+| RP-04 L2-fail rows with ≥ 1 bounded E5 face (the point-4 target) | 39 / 138 |
+| RP-05 faces the traversal could not resolve | 1,226 / 104,980 — all in L2-pass files, 0 in L2-fail files |
 
 Every one of the 44 parts holds only faces whose loop parameters sit at the
 writer's infinity sentinel: 36 hold exactly three faces (the default XY / YZ /
@@ -88,12 +89,15 @@ against CATIA's own tessellation on L2-pass parts before any route is wired.
 
 ## 5. Limits and reopen criteria
 
-- Measured on 136 of the 138 L2-fail rows: `PalmDown5motors2` (238 MB, not
-  fetched on the measuring host; standard-nested spine, not E5) and
-  `cachete_soporte_mirror` (upstream bytes no longer match the manifest
-  sha256) are not measured.
-- RP-03's control is 98 sampled L2-pass rows; the corpus-wide pass-side run
-  replaces it when available (same command on a full corpus).
+- Measured corpus-wide on the full local corpus (RP-01: all 1,442 `kind=part`
+  rows present and sha-matched, missing locally 0, sha mismatch 0). The two
+  L2-fail rows absent from the earlier local pass are now measured and both are
+  verdict `other` (A/B-family frames present, 0 E5 faces), so the negative
+  count stays 44: `PalmDown5motors2` (238 MB, standard-nested spine, not E5;
+  447,067 `0x5f` / 447,074 `0x62` frames) and `cachete_soporte_mirror`
+  (615 `0x5f` / 692 `0x62` frames; its bytes now sha-match the manifest).
+- RP-03's control is corpus-wide: all 1,304 L2-pass rows measured, 0 with the
+  verdict.
 - Reopen if any `reference-plane-only` part is shown to carry a bounded surface
   in a family the probe does not walk (a new face carrier), or if a passing
   part ever receives the verdict.
