@@ -96,6 +96,8 @@ def laya_state(rec: dict) -> dict:
         "container_count": len(rec["containers"]),
         "has_CGMGeom": "CGMGeom" in rec["containers"],
         "has_CATPrtCont": "CATPrtCont" in rec["containers"],
+        "has_CATStdCont": "CATStdCont" in rec["containers"],
+        "has_CATCGRCont": "CATCGRCont" in rec["containers"],
         "error_class": rec["error_class"] or "none",
         "failed_check": rec["failed_check"] or "none",
         "open_kind": rec["open_class"] or "none",
@@ -129,8 +131,19 @@ def route_record(rec: dict) -> dict:
         display_points=rec["display_points"] or 0,
         display_segments=rec["display_segments"] or 0,
         size_bytes=rec["size_bytes"],
-        report_kind=rec["report_kind"],
+        report_kind=rec.get("report_kind") or "",
     )
+
+
+def gate_decision(ans: dict | None) -> tuple[bool, str | None]:
+    """One predict answer -> ``(gated_in, argmax)``. The serving gate this
+    script scores on: an answer only counts when ``route == "auto"`` and the
+    engine returned non-empty ``probabilities`` — never raw ``confidence``."""
+    ans = ans or {}
+    probs = ans.get("probabilities") or {}
+    if ans.get("route") == "auto" and probs:
+        return True, max(probs, key=probs.get)
+    return False, None
 
 
 def jev_answer(key: str, state_text: str, timeout: int = 60) -> dict | None:
@@ -183,9 +196,9 @@ def evaluate(name: str, subset: list[dict], agent, questions: dict, out_dir: Pat
                 probs = ans.get("probabilities") or {}
                 best = max(probs, key=probs.get) if probs else None
                 truth = r["fail_family"]
-                route = ans.get("route")
-                if route == "auto" and probs:
-                    confusion.setdefault(truth, Counter())[best or "?"] += 1
+                gated_in, gate_best = gate_decision(ans)
+                if gated_in:
+                    confusion.setdefault(truth, Counter())[gate_best] += 1
                 else:
                     gated += 1
                 ungated_ok += int(best == truth)
