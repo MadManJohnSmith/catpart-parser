@@ -1,0 +1,136 @@
+repo,default_branch,catparts_in_tree,last_push,sample_path,sample_bytes,l1_class,detected_version,v5r_tokens
+0ut5ider/Catia_writer,main,7,2026-09-07T20:11:09Z,research/2026-09-06-alt-generation-routes/raw/sample2.CATPart,76575,clean,V5R20SP0HF0,20
+0ut5ider/Catia_writer,main,7,2026-09-07T20:11:09Z,research/2026-09-06-format-internals/samples/catconduit.catpart,15106,missing-invariant,V5R25SP4HF0,25
+0ut5ider/Catia_writer,main,7,2026-09-07T20:11:09Z,research/2026-09-06-shared-corpus/raw/samples/Part1.CATPart,112111,clean,unknown,14
+19900623/Catia-,master,41,2019-03-20T01:37:20Z,IPDEforCATIA/InputData/IPDE_20180926Send - 副本/01PIPE.CATPart,40285,clean,V5R19SP0HF0,19
+19900623/Catia-,master,41,2019-03-20T01:37:20Z,IPDEforCATIA/InputData/IPDE_20181024Send/J001/16000/16000-01/16000-01_2/16000-01_2.CATPart,215275,clean,V5R19SP0HF0,19
+19900623/Catia-,master,41,2019-03-20T01:37:20Z,IPDEforCATIA/InputData/IPDE_20181024Send/J002/occActiveX 15.2.CATPart,41041,clean,V5R19SP0HF0,19
+aleksat90/catia_parameters_change,master,1,2018-07-04T16:53:05Z,Part1.CATPart,89356,clean,V5R20SP0HF0,20
+Aruvi-B/Catia-Design,main,19,2024-07-18T13:45:24Z,3D Model/Model - 3D Model/CAN.CATPart,381780,clean,V5R20SP0HF0,20
+Aruvi-B/Catia-Design,main,19,2024-07-18T13:45:24Z,Assembly 1/Model - Assembly 1/Assembly Part 3.CATPart,193996,clean,V5R20SP0HF0,20
+Aruvi-B/Catia-Design,main,19,2024-07-18T13:45:24Z,Sketch/Model - Sketch/Exercise 7.CATPart,75145,clean,V5R20SP0HF0,20
+awegroup/LEI-strut-in-CATIA,main,5,2024-02-29T08:54:26Z,Step1/CADstep1.CATPart,3433118,clean,V5R21SP6HF0,21
+awegroup/LEI-strut-in-CATIA,main,5,2024-02-29T08:54:26Z,Step3/CADstep3.CATPart,3346161,clean,V5R21SP6HF0,21
+awegroup/LEI-strut-in-CATIA,main,5,2024-02-29T08:54:26Z,Step5/CADstep5.CATPart,4271632,clean,V5R21SP6HF0,21
+ChetanaWagh-hub/Catia_Model,main,13,2025-07-30T16:38:24Z,model no 11.CATPart,303544,clean,V5R20SP0HF0,20
+ChetanaWagh-hub/Catia_Model,main,13,2025-07-30T16:38:24Z,part 16.CATPart,305114,clean,V5R20SP0HF0,20
+ChetanaWagh-hub/Catia_Model,main,13,2025-07-30T16:38:24Z,part9.CATPart,268555,clean,V5R20SP0HF0,20
+danieldugas/MBK-AU56,master,46,2016-04-29T14:32:05Z,ADAPTATEUR_CARBURATEUR_AF_13.CATPart,821467,clean,V5R20SP3HF0,20
+danieldugas/MBK-AU56,master,46,2016-04-29T14:32:05Z,PIECE_MOBILE_EMBRAYAGE_LD_07.CATPart,700026,clean,V5R20SP3HF0,20
+danieldugas/MBK-AU56,master,46,2016-04-29T14:32:05Z,VIS_VOLANT_MAGNETIQUE_DD_05.CATPart,80750,clean,V5R20SP3HF0,20
+DrakeH5/EGR120-Cube-Project,main,4,2026-01-07T19:23:58Z,BANES_CUBE_14.CATPart,81428,clean,V5R30SP0HF0,30
+DrakeH5/EGR120-Cube-Project,main,4,2026-01-07T19:23:58Z,HUGHES_CUBE_14.CATPart,78149,clean,V5R30SP0HF0,30
+DrakeH5/EGR120-Cube-Project,main,4,2026-01-07T19:23:58Z,MOSER_CUBE_14.CATPart,111707,clean,V5R30SP0HF0,30
+EGM24-nam8780/Geneva_Wheel.CATPart,main,1,2026-11-03T19:01:42Z,Geneva_wheel 1.CATPart,306754,clean,V5R32SP4HF0,32
+enesyavus/CATIA-DESIGNS,main,10,2026-02-02T22:47:06Z,Specimen Grid Plate/Parts/Specimen Grid Plate Cover/Specimen_Grid_Plate_Cover.CATPart,1117729,clean,V5R21SP0HF0,21
+enesyavus/CATIA-DESIGNS,main,10,2026-02-02T22:47:06Z,Tensioner Pulley/Parts/Pin/PIN.CATPart,112042,clean,V5R21SP0HF0,21
+enesyavus/CATIA-DESIGNS,main,10,2026-02-02T22:47:06Z,Tensioner Pulley/Parts/Woodruff/WOODRUFF.CATPart,52892,clean,V5R21SP0HF0,21
+gowdaskanda/CATIA-Projects,main,6,2026-08-08T17:46:16Z,Basic models/Locating cap.CATPart,200574,clean,V5R21SP0HF0,21
+gowdaskanda/CATIA-Projects,main,6,2026-08-08T17:46:16Z,Steps/Steps - 1.CATPart,91421,clean,V5R21SP0HF0,21
+gowdaskanda/CATIA-Projects,main,6,2026-08-08T17:46:16Z,Steps/Steps - 3.CATPart,88263,clean,V5R21SP0HF0,21
+h912440258-oss/CatiaToolHub,main,39,2026-09-06T09:05:35Z,StandardPart/01_螺栓/其他/BOLT_RND_HD_SQ_NK.CATPart,593643,clean,unknown,13
+h912440258-oss/CatiaToolHub,main,39,2026-09-06T09:05:35Z,StandardPart/04_销/其他/Guide_pin.CATPart,132872,clean,V5R18SP0HF0,18
+h912440258-oss/CatiaToolHub,main,39,2026-09-06T09:05:35Z,StandardPart/09_密封件/DIN_3771_O-RING.CATPart,123217,clean,unknown,
+kang851216/Auto-CATPart-to-CATDrawing-Converter,main,5,2026-04-24T10:50:30Z,CATfile_sample/Part1.CATPart,92346,clean,V5R20SP0HF0,20
+kang851216/Auto-CATPart-to-CATDrawing-Converter,main,5,2026-04-24T10:50:30Z,CATfile_sample/Part3.CATPart,99142,clean,V5R20SP0HF0,20
+kang851216/Auto-CATPart-to-CATDrawing-Converter,main,5,2026-04-24T10:50:30Z,CATfile_sample/Part5.CATPart,76484,clean,V5R20SP0HF0,20
+kantoku-code/CATIA_V5-igs2cat_groupbylayer,main,3,2022-09-08T02:08:02Z,sample/sample_group-all.CATPart,95545,clean,V5R28SP4HF65,28
+kantoku-code/CATIA_V5-igs2cat_groupbylayer,main,3,2022-09-08T02:08:02Z,sample/sample_group-suface-only.CATPart,94957,clean,V5R28SP4HF65,28
+kantoku-code/CATIA_V5-igs2cat_groupbylayer,main,3,2022-09-08T02:08:02Z,sample/sample_non-group.CATPart,90924,clean,V5R28SP4HF65,28
+LesterYHZ/Cart-3D-Model,master,9,2017-07-03T14:25:51Z,29FP2301.CATPart,427993,clean,V5R24SP3HF0,24
+LesterYHZ/Cart-3D-Model,master,9,2017-07-03T14:25:51Z,29FP2305.CATPart,400869,clean,V5R24SP3HF0,24
+LesterYHZ/Cart-3D-Model,master,9,2017-07-03T14:25:51Z,29FP2310.CATPart,387303,clean,V5R24SP3HF0,24
+Likhil00369/rocket-catia-design,main,7,2024-05-27T16:24:09Z,bl1.CATPart,70423,clean,V5R21SP0HF0,21
+Likhil00369/rocket-catia-design,main,7,2024-05-27T16:24:09Z,bt2.CATPart,60010,clean,V5R21SP0HF0,21
+Likhil00369/rocket-catia-design,main,7,2024-05-27T16:24:09Z,rocket top.CATPart,66677,clean,V5R21SP0HF0,21
+Macro-parametrics/Translator_CATIA,master,25,2021-10-30T12:17:57Z,CATIATranslator/TESTModel/A2models/A2_DM.CATPart,105249,clean,V5R21SP1HF0,21
+Macro-parametrics/Translator_CATIA,master,25,2021-10-30T12:17:57Z,CATIATranslator/TESTModel/SubAssembly1/RotationPart.CATPart,75611,clean,V5R21SP1HF0,21
+Macro-parametrics/Translator_CATIA,master,25,2021-10-30T12:17:57Z,CATIATranslator/TESTModel2/SubAssembly/Plate.CATPart,80316,clean,V5R21SP1HF0,21
+marcelogando/CATIA,master,8,2015-08-01T10:24:26Z,part/Baquetas_6cm.CATPart,475782,clean,V5R21SP0HF0,21
+marcelogando/CATIA,master,8,2015-08-01T10:24:26Z,part/Engranaje recto 2.CATPart,287936,clean,V5R21SP0HF0,21
+marcelogando/CATIA,master,8,2015-08-01T10:24:26Z,part/arduino.CATPart,569205,clean,V5R21SP0HF0,21
+msdos41/CATIA_CAA_V5,master,3,2022-05-10T07:23:43Z,Code/WSTrainingTJM/FrmTXTRead/CNext/resources/graphic/Part_Template/Part1.CATPart,204350,clean,V5R19SP0HF0,19
+msdos41/CATIA_CAA_V5,master,3,2022-05-10T07:23:43Z,Code/WSTrainingTJM/FrmTXTRead/CNext/resources/graphic/Template/Screw.CATPart,78081,clean,V5R19SP0HF0,19
+msdos41/CATIA_CAA_V5,master,3,2022-05-10T07:23:43Z,Test_Data/TestCrvRadius/KBE1108_R19.CATPart,6133415,clean,V5R19SP0HF0,19
+mufi2/PyCatia-Drone-Final,main,1,2024-10-23T09:44:06Z,Part1.CATPart,979386,clean,V5R21SP0HF0,21
+Mushaf-Khan072/aircraft-cad-portfolio,main,23,2026-06-30T09:57:12Z,Airbus A380/Engine.CATPart,1977997,clean,V5R21SP0HF0,21
+Mushaf-Khan072/aircraft-cad-portfolio,main,23,2026-06-30T09:57:12Z,Boeing 787 Dreamliner/Part5.CATPart,970617,clean,V5R21SP0HF0,21
+Mushaf-Khan072/aircraft-cad-portfolio,main,23,2026-06-30T09:57:12Z,Voyager FW001/Propeller.CATPart,313308,clean,V5R21SP0HF0,21
+nachos-dighe/E09H-Wingbox,main,36,2021-06-09T14:19:49Z,CATIA/(OLD) Stringers/wingbox_Lstringer_A.CATPart,604693,clean,V5R21SP6HF0,21
+nachos-dighe/E09H-Wingbox,main,36,2021-06-09T14:19:49Z,CATIA/wingbox_Lstringer_C - root- middle2.CATPart,541802,clean,V5R21SP0HF0,21
+nachos-dighe/E09H-Wingbox,main,36,2021-06-09T14:19:49Z,CATIA/wingbox_stringer_side_DELETE THIS.CATPart,306829,clean,V5R21SP6HF0,21
+nsaori/Catia-v5-Automation,master,44,2016-12-12T06:26:52Z,Assembly/recall/0908(saori)/002_Skeleton_BB-1.CATPart,1735858,clean,V5R20SP7HF0,20
+nsaori/Catia-v5-Automation,master,44,2016-12-12T06:26:52Z,Assembly/recall/0908(saori)/Jack_GPS_25.CATPart,118541,clean,V5R20SP7HF0,20
+nsaori/Catia-v5-Automation,master,44,2016-12-12T06:26:52Z,exam/forTestPart.CATPart,48042,clean,V5R20SP7HF0,20
+papucsebastian/coil-spring-model,main,1,2026-08-02T20:24:39Z,coil-spring-model/Part1.CATPart,720299,clean,V5R19SP3HF0,19
+papucsebastian/panel-support-structure-FEA-and-design,main,3,2026-08-02T20:34:04Z,panel-support-structure-FEA setup and design/Part1.CATPart,754698,clean,V5R19SP3HF0,19
+papucsebastian/panel-support-structure-FEA-and-design,main,3,2026-08-02T20:34:04Z,panel-support-structure-FEA setup and design/Part2.CATPart,532213,clean,V5R19SP3HF0,19
+papucsebastian/panel-support-structure-FEA-and-design,main,3,2026-08-02T20:34:04Z,panel-support-structure-FEA setup and design/Part3.CATPart,342205,clean,V5R19SP3HF0,19
+papucsebastian/scissor-jack-kinematic-simulation,main,5,2026-08-02T20:14:59Z,scissor-jack-kinematic-simulation/Part1.CATPart,71941,clean,V5R19SP0HF0,19
+papucsebastian/scissor-jack-kinematic-simulation,main,5,2026-08-02T20:14:59Z,scissor-jack-kinematic-simulation/Part3.CATPart,171955,clean,V5R19SP0HF0,19
+papucsebastian/scissor-jack-kinematic-simulation,main,5,2026-08-02T20:14:59Z,scissor-jack-kinematic-simulation/Part5.CATPart,53165,clean,V5R19SP0HF0,19
+paridisankar/robot-catia-design,main,8,2021-11-29T20:51:13Z,Part2.CATPart,1394293,clean,V5R20SP0HF0,20
+paridisankar/robot-catia-design,main,8,2021-11-29T20:51:13Z,Part8.CATPart,507956,clean,V5R20SP0HF0,20
+paridisankar/robot-catia-design,main,8,2021-11-29T20:51:13Z,part6.CATPart,590662,clean,V5R20SP0HF0,20
+PrajwalOfficialGit/CATIA-MODELS,main,13,2026-03-15T16:42:08Z,Part1.CATPart,95734,clean,V5R20SP0HF0,20
+PrajwalOfficialGit/CATIA-MODELS,main,13,2026-03-15T16:42:08Z,Part2.CATPart,87769,clean,V5R20SP0HF0,20
+PrajwalOfficialGit/CATIA-MODELS,main,13,2026-03-15T16:42:08Z,Part9.CATPart,87441,clean,V5R20SP0HF0,20
+RaphaelDiaz94/Catia-V5,master,13,2021-07-15T16:22:30Z,Raphael Diaz/Raphael_Diaz_Chape_galet.CATPart,476136,clean,V5R20SP0HF0,20
+RaphaelDiaz94/Catia-V5,master,13,2021-07-15T16:22:30Z,Raphael Diaz/embout.CATPart,103565,clean,V5R20SP0HF0,20
+RaphaelDiaz94/Catia-V5,master,13,2021-07-15T16:22:30Z,Raphael Diaz/vis_a_billes.CATPart,2524350,clean,V5R20SP0HF0,20
+robertobartola/WouldBePDM,master,9,2016-03-14T17:30:21Z,WouldBe_PDM_sharpdev/bin/Debug/WouldBePDMData/Part1.CATPart,46216,clean,V5R24SP1HF20,24
+robertobartola/WouldBePDM,master,9,2016-03-14T17:30:21Z,WouldBe_PDM_sharpdev/bin/Debug/WouldBePDMData/Part5.CATPart,60279,clean,V5R24SP1HF20,24
+robertobartola/WouldBePDM,master,9,2016-03-14T17:30:21Z,WouldBe_PDM_sharpdev/bin/Debug/WouldBePDMData/Part9.CATPart,45728,clean,V5R24SP1HF20,24
+RobertoBochet/catia-project,master,5,2019-12-13T18:46:19Z,clamp_fixed.CATPart,173546,clean,V5R28SP0HF0,28
+RobertoBochet/catia-project,master,5,2019-12-13T18:46:19Z,part.CATPart,246397,clean,V5R28SP0HF0,28
+RobertoBochet/catia-project,master,5,2019-12-13T18:46:19Z,tombstone.CATPart,477796,clean,V5R28SP0HF0,28
+sandeepmoudgalya/CATIA-Models,master,1,2020-06-06T01:40:12Z,Phaco_tip.CATPart,410391,clean,V5R20SP0HF0,20
+Sathmabashan/CATIA-DESIGNS,main,2,2025-09-20T06:13:08Z,cent box.CATPart,112861,clean,V5R18SP0HF0,18
+Sathmabashan/CATIA-DESIGNS,main,2,2025-09-20T06:13:08Z,cicular mount.CATPart,112112,clean,V5R18SP0HF0,18
+sheetd/BatchProcess,master,12,2022-10-12T21:37:38Z,SampleFiles/Models to Process/AE_070_D.CATPart,547058,clean,V5R19SP9HF96,19;22
+sheetd/BatchProcess,master,12,2022-10-12T21:37:38Z,SampleFiles/Models to Process/BOLT_ASB_05/HW_WSH_0.625_A.CATPart,94782,clean,V5R22SP6HF0,22
+sheetd/BatchProcess,master,12,2022-10-12T21:37:38Z,SampleFiles/Models to Process/SS_PL_9.15x16.5x0.5_A.CATPart,101440,clean,V5R22SP6HF0,22
+SheydaKarimabadi/CATIA_Design_Tutorial,main,35,2025-08-16T06:33:52Z,Ball_Bearing_Concept/CAD File/Part1.CATPart,3336392,clean,V5R32SP6HF0,32
+SheydaKarimabadi/CATIA_Design_Tutorial,main,35,2025-08-16T06:33:52Z,Front_Bumper_Concept/CAD File/Part1.CATPart,341410,clean,V5R32SP6HF0,32
+SheydaKarimabadi/CATIA_Design_Tutorial,main,35,2025-08-16T06:33:52Z,Wheel_Rim_Concept/CAD File/Part1.CATPart,5651581,clean,V5R32SP6HF0,32
+SheydaKarimabadi/PyCATIA_Automation_Tutorial,main,4,2025-12-28T15:13:39Z,2.PyCATIA_Cylinder_Design/PyCATIA_Cylinder_Design.CATPart,56290,clean,V5R32SP6HF0,32
+SheydaKarimabadi/PyCATIA_Automation_Tutorial,main,4,2025-12-28T15:13:39Z,4.PyCATIA_Bracket_Parametric_Design/PyCATIA_Bracket_Parametric_Design.CATPart,64050,clean,V5R32SP6HF0,32
+SheydaKarimabadi/PyCATIA_Automation_Tutorial,main,4,2025-12-28T15:13:39Z,5.pycatia_dynamic_color_change/pycatia_dynamic_color_change.CATPart,1273494,clean,V5R32SP6HF0,32
+shubhamsawant0601/CATIA-v5_Projects,main,40,2021-12-03T17:29:52Z,Cycle/Body.CATPart,651295,clean,V5R21SP0HF0,21
+shubhamsawant0601/CATIA-v5_Projects,main,40,2021-12-03T17:29:52Z,Jet Engine/Compressor Base Plate.CATPart,485399,clean,V5R21SP0HF0,21
+shubhamsawant0601/CATIA-v5_Projects,main,40,2021-12-03T17:29:52Z,Jet Engine/Washer.CATPart,55497,clean,V5R21SP0HF0,21
+SimonLhoest/Helicopter,main,18,2024-08-28T12:12:01Z,Ailerons_LHOEST_Simon.CATPart,253116,clean,V5R19SP0HF0,19
+SimonLhoest/Helicopter,main,18,2024-08-28T12:12:01Z,Patins_LHOEST_Simon.CATPart,292627,clean,V5R19SP0HF0,19
+SimonLhoest/Helicopter,main,18,2024-08-28T12:12:01Z,Verriere_LHOEST_Simon.CATPart,148784,clean,V5R19SP0HF0,19
+SimonLhoest/Velo,main,18,2024-08-28T12:11:38Z,Axe arriere velo.CATPart,560708,clean,V5R21SP0HF0,21
+SimonLhoest/Velo,main,18,2024-08-28T12:11:38Z,Pedale.CATPart,1549034,clean,V5R21SP0HF0,21
+SimonLhoest/Velo,main,18,2024-08-28T12:11:38Z,pedalier2.CATPart,404309,clean,V5R21SP0HF0,21
+STARIONGROUP/DEH-CATIA,development,17,2022-07-04T14:24:28Z,DEHCATIA.Tests/sphericalsegment.CATPart,72488,clean,V5R30SP0HF0,30
+STARIONGROUP/DEH-CATIA,development,17,2022-07-04T14:24:28Z,DEHCATIA/Services/CatiaTemplateService/Templates/3dTemplates/CATIA_Template_Box.CATPart,134787,clean,V5R16SP8HF0,16
+STARIONGROUP/DEH-CATIA,development,17,2022-07-04T14:24:28Z,DEHCATIA/Services/CatiaTemplateService/Templates/3dTemplates/CATIA_Template_Wedge.CATPart,110794,clean,V5R30SP0HF0,30
+TeluKarthikeya/CATIA-Designs-Portfolio,main,5,2025-06-24T13:41:50Z,Bottle_Model_Design.CATPart,1650641,clean,V5R20SP0HF0,20
+TeluKarthikeya/CATIA-Designs-Portfolio,main,5,2025-06-24T13:41:50Z,Handset_Model.CATPart,115238,clean,V5R20SP0HF0,20
+TeluKarthikeya/CATIA-Designs-Portfolio,main,5,2025-06-24T13:41:50Z,USB_Catia_Model.CATPart,247395,clean,V5R20SP0HF0,20
+temisAP/PBL_paneles,main,176,2021-06-20T11:31:52Z,40/400_parameters.CATPart,57280,clean,V5R21SP0HF0,21
+temisAP/PBL_paneles,main,176,2021-06-20T11:31:52Z,43/43_02.1.CATPart,75856,clean,V5R21SP0HF0,21
+temisAP/PBL_paneles,main,176,2021-06-20T11:31:52Z,48/484/484_02.CATPart,108651,clean,V5R21SP0HF0,21
+thestig-DharshanK/catia,main,30,2022-10-01T16:27:25Z,bench assembly/leg.CATPart,388490,clean,V5R20SP0HF0,20
+thestig-DharshanK/catia,main,30,2022-10-01T16:27:25Z,catia/Part7.CATPart,177425,clean,V5R20SP0HF0,20
+thestig-DharshanK/catia,main,30,2022-10-01T16:27:25Z,knuckle joint/taper pin.CATPart,364965,clean,V5R20SP0HF0,20
+TUMFTM/MATLAB2CAD,master,4,2022-04-04T08:56:49Z,01_MATLAB2CATPart/Cube.CATPart,64007,clean,V5R28SP1HF12,28
+TUMFTM/MATLAB2CAD,master,4,2022-04-04T08:56:49Z,03_MATLAB2CATPRODUCT/01_CATParts/Cube_part_2.CATPart,73621,clean,V5R28SP1HF12,28
+TUMFTM/MATLAB2CAD,master,4,2022-04-04T08:56:49Z,03_MATLAB2CATPRODUCT/01_CATParts/Parameters.CATPart,62093,clean,V5R28SP1HF12,28
+Tusharlodhi/Catia_Model,main,1,2024-01-21T16:30:32Z,elbow.CATPart,328888,clean,V5R20SP0HF0,20
+vigneshravi-design/CONNECTING-ROD,main,1,2025-08-09T17:02:18Z,connecting rod ( eob).CATPart,776167,clean,V5R21SP0HF0,21
+vigneshravi-design/CRANKSHAFT,main,1,2025-08-07T17:51:54Z,crankshaft.CATPart,385787,clean,V5R21SP0HF0,21
+vigneshravi-design/FLANGEDCONICAL-MOUNTING-BRACKET,main,1,2025-08-04T17:56:19Z,FLANGED CONICAL MTG BRACKET.CATPart,980079,clean,V5R21SP0HF0,21
+vigneshravi-design/L_SUPPORT_BRACKET,main,1,2025-09-02T13:27:43Z,L SHAPED SUPPORT BRACKET .CATPart,350592,clean,V5R21SP0HF0,21
+vigneshravi-design/-PLASTIC-WATER-TANK-,main,1,2025-08-02T15:17:18Z,water tank project.CATPart,1013275,clean,V5R21SP0HF0,21
+vigneshravi-design/TOGGLECLAMP-LINK-BRACKET,main,1,2025-08-04T18:17:34Z,TOGGLE CLAMP LINK BRACKET PROJECT.CATPart,338164,clean,V5R21SP0HF0,21
+vigneshravi-design/VALVE-COVER-FLANGE,main,1,2025-08-04T18:03:27Z,VALVE COVER FLANGE.CATPart,327492,clean,V5R21SP0HF0,21
+Yogesh-Repo/CATIA-Design,main,6,2024-07-06T05:55:17Z,Exhaust Manifold.CATPart,1477543,clean,V5R20SP0HF0,20
+Yogesh-Repo/CATIA-Design,main,6,2024-07-06T05:55:17Z,Piston.CATPart,233633,clean,V5R20SP0HF0,20
+Yogesh-Repo/CATIA-Design,main,6,2024-07-06T05:55:17Z,Tyre.CATPart,5155210,clean,V5R20SP0HF0,20
+zlzjxkxzxz/catia-v5-automation-toolkit,main,3,2026-09-08T10:06:11Z,test_assets/test1_complex_part/parts/test1.CATPart,2185765,clean,V5R30SP0HF0,30
+zlzjxkxzxz/catia-v5-automation-toolkit,main,3,2026-09-08T10:06:11Z,test_assets/test2_advanced_part/parts/test2.CATPart,2046837,clean,V5R30SP0HF0,30
+zlzjxkxzxz/catia-v5-automation-toolkit,main,3,2026-09-08T10:06:11Z,test_assets/test3_rocket_structure/parts/test3.CATPart,3467427,clean,V5R30SP0HF0,30

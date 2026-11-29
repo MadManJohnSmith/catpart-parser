@@ -1,0 +1,57 @@
+{
+ "snap_mm": 0.002,
+ "ref_min_vertex_spacing_mm": 1.9999999999242846e-05,
+ "ours_vertices_snapped": 114314,
+ "ours_vertices": 114314,
+ "baseline_ply": "<scratch>/audi-baseline.ply",
+ "ablated_ply": "<scratch>/audi-t3off.ply",
+ "reference": "~/.local/state/catpart-parser/bench-external/datasets/audi/AUDINSKLOPIC_AllCATPart_stl.stl",
+ "ours_triangles": 225958,
+ "ref_triangles": 225973,
+ "area_ours_mm2": 46027812.554481536,
+ "area_ref_mm2": 46039200.70631538,
+ "area_ratio": 0.9997526422774693,
+ "ours_to_ref": {
+  "n": 1018146,
+  "p95_mm": 0.0002582516285121517,
+  "max_mm": 0.0009895747350168987
+ },
+ "ref_to_ours": {
+  "n": 1017411,
+  "p95_mm": 0.0002569368972603495,
+  "max_mm": 18.511838816554814
+ },
+ "welded_triangles": 1453,
+ "welded": {
+  "exact": {
+   "triangles": 1453,
+   "area_mm2": 394286.13,
+   "deviation": {
+    "n": 1453,
+    "p95_mm": 0.0002930409675154229,
+    "max_mm": 0.0004615331800099072
+   }
+  },
+  "diagonal-flip-planar": {
+   "triangles": 0,
+   "area_mm2": 0.0,
+   "deviation": {
+    "n": 0
+   }
+  },
+  "diagonal-flip-nonplanar": {
+   "triangles": 0,
+   "area_mm2": 0.0,
+   "deviation": {
+    "n": 0
+   }
+  },
+  "other": {
+   "triangles": 0,
+   "area_mm2": 0.0,
+   "deviation": {
+    "n": 0
+   }
+  }
+ }
+}

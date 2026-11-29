@@ -1,0 +1,57 @@
+{
+ "snap_mm": 0.002,
+ "ref_min_vertex_spacing_mm": 9.999999988963282e-06,
+ "ours_vertices_snapped": 125754,
+ "ours_vertices": 125754,
+ "baseline_ply": "<scratch>/ducati-baseline.ply",
+ "ablated_ply": "<scratch>/ducati-ablated.ply",
+ "reference": "~/.local/state/catpart-parser/bench-external/datasets/ducati/Motor.stl",
+ "ours_triangles": 251380,
+ "ref_triangles": 251380,
+ "area_ours_mm2": 1919658.2862168332,
+ "area_ref_mm2": 1919658.372862833,
+ "area_ratio": 0.999999954863844,
+ "ours_to_ref": {
+  "n": 1131274,
+  "p95_mm": 3.4767585564523933e-05,
+  "max_mm": 0.0008087768554645436
+ },
+ "ref_to_ours": {
+  "n": 1131081,
+  "p95_mm": 3.5102737052776644e-05,
+  "max_mm": 0.0008099389648492661
+ },
+ "welded_triangles": 22367,
+ "welded": {
+  "exact": {
+   "triangles": 22367,
+   "area_mm2": 125832.369,
+   "deviation": {
+    "n": 22367,
+    "p95_mm": 4.090337982595335e-05,
+    "max_mm": 0.0008087768554645436
+   }
+  },
+  "diagonal-flip-planar": {
+   "triangles": 0,
+   "area_mm2": 0.0,
+   "deviation": {
+    "n": 0
+   }
+  },
+  "diagonal-flip-nonplanar": {
+   "triangles": 0,
+   "area_mm2": 0.0,
+   "deviation": {
+    "n": 0
+   }
+  },
+  "other": {
+   "triangles": 0,
+   "area_mm2": 0.0,
+   "deviation": {
+    "n": 0
+   }
+  }
+ }
+}

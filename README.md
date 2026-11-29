@@ -82,15 +82,30 @@ checked, and 90.4% of the welded loops cannot be checked
 
 Only two external references are the same tessellation as their part
 (Audi R8, Ducati Motor). On the current decoder both are complete to within
-1 mm: **net missing area 0.02% (Audi) and 0.00% (Ducati)**, no vertex farther
-than 1 mm either way. That depends on the inference: with `dup-pin` disabled
-they miss **21.54% and 6.56%**. Of the triangles the weld adds, 73.4% (Audi)
-and 76.7% (Ducati) are exact reference triangles, and the rest lie on the
-reference surface. Corpus-wide, the weld moves L2 by one part (1,247 → 1,246)
+1 mm: **net missing area 0.02% (Audi) and 0.00% (Ducati)**. These figures
+hold **only for those two parts**, not for the rest of the corpus, where
+121 passing Dev parts report declined geometry and the 80 W26 see-body parts
+(one repository) have no oracle at all. On the two oracles, surface distance
+ours→ref is p95 0.00026 / max 0.00099 mm (Audi) and p95 0.000035 / max
+0.00081 mm (Ducati). Ref→ours max is 18.5 mm on Audi, at the 15 reference
+triangles the export lacks. With `dup-pin` disabled they would miss **21.54%
+and 6.56%**. Every triangle the weld adds is an exact reference triangle
+(57,498/57,498 and 22,367/22,367; the earlier "73–77%" was W12's 1 µm
+rounding key, see [Phase 4](docs/evidence/2026-11-29-phase4-fidelity-and-laws.md)). Corpus-wide, the weld moves L2 by one part (1,247 → 1,246)
 but carries 28.2% of the triangles of the dev parts that use it and 625 of
 their closed shells ([Phase 3 ablation](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md); the 12–17% missing figures
 published earlier were measured on the 2026-11-22 tree, before the 4-bit law
 and W26).
+
+Declined geometry is measured in mm² as `F_int`, an upper bound on missing
+area: 53 of 1,352 exporting Dev parts decline any. It is published as a
+distribution, because its tail holds misread records the guard was right to
+refuse. Which decoding rules count as `law` (≥ 5 adopting parts from ≥ 2
+repositories) and which as `candidate` is recorded per rule, with the measured
+adopters. Dodge Challenger is an `invalid-oracle` and is not scored. A
+held-out v2 drawn only from never-seen repositories is proposed separately
+([Phase 4](docs/evidence/2026-11-29-phase4-fidelity-and-laws.md),
+[held-out v2](docs/design/heldout-v2.md)).
 
 ### L2 by CATIA version and quality (Dev)
 
@@ -98,7 +113,7 @@ and W26).
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | R19–R21 | 948 | 925 | 97.6% | 238 | 4 | 611 | 72 | 23 |
 | R15–R18 | 158 | 127 | 80.4% | 99 | 2 | 25 | 1 | 31 |
-| pre-R15 (no version marker) | 240 | 162 | 67.5% | 105 | 42 | 15 | 0 | 78 |
+| No version marker (154 carry only V5R8–R14 tokens) | 240 | 162 | 67.5% | 105 | 42 | 15 | 0 | 78 |
 | R23–R24 | 30 | 28 | 93.3% | 22 | 0 | 6 | 0 | 2 |
 | R25+ (R25, R26, R28, R32) | 5 | 5 | 100% | 3 | 0 | 2 | 0 | 0 |
 | **All** | **1,381** | **1,247** | **90.30%** | **467** | **48** | **659** | **73** | **134** |
@@ -138,8 +153,9 @@ Notes:
   geometry, 121 passing Dev parts report declined geometry, and only two
   parts have a valid external reference; always read the export summary's
   `quality` block and warnings.
-- **CATIA V5 R18, pre-R15 or R25+ files:** R18 passes 48.3%, pre-R15
-  67.5%; R25–R32 are 5 parts and R33–R35 are untested.
+- **CATIA V5 R18, pre-R15 or R25+ files:** R18 passes 48.3%; files with no
+  version marker (154 of 240 carry only V5R8–R14 tokens) pass 67.5%;
+  R25–R32 are 5 parts and R33–R35 are untested.
 - **Assemblies whose instance placements the binary cannot attribute:**
   such instances are classified `undecodable` and shown without a
   placement.

@@ -105,14 +105,14 @@ catpart-inspect bracket.CATPart</pre>
     <tr><td>Pass, declined geometry and <code>dup-pin</code> welds</td><td>73</td><td>5.3%</td></tr>
     <tr><td>Fail — no mesh</td><td>134</td><td>9.7%</td></tr>
   </table>
-  <p class="section-sub">Only two external references are the same tessellation as their part (Audi R8, Ducati Motor): on the current decoder both are complete to within 1 mm (net missing area 0.02% and 0.00%). With the <code>dup-pin</code> inference disabled they would miss 21.54% and 6.56%; corpus-wide the inference moves L2 by one part but carries 28.2% of the triangles of the Dev parts that use it (Phase 3 ablation, 2026-11-29).</p>
+  <p class="section-sub">Only two external references are the same tessellation as their part (Audi R8, Ducati Motor): on the current decoder both are complete to within 1 mm (net missing area 0.02% and 0.00%). That holds only for those two parts: 121 passing Dev parts report declined geometry and the 80 W26 see-body parts have no oracle. With the <code>dup-pin</code> inference disabled they would miss 21.54% and 6.56%; corpus-wide the inference moves L2 by one part but carries 28.2% of the triangles of the Dev parts that use it (Phase 3 ablation, 2026-11-29).</p>
 
   <h2 class="section">L2 by CATIA version (Dev)</h2>
   <table class="road" id="l2-versions">
     <tr><th>Version</th><th>Parts</th><th>Pass</th><th>Clean</th><th>Declined only</th><th><code>dup-pin</code> only</th><th>Declined + <code>dup-pin</code></th><th>No mesh</th></tr>
     <tr><td>R19–R21</td><td>948</td><td>925 (97.6%)</td><td>238</td><td>4</td><td>611</td><td>72</td><td>23</td></tr>
     <tr><td>R15–R18</td><td>158</td><td>127 (80.4%)</td><td>99</td><td>2</td><td>25</td><td>1</td><td>31</td></tr>
-    <tr><td>pre-R15 (no version marker)</td><td>240</td><td>162 (67.5%)</td><td>105</td><td>42</td><td>15</td><td>0</td><td>78</td></tr>
+    <tr><td>No version marker (154 carry only V5R8–R14 tokens)</td><td>240</td><td>162 (67.5%)</td><td>105</td><td>42</td><td>15</td><td>0</td><td>78</td></tr>
     <tr><td>R23–R24</td><td>30</td><td>28 (93.3%)</td><td>22</td><td>0</td><td>6</td><td>0</td><td>2</td></tr>
     <tr><td>R25+ (R25, R26, R28, R32)</td><td>5</td><td>5 (100%)</td><td>3</td><td>0</td><td>2</td><td>0</td><td>0</td></tr>
   </table>
@@ -122,7 +122,7 @@ catpart-inspect bracket.CATPart</pre>
   <ul class="section-sub">
     <li><strong>Exact geometry / manufacturing:</strong> output is triangles (faceted STEP); exact STEP solids 0 of 1,442.</li>
     <li><strong>Metrology and tolerances:</strong> L2 never measures distance to the real geometry, 121 passing Dev parts report declined geometry, and only two parts have a valid external reference; read the export's quality badge and warnings.</li>
-    <li><strong>CATIA V5 R18, pre-R15 or R25+:</strong> R18 passes 48.3%, pre-R15 67.5%; R25–R32 are 5 parts and R33–R35 are untested.</li>
+    <li><strong>CATIA V5 R18, pre-R15 or R25+:</strong> R18 passes 48.3%; files with no version marker (154 of 240 carry only V5R8–R14 tokens) pass 67.5%; R25–R32 are 5 parts and R33–R35 are untested.</li>
     <li><strong>Assemblies with unattributable placements:</strong> such instances are classified <code>undecodable</code> and shown without a placement (20 in the submarine's MD-MTU-16V-652-MB81, 17 of which STEP places at identity).</li>
   </ul>
   <p class="section-sub">Project status: <strong>active</strong> (ADR-0004, amended 2026-11-29) — the phased plan closed at v1.0; the decoder and the viewer remain maintained.</p>

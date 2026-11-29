@@ -7,6 +7,27 @@ The ablation changes no file under `src/`: `scripts/ablate_dup_pin.py` replaces
 rule it relaxes (every dropped curve-entry loop stays dropped). Baseline and
 ablated runs go through the identical in-process path.
 
+## Runs and exact commits
+
+`src/` is byte-identical to `e18e832` in every run below (checked with
+`git diff --quiet e18e832 <sha> -- src`). The commits differ only in
+`port/`, `site/`, `scripts/` and `tests/`.
+
+| Run | Machine | Commit | Notes |
+|---|---|---|---|
+| L2 fitness, baseline and dup-pin-off (runs `20261129T151242Z-1cd630`, `20261129T151214Z-bc8ca1`) | agentvm2 | `cd09ab6dd61a407ea4b9087cd95f91db3a1dbbeb` | detached worktree |
+| `bench_pairs.py` Audi/Ducati, baseline and dup-pin-off | Gallifrey | `958eee1` plus uncommitted changes outside `src/` (those became `cd09ab6`) | |
+| `w12_inverse_oracle.py` Audi/Ducati, baseline and dup-pin-off | Gallifrey | `cd09ab6` | |
+| Parity pass 1 (native and WASM) | agentvm2 | `cd09ab6` | |
+| Parity pass 2 (native and WASM) | agentvm2 | `93760ce` | after the two port fixes |
+
+> **Correction (Phase 4, 2026-11-29):** the "73.4% / 76.7% exact, 15,313 /
+> 5,204 non-identical" split in §2 is an artifact of W12's triangle key,
+> which rounds vertices to a 1 µm grid. With nearest-vertex snapping, every
+> welded triangle is an exact reference triangle: 57,498/57,498 on Audi and
+> 22,367/22,367 on Ducati. See
+> [`2026-11-29-phase4-fidelity-and-laws.md`](2026-11-29-phase4-fidelity-and-laws.md) §1.
+
 ## 1. L2 (full corpus, agentvm2)
 
 Commands (worktree at `cd09ab6`, corpus symlinked; `<wt>` = the worktree, `<out>` = the output directory):

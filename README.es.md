@@ -83,16 +83,34 @@ puede verificar ([análisis de curve-entry](docs/evidence/2026-11-12-curve-entry
 
 Solo dos referencias externas son la misma teselación que su pieza (Audi
 R8, Ducati Motor). Con el decodificador actual ambas están completas a
-menos de 1 mm: **área neta faltante 0.02% (Audi) y 0.00% (Ducati)**, ningún
-vértice a más de 1 mm en ningún sentido. Eso depende de la inferencia: sin
-`dup-pin` faltaría el **21.54% y el 6.56%**. De los triángulos que añade la
-soldadura, el 73.4% (Audi) y el 76.7% (Ducati) son triángulos exactos de la
-referencia, y el resto queda sobre la superficie de referencia. En todo el
+menos de 1 mm: **área neta faltante 0.02% (Audi) y 0.00% (Ducati)**. Esas
+cifras valen **solo para esas dos piezas**, no para el resto del corpus,
+donde 121 piezas Dev que pasan reportan geometría declinada y las 80 piezas
+see-body de W26 (un solo repositorio) no tienen ningún oráculo. En los dos
+oráculos, la distancia de superficie nuestra→ref es p95 0.00026 / máx
+0.00099 mm (Audi) y p95 0.000035 / máx 0.00081 mm (Ducati). El máximo
+ref→nuestra es de 18.5 mm en Audi, en los 15 triángulos de la referencia que
+faltan en la exportación. Sin `dup-pin` faltaría el **21.54% y el 6.56%**.
+Todos los triángulos que añade la soldadura son triángulos exactos de la
+referencia (57,498/57,498 y 22,367/22,367; el "73–77%" anterior era la clave
+de redondeo a 1 µm de W12, ver la
+[Fase 4](docs/evidence/2026-11-29-phase4-fidelity-and-laws.md)). En todo el
 corpus, la soldadura mueve L2 en una pieza (1,247 → 1,246), pero aporta el
 28.2% de los triángulos de las piezas dev que la usan y 625 de sus
 cascarones cerrados ([ablación de la Fase 3](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md); las cifras de 12–17%
 faltante publicadas antes se midieron sobre el árbol del 2026-11-22, antes
 de la ley 4-bit y de W26).
+
+La geometría declinada se mide en mm² como `F_int`, una cota superior del
+área faltante: 53 de 1,352 piezas Dev exportadas declinan algo. Se publica
+como distribución, porque su cola contiene registros mal leídos que el guard
+hizo bien en rechazar. Qué reglas de decodificación cuentan como `law` (≥ 5
+piezas adoptantes de ≥ 2 repositorios) y cuáles como `candidate` queda
+registrado por regla, con los adoptantes medidos. Dodge Challenger es un
+`invalid-oracle` y no se puntúa. Un held-out v2 tomado solo de repositorios
+nunca vistos se propone aparte
+([Fase 4](docs/evidence/2026-11-29-phase4-fidelity-and-laws.md),
+[held-out v2](docs/design/heldout-v2.md)).
 
 ### L2 por versión de CATIA y calidad (Dev)
 
@@ -100,7 +118,7 @@ de la ley 4-bit y de W26).
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | R19–R21 | 948 | 925 | 97.6% | 238 | 4 | 611 | 72 | 23 |
 | R15–R18 | 158 | 127 | 80.4% | 99 | 2 | 25 | 1 | 31 |
-| pre-R15 (sin marcador de versión) | 240 | 162 | 67.5% | 105 | 42 | 15 | 0 | 78 |
+| Sin marcador de versión (154 traen solo tokens V5R8–R14) | 240 | 162 | 67.5% | 105 | 42 | 15 | 0 | 78 |
 | R23–R24 | 30 | 28 | 93.3% | 22 | 0 | 6 | 0 | 2 |
 | R25+ (R25, R26, R28, R32) | 5 | 5 | 100% | 3 | 0 | 2 | 0 | 0 |
 | **Todas** | **1,381** | **1,247** | **90.30%** | **467** | **48** | **659** | **73** | **134** |
@@ -141,8 +159,9 @@ Notas:
   real, 121 piezas Dev que pasan reportan geometría declinada y solo dos
   piezas tienen una referencia externa válida; revisa siempre el bloque
   `quality` y los avisos del resumen de exportación.
-- **Archivos CATIA V5 R18, pre-R15 o R25+:** R18 pasa el 48.3%, pre-R15 el
-  67.5%; R25–R32 son 5 piezas y R33–R35 no están probados.
+- **Archivos CATIA V5 R18, pre-R15 o R25+:** R18 pasa el 48.3%; los
+  archivos sin marcador de versión (154 de 240 traen solo tokens V5R8–R14)
+  pasan el 67.5%; R25–R32 son 5 piezas y R33–R35 no están probados.
 - **Ensamblajes cuyas colocaciones de instancia el binario no puede
   atribuir:** esas instancias se clasifican `undecodable` y se muestran
   sin colocación.
