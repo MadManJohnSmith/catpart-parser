@@ -1,0 +1,529 @@
+{
+ "tool": "scripts/wasm_parity.py",
+ "split": "all",
+ "parts": 86,
+ "compared": 86,
+ "outcomes": {
+  "match": 86
+ },
+ "parts_with_native_colors": 1,
+ "seconds": 0.5,
+ "records": [
+  {
+   "sha256": "/tmp/t4-fixture-parts/bad-magic.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/canonical.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/dual-region.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-bad-nested-magic.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-index-space.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-0x49.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-big.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-curve-entries.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-dedup-coord-relist.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-dedup-declined.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-dedup-degenerate.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-dedup-manifold-no-fire.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-dedup-unordered.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-degenerate-split.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-dup-pin.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-mesh-guard.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-multi-rep-conservative.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-multi-rep-relaxed.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-multi-rep-unsupported-veto.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-nonempty.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-nonplanar.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-nonplanar-refused.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-normal-less.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-single-loop.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-e0b-unpinnable.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-flat-near-zero.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-mixedwrite-multi-rep.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-mixedwrite-multi-rep-subnode.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-multi-rep.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-multi-rep-partial.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-primary-seam-declined.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-primary-seam-tiny.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-raw-array.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-raw-array-strip-false-match.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-raw-array-unabsorbed.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-raw-array-wrong-offset.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-slanted.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-table-overshoot.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-u16be.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-u24be.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-unabsorbed.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-walk-mismatch.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-walk-nan.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-composite-law-width-plane.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-degenerate-cross.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-empty-body.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-missing-facet-payload.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-nan-coords.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-no-surface-curves.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-no-surface-points.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-open-shell.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-othercontainer-bad-tail.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-othercontainer-behind-empty-stdcont.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-othercontainer-composite.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-othercontainer-composite-law.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-othercontainer-store.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-out-of-range-refs.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-overshoot-bad-tail.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-overshoot-tail.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-padded-tail.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-point-grid.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-point-grid-stalled.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-second-store-exports.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-seebody-composite.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-seebody-empty.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-seebody-store.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-stdcont-precedence.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-surface-bspline.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-surface-no-evaluable.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-surface-patch.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-surface-patch-rational.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-truncated-pool.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-u16be-facets.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-unrouted-elementspace-no-node.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-unrouted-elementspace-no-pool.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-unrouted-elementspace-refs-beyond.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-unrouted-elementspace-walk-mismatch.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/geometry-xdoclink-store.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/junk-payload.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/missing-trailer.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/oversized-dword.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/seebody-crease.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 24
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/short-file.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  },
+  {
+   "sha256": "/tmp/t4-fixture-parts/truncated-table.CATPart",
+   "split": "explicit",
+   "outcome": "match",
+   "tri_colors_len": 0
+  }
+ ]
+}
