@@ -7,9 +7,10 @@ and quality (completo / parcial / inferido).
 
 **Data: committed artifacts only.** Everything below recomputes
 `fitness/reports/20261129T192008Z-6b280b.json` (the accepted run the
-README is anchored to, baseline `c85026`), cross-checked against its
-`splits.*.l2` aggregates (parts 1,381/61, pass 1,249/57 — script fails
-closed if they disagree). No corpus access.
+README is anchored to; baseline report:
+`fitness/reports/20261125T161156Z-c85026.json`), cross-checked against
+its `splits.*.l2` aggregates (parts 1,381/61, pass 1,249/57 — script
+fails closed if they disagree). No corpus access.
 
 Regenerate:
 
@@ -80,10 +81,12 @@ reports carry `l2.quality` (runner change on this branch).
   always co-occur with the dup-pin inference (66 `partial+inferred`), so
   the audit's single "partial / inferred" column hides the useful split;
   the exporter's 4-way status is kept here.
-- **Inference is concentrated in R19–R21** (424+90+173 of the 772
-  inferred-bearing passes) and in the held-out (56/57 passes carry
-  dup-pin) — the audit's §1.2 concern lands on the headline rows, while
-  the pre-R15 row is 149/164 complete (dup-pin barely fires there: 15).
+- **Inference is concentrated in R19–R21** (R19 424; R20 86 dev + 4
+  held-out; R21 173 dev + 52 held-out — 739 of the 788 inferred-bearing
+  passes, the other 49 spread across the remaining rows) and in the
+  held-out (56/57 passes carry dup-pin) — the audit's §1.2 concern lands
+  on the headline rows, while the pre-R15 row is 149/164 complete
+  (dup-pin barely fires there: 15).
 - **pre-R15 row = `detected_version: unknown`.** Audit "DEUDA DE
   INGENIERÍA" #7 notes 38+ files carry `V5R8–R14` tokens the detector
   does not see, so this row slightly undercounts pre-R15 and overcounts
