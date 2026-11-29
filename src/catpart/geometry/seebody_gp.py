@@ -33,6 +33,33 @@ census is in ``docs/evidence/2026-11-24-seebody-compact-face-gp.md``):
    reference to a missing element resolves to the immediately preceding
    written element (the LCP keep-slot convention).
 
+Record variants (W28, measured on the 143 closure refusals of
+``docs/evidence/2026-11-29-facegp-extra-variant.md``; the census walked
+them byte-exact 137/137 under the kind@+55 anchor — every gate below
+still applies to each of them):
+
+5. ``0x50`` records whose ``extra`` slot (u16le at +13) is ``0xffff``
+   ("no extra") carry their ``u16be kind == 0`` at +55 instead of
+   ``+55 + extra``.  Their body has two encodings: format A (the
+   ``+57`` count byte is not ``ff``) keeps the u8 counts but SPLITS the
+   loop tables — 3×nt refs, then the strips' counts + their values,
+   then the fans' counts + their values — and format B (``ff`` escape
+   at +57) widens the counts to u16le (nt at +58, ns at +62, nf at
+   +64, refs from +66) and keeps one up-front strips' table (ns
+   counts) + values; the nf header field has no body counterpart (the
+   fan reading is refused by the edge guard, the strips reading walks
+   byte-exact).  Any other ``extra > 256`` value stays refused.
+6. ``0x51``-flagged records in the 0x50 header shape (no ``02 00 33
+   32`` tag at +13..16, ``extra == 0``, ``u16be kind == 3`` at +55):
+   format A-51 — the 8B normal block sits at +60..67 and the body is
+   format A's split tables.
+7. A fixed 8-byte ``b0 04 04 ff <4B>`` block may replace the
+   ``[0x20|0x30]`` color header before a bare ``0x51`` record: the
+   block is a boundary variant (the record starts at the block), no
+   color is claimed from it.  Where the block is node-final (nothing
+   follows but the terminator) the preceding record still refuses —
+   the variant closes exactly the 4/6 measured rows.
+
 Fail-closed: a node that does not walk exact is skipped, a record that
 does not close byte-exact is not emitted, every emitted member passes the
 incremental :class:`catpart.geometry.mesh.EdgeGuard`, and the whole scan
@@ -59,6 +86,9 @@ DEFAULT_COLOR = (210, 210, 255)
 MAX_VERTS = 3_000_000
 _TAG_51_RE = re.compile(rb"\x02\x00\x33\x32")
 _TAG_50_RE = re.compile(rb"[\x20\x30]\x04\x04\xff\xff.{3}\x50", re.DOTALL)
+#: the 0x50 header shape with the 0x51 event flag (format A-51 records;
+#: the normal 0x51 records are excluded by their ``02 00 33 32`` tag)
+_HDR_51_RE = re.compile(rb"[\x20\x30]\x04\x04\xff\xff.{3}\x51", re.DOTALL)
 _TERM_RE = re.compile(rb"[\x20\x30]\x04\x04\xff\xff.{3}\x00", re.DOTALL)
 
 
@@ -166,22 +196,47 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                     and data[o - 13] in (0x20, 0x30)
                     and data[o - 12 : o - 8] == b"\x04\x04\xff\xff"
                 )
-                rstart = o - 13 if has_col else o - 5
+                has_b0 = (
+                    o >= fend + 13
+                    and data[o - 13] == 0xB0
+                    and data[o - 12 : o - 9] == b"\x04\x04\xff"
+                )
+                rstart = o - 13 if (has_col or has_b0) else o - 5
                 rgb = (data[o - 6], data[o - 7], data[o - 8]) if has_col else None
-                events.append((rstart, 0x51, o + 44, rgb))
+                events.append((rstart, 0x51, o + 44, rgb, "upfront"))
+        for m in _HDR_51_RE.finditer(data, fend, hi):
+            o = m.start()
+            if (
+                o + 60 <= hi
+                and data[o + 13 : o + 17] != b"\x02\x00\x33\x32"
+                and data[o + 13 : o + 15] == b"\x00\x00"
+                and data[o + 55 : o + 57] == b"\x00\x03"
+            ):
+                rgb = (data[o + 7], data[o + 6], data[o + 5])
+                events.append((o, 0x51, o + 55, rgb, "split"))
         for m in _TAG_50_RE.finditer(data, fend, hi):
             o = m.start()
             if o + 15 > hi:
                 continue
             extra = int.from_bytes(data[o + 13 : o + 15], "little")
-            if extra > 256:
-                continue
-            kind_off = o + 55 + extra
-            if kind_off + 7 <= hi and data[kind_off : kind_off + 2] == b"\x00\x00":
+            if extra <= 256:
+                kind_off = o + 55 + extra
+                if kind_off + 7 <= hi and data[kind_off : kind_off + 2] == b"\x00\x00":
+                    rgb = (data[o + 7], data[o + 6], data[o + 5])
+                    events.append((o, 0x50, kind_off, rgb, "upfront"))
+            elif (
+                extra == 0xFFFF
+                and o + 62 <= hi
+                and data[o + 55 : o + 57] == b"\x00\x00"
+            ):
                 rgb = (data[o + 7], data[o + 6], data[o + 5])
-                events.append((o, 0x50, kind_off, rgb))
+                if data[o + 57] == 0xFF:
+                    if o + 66 <= hi:
+                        events.append((o, 0x50, o + 55, rgb, "escape"))
+                else:
+                    events.append((o, 0x50, o + 55, rgb, "split"))
         terms = [m.start() for m in _TERM_RE.finditer(data, fend, hi)]
-        events.sort()
+        events.sort(key=lambda e: e[0])
 
         written_rank: dict[int, int] = {}
         points: list[tuple[float, float, float]] = []
@@ -211,7 +266,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
         last_rgb = DEFAULT_COLOR
         tot_recs += len(events)
 
-        for idx, (rstart, flag, kind_off, rgb) in enumerate(events):
+        for idx, (rstart, flag, kind_off, rgb, fmt) in enumerate(events):
             if rgb is not None:
                 last_rgb = rgb
             rend = events[idx + 1][0] if idx + 1 < len(events) else hi
@@ -219,10 +274,18 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                 if rstart < tm < rend:
                     rend = tm
                     break
-            n_tris = data[kind_off + 2]
-            n_strips = data[kind_off + 3]
-            n_fans = data[kind_off + 4]
-            p = kind_off + 5 + (8 if flag == 0x51 else 2)
+            if fmt == "escape":
+                # format B: u16le counts nt at +58, ns at +62 (nf at +64
+                # is header-only — the body's one table is ns counts)
+                n_tris = int.from_bytes(data[kind_off + 3 : kind_off + 5], "little")
+                n_strips = int.from_bytes(data[kind_off + 7 : kind_off + 9], "little")
+                n_fans = 0
+                p = kind_off + 11
+            else:
+                n_tris = data[kind_off + 2]
+                n_strips = data[kind_off + 3]
+                n_fans = data[kind_off + 4]
+                p = kind_off + 5 + (8 if flag == 0x51 else 2)
             rec_tris: list[tuple[int, int, int]] = []
             rec_degenerate = 0
             ok = True
@@ -242,32 +305,93 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                 else:
                     rec_degenerate += 1
             if ok and (n_strips > 0 or n_fans > 0):
-                if p + (n_strips + n_fans) * width > rend:
-                    ok = False
-                else:
-                    cnts = []
-                    for _ in range(n_strips + n_fans):
-                        c = data[p] if width == 1 else int.from_bytes(data[p : p + 2], "big")
-                        p += width
-                        cnts.append(c)
-                    for s_i, c in enumerate(cnts):
-                        if c < 3 or p + c * width > rend:
-                            ok = False
-                            break
-                        rloop = []
-                        for _j in range(c):
-                            r, p = _read_ref(p)
-                            rr = _resolve(r)
-                            if rr is None:
+                if fmt == "escape":
+                    if p + n_strips * width > rend:
+                        ok = False
+                    else:
+                        cnts = []
+                        for _ in range(n_strips):
+                            c = data[p] if width == 1 else int.from_bytes(data[p : p + 2], "big")
+                            p += width
+                            cnts.append(c)
+                        for c in cnts:
+                            if c < 3 or p + c * width > rend:
                                 ok = False
                                 break
-                            rloop.append(rr)
+                            rloop = []
+                            for _j in range(c):
+                                r, p = _read_ref(p)
+                                rr = _resolve(r)
+                                if rr is None:
+                                    ok = False
+                                    break
+                                rloop.append(rr)
+                            if not ok:
+                                break
+                            t, degenerate = composite._loop_triangles(0x42, rloop, points)
+                            rec_tris.extend(t)
+                            rec_degenerate += degenerate
+                elif fmt == "split":
+                    # formats A / A-51: the strips' counts + their values,
+                    # then the fans' counts + their values
+                    for phase, count_n in ((0, n_strips), (1, n_fans)):
                         if not ok:
                             break
-                        kind_m = 0x42 if s_i < n_strips else 0x4C
-                        t, degenerate = composite._loop_triangles(kind_m, rloop, points)
-                        rec_tris.extend(t)
-                        rec_degenerate += degenerate
+                        cnts = []
+                        for _ in range(count_n):
+                            if p + width > rend:
+                                ok = False
+                                break
+                            c = data[p] if width == 1 else int.from_bytes(data[p : p + 2], "big")
+                            p += width
+                            cnts.append(c)
+                        if not ok:
+                            break
+                        for c in cnts:
+                            if c < 3 or p + c * width > rend:
+                                ok = False
+                                break
+                            rloop = []
+                            for _j in range(c):
+                                r, p = _read_ref(p)
+                                rr = _resolve(r)
+                                if rr is None:
+                                    ok = False
+                                    break
+                                rloop.append(rr)
+                            if not ok:
+                                break
+                            kind_m = 0x42 if phase == 0 else 0x4C
+                            t, degenerate = composite._loop_triangles(kind_m, rloop, points)
+                            rec_tris.extend(t)
+                            rec_degenerate += degenerate
+                else:
+                    if p + (n_strips + n_fans) * width > rend:
+                        ok = False
+                    else:
+                        cnts = []
+                        for _ in range(n_strips + n_fans):
+                            c = data[p] if width == 1 else int.from_bytes(data[p : p + 2], "big")
+                            p += width
+                            cnts.append(c)
+                        for s_i, c in enumerate(cnts):
+                            if c < 3 or p + c * width > rend:
+                                ok = False
+                                break
+                            rloop = []
+                            for _j in range(c):
+                                r, p = _read_ref(p)
+                                rr = _resolve(r)
+                                if rr is None:
+                                    ok = False
+                                    break
+                                rloop.append(rr)
+                            if not ok:
+                                break
+                            kind_m = 0x42 if s_i < n_strips else 0x4C
+                            t, degenerate = composite._loop_triangles(kind_m, rloop, points)
+                            rec_tris.extend(t)
+                            rec_degenerate += degenerate
             if ok and p in (rend, rend - 1):
                 tot_exact += 1
             if ok and p in (rend, rend - 1) and rec_tris and guard.admit(rec_tris):

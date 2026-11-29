@@ -457,12 +457,13 @@ def test_scan_part_reports_the_carrier_census() -> None:
 GRID_PARTS = Path(__file__).resolve().parents[1] / "docs/evidence/data/grid-meshing-parts.csv"
 CORPUS_MANIFEST = Path(__file__).resolve().parents[1] / "manifests/corpus-manifest.csv"
 
-#: One pinned part: the W26 compact see-body records present but not
-#: byte-exact closing, so the display route still renders its carriers —
-#: 9 point runs, 6 law-holding ``33 32`` segments and 18 curve records
-#: (the mixed carrier shape; the old CAACafSearch anchor now meshes
-#: through the compact route).
-PINNED_PART = "e460139494d5c9aaa6ca987b9f7509283c304d2b35dc4eee2bd7132673a6fe6d"
+#: One pinned part: ``MeshingSample`` — the last display carrier whose
+#: compact see-body records still refuse (its read-fail rows are not
+#: closure rows, so the W28 variants do not reach it) — 15 point runs,
+#: 1 law-holding ``33 32`` segment and 8 curve records (the W26 pin was
+#: ``Plaque1``, whose records now close behind their ``b0`` boundary
+#: blocks and mesh through the compact route).
+PINNED_PART = "45bee87f37c06cf639609ec72b86ac09b3dc7cef8a59c75a1d3018dc4602e213"
 
 
 def _manifest() -> dict[str, dict[str, str]]:
@@ -574,9 +575,11 @@ def test_corpus_population_renders_the_decoded_carriers(tmp_path: Path) -> None:
 
     Of the 120 no-facet parts, the T1 grid relaxation (#59) and the
     facet routes triangulate 10; the W26 compact see-body route
-    (2026-11-24) now triangulates 41 more (their LCP-table nodes walk
-    exact and their 0x51/0x50 records close byte-exact).  59 still open
-    via the display fallback and 10 keep their
+    (2026-11-24) triangulates 41 more (their LCP-table nodes walk
+    exact and their 0x51/0x50 records close byte-exact); the W28
+    record variants (2026-11-29) mesh 2 more — ``Plaque1``/``Plaque2``,
+    whose compact records close behind their ``b0`` boundary blocks.
+    57 still open via the display fallback and 10 keep their
     ``empty-geometry-store`` class.  The bag-rep count-framed f32
     arrays keep their measured share; the counts are pinned part by
     part in ``docs/evidence/data/no-surface-fallback-parts.csv``.
@@ -585,9 +588,10 @@ def test_corpus_population_renders_the_decoded_carriers(tmp_path: Path) -> None:
     containers: ``cachete_soporte_mirror`` loses the 9 points that were
     12-byte-stride byte patterns inside its ``CATPrtCont`` region
     (x/y/z up to 15,725 mm against the part's ±2,048 mm display
-    envelope).  W26's 41 compact meshes move another 4,784 display
-    points and 175 curve segments to mesh territory, so the population
-    totals are re-pinned below (59 display / 51 mesh / 10 named).
+    envelope).  W26's 41 compact meshes moved 4,784 display points and
+    175 curve segments to mesh territory; W28's 2 Plaques move the last
+    74 points and 12 curve segments, so the population totals are
+    re-pinned below (57 display / 53 mesh / 10 named).
     """
     root = Path(__file__).resolve().parents[1]
     manifest = _manifest()
@@ -624,26 +628,26 @@ def test_corpus_population_renders_the_decoded_carriers(tmp_path: Path) -> None:
     # W8's fail-closed family: the 10 store-validated, body-without-pool
     # parts are named empty-geometry-store (were the undecoded-variant
     # bucket before the rename); geometry and totals are unchanged.
-    assert classes == {"mesh": 51, "display": 59, "empty-geometry-store": 10}, classes
+    assert classes == {"mesh": 53, "display": 57, "empty-geometry-store": 10}, classes
     assert totals == {
-        "points": 2671,
-        "curve_segments": 13,
-        "parts_with_segments": 3,
-        "triangles": 73168,
+        "points": 2597,
+        "curve_segments": 1,
+        "parts_with_segments": 1,
+        "triangles": 82658,
     }, totals
     assert pinned is not None, "the pinned part must be in the display population"
-    assert pinned["point_count"] == 37
-    assert len(pinned["points"]) == 111  # flat f32 xyz
-    assert pinned["curve_segment_count"] == 6
-    assert len(pinned["curve_segments"]) == 12  # flat index pairs
-    assert pinned["point_runs"] == 9
-    assert pinned["run_points"] == 25
-    assert pinned["curve_records"] == 18
-    assert pinned["decoded_curve_records"] == 6
-    assert pinned["skipped_curve_records"] == 12
-    assert pinned["line_records"] == 6
+    assert pinned["point_count"] == 32
+    assert len(pinned["points"]) == 96  # flat f32 xyz
+    assert pinned["curve_segment_count"] == 1
+    assert len(pinned["curve_segments"]) == 2  # flat index pairs
+    assert pinned["point_runs"] == 15
+    assert pinned["run_points"] == 23
+    assert pinned["curve_records"] == 8
+    assert pinned["decoded_curve_records"] == 3
+    assert pinned["skipped_curve_records"] == 5
+    assert pinned["line_records"] == 1
     assert pinned["surface"] is False
-    assert pinned["label"] == "no surface — showing 37 points, 6 curve segments"
+    assert pinned["label"] == "no surface — showing 32 points, 1 curve segment"
 
 
 def test_empty_scan_f32_run_fallback_opens_container_less_carriers() -> None:

@@ -28,6 +28,16 @@ TETRA = [
 ]
 TETRA_TRIS = [(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)]
 
+#: six distinct points for the W28 variant fixtures (width 1)
+SIX = [
+    (0.0, 0.0, 0.0),
+    (10.0, 0.0, 0.0),
+    (0.0, 10.0, 0.0),
+    (0.0, 0.0, 10.0),
+    (10.0, 10.0, 0.0),
+    (5.0, 5.0, 10.0),
+]
+
 
 def lcp_node(points, slots) -> bytes:
     """A compact node: token, LCP header, slot table, count, written words."""
@@ -43,7 +53,11 @@ def lcp_node(points, slots) -> bytes:
         elif shape == 1:
             floats += [pt[2]]
     out = b"\x04\x04\xfd\xff"
-    out += b"\xff\xff\x02\x00" + bytes([3 * n_verts])
+    out += b"\xff\xff\x02\x00"
+    if 3 * n_verts <= 255:
+        out += bytes([3 * n_verts])
+    else:
+        out += b"\xff" + struct.pack("<I", 3 * n_verts)
     out += b"\x11" * 5
     out += b"\xa5\xd4\x68\x53\x00"
     table = bytearray((n_verts + 3) // 4)
@@ -170,3 +184,199 @@ def test_the_viewer_crease_fixture_decodes_two_native_colors(tmp_path) -> None:
     scan = seebody_gp.scan_part(path.read_bytes())
     a, c = gen.SEEBODY_CREASE_COLORS
     assert scan.tri_colors == (a,) * 4 + (c,) * 4
+
+
+# --- the W28 record variants (2026-11-29-facegp-extra-variant.md) ----------
+
+
+def _header(flag: int) -> bytes:
+    """``[0x30] 04 04 ff ff <B><G><R>`` + the event flag byte."""
+    return b"\x30\x04\x04\xff\xff" + bytes([0x10, 0x20, 0x30]) + bytes([flag])
+
+
+def _refs(values, width: int) -> bytes:
+    if width == 1:
+        return bytes(values)
+    return b"".join(struct.pack(">H", v) for v in values)
+
+
+def a_record(strips, fans, tris=(), width: int = 1, extra: int = 0xFFFF) -> bytes:
+    """Format A: the ``extra`` slot carries 0xffff ("no extra"), the kind
+    bytes ``00 00`` sit at +55, the u8 counts at +57..59, the 2B flag at
+    +60..61 — then 3*nt refs, the STRIPS' counts + their values, the
+    FANS' counts + their values (the split tables), then ``00``."""
+    out = _header(0x50)
+    out += struct.pack("<I", 2)
+    out += struct.pack("<H", extra)
+    out += b"\x22" * 40
+    out += b"\x00\x00"  # kind at +55
+    out += bytes([len(tris), len(strips), len(fans)])
+    out += b"\x77\x77"  # the 2B flag slot
+    out += _refs([v for tri in tris for v in tri], width)
+    if strips:
+        out += _refs([len(s) for s in strips], width)
+        out += _refs([v for s in strips for v in s], width)
+    if fans:
+        out += _refs([len(f) for f in fans], width)
+        out += _refs([v for f in fans for v in f], width)
+    return out + b"\x00"
+
+
+def a51_record(strips, fans, tris=()) -> bytes:
+    """Format A-51: the 0x50 header shape with the 0x51 event flag, kind
+    ``00 03`` at +55, the 8B normal block at +60..67, then format A's
+    split-table body."""
+    out = _header(0x51)
+    out += struct.pack("<I", 3)
+    out += struct.pack("<H", 0)  # extra slot 0 — the kind sits at +55
+    out += b"\x22" * 40
+    out += b"\x00\x03"  # kind 3 at +55
+    out += bytes([len(tris), len(strips), len(fans)])
+    out += b"\x44" * 8  # the 8B normal block
+    out += _refs([v for tri in tris for v in tri], 1)
+    if strips:
+        out += bytes([len(s) for s in strips])
+        out += bytes([v for s in strips for v in s])
+    if fans:
+        out += bytes([len(f) for f in fans])
+        out += bytes([v for f in fans for v in f])
+    return out + b"\x00"
+
+
+def b_record(tris, strips, width: int = 1, extra: int = 0xFFFF) -> bytes:
+    """Format B: the ``ff`` escape at +57 widens the counts to u16le
+    (nt at +58, ns at +62, nf at +64 — the nf field is header-only),
+    refs from +66, then ONE up-front strips' table + values, then ``00``."""
+    out = _header(0x50)
+    out += struct.pack("<I", 4)
+    out += struct.pack("<H", extra)
+    out += b"\x22" * 40
+    out += b"\x00\x00"  # kind at +55
+    out += b"\xff"  # the escape byte at +57
+    out += struct.pack("<H", len(tris))  # nt u16le at +58
+    out += b"\x77\x77"  # the 2B flag at +60
+    out += struct.pack("<H", len(strips))  # ns u16le at +62
+    out += struct.pack("<H", 1)  # nf u16le at +64 (no body counterpart)
+    out += _refs([v for tri in tris for v in tri], width)
+    if strips:
+        out += _refs([len(s) for s in strips], width)
+        out += _refs([v for s in strips for v in s], width)
+    return out + b"\x00"
+
+
+def bare51_record(tris, rec_id: int = 6) -> bytes:
+    """A ``0x51`` record with no color header (a ``b0`` block may
+    precede it): tag, id, bbox, kind, counts, 8B block, refs, ``00``."""
+    out = b"\x51" + struct.pack("<I", rec_id)
+    out += b"\x02\x00\x33\x32"
+    out += b"\x22" * 40
+    out += struct.pack(">H", 3)
+    out += bytes([len(tris), 0, 0])
+    out += b"\x33" * 8
+    out += bytes([v for tri in tris for v in tri])
+    return out + b"\x00"
+
+
+def test_format_a_extra_ffff_walks_the_split_tables() -> None:
+    # strips' counts + values, then the fans' counts + values: the fan
+    # count byte sits AFTER the strip values — the W26 up-front law
+    # would read it as a third count (0 < 3) and refuse the record
+    node = lcp_node(SIX, [0] * 6)
+    rec = a_record(strips=[(0, 1, 2, 3), (3, 4, 5)], fans=[(5, 0, 3)])
+    scan = seebody_gp.scan_part(node + rec)
+    assert scan is not None
+    assert scan.records_total == 1
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert len(scan.triangles) == 4
+    assert scan.tri_colors == ((0x30, 0x20, 0x10),) * 4
+    assert mesh.mesh_stats(list(scan.triangles)).manifold is True
+
+
+def test_format_a_records_refuse_when_a_ref_leaves_the_element_space() -> None:
+    node = lcp_node(SIX, [0] * 6)
+    rec = a_record(strips=[(0, 1, 2, 9)], fans=[])
+    assert seebody_gp.scan_part(node + rec) is None
+
+
+def test_extra_values_between_257_and_fffe_stay_refused() -> None:
+    # any other over-256 extra value has no reading: fail closed
+    node = lcp_node(SIX, [0] * 6)
+    rec = a_record(strips=[(0, 1, 2, 3)], fans=[(5, 0, 3)], extra=0x1234)
+    assert seebody_gp.scan_part(node + rec) is None
+
+
+def test_format_a51_walks_the_8b_block_then_the_split_tables() -> None:
+    node = lcp_node(SIX, [0] * 6)
+    rec = a51_record(strips=[(0, 1, 2, 3), (3, 4, 5)], fans=[(5, 0, 3)])
+    scan = seebody_gp.scan_part(node + rec)
+    assert scan is not None
+    assert scan.records_total == 1
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert len(scan.triangles) == 4
+    assert scan.tri_colors == ((0x30, 0x20, 0x10),) * 4
+
+
+def test_a_51_flagged_header_without_kind_0003_stays_refused() -> None:
+    node = lcp_node(SIX, [0] * 6)
+    rec = a51_record(strips=[(0, 1, 2, 3)], fans=[(5, 0, 3)])
+    # kind 00 00 at +55 (instead of 00 03) is no measured form
+    at = len(node) + 55
+    data = bytearray(node + rec)
+    assert data[at : at + 2] == b"\x00\x03"
+    data[at] = 0x00
+    data[at + 1] = 0x00
+    assert seebody_gp.scan_part(bytes(data)) is None
+
+
+def test_format_b_escape_walks_the_wide_counts() -> None:
+    node = lcp_node(SIX, [0] * 6)
+    rec = b_record(tris=[(5, 0, 3)], strips=[(0, 1, 2, 3)])
+    scan = seebody_gp.scan_part(node + rec)
+    assert scan is not None
+    assert scan.records_total == 1
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert len(scan.triangles) == 3
+    assert mesh.mesh_stats(list(scan.triangles)).manifold is True
+
+
+def test_format_b_over_wide_refs_reads_u16be() -> None:
+    # a 300-element node (width 2): the nt/ns header counts stay u16le,
+    # the body's refs and strip counts go u16be
+    points = SIX + [(1.0 + i, 2.0 + i, 3.0 + i) for i in range(294)]
+    node = lcp_node(points, [0] * 6 + [1] * 294)
+    rec = b_record(tris=[(0, 2, 4)], strips=[(0, 1, 2, 3)], width=2)
+    scan = seebody_gp.scan_part(node + rec)
+    assert scan is not None
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert len(scan.triangles) == 3
+
+
+def test_the_b0_block_is_a_boundary_before_a_bare_51_record() -> None:
+    # rec1 closes byte-exact against the b0 block (the block is rec2's
+    # boundary); rec2 walks from the block; no color is claimed from it
+    node = lcp_node(TETRA, [0] * 4)
+    rec1 = face_record([(0, 1, 2), (0, 1, 3)], 4, color=(0x30, 0x20, 0x10))
+    rec2 = b"\xb0\x04\x04\xff" + b"\xd9\x00\xff\xff"
+    rec2 += bare51_record([(1, 2, 3), (0, 2, 3)])
+    scan = seebody_gp.scan_part(node + rec1 + rec2)
+    assert scan is not None
+    assert scan.records_total == 2
+    assert scan.records_exact_close == 2
+    assert scan.records_accepted == 2
+    assert len(scan.triangles) == 4
+    assert mesh.mesh_stats(list(scan.triangles)).closed is True
+    # the b0 block claims no color: rec2 keeps rec1's RGB
+    assert scan.tri_colors == ((0x30, 0x20, 0x10),) * 4
+
+
+def test_a_node_final_b0_block_still_refuses_the_record() -> None:
+    # 2 of the 6 measured b0 rows: the block is followed by a bare 00
+    # and the node end — nothing absorbs it, the record stays refused
+    node = lcp_node(TETRA, [0] * 4)
+    rec = face_record([(0, 1, 2), (0, 1, 3)], 4)
+    data = node + rec + b"\xb0\x04\x04\xff" + b"\xbd\xff\x80\x00" + b"\x00"
+    assert seebody_gp.scan_part(data) is None
