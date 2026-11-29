@@ -320,6 +320,22 @@ class SurfaceScan:
     #: ``surface-members-filtered`` warning and never count as degenerate
     #: (the L2 gate's ``degenerate_triangle_count`` stays 0).
     degenerate_filtered: int = 0
+    #: Tessellated surfaces shown over the FULL parametric knot domain
+    #: (the 2026-11-29 phase-4 audit's B-spline debt: the export "puede
+    #: mostrar superficie de más; ningún cheque lo detecta").  The record
+    #: tail (152/154 B two-lane and patch, 141..3597 B compact,
+    #: 142..152 B E5) is measured but not interpreted and may carry
+    #: trim/display data the decode never applies
+    #: (docs/evidence/2026-11-21-surface-compact-head.md,
+    #: docs/evidence/2026-11-22-e5-class-table.md section 7), and no trim
+    #: grammar is documented anywhere, so every shown surface is the
+    #: untrimmed one.  The check's signal is the decoded head's own byte
+    #: evidence: a non-empty record tail on a tessellated surface.  A
+    #: zero-tail compact record decodes (the tail is not a closure law
+    #: there) and is the committed synthetic negative.
+    untrimmed_domain: int = 0
+    #: Sum of the uninterpreted tail bytes over the counted surfaces.
+    untrimmed_tail_bytes: int = 0
 
     @property
     def has_mesh(self) -> bool:
@@ -1198,26 +1214,28 @@ def _scan_e5_surface(
     payload: int,
     end: int,
     tolerance_factor: float,
-) -> tuple[TessellatedPatch | None, int]:
+) -> tuple[TessellatedPatch | None, int, int]:
     """Decode, assess and tessellate one E5 ``0x00e7`` record.
 
-    Returns ``(patch, status, points)`` with ``status`` one of
+    Returns ``(patch, status, points, tail_bytes)`` with ``status`` one of
     ``"undecoded"``, ``"implausible"`` (head decoded, net implausible —
     not counted as decoded), ``"refused"`` (battery or tessellation
-    failed), ``"tessellated"``.
+    failed), ``"tessellated"``.  ``tail_bytes`` is the decoded head's
+    uninterpreted record tail (the untrimmed-domain signal; 0 when the
+    head did not decode).
     """
     head = parse_e5_surface(data, payload, end)
     if head is None:
-        return None, "undecoded", 0
+        return None, "undecoded", 0, 0
     poles, weights = e5_pole_data(data, head)
     if not plausible_net(poles) or not plausible_weights(weights):
-        return None, "implausible", 0
+        return None, "implausible", 0, 0
     if not assess(head, poles, weights).evaluable:
-        return None, "refused", head.points
+        return None, "refused", head.points, head.tail
     patch = tessellate(head, poles, weights, tolerance_factor)
     if patch is None:
-        return None, "refused", head.points
-    return patch, "tessellated", head.points
+        return None, "refused", head.points, head.tail
+    return patch, "tessellated", head.points, head.tail
 
 
 def scan_part(data, tolerance_factor: float = TOLERANCE_FRACTION) -> SurfaceScan:
@@ -1247,6 +1265,8 @@ def scan_part(data, tolerance_factor: float = TOLERANCE_FRACTION) -> SurfaceScan
     tolerances: list[float] = []
     degenerate = 0
     degenerate_filtered = 0
+    untrimmed_domain = 0
+    untrimmed_tail_bytes = 0
     points = 0
     for _start, payload, end in frames:
         head = parse_surface_head(data, payload, end)
@@ -1266,6 +1286,9 @@ def scan_part(data, tolerance_factor: float = TOLERANCE_FRACTION) -> SurfaceScan
             refused += 1
             continue
         tessellated += 1
+        if head.tail > 0:
+            untrimmed_domain += 1
+            untrimmed_tail_bytes += head.tail
         if mesh.mesh_stats(list(patch.triangles)).manifold:
             manifold_patches += 1
         base = len(vertices)
@@ -1281,8 +1304,10 @@ def scan_part(data, tolerance_factor: float = TOLERANCE_FRACTION) -> SurfaceScan
     e5_refused = 0
     e5_patches: list[TessellatedPatch] = []
     e5_points = 0
+    e5_untrimmed_domain = 0
+    e5_untrimmed_tail_bytes = 0
     for payload, end in e5_frames:
-        patch, status, record_points = _scan_e5_surface(
+        patch, status, record_points, record_tail = _scan_e5_surface(
             data, payload, end, tolerance_factor
         )
         if status == "undecoded" or status == "implausible":
@@ -1293,6 +1318,9 @@ def scan_part(data, tolerance_factor: float = TOLERANCE_FRACTION) -> SurfaceScan
             e5_refused += 1
             continue
         e5_evaluable += 1
+        if record_tail > 0:
+            e5_untrimmed_domain += 1
+            e5_untrimmed_tail_bytes += record_tail
         e5_patches.append(patch)
     if e5_patches:
         e5_tessellated = len(e5_patches)
@@ -1312,6 +1340,8 @@ def scan_part(data, tolerance_factor: float = TOLERANCE_FRACTION) -> SurfaceScan
         evaluable += e5_evaluable
         tessellated += e5_tessellated
         refused += e5_refused
+        untrimmed_domain += e5_untrimmed_domain
+        untrimmed_tail_bytes += e5_untrimmed_tail_bytes
     else:
         e5_decoded = 0
         e5_evaluable = 0
@@ -1336,4 +1366,6 @@ def scan_part(data, tolerance_factor: float = TOLERANCE_FRACTION) -> SurfaceScan
         e5_tessellated=e5_tessellated,
         e5_refused=e5_refused,
         degenerate_filtered=degenerate_filtered,
+        untrimmed_domain=untrimmed_domain,
+        untrimmed_tail_bytes=untrimmed_tail_bytes,
     )

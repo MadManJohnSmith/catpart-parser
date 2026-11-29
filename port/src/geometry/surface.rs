@@ -289,6 +289,16 @@ pub struct SurfaceScan {
     /// `surface-members-filtered` warning and never count as degenerate
     /// (the L2 gate's `degenerate_triangle_count` stays 0).
     pub degenerate_filtered: usize,
+    /// Tessellated surfaces shown over the FULL parametric knot domain
+    /// (the 2026-11-29 phase-4 audit's B-spline debt). The record tail
+    /// (152/154 B two-lane, 141..3597 B compact, 142..152 B E5) is
+    /// measured but not interpreted and may carry trim/display data the
+    /// decode never applies, and no trim grammar is documented anywhere,
+    /// so every shown surface is the untrimmed one. The signal is the
+    /// decoded head's own byte evidence: a non-empty record tail.
+    pub untrimmed_domain: usize,
+    /// Sum of the uninterpreted tail bytes over the counted surfaces.
+    pub untrimmed_tail_bytes: usize,
 }
 
 impl SurfaceScan {
@@ -1392,6 +1402,8 @@ pub fn scan_part(data: &[u8], tolerance_factor: f64) -> SurfaceScan {
     // `degenerate_filtered` below).
     let degenerate = 0;
     let mut degenerate_filtered = 0;
+    let mut untrimmed_domain = 0;
+    let mut untrimmed_tail_bytes = 0;
     let mut points = 0;
     for (_, payload, end) in frames.iter().copied() {
         let Some(head) = parse_surface_head(data, payload, end) else {
@@ -1413,6 +1425,10 @@ pub fn scan_part(data: &[u8], tolerance_factor: f64) -> SurfaceScan {
             continue;
         };
         tessellated += 1;
+        if head.tail() > 0 {
+            untrimmed_domain += 1;
+            untrimmed_tail_bytes += head.tail();
+        }
         if mesh::mesh_stats(&patch.triangles).manifold {
             manifold_patches += 1;
         }
@@ -1438,6 +1454,8 @@ pub fn scan_part(data: &[u8], tolerance_factor: f64) -> SurfaceScan {
     let mut e5_evaluable = 0;
     let mut e5_refused = 0;
     let mut e5_points = 0;
+    let mut e5_untrimmed_domain = 0;
+    let mut e5_untrimmed_tail_bytes = 0;
     let mut e5_patches: Vec<TessellatedPatch> = Vec::new();
     for (payload, end) in e5_frames.iter().copied() {
         let Some(head) = parse_e5_surface(data, payload, end) else {
@@ -1458,6 +1476,10 @@ pub fn scan_part(data: &[u8], tolerance_factor: f64) -> SurfaceScan {
             continue;
         };
         e5_evaluable += 1;
+        if head.tail() > 0 {
+            e5_untrimmed_domain += 1;
+            e5_untrimmed_tail_bytes += head.tail();
+        }
         e5_patches.push(patch);
     }
     let mut candidates = frames.len();
@@ -1484,6 +1506,8 @@ pub fn scan_part(data: &[u8], tolerance_factor: f64) -> SurfaceScan {
         evaluable += e5_evaluable;
         tessellated += e5_tessellated;
         refused += e5_refused;
+        untrimmed_domain += e5_untrimmed_domain;
+        untrimmed_tail_bytes += e5_untrimmed_tail_bytes;
         SurfaceScan {
             block: region.map(|(blk, _)| blk),
             candidates,
@@ -1503,6 +1527,8 @@ pub fn scan_part(data: &[u8], tolerance_factor: f64) -> SurfaceScan {
             e5_tessellated,
             e5_refused,
             degenerate_filtered,
+            untrimmed_domain,
+            untrimmed_tail_bytes,
         }
     } else {
         SurfaceScan {
@@ -1524,6 +1550,8 @@ pub fn scan_part(data: &[u8], tolerance_factor: f64) -> SurfaceScan {
             e5_tessellated: 0,
             e5_refused: 0,
             degenerate_filtered,
+            untrimmed_domain,
+            untrimmed_tail_bytes,
         }
     }
 }
