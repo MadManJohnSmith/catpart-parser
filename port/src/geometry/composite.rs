@@ -3457,13 +3457,60 @@ pub fn decode_composite_store(
         &chosen.points,
         &chosen.space_offsets,
     );
+    // The multi-region second chance (W1-B, 2026-11-22): the
+    // still-not-manifold residue of a MULTI-PERIOD body is the
+    // single-rep reading's misresolution (every period after the first
+    // resolved against node 0's region — see :fn:`decode_multiregion`
+    // for the byte evidence).  The route fires ONLY here (a passing
+    // store's decode never reaches it, so its PLY is byte-identical)
+    // and runs BEFORE the L1 relist pass (the W27 route order: the
+    // designed per-period reading wins over the skin pass; a passing
+    // store's decode is unchanged), re-reads the body per period, and
+    // is adopted ONLY when the merged mesh is manifold, degenerate and
+    // non-empty; any other outcome keeps the emission above
+    // byte-for-byte, with the gap named.
+    if !chosen.triangles.is_empty() && !mesh::mesh_stats(&chosen.triangles).manifold {
+        match decode_multiregion(data, span.body_lo, span.body_hi) {
+            MrOutcome::NotFamily => {}
+            MrOutcome::FamilyDeclined(reason) => {
+                chosen.info.multiregion_declined = Some(reason);
+            }
+            MrOutcome::Adopted(cand) => {
+                let cand_stats = mesh::mesh_stats(&cand.triangles);
+                if !cand.triangles.is_empty() && cand_stats.manifold && cand.degenerate == 0 {
+                    chosen = CompositeDecode {
+                        kept_loop_tris: Vec::new(),
+                        kept_loop_count: 0,
+                        relist_forced: 0,
+                        points: cand.points,
+                        triangles: cand.triangles,
+                        degenerate: cand.degenerate,
+                        info: cand.info,
+                        curves: cand.curves,
+                        space_offsets: cand.space_offsets,
+                    };
+                } else {
+                    chosen.info.multiregion_declined = Some(format!(
+                        "decoded {} reps: the merged mesh is not adopted \
+                         (manifold={}, degenerate={}, triangles={})",
+                        cand.info.multiregion_reps.unwrap_or(0),
+                        cand_stats.manifold,
+                        cand.degenerate,
+                        cand.triangles.len()
+                    ));
+                }
+            }
+        }
+    }
     // The re-listed-keep skip (Fase 3 L1, #70; the S5 root-cause
     // investigation): a kept primary loop is the NX->CATIA writer's
     // re-listed skin — the same facets the surviving mesh already
     // carries, re-triangulated with the other diagonal (invisible to
-    // the coordinate dedup).  It runs AFTER the dedup (each law sees
-    // the mesh the previous one actually exports; the dedup's
-    // committed outcomes are unchanged) and ONLY on the
+    // the coordinate dedup).  It runs AFTER the dedup and the
+    // multi-region route (the W27 route order, 2026-11-22: on a
+    // multi-period body the multi-region reading is the DESIGNED
+    // decode — the single-rep emission it skins is the misresolution —
+    // so the designed reading wins first) and ONLY on the
     // still-not-manifold residue: a third decode pass re-runs the
     // emission with the refused above-sliver loops SKIPPED AT DECISION
     // TIME (the S5 seam-max world), and its result is adopted ONLY
@@ -3480,8 +3527,13 @@ pub fn decode_composite_store(
     // manifold failure for the L2 degenerate gate.  The condition
     // returns them to their previous (not-manifold) class without
     // touching the 80 adopters whose candidates are degenerate-free.
-    // Any failed condition keeps the previous emission byte-for-byte —
-    // fail-closed, PRIMARY_LOOP_AREA_REL untouched.
+    // (W27: the candidate's COUNTED degenerates are zero under the
+    // primary-loop member filter — its named members ride
+    // ``primary_loop_members_filtered`` — so the L1.1 trade's
+    // downside, the L2 gate failure, no longer exists; the A/B
+    // measures the adopted set.)  Any failed condition keeps the
+    // previous emission byte-for-byte — fail-closed,
+    // PRIMARY_LOOP_AREA_REL untouched.
     let chosen_stats = mesh::mesh_stats(&chosen.triangles);
     if !chosen_stats.manifold
         && (seam_kept > 0 || chosen.info.primary_loop_kept.unwrap_or(0) > 0)
@@ -3514,6 +3566,12 @@ pub fn decode_composite_store(
             && rel.degenerate == 0
         {
             let mut info = rel.info;
+            // The W27 route order: the multi-region route ran BEFORE
+            // this pass, so its fail-closed decline name (the gap
+            // evidence) rides the adopted emission.
+            if let Some(reason) = chosen.info.multiregion_declined.clone() {
+                info.multiregion_declined = Some(reason);
+            }
             info.primary_loop_relist_skips = Some(rel.relist_forced);
             info.primary_loop_relist_boundary = Some(format!(
                 "{}->{}",
@@ -3530,49 +3588,6 @@ pub fn decode_composite_store(
                 curves: rel.curves,
                 space_offsets: rel.space_offsets,
             };
-        }
-    }
-    // The multi-region second chance (W1-B, 2026-11-22): the
-    // still-not-manifold residue of a MULTI-PERIOD body is the
-    // single-rep reading's misresolution (every period after the first
-    // resolved against node 0's region — see :fn:`decode_multiregion`
-    // for the byte evidence).  The route fires ONLY here (a passing
-    // store's decode never reaches it, so its PLY is byte-identical),
-    // re-reads the body per period, and is adopted ONLY when the
-    // merged mesh is manifold, degenerate and non-empty; any other
-    // outcome keeps the emission above byte-for-byte, with the gap
-    // named.
-    if !chosen.triangles.is_empty() && !mesh::mesh_stats(&chosen.triangles).manifold {
-        match decode_multiregion(data, span.body_lo, span.body_hi) {
-            MrOutcome::NotFamily => {}
-            MrOutcome::FamilyDeclined(reason) => {
-                chosen.info.multiregion_declined = Some(reason);
-            }
-            MrOutcome::Adopted(cand) => {
-                let cand_stats = mesh::mesh_stats(&cand.triangles);
-                if !cand.triangles.is_empty() && cand_stats.manifold && cand.degenerate == 0 {
-                    chosen = CompositeDecode {
-                        kept_loop_tris: Vec::new(),
-                        kept_loop_count: 0,
-                        relist_forced: 0,
-                        points: cand.points,
-                        triangles: cand.triangles,
-                        degenerate: cand.degenerate,
-                        info: cand.info,
-                        curves: cand.curves,
-                        space_offsets: cand.space_offsets,
-                    };
-                } else {
-                    chosen.info.multiregion_declined = Some(format!(
-                        "decoded {} reps: the merged mesh is not adopted \
-                         (manifold={}, degenerate={}, triangles={})",
-                        cand.info.multiregion_reps.unwrap_or(0),
-                        cand_stats.manifold,
-                        cand.degenerate,
-                        cand.triangles.len()
-                    ));
-                }
-            }
         }
     }
     Ok(chosen)

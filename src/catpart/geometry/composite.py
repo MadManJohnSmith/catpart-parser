@@ -2453,13 +2453,66 @@ def decode_composite_store(
         # store's disjoint index spaces) resolve it, so a passing
         # store's mesh is never touched.
         triangles = _apply_unordered_dedup(triangles, info, points, offsets)
+        # The multi-region second chance (W1-B, 2026-11-22): the
+        # still-not-manifold residue of a MULTI-PERIOD body is the
+        # single-rep reading's misresolution (every period after the
+        # first resolved against node 0's region — see
+        # :func:`_decode_multiregion` for the byte evidence).  The route
+        # fires ONLY here (a passing store's decode never reaches it, so
+        # its PLY is byte-identical) and runs BEFORE the L1 relist pass
+        # (the W27 route order: the designed per-period reading wins
+        # over the skin pass; a passing store's decode is unchanged),
+        # re-reads the body per period, and
+        # is adopted ONLY when the merged mesh is manifold, degenerate
+        # and non-empty; any other outcome keeps the emission above
+        # byte-for-byte, with the gap named.
+        if triangles and not mesh.mesh_stats(list(triangles)).manifold:
+            mr_status, mr_result, mr_failure = _decode_multiregion(
+                data, span.body_lo, span.body_hi
+            )
+            if mr_status == "family-declined":
+                info["multiregion_declined"] = mr_failure
+            elif mr_status == "ok":
+                (
+                    mr_points,
+                    mr_triangles,
+                    mr_degenerate,
+                    mr_info,
+                    mr_offsets,
+                ) = mr_result
+                mr_stats = mesh.mesh_stats(list(mr_triangles))
+                if (
+                    mr_triangles
+                    and mr_stats.manifold
+                    and mr_degenerate == 0
+                ):
+                    points, triangles, degenerate = (
+                        mr_points,
+                        mr_triangles,
+                        mr_degenerate,
+                    )
+                    info, offsets = mr_info, mr_offsets
+                else:
+                    info["multiregion_declined"] = (
+                        f"decoded {mr_info.get('multiregion_reps', 0)} "
+                        "reps: the merged mesh is not adopted "
+                        f"(manifold={mr_stats.manifold}, "
+                        f"degenerate={mr_degenerate}, "
+                        f"triangles={len(mr_triangles)})"
+                    )
         # The re-listed-keep skip (Fase 3 L1, #70; the S5 root-cause
         # investigation): a kept primary loop is the NX->CATIA writer's
         # re-listed skin — the same facets the surviving mesh already
         # carries, re-triangulated with the other diagonal (invisible
-        # to the coordinate dedup).  It runs AFTER the dedup (each law
-        # sees the mesh the previous one actually exports; the dedup's
-        # committed outcomes are unchanged) and ONLY on the
+        # to the coordinate dedup).  It runs AFTER the dedup and the
+        # multi-region route (the W27 route order, 2026-11-22: on a
+        # multi-period body the multi-region reading is the DESIGNED
+        # decode — the single-rep emission it skins is the
+        # misresolution — so the designed reading wins first; measured
+        # on the Submarino A/B, the pre-W27 order let the member
+        # filter's zeroed degenerate counter adopt the skinned
+        # misresolution on 33 multi-period passers, replacing the
+        # merged reading's surface) and ONLY on the
         # still-not-manifold residue: a third decode pass re-runs the
         # emission with the refused above-sliver loops SKIPPED AT
         # DECISION TIME (the S5 seam-max world), and its result is
@@ -2475,9 +2528,13 @@ def decode_composite_store(
         # never produced, trading a named manifold failure for an L2
         # gate failure.  The condition returns them to their previous
         # (not-manifold) class without touching the 80 whose candidates
-        # were degenerate-free.  Any failed condition keeps the previous
-        # emission byte-for-byte — fail-closed,
-        # PRIMARY_LOOP_AREA_REL untouched.  Measured on the submarine's
+        # were degenerate-free.  (W27: the candidate's COUNTED
+        # degenerates are zero under the primary-loop member filter —
+        # its named members ride ``primary_loop_members_filtered`` — so
+        # the L1.1 trade's downside, the L2 gate failure, no longer
+        # exists; the A/B below measures the adopted set.)  Any failed
+        # condition keeps the previous emission byte-for-byte —
+        # fail-closed, PRIMARY_LOOP_AREA_REL untouched.  Measured on the submarine's
         # 357 kept-loop stores: restores manifold on the clean
         # stratified bucket without opening boundary edges (docs/
         # evidence/ phase-3 L1 note).
@@ -2525,57 +2582,19 @@ def decode_composite_store(
                         rel_triangles,
                         rel_degenerate,
                     )
+                    # The W27 route order: the multi-region route ran
+                    # BEFORE this pass, so its fail-closed decline name
+                    # (the gap evidence) rides the adopted emission.
+                    mr_name = info.get("multiregion_declined")
                     info, offsets = rel_info, rel_offsets
+                    if mr_name is not None:
+                        info["multiregion_declined"] = mr_name
                     info["primary_loop_relist_skips"] = info.pop(
                         "relist_forced", 0
                     )
                     info["primary_loop_relist_boundary"] = (
                         f"{chosen_stats.boundary_edges}->"
                         f"{cand_stats.boundary_edges}"
-                    )
-        # The multi-region second chance (W1-B, 2026-11-22): the
-        # still-not-manifold residue of a MULTI-PERIOD body is the
-        # single-rep reading's misresolution (every period after the
-        # first resolved against node 0's region — see
-        # :func:`_decode_multiregion` for the byte evidence).  The route
-        # fires ONLY here (a passing store's decode never reaches it, so
-        # its PLY is byte-identical), re-reads the body per period, and
-        # is adopted ONLY when the merged mesh is manifold, degenerate
-        # and non-empty; any other outcome keeps the emission above
-        # byte-for-byte, with the gap named.
-        if triangles and not mesh.mesh_stats(list(triangles)).manifold:
-            mr_status, mr_result, mr_failure = _decode_multiregion(
-                data, span.body_lo, span.body_hi
-            )
-            if mr_status == "family-declined":
-                info["multiregion_declined"] = mr_failure
-            elif mr_status == "ok":
-                (
-                    mr_points,
-                    mr_triangles,
-                    mr_degenerate,
-                    mr_info,
-                    mr_offsets,
-                ) = mr_result
-                mr_stats = mesh.mesh_stats(list(mr_triangles))
-                if (
-                    mr_triangles
-                    and mr_stats.manifold
-                    and mr_degenerate == 0
-                ):
-                    points, triangles, degenerate = (
-                        mr_points,
-                        mr_triangles,
-                        mr_degenerate,
-                    )
-                    info, offsets = mr_info, mr_offsets
-                else:
-                    info["multiregion_declined"] = (
-                        f"decoded {mr_info.get('multiregion_reps', 0)} "
-                        "reps: the merged mesh is not adopted "
-                        f"(manifold={mr_stats.manifold}, "
-                        f"degenerate={mr_degenerate}, "
-                        f"triangles={len(mr_triangles)})"
                     )
         return points, triangles, degenerate, info
     seam_area = _seam_area
