@@ -27,6 +27,19 @@
 //! undirected edge past two uses is refused whole; the scan returns
 //! ``None`` unless the merged soup is non-empty and manifold.
 //!
+//! Record variants (W28, measured on the 143 closure refusals of
+//! ``docs/evidence/2026-11-29-facegp-extra-variant.md``): ``0x50``
+//! records whose ``extra`` slot (u16le at +13) is ``0xffff`` carry
+//! their kind bytes at +55 — format A (split loop tables) or format B
+//! (``ff`` escape, u16le counts, one up-front strips' table); a
+//! ``0x51``-flagged 0x50-shaped header (no ``02 00 33 32`` tag,
+//! ``extra == 0``, kind ``00 03`` at +55) is format A-51 (8B normal
+//! block, then format A's body); a fixed 8-byte ``b0 04 04 ff <4B>``
+//! block may replace the ``[0x20|0x30]`` color header before a bare
+//! ``0x51`` record (boundary variant, no color claimed).  Every other
+//! ``extra > 256`` value stays refused, and every gate still applies
+//! to every record, old and new.
+//!
 //! Numeric contract (spec §2.2): coordinates are f32 widened to f64
 //! once at read (every gate compares the widening, so Python and Rust
 //! decide identically); the triangle records carry the native BGR
@@ -46,6 +59,9 @@ const CGR_TOKEN: &[u8; 4] = b"\xff\xff\x02\x00";
 const LCP_SIG: &[u8; 4] = b"\xa5\xd4\x68\x53";
 const TAG_51: &[u8; 4] = b"\x02\x00\x33\x32";
 const COL_MID: &[u8; 4] = b"\x04\x04\xff\xff";
+/// The ``b0`` boundary block's 3-byte mid (the twin's ``b0 04 04 ff``
+/// color-header/boundary variant before a bare ``0x51`` record).
+const B0_MID: &[u8; 3] = b"\x04\x04\xff";
 /// CATIA V5's default PartBody solid color (the twin's default).
 pub const DEFAULT_COLOR: [u8; 3] = [210, 210, 255];
 /// Walk-exact node bound (anti-OOM): the declared vertex count must stay
@@ -176,6 +192,22 @@ struct CgrNode {
     elems: Vec<Option<(f64, f64, f64)>>,
 }
 
+/// The record body encoding — the twin's ``fmt`` event element:
+/// ``Upfront`` is the W26 law (all loop counts up front), ``Split`` is
+/// formats A / A-51 (the strips' counts + their values, then the fans'
+/// counts + their values), ``Escape`` is format B (the ``ff`` escape:
+/// u16le counts, one up-front strips' table).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BodyFmt {
+    Upfront,
+    Split,
+    Escape,
+}
+
+/// One candidate record — the twin's event tuple ``(rstart, flag,
+/// kind_off, rgb, fmt)``.
+type Event = (usize, u8, usize, Option<[u8; 3]>, BodyFmt);
+
 #[allow(unused_assignments)] // the running (x, y, z) carry the LCP slots
 fn find_cgr_nodes(data: &[u8]) -> Vec<CgrNode> {
     let mut nodes = Vec::new();
@@ -285,8 +317,8 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
         let fend = node.fend;
         let width: usize = if node.n_verts <= 255 { 1 } else { 2 };
 
-        // Collect (record_start, flag, kind_offset, optional RGB).
-        let mut events: Vec<(usize, u8, usize, Option<[u8; 3]>)> = Vec::new();
+        // Collect (record_start, flag, kind_offset, optional RGB, body fmt).
+        let mut events: Vec<Event> = Vec::new();
         for o in find_all_bytes(data, TAG_51, fend, hi) {
             if o >= fend + 5
                 && data[o - 5] == 0x51
@@ -297,13 +329,15 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                 let has_col = o >= fend + 13
                     && (data[o - 13] == 0x20 || data[o - 13] == 0x30)
                     && &data[o - 12..o - 8] == COL_MID;
-                let rstart = if has_col { o - 13 } else { o - 5 };
+                let has_b0 =
+                    o >= fend + 13 && data[o - 13] == 0xB0 && &data[o - 12..o - 9] == B0_MID;
+                let rstart = if has_col || has_b0 { o - 13 } else { o - 5 };
                 let rgb = if has_col {
                     Some([data[o - 6], data[o - 7], data[o - 8]])
                 } else {
                     None
                 };
-                events.push((rstart, 0x51, o + 44, rgb));
+                events.push((rstart, 0x51, o + 44, rgb, BodyFmt::Upfront));
             }
         }
         let mut terms: Vec<usize> = Vec::new();
@@ -325,9 +359,45 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                                 0x50,
                                 kind_off,
                                 Some([data[o + 7], data[o + 6], data[o + 5]]),
+                                BodyFmt::Upfront,
                             ));
                         }
+                    } else if extra == 0xFFFF
+                        && o + 62 <= hi
+                        && data[o + 55] == 0x00
+                        && data[o + 56] == 0x00
+                    {
+                        // the "no extra" variant (2026-11-29): the kind
+                        // bytes sit at +55; format B's ``ff`` escape
+                        // widens the counts to u16le, format A keeps the
+                        // u8 counts with the split loop tables
+                        let rgb = Some([data[o + 7], data[o + 6], data[o + 5]]);
+                        if data[o + 57] == 0xFF {
+                            if o + 66 <= hi {
+                                events.push((o, 0x50, o + 55, rgb, BodyFmt::Escape));
+                            }
+                        } else {
+                            events.push((o, 0x50, o + 55, rgb, BodyFmt::Split));
+                        }
                     }
+                } else if data[o + 8] == 0x51
+                    && o + 60 <= hi
+                    && data[o + 13..o + 17] != *TAG_51
+                    && data[o + 13] == 0x00
+                    && data[o + 14] == 0x00
+                    && data[o + 55] == 0x00
+                    && data[o + 56] == 0x03
+                {
+                    // format A-51: the 0x50 header shape with the 0x51
+                    // event flag, kind ``00 03`` at +55, the 8B normal
+                    // block at +60..67, then format A's split tables
+                    events.push((
+                        o,
+                        0x51,
+                        o + 55,
+                        Some([data[o + 7], data[o + 6], data[o + 5]]),
+                        BodyFmt::Split,
+                    ));
                 }
             }
         }
@@ -371,7 +441,7 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
         let mut last_rgb = DEFAULT_COLOR;
         tot_recs += events.len();
 
-        for (idx, &(rstart, flag, kind_off, rgb)) in events.iter().enumerate() {
+        for (idx, &(rstart, flag, kind_off, rgb, fmt)) in events.iter().enumerate() {
             if let Some(color) = rgb {
                 last_rgb = color;
             }
@@ -386,10 +456,22 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                     break;
                 }
             }
-            let n_tris = data[kind_off + 2] as usize;
-            let n_strips = data[kind_off + 3] as usize;
-            let n_fans = data[kind_off + 4] as usize;
-            let mut p = kind_off + 5 + if flag == 0x51 { 8 } else { 2 };
+            let (n_tris, n_strips, n_fans, mut p) = match fmt {
+                // format B: u16le counts nt at +58, ns at +62 (nf at +64
+                // is header-only — the body's one table is ns counts)
+                BodyFmt::Escape => (
+                    u16::from_le_bytes([data[kind_off + 3], data[kind_off + 4]]) as usize,
+                    u16::from_le_bytes([data[kind_off + 7], data[kind_off + 8]]) as usize,
+                    0usize,
+                    kind_off + 11,
+                ),
+                _ => (
+                    data[kind_off + 2] as usize,
+                    data[kind_off + 3] as usize,
+                    data[kind_off + 4] as usize,
+                    kind_off + 5 + if flag == 0x51 { 8 } else { 2 },
+                ),
+            };
             let mut rec_tris: Vec<(u32, u32, u32)> = Vec::new();
             let mut rec_degenerate = 0usize;
             let mut ok = true;
@@ -418,38 +500,128 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                 }
             }
             if ok && (n_strips > 0 || n_fans > 0) {
-                if p + (n_strips + n_fans) * width > rend {
-                    ok = false;
-                } else {
-                    let mut cnts = Vec::with_capacity(n_strips + n_fans);
-                    for _ in 0..(n_strips + n_fans) {
-                        let (c, np) = read_ref(p);
-                        p = np;
-                        cnts.push(c);
-                    }
-                    for (si, c) in cnts.into_iter().enumerate() {
-                        if c < 3 || p + c * width > rend {
+                match fmt {
+                    BodyFmt::Escape => {
+                        if p + n_strips * width > rend {
                             ok = false;
-                            break;
-                        }
-                        let mut rloop = Vec::with_capacity(c);
-                        for _ in 0..c {
-                            let (r, np) = read_ref(p);
-                            p = np;
-                            match resolve(r) {
-                                Some(rr) => rloop.push(rr),
-                                None => {
+                        } else {
+                            let mut cnts = Vec::with_capacity(n_strips);
+                            for _ in 0..n_strips {
+                                let (c, np) = read_ref(p);
+                                p = np;
+                                cnts.push(c);
+                            }
+                            for c in cnts {
+                                if c < 3 || p + c * width > rend {
                                     ok = false;
                                     break;
                                 }
+                                let mut rloop = Vec::with_capacity(c);
+                                for _ in 0..c {
+                                    let (r, np) = read_ref(p);
+                                    p = np;
+                                    match resolve(r) {
+                                        Some(rr) => rloop.push(rr),
+                                        None => {
+                                            ok = false;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if !ok {
+                                    break;
+                                }
+                                // format B's one table: strips
+                                let (tris, degenerate) = loop_triangles(false, &rloop, &points);
+                                rec_tris.extend(tris);
+                                rec_degenerate += degenerate;
                             }
                         }
-                        if !ok {
-                            break;
+                    }
+                    BodyFmt::Split => {
+                        // formats A / A-51: the strips' counts + their
+                        // values, then the fans' counts + their values
+                        for phase in 0..2 {
+                            if !ok {
+                                break;
+                            }
+                            let count_n = if phase == 0 { n_strips } else { n_fans };
+                            let mut cnts = Vec::with_capacity(count_n);
+                            for _ in 0..count_n {
+                                if p + width > rend {
+                                    ok = false;
+                                    break;
+                                }
+                                let (c, np) = read_ref(p);
+                                p = np;
+                                cnts.push(c);
+                            }
+                            if !ok {
+                                break;
+                            }
+                            for c in cnts {
+                                if c < 3 || p + c * width > rend {
+                                    ok = false;
+                                    break;
+                                }
+                                let mut rloop = Vec::with_capacity(c);
+                                for _ in 0..c {
+                                    let (r, np) = read_ref(p);
+                                    p = np;
+                                    match resolve(r) {
+                                        Some(rr) => rloop.push(rr),
+                                        None => {
+                                            ok = false;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if !ok {
+                                    break;
+                                }
+                                let (tris, degenerate) =
+                                    loop_triangles(phase == 1, &rloop, &points);
+                                rec_tris.extend(tris);
+                                rec_degenerate += degenerate;
+                            }
                         }
-                        let (tris, degenerate) = loop_triangles(si >= n_strips, &rloop, &points);
-                        rec_tris.extend(tris);
-                        rec_degenerate += degenerate;
+                    }
+                    BodyFmt::Upfront => {
+                        if p + (n_strips + n_fans) * width > rend {
+                            ok = false;
+                        } else {
+                            let mut cnts = Vec::with_capacity(n_strips + n_fans);
+                            for _ in 0..(n_strips + n_fans) {
+                                let (c, np) = read_ref(p);
+                                p = np;
+                                cnts.push(c);
+                            }
+                            for (si, c) in cnts.into_iter().enumerate() {
+                                if c < 3 || p + c * width > rend {
+                                    ok = false;
+                                    break;
+                                }
+                                let mut rloop = Vec::with_capacity(c);
+                                for _ in 0..c {
+                                    let (r, np) = read_ref(p);
+                                    p = np;
+                                    match resolve(r) {
+                                        Some(rr) => rloop.push(rr),
+                                        None => {
+                                            ok = false;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if !ok {
+                                    break;
+                                }
+                                let (tris, degenerate) =
+                                    loop_triangles(si >= n_strips, &rloop, &points);
+                                rec_tris.extend(tris);
+                                rec_degenerate += degenerate;
+                            }
+                        }
                     }
                 }
             }
@@ -544,7 +716,12 @@ mod tests {
         let mut out = Vec::new();
         out.extend_from_slice(NODE_MAGIC);
         out.extend_from_slice(CGR_TOKEN);
-        out.push((3 * n_verts) as u8);
+        if 3 * n_verts <= 255 {
+            out.push((3 * n_verts) as u8);
+        } else {
+            out.push(0xFF);
+            out.extend_from_slice(&(3 * n_verts as u32).to_le_bytes());
+        }
         out.extend_from_slice(&[0x11; 5]);
         out.extend_from_slice(LCP_SIG);
         out.push(0);
@@ -666,5 +843,303 @@ mod tests {
             assert_eq!(scan.records_exact_close, records, "{rel}");
             assert_eq!(scan.triangles.len(), triangles, "{rel}");
         }
+    }
+
+    // --- the W28 record variants (2026-11-29-facegp-extra-variant.md) ----
+
+    const SIX: [(f64, f64, f64); 6] = [
+        (0.0, 0.0, 0.0),
+        (10.0, 0.0, 0.0),
+        (0.0, 10.0, 0.0),
+        (0.0, 0.0, 10.0),
+        (10.0, 10.0, 0.0),
+        (5.0, 5.0, 10.0),
+    ];
+
+    fn header(flag: u8) -> Vec<u8> {
+        let mut out = vec![0x30, 0x04, 0x04, 0xff, 0xff, 0x10, 0x20, 0x30];
+        out.push(flag);
+        out
+    }
+
+    fn refs(values: &[usize], width: usize) -> Vec<u8> {
+        let mut out = Vec::new();
+        for &v in values {
+            if width == 1 {
+                out.push(v as u8);
+            } else {
+                out.extend_from_slice(&(v as u16).to_be_bytes());
+            }
+        }
+        out
+    }
+
+    fn a_record(
+        strips: &[&[usize]],
+        fans: &[&[usize]],
+        tris: &[(usize, usize, usize)],
+        width: usize,
+        extra: u16,
+    ) -> Vec<u8> {
+        let mut out = header(0x50);
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&extra.to_le_bytes());
+        out.extend_from_slice(&[0x22; 40]);
+        out.extend_from_slice(&[0x00, 0x00]); // kind at +55
+        out.push(tris.len() as u8);
+        out.push(strips.len() as u8);
+        out.push(fans.len() as u8);
+        out.extend_from_slice(&[0x77, 0x77]); // the 2B flag slot
+        out.extend(refs(
+            &tris
+                .iter()
+                .flat_map(|t| [t.0, t.1, t.2])
+                .collect::<Vec<_>>(),
+            width,
+        ));
+        if !strips.is_empty() {
+            out.extend(refs(
+                &strips.iter().map(|s| s.len()).collect::<Vec<_>>(),
+                width,
+            ));
+            out.extend(refs(
+                &strips
+                    .iter()
+                    .flat_map(|s| s.iter().copied())
+                    .collect::<Vec<_>>(),
+                width,
+            ));
+        }
+        if !fans.is_empty() {
+            out.extend(refs(
+                &fans.iter().map(|f| f.len()).collect::<Vec<_>>(),
+                width,
+            ));
+            out.extend(refs(
+                &fans
+                    .iter()
+                    .flat_map(|f| f.iter().copied())
+                    .collect::<Vec<_>>(),
+                width,
+            ));
+        }
+        out.push(0);
+        out
+    }
+
+    fn a51_record(
+        strips: &[&[usize]],
+        fans: &[&[usize]],
+        tris: &[(usize, usize, usize)],
+    ) -> Vec<u8> {
+        let mut out = header(0x51);
+        out.extend_from_slice(&3u32.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes()); // extra slot 0
+        out.extend_from_slice(&[0x22; 40]);
+        out.extend_from_slice(&[0x00, 0x03]); // kind 3 at +55
+        out.push(tris.len() as u8);
+        out.push(strips.len() as u8);
+        out.push(fans.len() as u8);
+        out.extend_from_slice(&[0x44; 8]); // the 8B normal block
+        out.extend(refs(
+            &tris
+                .iter()
+                .flat_map(|t| [t.0, t.1, t.2])
+                .collect::<Vec<_>>(),
+            1,
+        ));
+        if !strips.is_empty() {
+            out.extend(strips.iter().map(|s| s.len() as u8));
+            out.extend(refs(
+                &strips
+                    .iter()
+                    .flat_map(|s| s.iter().copied())
+                    .collect::<Vec<_>>(),
+                1,
+            ));
+        }
+        if !fans.is_empty() {
+            out.extend(fans.iter().map(|f| f.len() as u8));
+            out.extend(refs(
+                &fans
+                    .iter()
+                    .flat_map(|f| f.iter().copied())
+                    .collect::<Vec<_>>(),
+                1,
+            ));
+        }
+        out.push(0);
+        out
+    }
+
+    fn b_record(
+        tris: &[(usize, usize, usize)],
+        strips: &[&[usize]],
+        width: usize,
+        extra: u16,
+    ) -> Vec<u8> {
+        let mut out = header(0x50);
+        out.extend_from_slice(&4u32.to_le_bytes());
+        out.extend_from_slice(&extra.to_le_bytes());
+        out.extend_from_slice(&[0x22; 40]);
+        out.extend_from_slice(&[0x00, 0x00]); // kind at +55
+        out.push(0xFF); // the escape byte at +57
+        out.extend_from_slice(&(tris.len() as u16).to_le_bytes()); // nt at +58
+        out.extend_from_slice(&[0x77, 0x77]); // the 2B flag at +60
+        out.extend_from_slice(&(strips.len() as u16).to_le_bytes()); // ns at +62
+        out.extend_from_slice(&1u16.to_le_bytes()); // nf at +64 (header-only)
+        out.extend(refs(
+            &tris
+                .iter()
+                .flat_map(|t| [t.0, t.1, t.2])
+                .collect::<Vec<_>>(),
+            width,
+        ));
+        if !strips.is_empty() {
+            out.extend(refs(
+                &strips.iter().map(|s| s.len()).collect::<Vec<_>>(),
+                width,
+            ));
+            out.extend(refs(
+                &strips
+                    .iter()
+                    .flat_map(|s| s.iter().copied())
+                    .collect::<Vec<_>>(),
+                width,
+            ));
+        }
+        out.push(0);
+        out
+    }
+
+    fn bare51_record(tris: &[(usize, usize, usize)], rec_id: u32) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.push(0x51);
+        out.extend_from_slice(&rec_id.to_le_bytes());
+        out.extend_from_slice(TAG_51);
+        out.extend_from_slice(&[0x22; 40]);
+        out.extend_from_slice(&3u16.to_be_bytes());
+        out.push(tris.len() as u8);
+        out.push(0);
+        out.push(0);
+        out.extend_from_slice(&[0x33; 8]);
+        for tri in tris {
+            for &v in &[tri.0, tri.1, tri.2] {
+                out.push(v as u8);
+            }
+        }
+        out.push(0);
+        out
+    }
+
+    #[test]
+    fn format_a_extra_ffff_walks_the_split_tables() {
+        let node = lcp_node(&SIX, &[0; 6]);
+        let rec = a_record(&[&[0, 1, 2, 3], &[3, 4, 5]], &[&[5, 0, 3]], &[], 1, 0xFFFF);
+        let scan = scan_part(&[node, rec].concat()).unwrap();
+        assert_eq!(scan.records_total, 1);
+        assert_eq!(scan.records_exact_close, 1);
+        assert_eq!(scan.records_accepted, 1);
+        assert_eq!(scan.triangles.len(), 4);
+        assert_eq!(scan.tri_colors, vec![[0x30, 0x20, 0x10]; 4]);
+        assert!(mesh::mesh_stats(&scan.triangles).manifold);
+    }
+
+    #[test]
+    fn format_a_records_refuse_when_a_ref_leaves_the_element_space() {
+        let node = lcp_node(&SIX, &[0; 6]);
+        let rec = a_record(&[&[0, 1, 2, 9]], &[], &[], 1, 0xFFFF);
+        assert!(scan_part(&[node, rec].concat()).is_none());
+    }
+
+    #[test]
+    fn extra_values_between_257_and_fffe_stay_refused() {
+        let node = lcp_node(&SIX, &[0; 6]);
+        let rec = a_record(&[&[0, 1, 2, 3]], &[&[5, 0, 3]], &[], 1, 0x1234);
+        assert!(scan_part(&[node, rec].concat()).is_none());
+    }
+
+    #[test]
+    fn format_a51_walks_the_8b_block_then_the_split_tables() {
+        let node = lcp_node(&SIX, &[0; 6]);
+        let rec = a51_record(&[&[0, 1, 2, 3], &[3, 4, 5]], &[&[5, 0, 3]], &[]);
+        let scan = scan_part(&[node, rec].concat()).unwrap();
+        assert_eq!(scan.records_total, 1);
+        assert_eq!(scan.records_exact_close, 1);
+        assert_eq!(scan.records_accepted, 1);
+        assert_eq!(scan.triangles.len(), 4);
+        assert_eq!(scan.tri_colors, vec![[0x30, 0x20, 0x10]; 4]);
+    }
+
+    #[test]
+    fn a_51_flagged_header_without_kind_0003_stays_refused() {
+        let node = lcp_node(&SIX, &[0; 6]);
+        let mut data = [
+            node.clone(),
+            a51_record(&[&[0, 1, 2, 3]], &[&[5, 0, 3]], &[]),
+        ]
+        .concat();
+        let at = node.len() + 55;
+        assert_eq!(&data[at..at + 2], &[0x00, 0x03]);
+        data[at] = 0x00;
+        data[at + 1] = 0x00;
+        assert!(scan_part(&data).is_none());
+    }
+
+    #[test]
+    fn format_b_escape_walks_the_wide_counts() {
+        let node = lcp_node(&SIX, &[0; 6]);
+        let rec = b_record(&[(5, 0, 3)], &[&[0, 1, 2, 3]], 1, 0xFFFF);
+        let scan = scan_part(&[node, rec].concat()).unwrap();
+        assert_eq!(scan.records_total, 1);
+        assert_eq!(scan.records_exact_close, 1);
+        assert_eq!(scan.records_accepted, 1);
+        assert_eq!(scan.triangles.len(), 3);
+        assert!(mesh::mesh_stats(&scan.triangles).manifold);
+    }
+
+    #[test]
+    fn format_b_over_wide_refs_reads_u16be() {
+        let mut points = SIX.to_vec();
+        points.extend((0..294).map(|i| (1.0 + i as f64, 2.0 + i as f64, 3.0 + i as f64)));
+        let mut slots = vec![0usize; 6];
+        slots.extend(vec![1usize; 294]);
+        let node = lcp_node(&points, &slots);
+        let rec = b_record(&[(0, 2, 4)], &[&[0, 1, 2, 3]], 2, 0xFFFF);
+        let scan = scan_part(&[node, rec].concat()).unwrap();
+        assert_eq!(scan.records_exact_close, 1);
+        assert_eq!(scan.records_accepted, 1);
+        assert_eq!(scan.triangles.len(), 3);
+    }
+
+    #[test]
+    fn the_b0_block_is_a_boundary_before_a_bare_51_record() {
+        let node = lcp_node(&TETRA, &[0; 4]);
+        let rec1 = face_record(
+            &[(0, 1, 2), (0, 1, 3)],
+            TETRA.len(),
+            Some([0x30, 0x20, 0x10]),
+        );
+        let mut rec2 = b"\xb0\x04\x04\xff".to_vec();
+        rec2.extend_from_slice(&[0xd9, 0x00, 0xff, 0xff]);
+        rec2.extend(bare51_record(&[(1, 2, 3), (0, 2, 3)], 6));
+        let scan = scan_part(&[node, rec1, rec2].concat()).unwrap();
+        assert_eq!(scan.records_total, 2);
+        assert_eq!(scan.records_exact_close, 2);
+        assert_eq!(scan.records_accepted, 2);
+        assert_eq!(scan.triangles.len(), 4);
+        assert!(mesh::mesh_stats(&scan.triangles).closed);
+        // the b0 block claims no color: rec2 keeps rec1's RGB
+        assert_eq!(scan.tri_colors, vec![[0x30, 0x20, 0x10]; 4]);
+    }
+
+    #[test]
+    fn a_node_final_b0_block_still_refuses_the_record() {
+        let node = lcp_node(&TETRA, &[0; 4]);
+        let rec = face_record(&[(0, 1, 2), (0, 1, 3)], TETRA.len(), None);
+        let mut data = node;
+        data.extend(rec);
+        data.extend_from_slice(&[0xb0, 0x04, 0x04, 0xff, 0xbd, 0xff, 0x80, 0x00, 0x00]);
+        assert!(scan_part(&data).is_none());
     }
 }
