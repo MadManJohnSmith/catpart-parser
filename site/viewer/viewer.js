@@ -13,7 +13,7 @@
 
 import * as THREE from "./three.module.min.js";
 import init, { decode_export, decode_inspect, decode_product_structure } from "./pkg/port.js";
-import { CHECK_EMPTY_MESH, MAX_DEGENERATE_TRIANGLES, scoreExport } from "./gate.js";
+import { CHECK_EMPTY_MESH, MAX_DEGENERATE_TRIANGLES, qualityBadges, scoreExport } from "./gate.js";
 import {
   VIEW_NAMES,
   computeComponents,
@@ -49,6 +49,7 @@ const els = {
   meta: document.getElementById("meta"),
   metaPanel: document.getElementById("meta-panel"),
   displayLabel: document.getElementById("display-label"),
+  qualityBadge: document.getElementById("quality-badge"),
   displayLabelText: document.getElementById("display-label-text"),
   curvesBtn: document.getElementById("curve-toggle"),
   wireBtn: document.getElementById("wire-toggle"),
@@ -622,7 +623,22 @@ function renderGate(summary) {
   return record;
 }
 
+/* ---- Quality badge (honesty audit 2026-11-29) ----
+   The sanity gate only checks for a non-empty manifold mesh; the summary's
+   `quality` block names what this export did not export or inferred. Shown
+   on screen next to the canvas so a pass is never read as "complete". */
+function renderQualityBadge(summary) {
+  if (!els.qualityBadge) return;
+  const badges = summary ? qualityBadges(summary.quality) : [];
+  els.qualityBadge.hidden = badges.length === 0;
+  els.qualityBadge.innerHTML = badges.length
+    ? badges.map((b) => `<span class="q ${b.kind}" title="${esc(b.title)}">${esc(b.text)}</span>`).join("") +
+      `<span class="q-note">the sanity gate passes on any non-empty manifold mesh — this export is not complete</span>`
+    : "";
+}
+
 function clearGate() {
+  renderQualityBadge(null);
   if (els.gate) {
     els.gate.innerHTML = `<p class="dim">no export — the decode failed (see the classified error)</p>`;
   }
@@ -973,6 +989,7 @@ async function loadFile(file) {
   viewerState.fileName = file.name;
   viewerState.error = null;
   viewerState.gate = null;
+  renderQualityBadge(null);
   viewerState.summary = null;
   viewerState.inspect = null;
   viewerState.curveCount = 0;
@@ -1044,8 +1061,10 @@ async function loadFile(file) {
       manifold: summary.mesh.manifold,
       mesh: summary.mesh,
       warnings: summary.warnings || [],
+      quality: summary.quality || null,
     };
     viewerState.gate = renderGate(summary);
+    renderQualityBadge(summary);
     refreshToggles(viewerState.curveCount);
   } else {
     clearGate();
@@ -1142,6 +1161,7 @@ async function loadAssemblyFromCatalog(catalog, preferredRoot = null) {
   viewerState.status = "decoding";
   viewerState.error = null;
   viewerState.gate = null;
+  renderQualityBadge(null);
   viewerState.summary = null;
   viewerState.inspect = null;
   viewerState.assembly = null;

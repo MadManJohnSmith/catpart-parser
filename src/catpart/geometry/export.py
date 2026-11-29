@@ -111,7 +111,89 @@ def build_export(path, out_path) -> dict:
     return summary
 
 
+#: Warning classes whose leading count is geometry NOT exported (a loss the
+#: sanity gate cannot see). Degenerate-member filters drop zero-area members
+#: only and are reported separately (no surface is lost).
+QUALITY_DECLINED_CLASSES = (
+    WARN_CURVE_ENTRY,
+    WARN_EXTENDED_DECLINED,
+    WARN_PRIMARY_SKIP,
+    WARN_GRID_REFUSED,
+)
+QUALITY_FILTERED_CLASSES = (WARN_EXTENDED_FILTERED, WARN_SURFACE_FILTERED, WARN_DEGENERATE)
+
+
+def _leading_count(detail: str) -> int:
+    """The count every warning detail of the quality classes starts with."""
+    digits = ""
+    for char in detail:
+        if not char.isdigit():
+            break
+        digits += char
+    return int(digits) if digits else 0
+
+
+def quality_block(summary: dict) -> dict:
+    """The structured loss/inference block the viewer badges (audit 2026-11-29).
+
+    L2 only checks for a non-empty manifold mesh; this block names what a
+    passing export lost or inferred so the UI can show it. Counts come from
+    the route counters where they exist and otherwise from the leading count
+    of the warning details the exporter already emits (both engines write the
+    same details, so the block is covered by the fidelity harness).
+    """
+    counts: dict[str, int] = {}
+    for warning in summary.get("warnings") or []:
+        counts[warning["class"]] = counts.get(warning["class"], 0) + _leading_count(
+            warning.get("detail", "")
+        )
+    declined = {cls: counts[cls] for cls in QUALITY_DECLINED_CLASSES if counts.get(cls)}
+    guard_refused = 0
+    face_gp_block = summary.get("bagrep_face_gp") or {}
+    guard_refused += face_gp_block.get("guard_refused", 0)
+    seebody_block = summary.get("seebody_gp") or {}
+    guard_refused += seebody_block.get("records_total", 0) - seebody_block.get(
+        "records_accepted", 0
+    )
+    surface_block = summary.get("surface_tessellation") or {}
+    guard_refused += surface_block.get("refused", 0)
+    if guard_refused:
+        declined["route-records-refused"] = guard_refused
+    composite_block = summary.get("composite") or {}
+    if composite_block.get("relaxed_loops_declined"):
+        declined["composite-relaxed-loops-declined"] = composite_block["relaxed_loops_declined"]
+    if composite_block.get("reps_unexported"):
+        declined["composite-reps-unexported"] = composite_block["reps_unexported"]
+    dup_pin = counts.get(WARN_CURVE_ENTRY_EXPORTED, 0)
+    grid = counts.get(WARN_GRID_MESHED, 0)
+    untrimmed = surface_block.get("tessellated", 0)
+    partial = bool(declined)
+    inferred = bool(dup_pin or grid)
+    status = (
+        "partial+inferred" if partial and inferred
+        else "partial" if partial
+        else "inferred" if inferred
+        else "complete"
+    )
+    return {
+        "status": status,
+        "declined": declined,
+        "declined_total": sum(declined.values()),
+        "filtered_degenerate": sum(counts.get(cls, 0) for cls in QUALITY_FILTERED_CLASSES),
+        "dup_pin_loops": dup_pin,
+        "inferred_grid_meshes": grid,
+        "untrimmed_bspline_surfaces": untrimmed,
+    }
+
+
 def _export_data(data) -> tuple[dict, list, list]:
+    """Every route of :func:`_export_routes`, plus the ``quality`` block."""
+    summary, vertices, triangles = _export_routes(data)
+    summary["quality"] = quality_block(summary)
+    return summary, vertices, triangles
+
+
+def _export_routes(data) -> tuple[dict, list, list]:
     """Export ``data``, preferring the nested store and falling back to surfaces.
 
     The nested-store path is exactly ``_export_store_data`` (unchanged

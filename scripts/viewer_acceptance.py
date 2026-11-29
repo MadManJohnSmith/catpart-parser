@@ -167,6 +167,10 @@ def check(playwright, base: str, fixture_dir: Path, gen) -> list[str]:
         f"finite bbox {gate['bounding_box']['min']}..{gate['bounding_box']['max']}"
     )
 
+    # The complete canonical part carries no loss/inference badge.
+    assert page.evaluate("window.viewer.summary.quality.status") == "complete"
+    assert not page.is_visible("#quality-badge"), "a complete export shows no quality badge"
+
     # --- 2. metadata fields present -----------------------------------
     meta_text = page.evaluate("document.getElementById('meta').innerText")
     for needle in ("V5R21SP0HF0", "part", "containers (3)", "CATPrtCont"):
@@ -231,6 +235,17 @@ def check(playwright, base: str, fixture_dir: Path, gen) -> list[str]:
         "no-surface curve segments: loaded, 3 points / 1 segment "
         f"/ 0 triangles, label {label!r}"
     )
+
+    # --- 4b. honesty audit 2026-11-29: loss/inference is visible ------
+    status = load_variant("geometry-point-grid")
+    assert status == "loaded", "the point-grid fixture must load"
+    quality = page.evaluate("window.viewer.summary.quality")
+    assert quality["status"] == "partial+inferred", quality
+    assert page.is_visible("#quality-badge"), "a partial/inferred export must show its badge"
+    badge = page.inner_text("#quality-badge")
+    for needle in ("Partial mesh · 1 records declined", "Inferred grid connectivity · 1 grids"):
+        assert needle in badge, f"quality badge missing {needle!r}: {badge!r}"
+    results.append("quality badge: partial+inferred fixture shows " + " | ".join(badge.splitlines()))
 
     # --- 5. corrupted fixture: classified failure, never blank --------
     status = load_variant("geometry-nan-coords")

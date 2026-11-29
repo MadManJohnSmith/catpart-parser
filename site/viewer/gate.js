@@ -70,3 +70,27 @@ export function scoreExport(summary) {
     bounding_box: bboxPlausible(bbox) ? bbox : null,
   };
 }
+
+/* The on-screen loss/inference badges (honesty audit 2026-11-29): the gate
+   above passes on any non-empty manifold mesh, so the summary's `quality`
+   block (Python `quality_block` == Rust `quality_block`) is turned into
+   visible labels — never only a warning in the JSON. */
+export function qualityBadges(quality) {
+  if (!quality) return [];
+  const out = [];
+  const n = (v) => Number(v || 0).toLocaleString("en-US");
+  if (quality.declined_total > 0) {
+    const classes = Object.keys(quality.declined || {}).join(", ");
+    out.push({ kind: "partial", text: `Partial mesh · ${n(quality.declined_total)} records declined`, title: classes });
+  }
+  if (quality.dup_pin_loops > 0) {
+    out.push({ kind: "inferred", text: `Inferred welds (dup-pin) · ${n(quality.dup_pin_loops)} loops`, title: "curve-entry-loops-exported-dup-pin" });
+  }
+  if (quality.inferred_grid_meshes > 0) {
+    out.push({ kind: "inferred", text: `Inferred grid connectivity · ${n(quality.inferred_grid_meshes)} grids`, title: "point-grid-meshed" });
+  }
+  if (quality.untrimmed_bspline_surfaces > 0) {
+    out.push({ kind: "inferred", text: `Untrimmed B-spline surfaces · ${n(quality.untrimmed_bspline_surfaces)}`, title: "bspline-surface-tessellated" });
+  }
+  return out;
+}

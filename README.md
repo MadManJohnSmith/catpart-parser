@@ -44,7 +44,7 @@ for everyone who receives CATIA files without owning a CATIA seat.
 | **L1 — metadata & containers** (`catpart-inspect`) | 99.66% Dev (1,745/1,751), 100% held-out (73/73) — Phase 3 closed 2026-11-08 | [ROADMAP](docs/ROADMAP.md), [format docs](docs/format/README.md) |
 | **L2 — mesh export** (`catpart-export` → binary PLY) | 90.30% Dev (1,247/1,381) produce a **non-empty manifold mesh**; held-out 57/61 — **one repository** (`Guilherme115/Motor-V6`, R20/R21 only, 61 of 1,442 parts = 4.2%). Run `20261125T161156Z-c85026` (2026-11-25). Phase 4 closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%). **L2 is a sanity gate, not geometric fidelity** — see the breakdown below. | [close-out](docs/evidence/2026-11-13-phase4-close.md), [honesty audit](docs/evidence/audit-honesty.md) |
 | **Part viewer** (WASM, in the browser) | Rust/Python fidelity 3,266/3,266 measured on the **2026-11-14 tree** only. Later decoders were verified per change (1,413/1,413 exporting parts on the 2026-11-22 tree; the 80 W26 rows on 2026-11-25); **no full-corpus parity run exists on the current tree**, and native per-triangle colors are not covered by the parity harness. | [fidelity run (2026-11-14)](docs/evidence/2026-11-14-v6-fidelity-full-corpus.md), [audit §4.2](docs/evidence/audit-honesty.md) |
-| **Assembly viewer** (`.CATProduct`, multi-file) | Folder/`.zip` drag-drop ingestion, decoded `[tx, ty, tz, qw, qx, qy, qz]` transforms (f64le, w-first quaternion), GPU-instanced rendering, exploded view, 4-state classification tree; P4 Assembly Bar met on the 2026-11-16 acceptance set. **Known defect:** against the STEP oracle of the submarine snapshot, 3 instances the STEP rotates (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) are shown as `identity` instead of `undecodable`. | [spec](docs/specs/phase6-assembly-viewer-spec.md), [bar](docs/evidence/2026-11-14-p4-assembly-bar.md), [W9 oracle](docs/evidence/2026-11-22-w9-step-assemblies.md) |
+| **Assembly viewer** (`.CATProduct`, multi-file) | Folder/`.zip` drag-drop ingestion, decoded `[tx, ty, tz, qw, qx, qy, qz]` transforms (f64le, w-first quaternion), GPU-instanced rendering, exploded view, 4-state classification tree; P4 Assembly Bar met on the 2026-11-16 acceptance set. **Fixed 2026-11-29:** the 3 instances the submarine STEP oracle rotates (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) were shown as `identity`; a rotation-bearing shared body that cannot be attributed now decodes `undecodable` (STEP-refuted identities 3 → 0; 17 sibling instances in the same documents also become `undecodable`, because their identity was not derivable from the bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [bar](docs/evidence/2026-11-14-p4-assembly-bar.md), [W9 oracle](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — B-rep constructs** | Of the 23 frozen constructs: **14 decoded · 3 documented negative · 6 documented open · 0/1,442 exact STEP solids**. | [close-out](docs/evidence/2026-11-18-phase7-close.md) |
 | **STEP export** | **Faceted STEP only (triangle mesh, not exact B-rep).** | [close-out](docs/evidence/2026-11-18-phase7-close.md) |
 
@@ -112,8 +112,12 @@ Notes:
   ([reference-plane negative](docs/evidence/2026-11-29-reference-plane-only.md),
   on branch `p4/reference-plane-negative`).
 - Undecodable transforms are classified as such and unresolved parts are
-  preserved in the instance tree — with the 3 known STEP-refuted
-  `identity` instances above as the documented exception.
+  preserved in the instance tree; against the submarine STEP oracle no
+  rotated instance is shown as `identity` (fixed 2026-11-29).
+- The part viewer shows a visible badge when an export is partial
+  (declined records) or inferred (`dup-pin` welds, inferred grid
+  connectivity, untrimmed B-spline surfaces), from the summary's
+  `quality` block.
 
 ## When NOT to use this
 
@@ -125,8 +129,8 @@ Notes:
 - **CATIA V5 R18, pre-R15 or R25+ files:** R18 passes 48.3%, pre-R15
   67.5%; R25–R32 are 5 parts and R33–R35 are untested.
 - **Assemblies whose instance placements the binary cannot attribute:**
-  such instances are classified `undecodable`, and 3 STEP-rotated
-  instances are currently shown as `identity` (known defect).
+  such instances are classified `undecodable` and shown without a
+  placement.
 - **As a converter of record:** for most parts there is no ground truth;
   the figures above are sanity rates, not accuracy.
 

@@ -45,7 +45,7 @@ tooling para quien recibe archivos CATIA sin tener un puesto de CATIA.
 | **L1 — metadatos y contenedores** (`catpart-inspect`) | 99.66% Dev (1,745/1,751), 100% held-out (73/73) — Fase 3 cerrada 2026-11-08 | [ROADMAP](docs/ROADMAP.md), [docs de formato](docs/format/README.md) |
 | **L2 — exportación de mallas** (`catpart-export` → PLY binario) | 90.30% Dev (1,247/1,381) producen una **malla manifold no vacía**; held-out 57/61 — **un solo repositorio** (`Guilherme115/Motor-V6`, solo R20/R21, 61 de 1,442 piezas = 4.2%). Corrida `20261125T161156Z-c85026` (2026-11-25). La Fase 4 cerró el 2026-11-13 con la barra re-ajustada de 74.80% (barra original 80%). **L2 es un sanity gate, no fidelidad geométrica** — ver el desglose abajo. | [cierre](docs/evidence/2026-11-13-phase4-close.md), [auditoría de honestidad](docs/evidence/audit-honesty.md) |
 | **Visor de piezas** (WASM, en el navegador) | Fidelidad Rust/Python 3,266/3,266 medida **solo sobre el árbol del 2026-11-14**. Los decoders posteriores se verificaron por cambio (1,413/1,413 piezas exportadas en el árbol del 2026-11-22; las 80 filas de W26 el 2026-11-25); **no existe corrida de paridad sobre el corpus completo en el árbol actual**, y los colores nativos por triángulo no están cubiertos por el arnés de paridad. | [corrida de fidelidad (2026-11-14)](docs/evidence/2026-11-14-v6-fidelity-full-corpus.md), [auditoría §4.2](docs/evidence/audit-honesty.md) |
-| **Visor de ensamblajes** (`.CATProduct`, multi-archivo) | Ingesta por arrastre de carpeta/`.zip`, transformaciones decodificadas `[tx, ty, tz, qw, qx, qy, qz]` (f64le, cuaternión w-first), render instanciado en GPU, vista explosionada, árbol de clasificación de 4 estados; Barra de Ensamblaje P4 cumplida sobre el conjunto de aceptación del 2026-11-16. **Defecto conocido:** contra el oráculo STEP del snapshot del submarino, 3 instancias que el STEP rota (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) se muestran como `identity` en vez de `undecodable`. | [spec](docs/specs/phase6-assembly-viewer-spec.md), [barra](docs/evidence/2026-11-14-p4-assembly-bar.md), [oráculo W9](docs/evidence/2026-11-22-w9-step-assemblies.md) |
+| **Visor de ensamblajes** (`.CATProduct`, multi-archivo) | Ingesta por arrastre de carpeta/`.zip`, transformaciones decodificadas `[tx, ty, tz, qw, qx, qy, qz]` (f64le, cuaternión w-first), render instanciado en GPU, vista explosionada, árbol de clasificación de 4 estados; Barra de Ensamblaje P4 cumplida sobre el conjunto de aceptación del 2026-11-16. **Corregido 2026-11-29:** las 3 instancias que el oráculo STEP del submarino rota (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) se mostraban como `identity`; un cuerpo compartido con rotación que no se puede atribuir ahora decodifica `undecodable` (identidades refutadas por el STEP 3 → 0; 17 instancias hermanas en los mismos documentos también pasan a `undecodable`, porque su identidad no se podía derivar de los bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [barra](docs/evidence/2026-11-14-p4-assembly-bar.md), [oráculo W9](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — constructos B-rep** | De los 23 constructos congelados: **14 decodificados · 3 negativos documentados · 6 abiertos documentados · 0/1,442 sólidos STEP exactos**. | [cierre](docs/evidence/2026-11-18-phase7-close.md) |
 | **Exportación STEP** | **Solo STEP facetado (malla triangular, no B-rep exacto).** | [cierre](docs/evidence/2026-11-18-phase7-close.md) |
 
@@ -113,8 +113,13 @@ Notas:
   ([negativo de planos de referencia](docs/evidence/2026-11-29-reference-plane-only.md),
   en la rama `p4/reference-plane-negative`).
 - Las transformaciones no decodificables se clasifican como tales y las
-  piezas no resueltas se preservan en el árbol de instancias — con las 3
-  instancias `identity` refutadas por el STEP como excepción documentada.
+  piezas no resueltas se preservan en el árbol de instancias; contra el
+  oráculo STEP del submarino ninguna instancia rotada se muestra como
+  `identity` (corregido 2026-11-29).
+- El visor de piezas muestra un aviso visible cuando una exportación es
+  parcial (registros declinados) o inferida (soldaduras `dup-pin`,
+  conectividad de grilla inferida, superficies B-spline sin recortar),
+  a partir del bloque `quality` del resumen.
 
 ## Cuándo NO usar esto
 
@@ -126,9 +131,8 @@ Notas:
 - **Archivos CATIA V5 R18, pre-R15 o R25+:** R18 pasa el 48.3%, pre-R15 el
   67.5%; R25–R32 son 5 piezas y R33–R35 no están probados.
 - **Ensamblajes cuyas colocaciones de instancia el binario no puede
-  atribuir:** esas instancias se clasifican `undecodable`, y hoy 3
-  instancias rotadas en el STEP se muestran como `identity` (defecto
-  conocido).
+  atribuir:** esas instancias se clasifican `undecodable` y se muestran
+  sin colocación.
 - **Como conversor de referencia:** para la mayoría de las piezas no hay
   verdad de terreno; las cifras de arriba son tasas de sanidad, no de
   exactitud.

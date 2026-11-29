@@ -377,6 +377,110 @@ pub struct ExportSummary {
     /// ``feature-tree-only`` — never geometry).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feature_tree: Option<FeatureTreeBlock>,
+    /// The loss/inference block the viewer badges (audit 2026-11-29); set
+    /// on every summary by [`export_data`] (the twin's ``quality_block``).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality: Option<Quality>,
+}
+
+/// The twin's ``quality_block`` dict: what a passing export lost or
+/// inferred, which the L2 sanity gate cannot see.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Quality {
+    /// ``complete`` | ``partial`` | ``inferred`` | ``partial+inferred``.
+    pub status: String,
+    /// Not-exported geometry per class (leading detail counts) plus
+    /// ``route-records-refused`` from the route counters.
+    pub declined: BTreeMap<String, usize>,
+    /// The sum of ``declined``.
+    pub declined_total: usize,
+    /// Zero-area members filtered (no surface lost).
+    pub filtered_degenerate: usize,
+    /// Loops exported under the ``dup-pin`` inference.
+    pub dup_pin_loops: usize,
+    /// Point grids meshed with candidate (inferred) connectivity.
+    pub inferred_grid_meshes: usize,
+    /// Exact B-spline surfaces tessellated untrimmed.
+    pub untrimmed_bspline_surfaces: usize,
+}
+
+/// Warning classes whose leading count is geometry NOT exported.
+pub const QUALITY_DECLINED_CLASSES: [&str; 4] = [
+    WARN_CURVE_ENTRY,
+    WARN_EXTENDED_DECLINED,
+    WARN_PRIMARY_SKIP,
+    WARN_GRID_REFUSED,
+];
+/// Zero-area member filters (reported apart: no surface is lost).
+pub const QUALITY_FILTERED_CLASSES: [&str; 3] = [
+    WARN_EXTENDED_FILTERED,
+    WARN_SURFACE_FILTERED,
+    WARN_DEGENERATE,
+];
+
+fn leading_count(detail: &str) -> usize {
+    let digits: String = detail.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().unwrap_or(0)
+}
+
+/// The twin's ``quality_block``: route counters where they exist, else the
+/// leading count of the warning details both engines emit identically.
+#[must_use]
+pub fn quality_block(summary: &ExportSummary) -> Quality {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for warning in &summary.warnings {
+        *counts.entry(warning.class.as_str()).or_default() += leading_count(&warning.detail);
+    }
+    let get = |cls: &str| counts.get(cls).copied().unwrap_or(0);
+    let mut declined: BTreeMap<String, usize> = QUALITY_DECLINED_CLASSES
+        .iter()
+        .filter(|cls| get(cls) > 0)
+        .map(|cls| ((*cls).to_string(), get(cls)))
+        .collect();
+    let mut guard_refused = 0;
+    if let Some(block) = &summary.bagrep_face_gp {
+        guard_refused += block.guard_refused;
+    }
+    if let Some(block) = &summary.seebody_gp {
+        guard_refused += block.records_total.saturating_sub(block.records_accepted);
+    }
+    if let Some(block) = &summary.surface_tessellation {
+        guard_refused += block.refused;
+    }
+    if guard_refused > 0 {
+        declined.insert("route-records-refused".to_string(), guard_refused);
+    }
+    if let Some(block) = &summary.composite {
+        if let Some(n) = block.relaxed_loops_declined.filter(|n| *n > 0) {
+            declined.insert("composite-relaxed-loops-declined".to_string(), n as usize);
+        }
+        if let Some(n) = block.reps_unexported.filter(|n| *n > 0) {
+            declined.insert("composite-reps-unexported".to_string(), n);
+        }
+    }
+    let dup_pin = get(WARN_CURVE_ENTRY_EXPORTED);
+    let grid = get(WARN_GRID_MESHED);
+    let untrimmed = summary
+        .surface_tessellation
+        .as_ref()
+        .map_or(0, |block| block.tessellated);
+    let partial = !declined.is_empty();
+    let inferred = dup_pin > 0 || grid > 0;
+    let status = match (partial, inferred) {
+        (true, true) => "partial+inferred",
+        (true, false) => "partial",
+        (false, true) => "inferred",
+        (false, false) => "complete",
+    };
+    Quality {
+        status: status.to_string(),
+        declined_total: declined.values().sum(),
+        declined,
+        filtered_degenerate: QUALITY_FILTERED_CLASSES.iter().map(|cls| get(cls)).sum(),
+        dup_pin_loops: dup_pin,
+        inferred_grid_meshes: grid,
+        untrimmed_bspline_surfaces: untrimmed,
+    }
 }
 
 /// The additive ``feature_tree`` block — the twin's
@@ -493,6 +597,13 @@ pub fn build_export(path: &str, out_path: &str) -> Result<ExportSummary, ExportE
 /// classification only when the part has no displayable carrier.
 /// Priority is facets > a5 surface > grid > display carriers.
 pub fn export_data(data: &[u8]) -> Result<ExportOutcome, ExportError> {
+    let mut outcome = export_routes(data)?;
+    outcome.summary.quality = Some(quality_block(&outcome.summary));
+    Ok(outcome)
+}
+
+/// Every export route of [`export_data`] (without the ``quality`` block).
+fn export_routes(data: &[u8]) -> Result<ExportOutcome, ExportError> {
     let mut spans: Vec<(usize, usize)> = Vec::new();
     match export_store_data_collect(data, &mut spans) {
         Ok(outcome) => {
@@ -657,6 +768,7 @@ fn surface_fallback(
         seebody_gp: None,
         no_surface_display: None,
         feature_tree: None,
+        quality: None,
     };
     Ok(ExportOutcome {
         summary,
@@ -791,6 +903,7 @@ fn grid_fallback(
         seebody_gp: None,
         no_surface_display: None,
         feature_tree: None,
+        quality: None,
     };
     Ok(ExportOutcome {
         summary,
@@ -937,6 +1050,7 @@ fn face_gp_fallback(
         store_recovery: None,
         no_surface_display: None,
         feature_tree: None,
+        quality: None,
     };
     Ok(ExportOutcome {
         summary,
@@ -1068,6 +1182,7 @@ fn seebody_fallback(
         store_recovery: None,
         no_surface_display: None,
         feature_tree: None,
+        quality: None,
     };
     Ok(ExportOutcome {
         summary,
@@ -1258,6 +1373,7 @@ fn display_fallback(
         seebody_gp: None,
         no_surface_display: Some(block),
         feature_tree: None,
+        quality: None,
     };
     let mut outcome = ExportOutcome {
         summary,
@@ -1691,6 +1807,7 @@ fn export_store(
         seebody_gp: None,
         no_surface_display: None,
         feature_tree: None,
+        quality: None,
     };
     if span.container != store::CONTAINER_STDCONT || span.tail_law != store::TAIL_LAW_SHIPPED {
         // Stage 3a (#34): the store was recovered — name the probe and
@@ -2098,6 +2215,7 @@ fn export_composite_store(
         seebody_gp: None,
         no_surface_display: None,
         feature_tree: None,
+        quality: None,
     };
     if span.container != store::CONTAINER_STDCONT || span.tail_law != store::TAIL_LAW_SHIPPED {
         // Stage 3a/12 (#34): recovered stores name HOW on every decode
@@ -2120,6 +2238,62 @@ fn export_composite_store(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn quality_block_counts_losses_and_inferences() {
+        let warn = |class: &str, detail: &str| Warning {
+            class: class.to_string(),
+            detail: detail.to_string(),
+        };
+        let mut summary = ExportSummary {
+            schema_version: 1,
+            vertex_count: 3,
+            triangle_count: 1,
+            bounding_box: BoundingBox {
+                min: [0.0, 0.0, 0.0],
+                max: [1.0, 1.0, 0.0],
+            },
+            warnings: vec![
+                warn(WARN_PRIMARY_SKIP, "71 primary facet loops skipped"),
+                warn(
+                    WARN_CURVE_ENTRY_EXPORTED,
+                    "58205 facet loops referencing skip slots",
+                ),
+                warn(WARN_EXTENDED_FILTERED, "9 degenerate members"),
+            ],
+            store_ordinal: 0,
+            origin_kind: "block".to_string(),
+            pool_group_count: 0,
+            facet_candidate_count: 0,
+            facet_record_count: 0,
+            degenerate_triangle_count: 0,
+            mesh: MeshBlock {
+                edge_count: 3,
+                manifold: true,
+                closed: false,
+                oriented: true,
+                boundary_edge_count: 3,
+            },
+            composite: None,
+            surface_tessellation: None,
+            grid_meshing: None,
+            bagrep_face_gp: None,
+            seebody_gp: None,
+            store_recovery: None,
+            no_surface_display: None,
+            feature_tree: None,
+            quality: None,
+        };
+        let q = quality_block(&summary);
+        assert_eq!(q.status, "partial+inferred");
+        assert_eq!(q.declined.get(WARN_PRIMARY_SKIP), Some(&71));
+        assert_eq!(q.declined_total, 71);
+        assert_eq!(q.dup_pin_loops, 58205);
+        assert_eq!(q.filtered_degenerate, 9);
+        summary.warnings.clear();
+        assert_eq!(quality_block(&summary).status, "complete");
+    }
+
     use super::*;
     use crate::geometry::errors::EMPTY_GEOMETRY_STORE;
 
