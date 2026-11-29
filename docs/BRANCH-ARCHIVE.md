@@ -86,3 +86,18 @@ A tag is `archive/<branch>` and points at the branch tip. To restore one: `git s
 | `marathon/w9-step-assemblies` | merged | `4134c43e1aa1` | — | 2026-11-22 | marathon(w9): evidence note + progress log; law C bounded by law R (dated addendum) |
 | `audit/honesty` | merged | `6513729f563c` | — | 2026-11-29 | docs(heldout-v2): baseline B's L1 is 319/319 by construction (census 780/783 = 99.62%); no |
 | `eval/w28-on-main` | merged | `030e6e6b3626` | — | 2026-11-29 | chore(fitness): record the W28 accepted run: L2 dev 1,249/1,381 (90.44%), held-out flat; R |
+
+## Uncommitted worktree state (agentvm2)
+
+Three agentvm2 worktrees held uncommitted changes when their branches were
+retired. Each was committed as-is on top of its branch tip and tagged; none
+was reviewed or merged:
+
+| Tag | Branch | Content |
+|---|---|---|
+| `archive/wip/marathon/w15-e5-tail` | `marathon/w15-e5-tail` | 6 files, +2,858 lines |
+| `archive/wip/marathon/w27-submarino-residual` | `marathon/w27-submarino-residual` | 5 files (+510/−98), including `src/catpart/geometry/composite.py` and `port/src/geometry/composite.rs` |
+| `archive/wip/marathon/w3-e5-algebra` | `marathon/w3-e5-algebra` | 2 evidence CSVs (+11/−50) |
+
+T3 orchestration checkpoint refs (`refs/t3/...`) in the agentvm2 clone are tool
+internals, not branches, and were left alone.
