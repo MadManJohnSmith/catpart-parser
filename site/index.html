@@ -105,7 +105,7 @@ catpart-inspect bracket.CATPart</pre>
     <tr><td>Pass, declined geometry and <code>dup-pin</code> welds</td><td>73</td><td>5.3%</td></tr>
     <tr><td>Fail — no mesh</td><td>134</td><td>9.7%</td></tr>
   </table>
-  <p class="section-sub">Where an external reference exists, passing parts still miss surface: Audi R8 area ratio 0.878 (12.3% missing), Ducati Motor 0.828 (17.2% missing), measured on the 2026-11-22 tree.</p>
+  <p class="section-sub">Only two external references are the same tessellation as their part (Audi R8, Ducati Motor): on the current decoder both are complete to within 1 mm (net missing area 0.02% and 0.00%). With the <code>dup-pin</code> inference disabled they would miss 21.54% and 6.56%; corpus-wide the inference moves L2 by one part but carries 28.2% of the triangles of the Dev parts that use it (Phase 3 ablation, 2026-11-29).</p>
 
   <h2 class="section">L2 by CATIA version (Dev)</h2>
   <table class="road" id="l2-versions">
@@ -121,7 +121,7 @@ catpart-inspect bracket.CATPart</pre>
   <h2 class="section">When NOT to use this</h2>
   <ul class="section-sub">
     <li><strong>Exact geometry / manufacturing:</strong> output is triangles (faceted STEP); exact STEP solids 0 of 1,442.</li>
-    <li><strong>Metrology and tolerances:</strong> a part can pass L2 and still miss 12–17% of its surface (Audi R8, Ducati Motor) with no error raised.</li>
+    <li><strong>Metrology and tolerances:</strong> L2 never measures distance to the real geometry, 121 passing Dev parts report declined geometry, and only two parts have a valid external reference; read the export's quality badge and warnings.</li>
     <li><strong>CATIA V5 R18, pre-R15 or R25+:</strong> R18 passes 48.3%, pre-R15 67.5%; R25–R32 are 5 parts and R33–R35 are untested.</li>
     <li><strong>Assemblies with unattributable placements:</strong> such instances are classified <code>undecodable</code> and shown without a placement (20 in the submarine's MD-MTU-16V-652-MB81, 17 of which STEP places at identity).</li>
   </ul>

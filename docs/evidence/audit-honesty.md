@@ -99,6 +99,13 @@ los 3 sin firma, que mezclan ambas.
 
 ## 2. Fidelidad vs. sanity gate (oráculos externos)
 
+> **Corrección (Fase 3, 2026-11-29):** re-medido sobre el decodificador actual
+> (`src/` = `e18e832`), el faltante neto es **0.02 % (Audi) y 0.00 % (Ducati)**,
+> sin vértices a más de 1 mm. Las cifras de 12–17 % de esta tabla pertenecen a
+> `65b7a0e` y no deben citarse como estado actual. Sin `dup-pin` el faltante
+> sería del 21.54 % y el 6.56 %. Ver
+> [`2026-11-29-phase3-dup-pin-ablation.md`](2026-11-29-phase3-dup-pin-ablation.md).
+
 Medido por W12 en base `65b7a0e` (2026-11-22, **antes** de la ley 4-bit y de W26; no
 re-medido en `49880e5`):
 

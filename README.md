@@ -43,7 +43,7 @@ for everyone who receives CATIA files without owning a CATIA seat.
 |---|---|---|
 | **L1 — metadata & containers** (`catpart-inspect`) | 99.66% Dev (1,745/1,751), 100% held-out (73/73) — Phase 3 closed 2026-11-08 | [ROADMAP](docs/ROADMAP.md), [format docs](docs/format/README.md) |
 | **L2 — mesh export** (`catpart-export` → binary PLY) | 90.30% Dev (1,247/1,381) produce a **non-empty manifold mesh**; held-out 57/61 — **one repository** (`Guilherme115/Motor-V6`, R20/R21 only, 61 of 1,442 parts = 4.2%). Run `20261125T161156Z-c85026` (2026-11-25). Phase 4 closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%). **L2 is a sanity gate, not geometric fidelity** — see the breakdown below. | [close-out](docs/evidence/2026-11-13-phase4-close.md), [honesty audit](docs/evidence/audit-honesty.md) |
-| **Part viewer** (WASM, in the browser) | Rust/Python fidelity 3,266/3,266 measured on the **2026-11-14 tree** only. Later decoders were verified per change (1,413/1,413 exporting parts on the 2026-11-22 tree; the 80 W26 rows on 2026-11-25); **no full-corpus parity run exists on the current tree**, and native per-triangle colors are not covered by the parity harness. | [fidelity run (2026-11-14)](docs/evidence/2026-11-14-v6-fidelity-full-corpus.md), [audit §4.2](docs/evidence/audit-honesty.md) |
+| **Part viewer** (WASM, in the browser) | Full-corpus parity on the current decoder (2026-11-29, `93760ce`): Python ≡ native Rust **3,266/3,266** (summary parsed-equal, PLY byte-identical, error classes); Python ≡ the shipped WASM bundle **1,442/1,442** parts (summary incl. the `quality` block, f32 vertex and u32 triangle buffers, and per-triangle native colors on the 80 parts that carry them). The first pass found 6 summary-only divergences (a split-skip counter and two WASM serialization gaps), fixed before the second. | [Phase 3 parity](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md#3-parity-on-the-full-corpus-agentvm2) |
 | **Assembly viewer** (`.CATProduct`, multi-file) | Folder/`.zip` drag-drop ingestion, decoded `[tx, ty, tz, qw, qx, qy, qz]` transforms (f64le, w-first quaternion), GPU-instanced rendering, exploded view, 4-state classification tree; P4 Assembly Bar met on the 2026-11-16 acceptance set. **Fixed 2026-11-29:** the 3 instances the submarine STEP oracle rotates (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) were shown as `identity`; a rotation-bearing shared body that cannot be attributed now decodes `undecodable` (STEP-refuted identities 3 → 0; 17 sibling instances in the same documents also become `undecodable`, because their identity was not derivable from the bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [bar](docs/evidence/2026-11-14-p4-assembly-bar.md), [W9 oracle](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — B-rep constructs** | Of the 23 frozen constructs: **14 decoded · 3 documented negative · 6 documented open · 0/1,442 exact STEP solids**. | [close-out](docs/evidence/2026-11-18-phase7-close.md) |
 | **STEP export** | **Faceted STEP only (triangle mesh, not exact B-rep).** | [close-out](docs/evidence/2026-11-18-phase7-close.md) |
@@ -80,10 +80,17 @@ written vertex; its own evidence rates it 95.6% on the loops that can be
 checked, and 90.4% of the welded loops cannot be checked
 ([curve-entry analysis](docs/evidence/2026-11-12-curve-entry-analysis.md)).
 
-Where an external reference mesh exists, passing parts still miss
-surface: **Audi R8 area ratio 0.878 (12.3% missing), Ducati Motor 0.828
-(17.2% missing)** — measured on the 2026-11-22 tree
-([W12 oracle](docs/evidence/2026-11-22-w12-inverse-oracle.md)).
+Only two external references are the same tessellation as their part
+(Audi R8, Ducati Motor). On the current decoder both are complete to within
+1 mm: **net missing area 0.02% (Audi) and 0.00% (Ducati)**, no vertex farther
+than 1 mm either way. That depends on the inference: with `dup-pin` disabled
+they miss **21.54% and 6.56%**. Of the triangles the weld adds, 73.4% (Audi)
+and 76.7% (Ducati) are exact reference triangles, and the rest lie on the
+reference surface. Corpus-wide, the weld moves L2 by one part (1,247 → 1,246)
+but carries 28.2% of the triangles of the dev parts that use it and 625 of
+their closed shells ([Phase 3 ablation](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md); the 12–17% missing figures
+published earlier were measured on the 2026-11-22 tree, before the 4-bit law
+and W26).
 
 ### L2 by CATIA version and quality (Dev)
 
@@ -127,9 +134,10 @@ Notes:
 
 - **Exact geometry / manufacturing (B-rep, STEP AP203/AP214 solids):** the
   output is triangles. Exact STEP solids: 0 of 1,442 parts.
-- **Metrology and tolerances:** a part can pass L2 and still miss 12–17%
-  of its surface (Audi R8, Ducati Motor) with no error raised; always read
-  the export summary's warnings.
+- **Metrology and tolerances:** L2 never measures distance to the real
+  geometry, 121 passing Dev parts report declined geometry, and only two
+  parts have a valid external reference; always read the export summary's
+  `quality` block and warnings.
 - **CATIA V5 R18, pre-R15 or R25+ files:** R18 passes 48.3%, pre-R15
   67.5%; R25–R32 are 5 parts and R33–R35 are untested.
 - **Assemblies whose instance placements the binary cannot attribute:**
