@@ -149,3 +149,24 @@ def test_the_merged_mesh_is_manifold_by_construction() -> None:
     scan = seebody_gp.scan_part(compact_part())
     assert scan is not None
     assert mesh.mesh_stats(list(scan.triangles)).manifold is True
+
+
+def test_the_viewer_crease_fixture_decodes_two_native_colors(tmp_path) -> None:
+    # The Playwright case (scripts/viewer_acceptance.py) renders this part;
+    # the reference pins what the WASM must hand the viewer.
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "fixtures_gen", Path(__file__).with_name("fixtures_gen.py")
+    )
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    path = tmp_path / "crease.CATPart"
+    path.write_bytes(gen.build_seebody_crease_fixture())
+    summary = build_export(path, tmp_path / "crease.ply")
+    assert summary["triangle_count"] == 8 and summary["mesh"]["manifold"] is True
+    assert summary["seebody_gp"]["native_color_count"] == 2
+    scan = seebody_gp.scan_part(path.read_bytes())
+    a, c = gen.SEEBODY_CREASE_COLORS
+    assert scan.tri_colors == (a,) * 4 + (c,) * 4

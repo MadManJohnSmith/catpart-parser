@@ -241,6 +241,14 @@ def check(playwright, base: str, fixture_dir: Path, gen) -> list[str]:
     assert status == "loaded", "the point-grid fixture must load"
     quality = page.evaluate("window.viewer.summary.quality")
     assert quality["status"] == "partial+inferred", quality
+    # The declined map crosses the WASM boundary as a plain object (an
+    # ES2015 Map reads as empty to Object.keys and to the badge's title).
+    declined_keys = page.evaluate(
+        "Object.keys(window.viewer.summary.quality.declined)"
+    )
+    assert declined_keys, "quality.declined crossed the WASM boundary empty"
+    title = page.get_attribute("#quality-badge .q.partial", "title")
+    assert title and all(k in title for k in declined_keys), title
     assert page.is_visible("#quality-badge"), "a partial/inferred export must show its badge"
     badge = page.inner_text("#quality-badge")
     for needle in ("Partial mesh · 1 records declined", "Inferred grid connectivity · 1 grids"):
@@ -258,6 +266,33 @@ def check(playwright, base: str, fixture_dir: Path, gen) -> list[str]:
     assert "Inferred welds (dup-pin) · 2 loops" in badge, badge
     assert "Partial mesh" not in badge, badge
     results.append("quality badge: inferred-only (dup-pin) fixture shows " + " | ".join(badge.splitlines()))
+
+    # --- 4c. native colors + the 28 degree crease law (audit 3.2) -----
+    path = fixture_dir / "seebody-crease.CATPart"
+    path.write_bytes(gen.build_seebody_crease_fixture())
+    page.set_input_files("#file-input", str(path))
+    page.wait_for_function(
+        "['loaded','failed'].includes(window.viewer.status)", timeout=30000
+    )
+    assert page.evaluate("window.viewer.status") == "loaded"
+    assert page.evaluate("window.viewer.creaseAngleDeg") == 28
+    render = page.evaluate("window.viewer.render")
+    expected = [",".join(map(str, c)) for c in gen.SEEBODY_CREASE_COLORS]
+    assert render["nativeColors"] and render["vertexColors"], render
+    assert render["colors"] == expected, render
+    # 10 points, colors split at the coplanar B|C hinge. A->B folds 20 deg
+    # (< 28: smooth), C->D 40 deg (> 28: split). Rendered slots: A+B in
+    # color 1 (6) + C in color 2, group ABC (4) + D in its own group (4)
+    # = 14. A 15 deg law gives 16, a 45 deg law 12.
+    assert render["renderVertexCount"] == 14, render
+    # Overlay: 10 boundary edges + the 40 deg hinge; the 20 deg hinge, the
+    # coplanar color hinge and the four diagonals stay smooth.
+    assert render["creaseEdgeCount"] == 11, render
+    results.append(
+        "native colors + crease: 2 native colors rendered "
+        f"{render['colors']}, 14 crease-split vertices (20 deg smooth, "
+        f"40 deg split at 28 deg), {render['creaseEdgeCount']} overlay edges"
+    )
 
     # --- 5. corrupted fixture: classified failure, never blank --------
     status = load_variant("geometry-nan-coords")

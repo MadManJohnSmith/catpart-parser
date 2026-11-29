@@ -91,6 +91,7 @@ use crate::geometry::export::export_data;
 // unclassified empty-file ValueError — same runner classification.
 use crate::inspect::{INSPECT_CRASH, build_inspect_document};
 use crate::product::parse_product;
+use serde::Serialize;
 use serde_wasm_bindgen::to_value;
 
 /// The classified error object ``{ error_class, detail }`` (§2.3's
@@ -149,7 +150,12 @@ pub fn decode_export(bytes: &[u8]) -> Result<JsValue, JsValue> {
     }
     let outcome =
         export_data(bytes).map_err(|exc| classified_error(exc.error_class, &exc.detail))?;
-    let summary = to_value(&outcome.summary).map_err(|err| {
+    // Maps (the quality block's ``declined``) cross as plain objects, as
+    // the twin's JSON dict does: the default serializer emits an ES2015
+    // ``Map``, which ``Object.keys`` and ``JSON.stringify`` read as empty
+    // (found by scripts/wasm_parity.py, 2026-11-29).
+    let serializer = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
+    let summary = outcome.summary.serialize(&serializer).map_err(|err| {
         classified_error(IO_ERROR, &format!("cannot serialize the summary: {err}"))
     })?;
 

@@ -2848,3 +2848,56 @@ def build_fixture(
             dword12 = 0
         data = data[:12] + struct.pack(">I", dword12) + data[16:]
     return data
+
+
+# --- the viewer's native-color + crease fixture (honesty audit 2026-11-29) ---
+#
+# A compact see-body face-GP part (the W26 route, the only one carrying
+# per-triangle native colors): four 10 mm panels A-B-C-D in a strip. A->B
+# folds 20 deg, B->C is coplanar, C->D folds a further 40 deg. Under the
+# viewer's 28 deg crease law A, B and C share one smoothing group and D
+# splits off. The two native colors (``<B><G><R>`` header bytes) change at
+# the COPLANAR B|C hinge, so the color split never coincides with (and
+# never masks) a crease decision. The stream is the measured one
+# ``tests/test_seebody_gp.py`` pins: the ``04 04 fd ff`` node, LCP header,
+# 2-bit slot table (all full xyz), ``u32le`` write count, ``0x51`` records.
+
+SEEBODY_CREASE_COLORS = ((200, 40, 40), (40, 40, 200))
+
+
+def seebody_crease_points() -> list[tuple[float, float, float]]:
+    import math
+
+    d20 = (math.cos(math.radians(20)), 0.0, math.sin(math.radians(20)))
+    d60 = (math.cos(math.radians(60)), 0.0, math.sin(math.radians(60)))
+
+    def step(p, d):
+        return (p[0] + 10 * d[0], p[1], p[2] + 10 * d[2])
+
+    pts = [(0.0, 0.0, 0.0), (10.0, 0.0, 0.0), (10.0, 10.0, 0.0), (0.0, 10.0, 0.0)]
+    pts += [step(pts[1], d20), step(pts[2], d20)]  # 4, 5: B's far hinge
+    pts += [step(pts[4], d20), step(pts[5], d20)]  # 6, 7: C, coplanar with B
+    pts += [step(pts[6], d60), step(pts[7], d60)]  # 8, 9: D, +40 deg
+    return pts
+
+
+#: Panels A+B (first record, first color) and C+D (second record, second).
+SEEBODY_CREASE_RECORDS = (
+    ((0, 1, 2), (0, 2, 3), (1, 4, 5), (1, 5, 2)),
+    ((4, 6, 7), (4, 7, 5), (6, 8, 9), (6, 9, 7)),
+)
+
+
+def build_seebody_crease_fixture() -> bytes:
+    pts = seebody_crease_points()
+    out = b"\x04\x04\xfd\xff" + b"\xff\xff\x02\x00" + bytes([3 * len(pts)])
+    out += b"\x11" * 5 + b"\xa5\xd4\x68\x53\x00"
+    out += bytes((len(pts) + 3) // 4)  # every slot 0: full xyz written
+    out += struct.pack("<I", 3 * len(pts))
+    out += b"".join(struct.pack("<f", v) for pt in pts for v in pt)
+    for tris, (r, g, b) in zip(SEEBODY_CREASE_RECORDS, SEEBODY_CREASE_COLORS, strict=True):
+        out += b"\x30\x04\x04\xff\xff" + bytes([b, g, r])
+        out += b"\x51" + struct.pack("<I", 1) + b"\x02\x00\x33\x32" + b"\x22" * 40
+        out += struct.pack(">H", 3) + bytes([len(tris), 0, 0]) + b"\x33" * 8
+        out += bytes(v for tri in tris for v in tri) + b"\x00"
+    return out

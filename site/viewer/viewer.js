@@ -357,6 +357,35 @@ function buildCreaseGeometry(vertices, triangles, creaseDeg = CREASE_ANGLE_DEG, 
   return g;
 }
 
+/* A read-only readout of what was actually uploaded (honesty audit
+   2026-11-29): the crease-split vertex count, whether the native colors
+   are on, the distinct rendered RGB triples in first-use order, and the
+   overlay's edge count — so the acceptance can check the 28 degree law
+   and the native colors on the rendered buffers, not on the decode. */
+function publishRenderReadout(geometry, edgesGeometry, useVertColors) {
+  const color = geometry.getAttribute("color");
+  const colors = [];
+  if (color) {
+    const seen = new Set();
+    for (let i = 0; i < color.count; i++) {
+      const key = [color.getX(i), color.getY(i), color.getZ(i)]
+        .map((v) => Math.round(v * 255))
+        .join(",");
+      if (!seen.has(key)) {
+        seen.add(key);
+        colors.push(key);
+      }
+    }
+  }
+  viewerState.render = {
+    renderVertexCount: geometry.getAttribute("position").count,
+    nativeColors: hasNativeTriColors,
+    vertexColors: useVertColors,
+    colors,
+    creaseEdgeCount: edgesGeometry.getAttribute("position").count / 2,
+  };
+}
+
 function buildMesh(vertices, triangles, triColors = null) {
   const geometry = buildCreaseGeometry(vertices, triangles, CREASE_ANGLE_DEG, triColors);
   hasNativeTriColors = !!geometry.getAttribute("color");
@@ -398,6 +427,7 @@ function buildMesh(vertices, triangles, triColors = null) {
     }),
   );
   edgesObject.visible = showEdges;
+  publishRenderReadout(geometry, edgesGeometry, useVertColors);
   scene.add(edgesObject);
 
   // Frame the bounding sphere the summary reports (already the pool's
@@ -901,6 +931,7 @@ const viewerState = {
   bodies: null, // the visual components (never decoded body boundaries)
   featureSelection: null, // the highlighted feature-census row
   display: null,
+  render: null, // the uploaded buffers' readout (publishRenderReadout)
   assembly: null,
 };
 
@@ -994,6 +1025,7 @@ async function loadFile(file) {
   viewerState.inspect = null;
   viewerState.curveCount = 0;
   viewerState.display = null;
+  viewerState.render = null;
   viewerState.assembly = null;
   viewerState.bodies = null;
   viewerState.featureSelection = null;
