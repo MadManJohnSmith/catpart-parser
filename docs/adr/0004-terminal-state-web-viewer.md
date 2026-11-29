@@ -42,3 +42,21 @@ with the arithmetic published.
   acceptance or by the pre-authorized negative path.
 - `v1.0` is a verifiable state: the tag exists with every phase closed
   or negatived, or the project is not done.
+
+## Amendment (owner decision, 2026-11-29): active maintenance after v1.0
+
+The `v1.0` tag (2026-11-18) stands as the closure of the phased plan:
+every phase above stays closed and its acceptance stays as recorded.
+The "no maintenance promise" clause is withdrawn. Since `v1.0` the
+decoder and the viewer have been under active development (the
+2026-11-19..25 fidelity work and the marathon rounds raised L2 Dev from
+74.80 % to 90.30 %), and the 2026-11-29 honesty audit
+(`docs/evidence/audit-honesty.md`) schedules further viewer and
+measurement work. The project is therefore **active**:
+
+- the viewer and the Python reference are maintained; changes keep the
+  Fidelity requirement (Python ≡ Rust) and the no-regret rule;
+- reported figures carry their run date and tree, and a figure measured
+  on an older tree is labelled as such;
+- closed phases are not reopened by maintenance; new scope gets its own
+  ticket and acceptance.

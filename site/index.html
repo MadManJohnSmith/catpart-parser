@@ -32,21 +32,23 @@
 
     <div class="stats">
       <div class="stat"><div class="k">L1 clean-parse (Dev)</div><div class="v good">99.66<span class="unit">%</span></div><div class="d">1,745 / 1,751 files · held-out 73/73</div></div>
-      <div class="stat"><div class="k">L2 geometry-sanity (Dev)</div><div class="v accent" id="stat-l2">…<span class="unit">%</span></div><div class="d">1,247 / 1,381 parts · bar re-adjusted 90.30%</div></div>
-      <div class="stat"><div class="k">L2 held-out</div><div class="v good">93.44<span class="unit">%</span></div><div class="d">57 / 61 unseen parts pass sanity</div></div>
-      <div class="stat"><div class="k">Phase 6 Assemblies</div><div class="v good">100<span class="unit">%</span></div><div class="d">Product pairing &amp; 3D instancing · P4 bar met</div></div>
+      <div class="stat"><div class="k">L2 geometry-sanity (Dev)</div><div class="v accent" id="stat-l2">…<span class="unit">%</span></div><div class="d">1,247 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%</div></div>
+      <div class="stat"><div class="k">L2 held-out</div><div class="v good">93.44<span class="unit">%</span></div><div class="d">57 / 61 parts · one repository (Guilherme115/Motor-V6, R20/R21)</div></div>
+      <div class="stat"><div class="k">Phase 6 Assemblies</div><div class="v good">100<span class="unit">%</span></div><div class="d">Product pairing &amp; 3D instancing · P4 bar met on the 2026-11-16 set · 3 STEP-refuted identities (known defect)</div></div>
     </div>
   </header>
 
   <div class="panel">
     <h2>The decode climb — 3 days of the #34 grind</h2>
     <p class="lede">Accepted fitness runs only (ADR-0001 no-regret): the share of corpus parts whose
-    geometry survives the sanity gate — non-empty mesh, manifold, finite bounds. Held-out parts are
-    never used to tune a decode law.</p>
+    geometry survives the sanity gate — non-empty mesh, manifold, finite bounds. <strong>A sanity gate,
+    not geometric fidelity:</strong> in the current tree every L2 failure is a part with no mesh at all.
+    Held-out parts are never used to tune a decode law; the held-out split is one repository.</p>
     <div class="legend">
       <span><span class="sw" style="background:#38e1ff"></span>L2 dev (1,381 parts)</span>
       <span><span class="sw" style="background:#8b7bff"></span>L2 held-out (61 parts)</span>
-      <span><span class="sw" style="background:repeating-linear-gradient(90deg,#ffc857 0 6px,transparent 6px 12px)"></span>original 80% bar · re-adjusted to 90.30% at close</span>
+      <span><span class="sw" style="background:repeating-linear-gradient(90deg,#ffc857 0 6px,transparent 6px 12px)"></span>original 80% bar · re-adjusted to 74.80% at the Phase 4 close (2026-11-13)</span>
+      <span><span class="sw" style="background:repeating-linear-gradient(90deg,#ff8a5b 0 3px,transparent 3px 7px)"></span>74.80% re-adjusted bar</span>
     </div>
     <div id="chart"></div>
   </div>
@@ -65,7 +67,7 @@
   <p class="section-sub">Install once, then inspect, export and measure — everything fails closed with the specific gap named.</p>
   <div class="tools">
     <div class="tool"><code>catpart-inspect</code><p>Schema-v1 JSON per file: header, container inventory with base-class annotation, <em>document_name</em>, trailer and detected version.</p></div>
-    <div class="tool"><code>catpart-export</code><p>Facet geometry out of decoded stores — mesh sanity checked, curve-entry gaps warned, never guessed.</p></div>
+    <div class="tool"><code>catpart-export</code><p>Facet geometry out of decoded stores — mesh sanity checked; declined records and inferred <code>dup-pin</code> welds are named in the export summary.</p></div>
     <div class="tool"><code>catpart-fitness</code><p>Corpus-wide L1/L2 scalars over Dev and held-out splits, with an append-only accepted-run history.</p></div>
   </div>
 
@@ -83,14 +85,47 @@ catpart-inspect bracket.CATPart</pre>
     <tr><th>Level / Phase</th><th>Deliverable</th><th>Status</th></tr>
     <tr><td>L0 (Phases 0–1)</td><td>Public corpus + byte-level triage with reproducible evidence</td><td><span class="pill done">done</span></td></tr>
     <tr><td>L1 (Phases 2–3)</td><td>Container map, metadata, inventory, names</td><td><span class="pill done">done</span></td></tr>
-    <tr><td>L2 (Phase 4)</td><td>Geometry: meshes exportable to STEP or renderable</td><td><span class="pill good">90.30% · closed</span></td></tr>
+    <tr><td>L2 (Phase 4)</td><td>Geometry: renderable meshes · faceted STEP (triangle mesh, not exact B-rep) · closed 2026-11-13 at the re-adjusted 74.80% bar</td><td><span class="pill good">90.30% current</span></td></tr>
     <tr><td>Phase 5</td><td>Web Viewer: client-side .CATPart parsing in WebAssembly</td><td><span class="pill done">done</span></td></tr>
     <tr><td>Phase 6</td><td>Assemblies: .CATProduct pairing, spatial instancing &amp; UI tree</td><td><span class="pill done">done</span></td></tr>
-    <tr><td>L3 (Phase 7)</td><td>B-rep construct coverage: topology graph + STEP export (facet subset; exact solids 0/1,442)</td><td><span class="pill good">23/23 resolved · closed</span></td></tr>
+    <tr><td>L3 (Phase 7)</td><td>B-rep construct coverage: topology graph + faceted STEP (triangle mesh, not exact B-rep)</td><td><span class="pill good">14 decoded · 3 negative · 6 open · 0/1,442 exact STEP solids</span></td></tr>
   </table>
-  <p class="section-sub" id="l3-status">L3 construct coverage 23/23 resolved — 14 decoded · 3 documented negative · 6 documented open with published ceilings · 0 candidate · 0 pending-merge.
+  <p class="section-sub" id="l3-status">L3 construct coverage of the 23 frozen constructs — 14 decoded · 3 documented negative · 6 documented open with published ceilings · 0 candidate · 0 pending-merge.
+  <strong>The quadrics counted as decoded are recognized from CATIA's stored tessellation, not read as exact B-rep records; exact STEP solids: 0 of 1,442 parts.</strong>
   Reported alongside L1/L2 as construct coverage, never as a corpus percentage.
   Phase 7 closed 2026-11-18 · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-11-18-phase7-close.md">close note</a>.</p>
+
+  <h2 class="section">What an L2 pass means</h2>
+  <p class="section-sub">Dev, 1,381 parts, run <code>20261125T161156Z-c85026</code>; exclusive classes, each part counted once.</p>
+  <table class="road" id="l2-quality">
+    <tr><th>Class</th><th>Parts</th><th>Share</th></tr>
+    <tr><td>Pass, no loss warning and no inferred geometry</td><td>467</td><td>33.8%</td></tr>
+    <tr><td>Pass, declined / unexported geometry only</td><td>48</td><td>3.5%</td></tr>
+    <tr><td>Pass, <code>dup-pin</code> inferred welds only</td><td>659</td><td>47.7%</td></tr>
+    <tr><td>Pass, declined geometry and <code>dup-pin</code> welds</td><td>73</td><td>5.3%</td></tr>
+    <tr><td>Fail — no mesh</td><td>134</td><td>9.7%</td></tr>
+  </table>
+  <p class="section-sub">Where an external reference exists, passing parts still miss surface: Audi R8 area ratio 0.878 (12.3% missing), Ducati Motor 0.828 (17.2% missing), measured on the 2026-11-22 tree.</p>
+
+  <h2 class="section">L2 by CATIA version (Dev)</h2>
+  <table class="road" id="l2-versions">
+    <tr><th>Version</th><th>Parts</th><th>Pass</th><th>Clean</th><th>Declined only</th><th><code>dup-pin</code> only</th><th>Declined + <code>dup-pin</code></th><th>No mesh</th></tr>
+    <tr><td>R19–R21</td><td>948</td><td>925 (97.6%)</td><td>238</td><td>4</td><td>611</td><td>72</td><td>23</td></tr>
+    <tr><td>R15–R18</td><td>158</td><td>127 (80.4%)</td><td>99</td><td>2</td><td>25</td><td>1</td><td>31</td></tr>
+    <tr><td>pre-R15 (no version marker)</td><td>240</td><td>162 (67.5%)</td><td>105</td><td>42</td><td>15</td><td>0</td><td>78</td></tr>
+    <tr><td>R23–R24</td><td>30</td><td>28 (93.3%)</td><td>22</td><td>0</td><td>6</td><td>0</td><td>2</td></tr>
+    <tr><td>R25+ (R25, R26, R28, R32)</td><td>5</td><td>5 (100%)</td><td>3</td><td>0</td><td>2</td><td>0</td><td>0</td></tr>
+  </table>
+  <p class="section-sub"><strong>Version blind spot:</strong> R25–R32 total 5 parts (6 files) in Dev and none in held-out; there is no coverage of R33–R35. R18 alone passes 14/29 (48.3%).</p>
+
+  <h2 class="section">When NOT to use this</h2>
+  <ul class="section-sub">
+    <li><strong>Exact geometry / manufacturing:</strong> output is triangles (faceted STEP); exact STEP solids 0 of 1,442.</li>
+    <li><strong>Metrology and tolerances:</strong> a part can pass L2 and still miss 12–17% of its surface (Audi R8, Ducati Motor) with no error raised.</li>
+    <li><strong>CATIA V5 R18, pre-R15 or R25+:</strong> R18 passes 48.3%, pre-R15 67.5%; R25–R32 are 5 parts and R33–R35 are untested.</li>
+    <li><strong>Assemblies with unattributable placements:</strong> such instances are classified <code>undecodable</code>; 3 STEP-rotated instances are currently shown as <code>identity</code> (known defect).</li>
+  </ul>
+  <p class="section-sub">Project status: <strong>active</strong> (ADR-0004, amended 2026-11-29) — the phased plan closed at v1.0; the decoder and the viewer remain maintained.</p>
 
   <footer data-common></footer>
 
@@ -135,7 +170,10 @@ catpart-inspect bracket.CATPart</pre>
       return '<line x1="' + PAD_L + '" y1="' + y + '" x2="' + (W - PAD_R) + '" y2="' + y + '" stroke="#ffc857" stroke-width="1.4" stroke-dasharray="7 6" opacity=".75"/>' + lbl;
     }
     return '<line x1="' + PAD_L + '" y1="' + y + '" x2="' + (W - PAD_R) + '" y2="' + y + '" stroke="#1e2c48" stroke-width="1"/>' + lbl;
-  }).join("");
+  }).join("") + (function () {
+    var y = PAD_T + (H - PAD_T - PAD_B) * (1 - 74.8 / 100);
+    return '<line x1="' + PAD_L + '" y1="' + y + '" x2="' + (W - PAD_R) + '" y2="' + y + '" stroke="#ff8a5b" stroke-width="1.2" stroke-dasharray="3 4" opacity=".75"/>';
+  })();
 
   var dots = function (key, color) {
     return l2.map(function (r, i) {

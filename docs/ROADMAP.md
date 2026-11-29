@@ -312,8 +312,10 @@ The project is **100% done** when, in order:
    [`docs/releases/v1.0.md`](../releases/v1.0.md); gh-pages republished
    from the v1.0 row with the L3 series live; #50 carries `post-v1.0`.
 
-The repo stays public and usable; no maintenance is promised. A later
-bugfix may ship as `v1.0.1` without reopening the project.
+The repo stays public and usable. **Amended 2026-11-29 (ADR-0004):** the
+"no maintenance promise" is withdrawn — the decoder and the viewer are
+actively maintained after `v1.0`; closed phases stay closed and new work
+gets its own ticket and acceptance.
 
 **Pre-authorized bar revision rule.** If a phase's census + decode
 demonstrate, with published ceiling arithmetic, that the reachable

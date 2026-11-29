@@ -43,28 +43,104 @@ tooling para quien recibe archivos CATIA sin tener un puesto de CATIA.
 | Capacidad | Resultado | Evidencia |
 |---|---|---|
 | **L1 — metadatos y contenedores** (`catpart-inspect`) | 99.66% Dev (1,745/1,751), 100% held-out (73/73) — Fase 3 cerrada 2026-11-08 | [ROADMAP](docs/ROADMAP.md), [docs de formato](docs/format/README.md) |
-| **L2 — exportación de mallas** (`catpart-export` → PLY binario) | 90.30% Dev (1,247/1,381), 57/61 held-out; Fase 4 cerrada 2026-11-13 al 74.80%, elevada por los fixes post-v1.0, la ley unificada de facetas 4-bit, W3/W15 y la ruta W26 compact see-body (corrida aceptada 2026-11-25) | [cierre](docs/evidence/2026-11-13-phase4-close.md), [evidencia 4-bit](docs/evidence/2026-11-23-unified-4bit-facets.md), [evidencia W26](docs/evidence/2026-11-24-seebody-compact-face-gp.md) |
-| **Visor de piezas** (WASM, en el navegador) | Fidelidad Rust/Python 3,266/3,266 (0 mismatches, corrida completa de ambos slices del corpus); reproducción del escalar en el navegador WITHIN exact con el margen declarado 0; W26 añade colores nativos CATIA por triángulo y sombreado de aristas a 28° — Fase 5 cerrada 2026-11-14 | [corrida de fidelidad](docs/evidence/2026-11-14-v6-fidelity-full-corpus.md), [aceptación](docs/evidence/2026-11-14-v6-phase5-close.md) |
-| **Visor de ensamblajes** (`.CATProduct`, multi-archivo) | Ingesta por arrastre de carpeta/`.zip`, transformaciones decodificadas `[tx, ty, tz, qw, qx, qy, qz]` (f64le, cuaternión w-first), render instanciado en GPU, vista explosionada, árbol de clasificación de 4 estados; Barra de Ensamblaje P4 cumplida dígito por dígito, aceptación headless 8/8 — Fase 6 cerrada 2026-11-16 | [spec](docs/specs/phase6-assembly-viewer-spec.md), [barra](docs/evidence/2026-11-14-p4-assembly-bar.md), [revisión](docs/evidence/2026-11-16-p3-v6-acceptance-review.md) |
-| **L3 — constructos B-rep** | 23/23 constructos congelados resueltos (14 decodificados, 9 cerrados con techos publicados), L3 23/23 aceptado — Fase 7 cerrada 2026-11-18 | [cierre](docs/evidence/2026-11-18-phase7-close.md) |
+| **L2 — exportación de mallas** (`catpart-export` → PLY binario) | 90.30% Dev (1,247/1,381) producen una **malla manifold no vacía**; held-out 57/61 — **un solo repositorio** (`Guilherme115/Motor-V6`, solo R20/R21, 61 de 1,442 piezas = 4.2%). Corrida `20261125T161156Z-c85026` (2026-11-25). La Fase 4 cerró el 2026-11-13 con la barra re-ajustada de 74.80% (barra original 80%). **L2 es un sanity gate, no fidelidad geométrica** — ver el desglose abajo. | [cierre](docs/evidence/2026-11-13-phase4-close.md), [auditoría de honestidad](docs/evidence/audit-honesty.md) |
+| **Visor de piezas** (WASM, en el navegador) | Fidelidad Rust/Python 3,266/3,266 medida **solo sobre el árbol del 2026-11-14**. Los decoders posteriores se verificaron por cambio (1,413/1,413 piezas exportadas en el árbol del 2026-11-22; las 80 filas de W26 el 2026-11-25); **no existe corrida de paridad sobre el corpus completo en el árbol actual**, y los colores nativos por triángulo no están cubiertos por el arnés de paridad. | [corrida de fidelidad (2026-11-14)](docs/evidence/2026-11-14-v6-fidelity-full-corpus.md), [auditoría §4.2](docs/evidence/audit-honesty.md) |
+| **Visor de ensamblajes** (`.CATProduct`, multi-archivo) | Ingesta por arrastre de carpeta/`.zip`, transformaciones decodificadas `[tx, ty, tz, qw, qx, qy, qz]` (f64le, cuaternión w-first), render instanciado en GPU, vista explosionada, árbol de clasificación de 4 estados; Barra de Ensamblaje P4 cumplida sobre el conjunto de aceptación del 2026-11-16. **Defecto conocido:** contra el oráculo STEP del snapshot del submarino, 3 instancias que el STEP rota (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) se muestran como `identity` en vez de `undecodable`. | [spec](docs/specs/phase6-assembly-viewer-spec.md), [barra](docs/evidence/2026-11-14-p4-assembly-bar.md), [oráculo W9](docs/evidence/2026-11-22-w9-step-assemblies.md) |
+| **L3 — constructos B-rep** | De los 23 constructos congelados: **14 decodificados · 3 negativos documentados · 6 abiertos documentados · 0/1,442 sólidos STEP exactos**. | [cierre](docs/evidence/2026-11-18-phase7-close.md) |
+| **Exportación STEP** | **Solo STEP facetado (malla triangular, no B-rep exacto).** | [cierre](docs/evidence/2026-11-18-phase7-close.md) |
 
-Una malla L2 decodificada — una entrada de la
-[galería de exportaciones](https://madmanjohnsmith.github.io/catpart-parser/gallery.html)
-(render del PLY exportado para una pieza del corpus, del conjunto de
-render-sanity de la Fase 4):
+> **Las cuádricas de L3 se reconocen a partir de la teselación, no se leen
+> como registros B-rep exactos.** Los cilindros, conos y esferas contados
+> como "decodificados" se ajustan a los triángulos guardados por CATIA; no
+> se lee del archivo ninguna superficie analítica exacta, curva de recorte
+> ni sólido. Sólidos STEP exactos: 0 de 1,442 piezas.
 
-![Render de malla decodificada (vista frontal) de una pieza del corpus](docs/evidence/data/close-renders/ef61cfc2.front.png)
+### Qué significa pasar L2 — desglose de calidad (Dev, 1,381 piezas)
+
+En el árbol actual todo fallo L2 es una pieza **sin ninguna malla**: el
+propio exporter rechaza cualquier registro que rompería el chequeo de
+manifold y filtra los miembros degenerados, así que esos dos chequeos
+nunca fallan. Pasar L2 significa por tanto "la pieza produjo una malla no
+vacía"; no mide completitud ni distancia a la geometría real. Clases
+exclusivas (cada pieza contada una vez; de
+`fitness/reports/20261125T161156Z-c85026.json`):
+
+| Clase | Piezas | Proporción |
+|---|---:|---:|
+| Pasa, sin aviso de pérdida ni geometría inferida | 467 | 33.8% |
+| Pasa, solo geometría declinada / no exportada | 48 | 3.5% |
+| Pasa, solo soldaduras inferidas `dup-pin` | 659 | 47.7% |
+| Pasa, geometría declinada **y** soldaduras `dup-pin` | 73 | 5.3% |
+| Falla — sin malla (`empty-mesh` 105, `missing-geometry-store` 19, `empty-geometry-store` 10) | 134 | 9.7% |
+| **Total** | **1,381** | 100% |
+
+Vistas solapadas de las mismas filas: 121 piezas que pasan reportan
+geometría declinada o no exportada (48 + 73) y 732 dependen de la
+inferencia `dup-pin` (659 + 73). `dup-pin` suelda un skip-slot de entrada
+de curva al vértice escrito anterior; su propia evidencia lo cifra en
+95.6% sobre los loops verificables, y el 90.4% de los loops soldados no se
+puede verificar ([análisis de curve-entry](docs/evidence/2026-11-12-curve-entry-analysis.md)).
+
+Donde existe una malla de referencia externa, las piezas que pasan siguen
+perdiendo superficie: **Audi R8 ratio de área 0.878 (falta el 12.3%),
+Ducati Motor 0.828 (falta el 17.2%)** — medido sobre el árbol del
+2026-11-22 ([oráculo W12](docs/evidence/2026-11-22-w12-inverse-oracle.md)).
+
+### L2 por versión de CATIA y calidad (Dev)
+
+| Versión | Piezas | Pasan | % | Limpias | Solo declinada | Solo `dup-pin` | Declinada + `dup-pin` | Sin malla |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| R19–R21 | 948 | 925 | 97.6% | 238 | 4 | 611 | 72 | 23 |
+| R15–R18 | 158 | 127 | 80.4% | 99 | 2 | 25 | 1 | 31 |
+| pre-R15 (sin marcador de versión) | 240 | 162 | 67.5% | 105 | 42 | 15 | 0 | 78 |
+| R23–R24 | 30 | 28 | 93.3% | 22 | 0 | 6 | 0 | 2 |
+| R25+ (R25, R26, R28, R32) | 5 | 5 | 100% | 3 | 0 | 2 | 0 | 0 |
+| **Todas** | **1,381** | **1,247** | **90.30%** | **467** | **48** | **659** | **73** | **134** |
+
+**Punto ciego de versiones:** las versiones modernas casi no están
+representadas — R25–R32 suman **5 piezas (6 archivos) en Dev y ninguna en
+held-out**, y **no hay cobertura de R33–R35** (V5-6R2023 en adelante).
+Dentro de R15–R18, R18 sola pasa 14/29 (48.3%).
 
 Notas:
 
 - La población L2 es solo de piezas: los products muestreados no llevan
   stores de geometría (0/37 — negativo documentado,
   [docs/evidence/2026-11-08-geometry-payloads.md](docs/evidence/2026-11-08-geometry-payloads.md)).
-- Cada clase de fallo residual de L2 está cerrada por bytes contra evidencia
-  commiteada; la tabla por clase vive en el documento de cierre de la Fase 4.
-- Las transformaciones no decodificables se clasifican como tales — nunca se
-  enmascaran al origen de identidad; las piezas no resueltas se preservan en
-  el árbol de instancias — nunca se ocultan.
+- 44 de las 134 piezas Dev que fallan solo contienen planos de referencia
+  no acotados (no hay superficie que mallar) y 4 no son archivos CATIA V5;
+  el techo honesto de Dev con la definición actual es 1,333/1,381 = 96.52%
+  ([negativo de planos de referencia](docs/evidence/2026-11-29-reference-plane-only.md),
+  en la rama `p4/reference-plane-negative`).
+- Las transformaciones no decodificables se clasifican como tales y las
+  piezas no resueltas se preservan en el árbol de instancias — con las 3
+  instancias `identity` refutadas por el STEP como excepción documentada.
+
+## Cuándo NO usar esto
+
+- **Geometría exacta / manufactura (B-rep, sólidos STEP AP203/AP214):** la
+  salida son triángulos. Sólidos STEP exactos: 0 de 1,442 piezas.
+- **Metrología y tolerancias:** una pieza puede pasar L2 y aun así perder
+  el 12–17% de su superficie (Audi R8, Ducati Motor) sin ningún error;
+  revisa siempre los avisos del resumen de exportación.
+- **Archivos CATIA V5 R18, pre-R15 o R25+:** R18 pasa el 48.3%, pre-R15 el
+  67.5%; R25–R32 son 5 piezas y R33–R35 no están probados.
+- **Ensamblajes cuyas colocaciones de instancia el binario no puede
+  atribuir:** esas instancias se clasifican `undecodable`, y hoy 3
+  instancias rotadas en el STEP se muestran como `identity` (defecto
+  conocido).
+- **Como conversor de referencia:** para la mayoría de las piezas no hay
+  verdad de terreno; las cifras de arriba son tasas de sanidad, no de
+  exactitud.
+
+## Estado del proyecto (ADR-0004, enmendado 2026-11-29)
+
+**Activo.** El plan por fases cerró en `v1.0` (2026-11-18) y esas fases
+siguen cerradas; el decoder y el visor del navegador siguen en
+mantenimiento activo. Las cifras reportadas llevan su fecha de corrida y
+su árbol. La recuperación del árbol de operaciones, los parámetros
+editables y el B-rep exacto quedan fuera de alcance
+([ADR-0004](docs/adr/0004-terminal-state-web-viewer.md)).
 
 ## Inicio rápido
 
@@ -95,7 +171,7 @@ explosionada.
 |---|---|
 | [docs/format/README.md](docs/format/README.md) | La documentación del formato `.CATPart`/`.CATProduct` obtenida por ingeniería inversa |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Plan fase por fase y bloques de estado |
-| [docs/adr/](docs/adr/) | ADRs: 0001 protocolo de fitness · 0002 parser Python-first · 0003 corridas locales de fitness + publicación en gh-pages · 0004 visor web en estado terminal |
+| [docs/adr/](docs/adr/) | ADRs: 0001 protocolo de fitness · 0002 parser Python-first · 0003 corridas locales de fitness + publicación en gh-pages · 0004 visor web y cierre en v1.0 (enmendado 2026-11-29: mantenimiento activo) |
 | [docs/specs/](docs/specs/) | Autoridades de diseño por fase (visor, visor de ensamblajes) |
 | [docs/evidence/](docs/evidence/) | Notas de evidencia fechadas + CSVs de claims detrás de cada cifra titular |
 | [docs/corpus-report.md](docs/corpus-report.md) | El corpus público: composición y resumen de triage |
@@ -107,10 +183,10 @@ explosionada.
 |---|---|---|
 | L0 | Corpus público + triage a nivel de bytes con evidencia reproducible | hecho (Fases 0/1) |
 | L1 | Mapa de contenedores/secciones, metadatos, inventario de contenedores, nombres | hecho (Fase 3) |
-| L2 | Geometría básica: mallas y curvas exportables a STEP o renderizables | cerrada al 74.80% (barra re-ajustada); ahora 90.30% (corrida 20261125T161156Z-c85026) |
+| L2 | Geometría básica: mallas renderizables; **STEP facetado (malla triangular, no B-rep exacto)** | cerrada el 2026-11-13 con la barra re-ajustada de 74.80% (barra original 80%); tasa actual 90.30% (corrida 20261125T161156Z-c85026) |
 | Fase 5 (Visor: Piezas) | Parseo de .CATPart en WebAssembly en cliente, render 3D WebGL | hecho (Fase 5) |
 | Fase 6 (Ensamblajes) | Parseo de .CATProduct en cliente, instanciación multi-pieza, colocación 3D | hecho (Fase 6) |
-| L3 | B-rep paramétrico completo (sólidos CAD precisos) | cerrada el 2026-11-18 — 23/23 constructos resueltos (14 decodificados, 9 cerrados con techos publicados); L3 23/23 aceptado |
+| L3 | Constructos B-rep: grafo topológico + **STEP facetado (no B-rep exacto, sin sólidos CAD precisos)** | cerrada el 2026-11-18 como cobertura de constructos — 14 decodificados · 3 negativos · 6 abiertos · 0/1,442 sólidos STEP exactos |
 
 ## Progreso
 
@@ -125,11 +201,11 @@ Resumen spec por spec — el estado autoritativo por ticket vive en el
 | D — geometría L2 ([#28](https://github.com/MadManJohnSmith/catpart-parser/issues/28)) | navegación de stores, vertex pool, semántica de primitivas, CLI de exportación, fitness L2, grind hasta la barra | 6/6 hecho (Fase 4, 2026-11-13; ahora 90.30% tras los fixes post-v1.0, la ley de facetas 4-bit y W26) |
 | E — visor WASM ([#39](https://github.com/MadManJohnSmith/catpart-parser/issues/39)) | toolchain Rust, port L1/L2 + arnés de fidelidad, decode composite, límite WASM + shell del visor, reproducción en el navegador, publicación | 7/7 hecho (Fase 5, 2026-11-14) |
 | F — ensamblajes ([#45](https://github.com/MadManJohnSmith/catpart-parser/issues/45)) | censo de products, ley de emparejamiento, transformaciones y binding de instancias, núcleo de producto en WASM, ingesta multi-archivo, colocación 3D, UI + árbol de clasificación, aceptación headless con Playwright | 12/12 hecho (Fase 6, 2026-11-16) |
-| G — B-rep ([#47](https://github.com/MadManJohnSmith/catpart-parser/issues/47)) | B-rep paramétrico completo (Fase 7) | 6/6 hecho (Fase 7, 2026-11-18) |
+| G — B-rep ([#47](https://github.com/MadManJohnSmith/catpart-parser/issues/47)) | vocabulario de constructos B-rep, decode por constructo, grafo topológico + STEP facetado (no B-rep exacto), cierre L3 | 6/6 hecho (Fase 7, 2026-11-18) |
 
 ## Arquitectura
 
-Dos implementaciones mantenidas en sincronía por el arnés de fidelidad: la
+Dos implementaciones mantenidas en sincronía por el arnés de fidelidad (última corrida de corpus completo sobre el árbol del 2026-11-14; ver *Qué funciona hoy*): la
 referencia en Python (`src/catpart/`) y el port Rust→WASM (`port/`) que
 alimenta al visor del navegador. El pipeline de ensamblajes:
 
@@ -203,7 +279,8 @@ que tiene `corpus/` y publican a `gh-pages`.
   limpiamente (L1), más la proporción de sanidad geométrica L2 de las piezas
   cuya exportación es sana (malla manifold no vacía, bounding box finito;
   el volumen cerrado donde se espera se reporta como componente, no como
-  compuerta).
+  compuerta). L2 es un sanity gate, no una medida de fidelidad: en el
+  árbol actual su único chequeo que falla es "sin malla".
 - **Dirigido por evidencia.** Cada afirmación estructural está atada a rangos
   de bytes concretos y digests de archivo; los hallazgos negativos también se
   registran.

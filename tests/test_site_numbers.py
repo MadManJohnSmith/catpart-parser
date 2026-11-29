@@ -13,9 +13,10 @@ already trusts — and fails the gate when a new accepted row is not
 mirrored on the site. The L3 close is pinned the same way: the roadmap
 pill and its support line quote the last row's ``L3`` block
 (``resolved``/``total`` and every ``by_outcome`` count), and L3 is
-construct coverage, never a fitness percentage. The chart legend is pinned
-to the original acceptance bar and the current re-adjustment, so the
-stale "acceptance bar 80%" claim cannot come back next to a 74.80% tile.
+construct coverage, never a fitness percentage, and it is printed as its
+decoded/negative/open split (never "N/N resolved"). The chart legend and the
+L2 Dev caption are pinned to the original 80% bar and the 74.80% Phase 4
+re-adjustment; the current rate is never called a bar.
 Corpus-free by construction: the history and the pages are both committed
 artifacts.
 
@@ -61,6 +62,20 @@ _L3_OUTCOME_LABEL = {
 #: The Phase 4 acceptance bar as the ROADMAP wrote it before the
 #: pre-authorized revision (``docs/ROADMAP.md``, Phase 4 acceptance).
 L2_ORIGINAL_BAR = 80
+
+#: The bar the Phase 4 close re-adjusted to (2026-11-13, run
+#: ``20261113T231506Z-c2ab64``; ``docs/evidence/2026-11-13-phase4-close.md``).
+#: The current L2 rate is NOT a bar: the 2026-11-29 honesty audit found the
+#: site printing "bar re-adjusted 90.30%", which these pins now forbid.
+L2_READJUSTED_BAR = "74.80"
+L2_READJUSTED_DATE = "2026-11-13"
+
+#: The held-out split's composition (one repository, two releases), quoted
+#: next to its rate so the number is not read as a corpus-wide holdout.
+HELD_OUT_SCOPE = "one repository (Guilherme115/Motor-V6, R20/R21)"
+
+#: Exact STEP solids exported by the B-rep graph (Phase 7 close).
+EXACT_STEP_SOLIDS = "0/1,442"
 
 
 def pct(rate: float) -> str:
@@ -116,7 +131,7 @@ def test_l2_held_out_tile_quotes_the_last_accepted_row() -> None:
     value, detail = stat_tiles(INDEX_PATH.read_text(encoding="utf-8"))["L2 held-out"]
 
     assert value == pct(held_out["rate"])
-    assert detail == f"{held_out['pass']} / {held_out['total']} unseen parts pass sanity"
+    assert detail == f"{held_out['pass']} / {held_out['total']} parts · {HELD_OUT_SCOPE}"
 
 
 def test_l2_dev_tile_keeps_one_live_source() -> None:
@@ -131,9 +146,10 @@ def test_l2_dev_tile_keeps_one_live_source() -> None:
         f"the L2 Dev value cell hard-codes {value!r}; it is filled at publish time"
     )
     assert detail == (
-        f"{num(dev['pass'])} / {num(dev['total'])} parts"
-        f" · bar re-adjusted {pct(dev['rate'])}%"
+        f"{num(dev['pass'])} / {num(dev['total'])} parts · non-empty mesh"
+        f" · bar {L2_READJUSTED_BAR}% ({L2_READJUSTED_DATE}), original {L2_ORIGINAL_BAR}%"
     )
+    assert "bar re-adjusted" not in detail, "the current rate is not a bar"
 
 
 def test_l3_pill_and_support_quote_the_last_accepted_l3_row() -> None:
@@ -145,10 +161,19 @@ def test_l3_pill_and_support_quote_the_last_accepted_l3_row() -> None:
     page = INDEX_PATH.read_text(encoding="utf-8")
     resolved, total = l3["resolved"], l3["total"]
 
-    assert f'<span class="pill good">{resolved}/{total} resolved · closed</span>' in page
+    by = l3["by_outcome"]
+    assert by["decoded"] + by["documented-negative"] + by["documented-open"] == resolved
+    assert (
+        f'<span class="pill good">{by["decoded"]} decoded · {by["documented-negative"]} negative'
+        f' · {by["documented-open"]} open · {EXACT_STEP_SOLIDS} exact STEP solids</span>'
+    ) in page
+    assert f"{resolved}/{total} resolved" not in page, (
+        "'resolved' reads as done; print the decoded/negative/open split instead"
+    )
 
     text, html = l3_status(page)
-    assert f"L3 construct coverage {resolved}/{total} resolved" in text
+    assert f"L3 construct coverage of the {total} frozen constructs" in text
+    assert "recognized from CATIA's stored tessellation, not read as exact B-rep records" in text
     for key, label in _L3_OUTCOME_LABEL.items():
         count = l3["by_outcome"][key]
         assert f"{count} {label}" in text, (
@@ -169,9 +194,10 @@ def test_l2_legend_names_the_original_bar_and_its_readjustment() -> None:
     page = INDEX_PATH.read_text(encoding="utf-8")
 
     assert (
-        f"original {L2_ORIGINAL_BAR}% bar · re-adjusted to {pct(dev['rate'])}% at close"
-        in page
-    )
+        f"original {L2_ORIGINAL_BAR}% bar · re-adjusted to {L2_READJUSTED_BAR}%"
+        f" at the Phase 4 close ({L2_READJUSTED_DATE})"
+    ) in page
+    assert f"re-adjusted to {pct(dev['rate'])}%" not in page
     assert "acceptance bar 80%" not in page
     assert f"L2 held-out ({held_out['total']} parts)" in page
 
@@ -183,7 +209,7 @@ def test_roadmap_pill_and_chart_legends_quote_the_committed_populations() -> Non
     dev, held_out = l2["dev"], l2["held-out"]
     page = INDEX_PATH.read_text(encoding="utf-8")
 
-    assert f'<span class="pill good">{pct(dev["rate"])}% · closed</span>' in page
+    assert f'<span class="pill good">{pct(dev["rate"])}% current</span>' in page
     assert f"L2 dev ({num(dev['total'])} parts)" in page
     assert f"L2 held-out ({held_out['total']} parts)" in page
 
