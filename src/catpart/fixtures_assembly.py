@@ -1118,6 +1118,31 @@ def _name_table_placement(
                         "stay refused (W5 law C)"
                     ),
                 }
+            rotated = [
+                rec
+                for rec in refused
+                if abs(rec["quaternion"][0]) < _ROTATION_WITNESS_IDENTITY
+            ]
+            if rotated:
+                # Audit 2026-11-29 (Assembly Bar clause 3): a refused shared body
+                # with a NON-identity rotation witnesses an instance placement
+                # (W9 law R) that the records cannot attribute here (count or
+                # body mismatch). Calling it a connector frame -> identity is
+                # the claim the MB81 STEP oracle refutes (MD-escape-mtu-B2YR,
+                # MD-base-motor-01 x2); fail closed instead.
+                return {
+                    "has_position_attr": True,
+                    "placement_status": "undecodable",
+                    "transform": None,
+                    "object_tag": None,
+                    "classification_detail": (
+                        f"rotation-witness refusal: {len(rotated)} of {n_records} "
+                        "_Position record(s) are shared bodies with a NON-identity "
+                        "rotation that witness an instance placement (W9 law R) but "
+                        "cannot be attributed to this document's children "
+                        f"(own children {n_own}); never shown as identity"
+                    ),
+                }
             return {
                 "has_position_attr": True,
                 "placement_status": "identity",

@@ -16,7 +16,9 @@ document set):
   children at the parent origin (VM-vela-Mast: Z within [-88.7, +31.7] mm,
   where the matrix would put them at Z = +2179.457 mm). Refused records
   never bind; a document whose records are ALL refused (or Clause 3 identity
-  frames) carries no instance placements and decodes identity; a document
+  frames) carries no instance placements and decodes identity — unless a
+  refused shared body carries a NON-identity rotation that law R cannot
+  attribute, which fails closed to undecodable (audit 2026-11-29); a document
   mixing refused records with anything else stays fail-closed. This
   corrects the S7-era reading of the vela/bow/flooding/MB81 "placed" rows:
   the 19 rows the pre-W5 walk placed with the shared body are connector
@@ -500,9 +502,11 @@ def test_rotation_witness_requires_matching_count() -> None:
     # the record may be ONE child's placement (the MB81 STEP shows
     # MD-escape-mtu-B2YR at Rz(180 deg) in MB81-0002) or none (MB81-0001/0003
     # have all children at identity with the SAME body). Binary structure is
-    # identical either way, so the count law keeps the document all-refused
-    # -> identity; reopened when the ea-oid object stream yields a per-child
-    # key.
+    # identical either way, so law R cannot place. Audit 2026-11-29
+    # (Assembly Bar clause 3): the rotation witnesses a placement the
+    # records cannot attribute, so the document fails closed to
+    # undecodable — never identity (the pre-audit law decoded identity and
+    # the STEP oracle refuted it on 3 MB81 instances).
     entry = _rotated_entry((-4682.6207, 0.0, 0.0))
     documents = {
         "Variant": build_name_table_product_with_entries(
@@ -516,6 +520,30 @@ def test_rotation_witness_requires_matching_count() -> None:
     tree = resolve_owned_assembly("Variant", documents)
 
     assert tree["placed_instances"] == 0
+    assert tree["identity_instances"] == 0
+    assert tree["undecodable_instances"] == 4
+    for row in tree["instances"]:
+        assert row["placement_status"] == "undecodable"
+        assert row["transform"] is None
+        assert "rotation-witness refusal: 1 of 1" in row["classification_detail"]
+
+
+def test_identity_rotation_shared_body_still_decodes_identity() -> None:
+    # The fail-closed refusal is bounded to NON-identity rotations: an
+    # identity-rotation shared body at a count mismatch stays the W5 law-C
+    # connector frame (identity), as the vela/flooding/bow oracles confirm.
+    entry = _position_entry((12.5, 0.0, 14.4))
+    documents = {
+        "Variant": build_name_table_product_with_entries(
+            "Variant", ("A", "B", "C", "D"), entry
+        ),
+        "Elsewhere": build_name_table_product_with_entries(
+            "Elsewhere", ("Nut",), entry
+        ),
+    }
+
+    tree = resolve_owned_assembly("Variant", documents)
+
     assert tree["identity_instances"] == 4
     for row in tree["instances"]:
         assert row["placement_status"] == "identity"
@@ -555,10 +583,39 @@ def test_mb81_base_motor_rotation_witness_placement() -> None:
         assert "rotation-witnessed shared placement (W9 law R)" in (
             row["classification_detail"]
         )
-    # the count-mismatch negative: MB81-0002's rows stay identity
+    # the count-mismatch negative: MB81-0002's rows fail closed (audit
+    # 2026-11-29) — the STEP rotates MD-escape-mtu-B2YR, so identity would
+    # be a silent misplacement.
     b2 = [
         row for row in tree["instances"] if row["instance_name"] == "MD-escape-mtu-B2YR"
     ]
     assert len(b2) == 1
-    assert b2[0]["placement_status"] == "identity"
-    assert "connector-frame records: all 1" in b2[0]["classification_detail"]
+    assert b2[0]["placement_status"] == "undecodable"
+    assert "rotation-witness refusal" in b2[0]["classification_detail"]
+
+
+@pytest.mark.skipif(not SNAP.exists(), reason="snapshot not present")
+def test_step_rotated_instances_never_decode_identity() -> None:
+    # Regression for the audit's Assembly Bar clause-3 finding: the three
+    # instances the MD-MTU-16V-652-MB81.stp export rotates
+    # (MD-escape-mtu-B2YR, MD-base-motor-01 x2) must never come back as
+    # identity; they are placed or undecodable. The walk carries one
+    # MD-base-motor-01 row (the STEP export instantiates it twice), so the
+    # three STEP instances map to two walk rows.
+    documents = {p.stem: p.read_bytes() for p in SNAP.glob("*.CATProduct")}
+    if "MD-MTU-16V-652-MB81" not in documents:
+        pytest.skip("MB81 tree documents not present")
+
+    tree = resolve_owned_assembly("MD-MTU-16V-652-MB81", documents)
+
+    rows = [
+        row
+        for row in tree["instances"]
+        if row["instance_name"] in {"MD-escape-mtu-B2YR", "MD-base-motor-01"}
+    ]
+    assert sorted(row["instance_name"] for row in rows) == [
+        "MD-base-motor-01",
+        "MD-escape-mtu-B2YR",
+    ]
+    for row in rows:
+        assert row["placement_status"] != "identity", row

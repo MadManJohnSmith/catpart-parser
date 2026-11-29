@@ -227,3 +227,35 @@ cannot attribute.
    attempt: the propagation law, dropped against the
    switchboard-control-01BW counter-example). *Reopen when*: a
    connector-bearing STEP export or the `ea`-oid decode lands.
+
+## Correction (2026-11-29, honesty audit — Assembly Bar clause 3)
+
+The "known fail-closed cost" above was not fail-closed: the 2 walk rows (3
+exported instances) the STEP oracle rotates were shown as `identity`, a
+decoded-placement claim the oracle refutes. Law change (Python
+`fixtures_assembly.py` + Rust `product/binding.rs`, twin tests): in a document
+whose `_Position` records are ALL refused, a refused shared body with a
+NON-identity rotation (`|q_w| < 1 - 1e-9`) that law R cannot attribute now
+decodes **`undecodable`** ("rotation-witness refusal"), never identity.
+Identity-rotation shared bodies keep the W5 law-C identity.
+
+Re-measured with `p32 --join` over the nine exports (CSV
+`docs/evidence/data/w9-step-oracle-join-claims.csv` regenerated; the
+pre-change run reproduced the committed CSV byte-for-byte first):
+
+| | before | after |
+|---|---:|---:|
+| STEP-rotated instances shown as identity (`refuted_identity`) | 3 | **0** |
+| joined rows `identity` / `undecodable` / `placed` | 811 / 82 / 29 | 791 / 102 / 29 |
+| rows changed | — | 20, all in MD-MTU-16V-652-MB81 |
+
+Cost (fact): 17 sibling instances in the same MB81 documents that the STEP
+places at identity also become `undecodable`. Their identity was not
+derivable from the bytes — MB81-0001 and MB81-0002 are structurally identical
+with opposite per-instance truth (negative 2 above) — so it was correct by
+coincidence, not by law. No other root changes; no `placed` row changes.
+Parity: `p32 --parity` byte-identical on all eight roots (MB81
+`21a31c5b7b390bbc…`, the other seven unchanged). Regression test:
+`tests/test_product_placed_law.py::test_step_rotated_instances_never_decode_identity`
+(snapshot-gated) plus the synthetic `test_rotation_witness_requires_matching_count`
+and its Rust twin.

@@ -554,6 +554,17 @@ pub fn bind_name_table(
             .iter()
             .all(|rec| rec.matrix_body == records[0].matrix_body)
         && records[0].transform.quaternion[0].abs() < 1.0 - 1e-9;
+    // Audit 2026-11-29 (Assembly Bar clause 3): a refused shared body with a
+    // NON-identity rotation witnesses an instance placement (law R) that the
+    // records cannot attribute here; it must never decode as identity.
+    let n_rotated_refused = records
+        .iter()
+        .filter(|rec| {
+            rec.kind == PositionKind::Explicit
+                && shared_bodies.is_some_and(|set| set.contains(&rec.matrix_body))
+                && rec.transform.quaternion[0].abs() < 1.0 - 1e-9
+        })
+        .count();
     let rotation_witness_detail = format!(
         "rotation-witnessed shared placement (W9 law R): {n_records} byte-identical _Position \
          matrices == own children count ({}); the shared body's NON-identity rotation witnesses \
@@ -578,6 +589,18 @@ pub fn bind_name_table(
             inst.has_position_attr = true;
             inst.object_tag = None;
             inst.classification_detail = Some(rotation_witness_detail.clone());
+        } else if refused_only && n_rotated_refused > 0 {
+            inst.placement_status = PlacementStatus::Undecodable;
+            inst.transform = None;
+            inst.has_position_attr = true;
+            inst.object_tag = None;
+            inst.classification_detail = Some(format!(
+                "rotation-witness refusal: {n_rotated_refused} of {n_records} _Position \
+                 record(s) are shared bodies with a NON-identity rotation that witness an \
+                 instance placement (W9 law R) but cannot be attributed to this document's \
+                 children (own children {}); never shown as identity",
+                n_own.map_or_else(|| "None".to_string(), |n| n.to_string())
+            ));
         } else if refused_only {
             inst.placement_status = PlacementStatus::Identity;
             inst.transform = Some(IDENTITY_TRANSFORM);
@@ -1238,8 +1261,10 @@ mod tests {
     fn rotation_witness_requires_matching_count() {
         // The MB81-0001/0002 negative: 1 rotated shared record, 4 own
         // children — the record may be ONE child's placement or none, and
-        // binary structure is identical either way, so the count law keeps
-        // the document all-refused -> identity.
+        // binary structure is identical either way, so law R cannot place.
+        // Audit 2026-11-29 (Assembly Bar clause 3): the rotation witnesses a
+        // placement the records cannot attribute -> undecodable, never
+        // identity (the STEP oracle refuted identity on 3 MB81 instances).
         let mut instances: Vec<ProductInstanceRecord> = (0..4)
             .map(|i| make_test_instance(&format!("Part{i}"), "Part", false))
             .collect();
@@ -1251,10 +1276,11 @@ mod tests {
 
         assert_eq!(n, 1);
         for inst in &instances {
-            assert_eq!(inst.placement_status, PlacementStatus::Identity);
+            assert_eq!(inst.placement_status, PlacementStatus::Undecodable);
+            assert!(inst.transform.is_none());
             let detail = inst.classification_detail.as_deref().unwrap();
             assert!(
-                detail.contains("connector-frame records: all 1"),
+                detail.contains("rotation-witness refusal: 1 of 1"),
                 "{detail}"
             );
         }
