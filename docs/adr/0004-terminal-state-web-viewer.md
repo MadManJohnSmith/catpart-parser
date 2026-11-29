@@ -43,6 +43,44 @@ with the arithmetic published.
 - `v1.0` is a verifiable state: the tag exists with every phase closed
   or negatived, or the project is not done.
 
+## Terminal scope — what the project does not promise (added 2026-11-29)
+
+Per the recorded state — the `v1.0` release notes and the closed phase
+status blocks — the shipped viewer is a partial decode inspector, not a
+CAD viewer (`docs/releases/v1.0.md:211-215`), and the project promises
+none of the following; each is a documented negative or an explicit
+out-of-scope decision in a committed artifact:
+
+- **Exact B-rep geometry.** The decode output is a triangle
+  tessellation: exact STEP solids 0/1,442 parts; 0/76 closed shells
+  satisfy the loop-segment B-rep pairing law and the exporter refuses
+  rather than invents topology (`docs/ROADMAP.md:288-290`); the shipped
+  STEP surface is faceted and carries no product structure
+  (`docs/releases/v1.0.md:239-247`).
+- **Metrology and tolerances.** An L2 pass certifies topology legality
+  — a non-empty manifold mesh — never surface completeness or distance
+  to the real geometry (`docs/releases/v1.0.md:182-186`).
+- **Parametric recipe recovery** (features, sketches, editable
+  parameters): out of scope by decision (`docs/releases/v1.0.md:116-120`).
+- **Product geometry from `.CATProduct` files.** Products carry no
+  geometry store (census 0/382, `docs/ROADMAP.md:236`,
+  `docs/releases/v1.0.md:124-127`); the assembly viewer resolves
+  structure, instance placement and transforms, not product geometry.
+- **A corpus-wide L3 decode rate.** L3 is construct coverage over the
+  frozen 23-row vocabulary; the corpus rate is reported alongside and
+  never gates, and the eight unprovenanced denominator cells are quoted
+  as frozen input, never as decode rates (`docs/releases/v1.0.md:49-52`,
+  `:219-233`).
+- **Version coverage beyond what the corpus measures.** R33–R35 are
+  untested — no candidate source was found
+  (`docs/design/heldout-v2.md:65-67`); modern releases are barely
+  represented in Dev (`README.md:121-135`).
+
+The amendment below makes the project active without widening this
+scope: maintenance keeps the Fidelity requirement and no-regret over
+these same documented negatives; a documented negative is reopened only
+as new scope with its own ticket and acceptance.
+
 ## Amendment (owner decision, 2026-11-29): active maintenance after v1.0
 
 The `v1.0` tag (2026-11-18) stands as the closure of the phased plan:

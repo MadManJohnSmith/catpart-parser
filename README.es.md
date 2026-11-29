@@ -192,21 +192,77 @@ Notas:
 
 ## Cuándo NO usar esto
 
+Cada afirmación de abajo es un negativo documentado registrado en un
+artefacto comprometido, citado como ruta:línea. La declaración de
+alcance terminal está en
+[ADR-0004](docs/adr/0004-terminal-state-web-viewer.md).
+
 - **Geometría exacta / manufactura (B-rep, sólidos STEP AP203/AP214):** la
-  salida son triángulos. Sólidos STEP exactos: 0 de 1,442 piezas.
-- **Metrología y tolerancias:** L2 nunca mide la distancia a la geometría
-  real, 84 piezas Dev que pasan declinaron geometría y solo dos
-  piezas tienen una referencia externa válida; revisa siempre el bloque
-  `quality` y los avisos del resumen de exportación.
+  salida son triángulos. Sólidos STEP exactos: 0 de 1,442 piezas; 0/76
+  shells cerradas satisfacen la ley de emparejamiento B-rep de
+  segmentos de loop y el exportador se niega en vez de inventar
+  topología ([docs/ROADMAP.md:288-290](docs/ROADMAP.md)). La superficie
+  STEP que se entrega es facetada (53/1,442) y no lleva estructura de
+  producto ([docs/releases/v1.0.md:239-247](docs/releases/v1.0.md)).
+- **Metrología y tolerancias:** un paso de L2 certifica legalidad
+  topológica — una malla manifold no vacía — nunca completitud de
+  superficie ni distancia a la geometría real
+  ([docs/releases/v1.0.md:182-186](docs/releases/v1.0.md)). 84 piezas Dev
+  que pasan declinaron geometría y 732 dependen de la inferencia
+  `dup-pin` (`README.es.md:79-80`); solo dos piezas tienen una
+  referencia externa válida y esas cifras valen únicamente para ellas
+  (`README.es.md:94-99`). Revisa siempre el bloque `quality` y los
+  avisos del resumen de exportación.
+- **Archivos cuyo payload no lleva contenido mallable:** el cierre de la
+  Fase 4 cerró a nivel de bytes las familias de fallo — 128 stores sin
+  pool llevan cero registros de facetas (estructuralmente incapaces de
+  una exportación), 125 cabeceras sin localizador son inalcanzables por
+  construcción, las coordenadas de elemento de la familia UV no están
+  en el payload — y la barra se re-ajustó al techo medido, margen 0
+  ([docs/ROADMAP.md:133-141](docs/ROADMAP.md); el techo es medido, no un
+  trabajo pendiente,
+  [docs/releases/v1.0.md:129-142](docs/releases/v1.0.md)). Esas
+  ausencias están en los bytes; ninguna regla de decode puede exportar
+  la geometría que el payload no contiene.
+- **Leer el titular L3 como geometría decodificada:** 23/23 es cobertura
+  de constructos — 14 decodificados + 3 negativos documentados +
+  6 abiertos documentados, candidatos 0 — y publicarlo como "todos
+  decodificados" sería falso
+  ([docs/evidence/data/br6-l3-claims.csv:3-7](docs/evidence/data/br6-l3-claims.csv),
+  [docs/releases/v1.0.md:76-80](docs/releases/v1.0.md)). No existe una
+  tasa de corpus agregada para L3: la tasa de contexto 0.6530 se
+  "reporta junto al titular, nunca hace gating"
+  ([docs/evidence/data/br6-l3-claims.csv:17](docs/evidence/data/br6-l3-claims.csv)),
+  y las cuentas congeladas de las ocho celdas de denominador sin
+  procedencia no son tasas de decode
+  ([docs/agents/br6-vocabulary-provenance.md:52](docs/agents/br6-vocabulary-provenance.md),
+  [docs/releases/v1.0.md:219-233](docs/releases/v1.0.md)). Los techos
+  publicados de los seis abiertos son cotas, no tasas de decode
+  ([docs/releases/v1.0.md:158-178](docs/releases/v1.0.md)); el "techo"
+  SRF-05 de 4,289 loops fue retirado y no debe citarse
+  ([docs/ROADMAP.md:287](docs/ROADMAP.md)).
 - **Archivos CATIA V5 R18, pre-R15 o R25+:** R18 pasa el 48.3%; los
-  archivos sin marcador de versión (154 de 240 traen solo tokens V5R8–R14)
-  pasan el 68.3%; R25–R32 son 5 piezas y R33–R35 no están probados.
+  archivos sin marcador de versión (154 de 240 traen solo tokens
+  V5R8–R14) pasan el 68.3%; R25–R32 son 5 piezas en Dev y la banda sin
+  marcador es 0/7 en held-out v2; R33–R35 no están probados — no se
+  encontró una fuente candidata (tabla L2 por versión, punto ciego y
+  bandas de baseline-B arriba, `README.es.md:125-158`;
+  [docs/design/heldout-v2.md:65-67](docs/design/heldout-v2.md)).
+- **Extraer geometría del `.CATProduct` en sí:** los products no llevan
+  store de geometría — censo 0/382, 0/374 jerarquía de name-table — y el
+  visor de ensamblajes resuelve estructura, colocación de instancias y
+  transformaciones, no geometría de producto
+  ([docs/ROADMAP.md:236](docs/ROADMAP.md),
+  [docs/releases/v1.0.md:124-127](docs/releases/v1.0.md)).
 - **Ensamblajes cuyas colocaciones de instancia el binario no puede
   atribuir:** esas instancias se clasifican `undecodable` y se muestran
-  sin colocación.
+  sin colocación — sin enmascaramiento identity-fallback
+  ([docs/ROADMAP.md:238](docs/ROADMAP.md);
+  [docs/evidence/2026-11-22-w9-step-assemblies.md:70](docs/evidence/2026-11-22-w9-step-assemblies.md)).
 - **Como conversor de referencia:** para la mayoría de las piezas no hay
-  verdad de terreno; las cifras de arriba son tasas de sanidad, no de
-  exactitud.
+  verdad de terreno; el visor es un inspector de decode parcial, no un
+  visor CAD ([docs/releases/v1.0.md:211-215](docs/releases/v1.0.md)). Las
+  cifras de arriba son tasas de sanidad, no de exactitud.
 
 ## Estado del proyecto (ADR-0004, enmendado 2026-11-29)
 
