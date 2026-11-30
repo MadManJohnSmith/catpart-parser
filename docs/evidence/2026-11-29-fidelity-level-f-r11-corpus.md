@@ -8,8 +8,9 @@ Fecha: 2026-11-29. Rama: `fleet/t3-fidelity-oracle-corpus-r11` (base `b627204` d
 Correr `scripts/triage/fidelity_level_f.py` (commit `b627204`, el oráculo de nivel F
 del audit-honesty §2.1) sobre el corpus en su modo por defecto `F_x` (sin
 referencia): la corrida corpus-wide que su autor no pudo hacer por falta de corpus
-en su máquina. Presupuesto de turno: 45 min con corte duro; la corrida completa no
-cupo.
+en su máquina. Presupuesto de turno: time-box de 45 min del despacho, con corte
+pedido a las 18:25, estirado hasta las 18:41 (el oráculo escribe todo al final;
+ver paso 6) y sin rebasar el límite de las 18:50; la corrida completa no cupo.
 
 ## Comandos ejecutados (todos verificados en esta sesión)
 
@@ -29,7 +30,7 @@ cupo.
    no existe). La CLI se derivó del `--help`:
 
        --corpus-manifest CORPUS_MANIFEST   # manifests/corpus-manifest.csv (del repo)
-       --corpus-root CORPUS_ROOT           # /home/alan/dev/catpart-corpus
+       --corpus-root CORPUS_ROOT           # /home/alan/dev/catpart-corpus (en gallifrey)
        [--split SPLIT] [--limit LIMIT]     # filtro de split y humo
        [--max-samples N]                   # stride de Hausdorff SOLO de F_ext
        [--max-exact-samples N]             # presupuesto de muestras exactas de F_x (default 2,000,000)
@@ -48,8 +49,10 @@ cupo.
          --corpus-root /home/alan/dev/catpart-corpus \
          --limit 3 \
          --jsonl /home/alan/.local/state/catpart-parser/fx-r11-smoke3.jsonl
+       # (rutas locales: corpus y artefacto fx-r11 en gallifrey)
 
-   * Las 3 rutas resolvieron bajo `/home/alan/dev/catpart-corpus` (ninguna cayó al
+   * Las 3 rutas resolvieron bajo `/home/alan/dev/catpart-corpus` (en gallifrey;
+     ninguna cayó al
      fallback sin prefijo).
    * Muro total: **0.34 s** (0.2 s la pieza medible; las otras dos,
      `no-exact-surfaces`, 0.0 s cada una).
@@ -92,6 +95,7 @@ cupo.
          --jsonl /home/alan/.local/state/catpart-parser/fx-r11-full.jsonl \
          > /home/alan/.local/state/catpart-parser/fx-r11-summary.json \
          2> /home/alan/.local/state/catpart-parser/fx-r11-stderr.log
+       # (rutas locales: corpus y artefactos fx-r11-* en gallifrey)
 
    * Lanzada 18:10 CST con `nice -n 5`, en background y esperada en primer plano.
    * Un primer lanzamiento (18:08) murió con una interrupción del orquestador;
@@ -129,8 +133,8 @@ casos.
 | Falsos negativos del método µm (26.9 % audi / 22.9 % ducati) corregidos por snap 2e-3 mm | docstring del oráculo (remite a §1.3 / fase 4) |
 
 La corrección del §2.1 (faltante neto 0.02 % Audi / 0.00 % Ducati re-medido sobre
-el decodificador actual) es de esa nota, no de esta sesión: esta sesión no midió
-pares con referencia.
+el decodificador actual; cifra verificada en `docs/evidence/audit-honesty.md:103`)
+es de esa nota, no de esta sesión: esta sesión no midió pares con referencia.
 
 ## Estado al cierre
 
