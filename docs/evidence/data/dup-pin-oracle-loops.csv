@@ -1,0 +1,9 @@
+part,rep,marker,normal_class,battery,verdict,n_refs,skips,skips_verified,skips_corner,skips_violated,skips_undecided,coincident,max_skip_run,strict_curves_max,reason
+geometry-composite-law-curve-entries.CATPart,0,0x4c,stored,nonplanar,undecided,4,1,0,0,0,1,0,1,0,no curve-record coverage on the written neighbors
+geometry-composite-law-e0b-degenerate-split.CATPart,0,0x42,none,normal-less,undecided,4,1,0,0,0,1,0,1,0,no curve-record coverage on the written neighbors
+geometry-composite-law-e0b-dup-pin.CATPart,0,0x4c,stored,coplanar,undecided,4,1,0,0,0,1,0,1,0,no curve-record coverage on the written neighbors
+geometry-composite-law-e0b-dup-pin.CATPart,1,0x4c,stored,coplanar,undecided,4,1,0,0,0,1,0,1,0,no curve-record coverage on the written neighbors
+geometry-composite-law-e0b-nonplanar.CATPart,0,0x4c,stored,coplanar,undecided,4,1,0,0,0,1,0,1,0,no curve-record coverage on the written neighbors
+geometry-composite-law-e0b-nonplanar.CATPart,1,0x4c,stored,nonplanar,undecided,4,1,0,0,0,1,0,1,0,no curve-record coverage on the written neighbors
+geometry-composite-law-e0b-normal-less.CATPart,0,0x4c,stored,coplanar,undecided,4,1,0,0,0,1,0,1,0,no curve-record coverage on the written neighbors
+geometry-composite-law-e0b-normal-less.CATPart,1,0x42,none,normal-less,undecided,4,1,0,0,0,1,0,1,0,no curve-record coverage on the written neighbors
