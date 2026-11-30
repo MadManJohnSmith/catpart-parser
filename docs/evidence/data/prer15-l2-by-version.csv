@@ -1,0 +1,11 @@
+recovered_version,piezas,l2_pass,l2_fail,fail_empty_mesh,fail_missing_geometry_store,fail_empty_geometry_store,fail_other,report_absent
+V5R8,6,2,4,4,0,0,0,0
+V5R9,16,3,13,13,0,0,0,0
+V5R10,39,37,2,2,0,0,0,0
+V5R11,16,12,4,4,0,0,0,0
+V5R12,15,13,2,1,0,1,0,0
+V5R13,49,42,7,6,0,1,0,0
+V5R14,15,10,5,2,0,3,0,0
+V5R15,22,22,0,0,0,0,0,0
+unknown,58,23,35,20,15,0,0,0
+TOTAL,236,164,72,52,15,5,0,0
