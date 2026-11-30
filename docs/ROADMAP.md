@@ -325,3 +325,31 @@ negatives (corrections recorded, never massaged). First applied to the
 L2 80% bar: the composite numbering law is candidate, and the located
 cap is 75.2% if it fails (2026-11-10 census,
 `docs/evidence/2026-11-10-l2-grind-classification.md`).
+
+## Long-term track — CAD agent (post-v1.0; owner decision 2026-11-29)
+
+Goal: an agent that can **create, edit and diff** CATIA V5 files
+natively. Accepted as long-term and costly; it is new work under the
+2026-11-29 amendment above (own tickets, own acceptance), and no closed
+phase reopens. Parent issue: [#81](https://github.com/MadManJohnSmith/catpart-parser/issues/81).
+
+Starting point (2026-11-29): diffing is feasible on the read side today
+(prototype `scripts/triage/catpart_diff.py`, branch
+`fleet/d1-catpart-diff`), but it cannot see the feature tree and compares
+the stored tessellation. Native create/edit is not feasible short-term:
+the parser is read-only, the specification tree is a documented negative,
+exact STEP solids are 0/1,442, and only CATIA can validate a written file.
+Exact-geometry feasibility: `docs/agents/brep-feasibility.md` (branch
+`fleet/x1-brep-feasibility`), "partially feasible".
+
+| Phase | Issue | Acceptance (summary) |
+|---|---|---|
+| 1. CATIA as acceptance oracle + differential pair corpus | [#82](https://github.com/MadManJohnSmith/catpart-parser/issues/82) | scripted A/B pair generation with CATIA's own report; ≥ 30 committed pair descriptions |
+| 2. Finish the read side (exact geometry + specification tree) | [#83](https://github.com/MadManJohnSmith/catpart-parser/issues/83) | > 50 % faces matched on ≥ 5/9 TR-1700 STEP references; changed parameter located byte-exact on ≥ 10 pairs |
+| 3. Byte-identical round-trip writer | [#84](https://github.com/MadManJohnSmith/catpart-parser/issues/84) | sha256-identical rewrite on a declared corpus share, Dev and Held-out |
+| 4. Minimal native edits accepted by CATIA | [#85](https://github.com/MadManJohnSmith/catpart-parser/issues/85) | `document_name`, then one parameter: opens and updates in CATIA on ≥ 10 files |
+| 5. Parametric edits with CATIA-side regeneration | [#86](https://github.com/MadManJohnSmith/catpart-parser/issues/86) | regenerated geometry matches a CATIA-made reference edit within a published tolerance on ≥ 10 parts |
+| 6. Create files from templates | [#87](https://github.com/MadManJohnSmith/catpart-parser/issues/87) | ≥ 20 generated parts across ≥ 3 feature types open and update in CATIA |
+| 7. The agent (inspect, diff, edit, create, validate) | [#88](https://github.com/MadManJohnSmith/catpart-parser/issues/88) | evaluation set judged by the evaluator's own diff, never the agent's self-report |
+
+Phases run in order; phase 2's exact-geometry half can start now.
