@@ -186,20 +186,72 @@ Notes:
 
 ## When NOT to use this
 
+Every claim below is a documented negative recorded in a committed
+artifact, cited as path:line. The terminal-scope statement is
+[ADR-0004](docs/adr/0004-terminal-state-web-viewer.md).
+
 - **Exact geometry / manufacturing (B-rep, STEP AP203/AP214 solids):** the
-  output is triangles. Exact STEP solids: 0 of 1,442 parts.
-- **Metrology and tolerances:** L2 never measures distance to the real
-  geometry, 84 passing Dev parts declined geometry, and only two
-  parts have a valid external reference; always read the export summary's
-  `quality` block and warnings.
+  output is triangles. Exact STEP solids: 0 of 1,442 parts; 0/76 closed
+  shells satisfy the loop-segment B-rep pairing law and the exporter
+  refuses rather than invents topology
+  ([docs/ROADMAP.md:288-290](docs/ROADMAP.md)). The shipped STEP surface
+  is faceted (53/1,442) and carries no product structure
+  ([docs/releases/v1.0.md:239-247](docs/releases/v1.0.md)).
+- **Metrology and tolerances:** an L2 pass certifies topology legality —
+  a non-empty manifold mesh — never surface completeness or distance to
+  the real geometry
+  ([docs/releases/v1.0.md:182-186](docs/releases/v1.0.md)). 84 passing Dev
+  parts declined geometry and 732 depend on the `dup-pin` inference
+  (`README.md:78-80`); only two parts have a valid external reference and
+  those figures hold only for them (`README.md:94-99`). Always read the
+  export summary's `quality` block and warnings.
+- **Files whose payload holds no meshable content:** the Phase-4 close
+  byte-closed the failure families — 128 no-pool stores carry zero facet
+  records (structurally incapable of an export), 125 missing-locator
+  headers are unreachable by construction, the UV family's element
+  coordinates are not in the payload — and the bar re-adjusted to the
+  measured ceiling, margin 0 ([docs/ROADMAP.md:133-141](docs/ROADMAP.md);
+  the ceiling is measured, not unfinished,
+  [docs/releases/v1.0.md:129-142](docs/releases/v1.0.md)). These absences
+  are in the bytes; no decode rule can export geometry the payload does
+  not hold.
+- **Reading the L3 headline as decoded geometry:** 23/23 is construct
+  coverage — 14 decoded + 3 documented-negative + 6 documented-open,
+  candidate 0 — and publishing it as "all decoded" would be false
+  ([docs/evidence/data/br6-l3-claims.csv:3-7](docs/evidence/data/br6-l3-claims.csv),
+  [docs/releases/v1.0.md:76-80](docs/releases/v1.0.md)). No aggregate
+  corpus rate exists for L3: the 0.6530 context rate is "reported
+  alongside the headline, never gating"
+  ([docs/evidence/data/br6-l3-claims.csv:17](docs/evidence/data/br6-l3-claims.csv)),
+  and the frozen counts of the eight unprovenanced denominator cells are
+  not decode rates
+  ([docs/agents/br6-vocabulary-provenance.md:52](docs/agents/br6-vocabulary-provenance.md),
+  [docs/releases/v1.0.md:219-233](docs/releases/v1.0.md)). The six opens'
+  published ceilings are bounds, not decode rates
+  ([docs/releases/v1.0.md:158-178](docs/releases/v1.0.md)). The earlier
+  4,289-loop SRF-05 "ceiling" is withdrawn and must not be cited
+  ([docs/ROADMAP.md:287](docs/ROADMAP.md)).
 - **CATIA V5 R18, pre-R15 or R25+ files:** R18 passes 48.3%; files with no
   version marker (154 of 240 carry only V5R8–R14 tokens) pass 68.3%;
-  R25–R32 are 5 parts and R33–R35 are untested.
+  R25–R32 have 5 parts in Dev and the no-marker band is 0/7 in held-out
+  v2; R33–R35 are untested — no candidate source was found
+  (L2-by-version table, blind spot and baseline-B bands above,
+  `README.md:121-154`;
+  [docs/design/heldout-v2.md:65-67](docs/design/heldout-v2.md)).
+- **Extracting geometry from a `.CATProduct` itself:** products carry no
+  geometry store — census 0/382, 0/374 name-table hierarchy — and the
+  assembly viewer resolves structure, instance placement and transforms,
+  not product geometry ([docs/ROADMAP.md:236](docs/ROADMAP.md),
+  [docs/releases/v1.0.md:124-127](docs/releases/v1.0.md)).
 - **Assemblies whose instance placements the binary cannot attribute:**
   such instances are classified `undecodable` and shown without a
-  placement.
+  placement — no identity-fallback masking
+  ([docs/ROADMAP.md:238](docs/ROADMAP.md);
+  [docs/evidence/2026-11-22-w9-step-assemblies.md:70](docs/evidence/2026-11-22-w9-step-assemblies.md)).
 - **As a converter of record:** for most parts there is no ground truth;
-  the figures above are sanity rates, not accuracy.
+  the viewer is a partial decode inspector, not a CAD viewer
+  ([docs/releases/v1.0.md:211-215](docs/releases/v1.0.md)). The figures
+  above are sanity rates, not accuracy.
 
 ## Project status (ADR-0004, amended 2026-11-29)
 
