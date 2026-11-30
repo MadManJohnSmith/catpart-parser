@@ -271,7 +271,7 @@ Spec-by-spec summary — authoritative per-ticket state lives in the
 
 ## Architecture
 
-Two implementations kept in lockstep by the fidelity harness (last full-corpus run on the 2026-11-14 tree; see *What works today*): the Python
+Two implementations kept in lockstep by the fidelity harness (last full-corpus run on the 2026-11-29 tree; see *What works today*): the Python
 reference (`src/catpart/`) and the Rust→WASM port (`port/`) that powers the
 browser viewer. The assembly pipeline:
 
