@@ -48,7 +48,7 @@ pre-R15 (R8-R14). Los 15 fallos fuera de la unión CAA-doc son piezas de
 usuario real, todas con versión conocida (R19–R24), y llevan la clase
 `pool` en 6 casos. **inference** central: el hueco L2 `empty-mesh` del dev
 es, en ~85%, material educativo CAA de escritor viejo (pre-R15 proyectado
-en los unknown; R15–R18 en 28 de los 36 known), no piezas mecánicas de
+en los unknown; R15–R18 en 31 de los 36 known), no piezas mecánicas de
 usuario.
 
 ## 2. Población y reglas del censo
@@ -66,7 +66,8 @@ usuario.
 - Regla de cuartil: rango por tamaño dentro de los 1381, empates por
   (tamaño, sha16); posición <0.25 → Q1, <0.5 → Q2, <0.75 → Q3, si no Q4.
 - Duplicados: `dup_manifest_rows` = filas del manifest con el mismo sha256
-  (0 en toda la población: el manifest es 1 fila por sha);
+  (la columna vale 1 en las 107 filas — incluye la propia fila — así que
+  ningún sha tiene más de 1 fila, EM-12 = 0);
   `manifest_copies>1` = el contenido aparece en más de una ruta del corpus;
   `dup_in_population` = mismo sha dos veces entre los fallos (0).
 - Joins W2/W13 por `sha16`: 103/103 en ambos (EM-06/07).
@@ -80,19 +81,20 @@ Familias (filas `EM-FAM` del claims CSV):
 | SSadayuki/B31CAADoc/sample | 42 | 29 | 24 | 18 | 0 |
 | SSadayuki/B31CAADoc/online | 34 | 18 | 17 | 17 | 0 |
 | zhoujason457-stack/CAA_PrjSrc/*.edu | 12 | 5 | 7 | 5 | 0 |
-| povdoigt/SP-02/CATIA | 6 | 0 | 5 | 0 | 0 |
+| povdoigt/SP-02/CATIA | 6 | 0 | 6 | 0 | 0 |
 | dolganin/SO_SPIDAR300/spidar300 | 5 | 0 | 0 | 0 | 5 |
-| Apoloo13/ASE_III/diseño_3d | 2 | 0 | 1 | 0 | 0 |
+| Apoloo13/ASE_III/diseño_3d | 2 | 0 | 2 | 0 | 0 |
 | huanhuan233/CAAclean | 1 | 0 | 1 | 0 | 0 |
 | Dictor/HaneulMyo/model | 1 | 0 | 0 | 0 | 1 |
 | **Total CAA-doc** | **88** | **52** | **48** | **40** | **0** |
 | **Total no-CAA** | **15** | **0** | **9** | **0** | **6** |
 
 Versiones (EM-VER): 52 `unknown`; las 51 known son todas R15–R24 (mínima
-V5R15SP0HF0, ninguna pre-R15 conocida). Entre las 36 known de CAA-doc, 28
+V5R15SP0HF0, ninguna pre-R15 conocida). Entre las 36 known de CAA-doc, 31
 son R15–R18. Medianas de tamaño: fallos 81,012 B vs 175,222 B de los 1381
 (EM-04/05). Cuartiles (EM-Q): **Q1 61, Q2 25, Q3 11, Q4 6** — los fallos
-sesgan a fichas pequeñas (2 filas kind=unknown quedan fuera del ranking).
+sesgan a fichas pequeñas (las 2 filas kind=unknown también tienen cuartil:
+ambas Q2).
 Duplicados: 49/103 `copies>1` (48 en SSadayuki) contra 480/1381 (34.8%) de
 los dev parts del manifest; el baseline de SSadayuki es 415/534 (77.7%) —
 el árbol es intrínsecamente duplicado (aritmética de manifest). W13: los
@@ -116,7 +118,7 @@ V5R20SP0HF0, clase W2 `pool` — otro régimen (modelo real con pool).
 3. **inference**: los 52 unknown de los fallos (todos CAA-doc) son, en su
    mayoría, piezas pre-R15: proyección 52 × (156/236) ≈ **34 pre-R15
    (R8-R14)**, techo 52 × (178/236) ≈ 39 (EM-11). Coherente con las 36
-   known de CAA-doc: 28 son R15–R18. El subgrupo CAA-doc falla porque es
+   known de CAA-doc: 31 son R15–R18. El subgrupo CAA-doc falla porque es
    material de escritor viejo cuyo encoding de superficie/facetas no cubren
    las leyes actuales — no porque sea geometría imposible.
 4. **inference (dos regímenes dentro del subgrupo)**:
