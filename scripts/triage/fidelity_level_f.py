@@ -860,8 +860,12 @@ def iter_corpus_paths(manifest_path: Path, corpus_root: Path, split=None, limit=
             yield row
 
 
-def run_corpus(harness, args) -> list:
+def run_corpus(harness, args, sink=None) -> list:
+    """Rows go through ``sink`` (main's incremental JSONL streamer) as each
+    part is measured; the return value keeps the in-memory list for the
+    final summary. With no sink, rows are only collected (the old behavior)."""
     rows = []
+    emit = sink if sink is not None else rows.append
     manifest = args.corpus_manifest
     corpus_root = args.corpus_root
     count = 0
@@ -870,7 +874,7 @@ def run_corpus(harness, args) -> list:
             break
         path = _corpus_file_path(corpus_root, entry["local_path"])
         if path is None:
-            rows.append({
+            emit({
                 "mode": "f_x",
                 "part": entry["sha256"][:16],
                 "local_path": entry["local_path"],
@@ -881,12 +885,12 @@ def run_corpus(harness, args) -> list:
         row = measure_f_x(harness, path, args.max_exact_samples)
         row["sha256"] = entry.get("sha256")
         row["split"] = entry.get("split")
-        rows.append(row)
+        emit(row)
         count += 1
     return rows
 
 
-def run_fixtures(harness, max_exact_samples: int) -> list:
+def run_fixtures(harness, max_exact_samples: int, sink=None) -> list:
     """The synthetic fixtures of tests/fixtures_gen.py (no corpus)."""
     spec = importlib.util.spec_from_file_location("fixtures_gen", ROOT / "tests" / "fixtures_gen.py")
     gen = importlib.util.module_from_spec(spec)
@@ -894,12 +898,13 @@ def run_fixtures(harness, max_exact_samples: int) -> list:
     spec.loader.exec_module(gen)
     variants = [None] + list(gen.VALID_VARIANTS)
     rows = []
+    emit = sink if sink is not None else rows.append
     with tempfile.TemporaryDirectory(prefix="fidelity-level-f-fixtures-") as scratch:
         for variant in variants:
             name = variant or "default"
             path = Path(scratch) / f"fixture-{name}.CATPart"
             path.write_bytes(gen.build_fixture(variant=variant))
-            rows.append(measure_f_x(harness, path, max_exact_samples))
+            emit(measure_f_x(harness, path, max_exact_samples))
     return rows
 
 
@@ -1075,27 +1080,40 @@ def main(argv=None) -> int:
     harness = load_harness()
 
     rows: list = []
-    if args.pair and args.pairs_json:
-        pair = next(p for p in json.loads(args.pairs_json.read_text()) if p["name"] == args.pair)
-        rows.append(measure_pair_f_ext(harness, Path(pair["catpart"]), Path(pair["ref"]), args.max_samples))
-    elif args.catpart and args.reference:
-        rows.append(measure_pair_f_ext(harness, args.catpart, args.reference, args.max_samples))
-    elif args.catpart:
-        rows.append(measure_f_x(harness, args.catpart, args.max_exact_samples))
-    elif args.corpus_manifest:
-        if args.corpus_root is None:
-            ap.error("--corpus-manifest needs --corpus-root")
-        rows = run_corpus(harness, args)
-    elif args.fixtures:
-        rows = run_fixtures(harness, args.max_exact_samples)
-    else:
-        ap.error("need --pair+--pairs-json, --catpart[+--reference], --corpus-manifest+--corpus-root, --fixtures, or --selftest")
-
+    jsonl_fh = None
     if args.jsonl is not None:
+        # Open the JSONL up front and write+flush each row as it lands:
+        # a long corpus run cut short must keep every row it already
+        # measured on disk, not zero rows.
         args.jsonl.parent.mkdir(parents=True, exist_ok=True)
-        with args.jsonl.open("w", encoding="utf-8") as fh:
-            for row in rows:
-                fh.write(json.dumps(row, sort_keys=True) + "\n")
+        jsonl_fh = args.jsonl.open("w", encoding="utf-8")
+
+    def emit(row):
+        rows.append(row)
+        if jsonl_fh is not None:
+            jsonl_fh.write(json.dumps(row, sort_keys=True) + "\n")
+            jsonl_fh.flush()
+
+    try:
+        if args.pair and args.pairs_json:
+            pair = next(p for p in json.loads(args.pairs_json.read_text()) if p["name"] == args.pair)
+            emit(measure_pair_f_ext(harness, Path(pair["catpart"]), Path(pair["ref"]), args.max_samples))
+        elif args.catpart and args.reference:
+            emit(measure_pair_f_ext(harness, args.catpart, args.reference, args.max_samples))
+        elif args.catpart:
+            emit(measure_f_x(harness, args.catpart, args.max_exact_samples))
+        elif args.corpus_manifest:
+            if args.corpus_root is None:
+                ap.error("--corpus-manifest needs --corpus-root")
+            run_corpus(harness, args, sink=emit)
+        elif args.fixtures:
+            run_fixtures(harness, args.max_exact_samples, sink=emit)
+        else:
+            ap.error("need --pair+--pairs-json, --catpart[+--reference], --corpus-manifest+--corpus-root, --fixtures, or --selftest")
+    finally:
+        if jsonl_fh is not None:
+            jsonl_fh.close()
+
     print(json.dumps(summarize(rows), indent=2))
     return 0
 
