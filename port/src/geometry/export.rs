@@ -122,6 +122,7 @@ pub const WARN_MULTIREGION: &str = "composite-multiregion-decode";
 pub const WARN_MULTIREGION_DECLINED: &str = "composite-multiregion-declined";
 /// The exact B-spline surface fallback (2026-11-19).
 pub const WARN_SURFACE_TESSELLATED: &str = "bspline-surface-tessellated";
+pub const WARN_UNTRIMMED_DOMAIN: &str = "untrimmed-bspline-domain";
 /// The structured point-grid fallback (2026-11-19): candidate connectivity.
 pub const WARN_GRID_MESHED: &str = "point-grid-meshed";
 /// Grid candidates the gates refused while other grids of the part meshed.
@@ -198,6 +199,11 @@ pub struct SurfaceTessellation {
     pub e5_decoded: usize,
     pub e5_evaluable: usize,
     pub e5_tessellated: usize,
+    /// Tessellated surfaces shown over the full parametric knot domain
+    /// (the 2026-11-29 phase-4 audit's B-spline debt) and their
+    /// uninterpreted tail bytes.
+    pub untrimmed_domain: usize,
+    pub untrimmed_tail_bytes: usize,
     pub pole_points: usize,
     pub grid_points: usize,
     pub tolerance_fraction: f64,
@@ -675,6 +681,22 @@ fn surface_fallback(
             )
         },
     }];
+    if scan.untrimmed_domain > 0 {
+        warnings.push(Warning {
+            class: WARN_UNTRIMMED_DOMAIN.to_string(),
+            detail: format!(
+                "{} of {} tessellated B-spline surface(s) shown over the \
+                 full parametric knot domain — {} record tail bytes are not \
+                 interpreted and may carry trim/display data the decode never \
+                 applies, so the shown mesh can exceed the trimmed region (no \
+                 trim grammar is documented; \
+                 docs/evidence/2026-11-21-surface-compact-head.md, \
+                 docs/evidence/2026-11-22-e5-class-table.md section 7; the \
+                 2026-11-29 phase-4 audit's B-spline debt)",
+                scan.untrimmed_domain, scan.tessellated, scan.untrimmed_tail_bytes,
+            ),
+        });
+    }
     if scan.degenerate_filtered > 0 {
         warnings.push(Warning {
             class: WARN_SURFACE_FILTERED.to_string(),
@@ -748,6 +770,8 @@ fn surface_fallback(
             e5_decoded: scan.e5_decoded,
             e5_evaluable: scan.e5_evaluable,
             e5_tessellated: scan.e5_tessellated,
+            untrimmed_domain: scan.untrimmed_domain,
+            untrimmed_tail_bytes: scan.untrimmed_tail_bytes,
             pole_points: scan.points,
             grid_points: vertices.len(),
             tolerance_fraction: surface::TOLERANCE_FRACTION,

@@ -76,6 +76,7 @@ WARN_DEDUP_DECLINED = "duplicate-triangles-dedup-declined"
 WARN_MULTIREGION = "composite-multiregion-decode"
 WARN_MULTIREGION_DECLINED = "composite-multiregion-declined"
 WARN_SURFACE_TESSELLATED = "bspline-surface-tessellated"
+WARN_UNTRIMMED_DOMAIN = "untrimmed-bspline-domain"
 WARN_GRID_MESHED = "point-grid-meshed"
 WARN_GRID_REFUSED = "grid-candidates-refused"
 WARN_FACE_GP_MESHED = "bagrep-face-gp-meshed"
@@ -416,6 +417,21 @@ def _surface_fallback(
             "diagonal; docs/evidence/2026-11-19-surface-tessellation.md)",
         }
     ]
+    if result.untrimmed_domain:
+        warnings.append(
+            {
+                "class": WARN_UNTRIMMED_DOMAIN,
+                "detail": f"{result.untrimmed_domain} of {result.tessellated} "
+                "tessellated B-spline surface(s) shown over the full "
+                f"parametric knot domain — {result.untrimmed_tail_bytes} "
+                "record tail bytes are not interpreted and may carry "
+                "trim/display data the decode never applies, so the shown "
+                "mesh can exceed the trimmed region (no trim grammar is "
+                "documented; docs/evidence/2026-11-21-surface-compact-head"
+                ".md, docs/evidence/2026-11-22-e5-class-table.md section 7; "
+                "the 2026-11-29 phase-4 audit's B-spline debt)",
+            }
+        )
     if result.degenerate_filtered:
         warnings.append(
             {
@@ -479,6 +495,8 @@ def _surface_fallback(
             "e5_decoded": result.e5_decoded,
             "e5_evaluable": result.e5_evaluable,
             "e5_tessellated": result.e5_tessellated,
+            "untrimmed_domain": result.untrimmed_domain,
+            "untrimmed_tail_bytes": result.untrimmed_tail_bytes,
             "pole_points": result.points,
             "grid_points": len(vertices),
             "tolerance_fraction": surface.TOLERANCE_FRACTION,
