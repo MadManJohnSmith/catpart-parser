@@ -294,6 +294,10 @@ class TriangleGrid:
                         bucket.append(t)
 
     def nearest(self, qx, qy, qz) -> float:
+        if not self.cells:
+            # No triangle registered: the ring cutoff can never be met,
+            # so the search must not start (it would never terminate).
+            return math.inf
         cell = self.cell
         cx, cy, cz = int(qx // cell), int(qy // cell), int(qz // cell)
         best = math.inf
@@ -582,14 +586,15 @@ def measure_pair_f_ext(harness, catpart_path: Path, reference_path: Path, max_sa
             }
         ours = harness._read_binary_le_ply(ply_path)
     ref = harness.read_reference_mesh(reference_path)
-    if ours.vertex_count == 0 or ref.vertex_count == 0:
+    if (ours.vertex_count == 0 or ref.vertex_count == 0
+            or not ours.triangles or not ref.triangles):
         return {
             "mode": "f_ext",
             "part": catpart_path.stem,
             "catpart": str(catpart_path),
             "reference": str(reference_path),
             "outcome": "empty-mesh",
-            "side": "catpart" if ours.vertex_count == 0 else "reference",
+            "side": "catpart" if ours.vertex_count == 0 or not ours.triangles else "reference",
             "seconds": round(time.monotonic() - started, 2),
         }
 
@@ -649,8 +654,20 @@ def measure_pair_f_ext(harness, catpart_path: Path, reference_path: Path, max_sa
             "quality": summary.get("quality"),
             "seconds": round(time.monotonic() - started, 2),
         }
-    ours_tgrid = TriangleGrid(ours_v, ours_t, cell)
-    ref_tgrid = TriangleGrid(ref_v, ref_t, cell)
+    try:
+        ours_tgrid = TriangleGrid(ours_v, ours_t, cell)
+        ref_tgrid = TriangleGrid(ref_v, ref_t, cell)
+    except TriangleIndexBudgetExceeded as exc:
+        return {
+            "mode": "f_ext",
+            "part": catpart_path.stem,
+            "catpart": str(catpart_path),
+            "reference": str(reference_path),
+            "outcome": "triangle-index-budget-exceeded",
+            "error_detail": str(exc),
+            "metrics": metrics,
+            "seconds": round(time.monotonic() - started, 2),
+        }
     metrics["ours_to_ref"] = distance_stats(sample_points(ours_v, ours_t), ref_tgrid, max_samples)
     metrics["ref_to_ours"] = distance_stats(sample_points(ref_v, ref_t), ours_tgrid, max_samples)
     metrics["inventory_ours"] = mesh_inventory(ours_v, ours_t)
@@ -792,10 +809,18 @@ def measure_f_x(harness, catpart_path: Path, max_exact_samples: int = F_X_SAMPLE
             })
             return row
         ours = harness._read_binary_le_ply(ply_path)
-    if ours.vertex_count == 0:
+    if ours.vertex_count == 0 or not ours.triangles:
         row.update({"outcome": "empty-mesh", "seconds": round(time.monotonic() - started, 2)})
         return row
-    fx = f_x_from_patches(patches, ours.vertices, ours.triangles)
+    try:
+        fx = f_x_from_patches(patches, ours.vertices, ours.triangles)
+    except TriangleIndexBudgetExceeded as exc:
+        row.update({
+            "outcome": "triangle-index-budget-exceeded",
+            "error_detail": str(exc),
+            "seconds": round(time.monotonic() - started, 2),
+        })
+        return row
     fx["inventory_ours"] = mesh_inventory(ours.vertices, ours.triangles)
     row.update({
         "outcome": "measured",

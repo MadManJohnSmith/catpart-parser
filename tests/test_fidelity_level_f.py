@@ -100,6 +100,62 @@ def test_triangle_grid_budget_is_named():
         fidelity.TRI_INDEX_BUDGET = saved
 
 
+def test_triangle_grid_without_triangles_returns_inf():
+    # Review R8 objection A: an index with vertices but no triangles used
+    # to loop forever in ``nearest`` (best stays inf, the ring cutoff is
+    # never met). It must answer at once.
+    grid = fidelity.TriangleGrid([0, 0, 0, 1, 0, 0, 0, 1, 0], [], 0.5)
+    assert grid.nearest(5.0, 5.0, 5.0) == math.inf
+
+
+def test_f_x_budget_breach_is_a_named_outcome(monkeypatch, tmp_path: Path):
+    # Review R8 objection B: a TriangleIndexBudgetExceeded inside F_x must
+    # become a named row, not a traceback that loses every measured row.
+    class Mesh:
+        vertex_count = 3
+        vertices = [0, 0, 0, 1000, 0, 0, 0, 1000, 0]
+        triangles = [0, 1, 2]
+
+    class Harness:
+        @staticmethod
+        def _read_binary_le_ply(path):
+            return Mesh()
+
+    part = tmp_path / "p.CATPart"
+    part.write_bytes(b"x")
+    monkeypatch.setattr(fidelity, "exact_surface_samples",
+                        lambda data, budget: (["patch"], {}, "ok"))
+    monkeypatch.setattr(fidelity, "build_export", lambda src, dst: {"warnings": []})
+
+    def boom(*args, **kwargs):
+        raise fidelity.TriangleIndexBudgetExceeded("triangle-index-budget-exceeded: test")
+
+    monkeypatch.setattr(fidelity, "f_x_from_patches", boom)
+    row = fidelity.measure_f_x(Harness(), part)
+    assert row["outcome"] == "triangle-index-budget-exceeded"
+    assert "test" in row["error_detail"]
+
+
+def test_f_x_vertices_without_triangles_is_empty_mesh(monkeypatch, tmp_path: Path):
+    class Mesh:
+        vertex_count = 3
+        vertices = [0, 0, 0, 1, 0, 0, 0, 1, 0]
+        triangles = []
+
+    class Harness:
+        @staticmethod
+        def _read_binary_le_ply(path):
+            return Mesh()
+
+    part = tmp_path / "p.CATPart"
+    part.write_bytes(b"x")
+    monkeypatch.setattr(fidelity, "exact_surface_samples",
+                        lambda data, budget: (["patch"], {}, "ok"))
+    monkeypatch.setattr(fidelity, "build_export", lambda src, dst: {"warnings": []})
+    row = fidelity.measure_f_x(Harness(), part)
+    assert row["outcome"] == "empty-mesh"
+
+
 # ---------------------------------------------------------------------------
 # Snap identity matching (the phase-4 correction of W12's µm grid)
 # ---------------------------------------------------------------------------
