@@ -758,7 +758,7 @@ def exact_surface_samples(data: bytes, budget: int = F_X_SAMPLE_BUDGET):
     e5_frames = surface_mod.e5_surface_frames(data)
     census["e5_frames"] = len(e5_frames)
     for payload, end in e5_frames:
-        patch, status, record_points = surface_mod._scan_e5_surface(
+        patch, status, record_points, _tail_bytes = surface_mod._scan_e5_surface(
             data, payload, end, surface_mod.TOLERANCE_FRACTION
         )
         if status in ("undecoded", "implausible"):
