@@ -111,7 +111,7 @@ not observable in segment 2's log-only record.
 
 ## 4. What this constrains about the dup-pin law (U4-D)
 
-Between the decided skips (15,507 of 33,477; 53.7% decided): 4,590
+Between the decided skips (15,507 of 33,477; 46.3% decided): 4,590
 verify (29.6%) and 10,917 violate (70.4%). A `violated` skip is the
 oracle's discriminating case: its written neighbors carry curve
 memberships and the pinned point lies on none of them - under the law's
@@ -124,9 +124,9 @@ every detected version with decided skips.
 Honest limits, in order of weight:
 
 - **Piece-level skew dominates the ratio.** One part
-  (`SP02_BETA_Moule-Negatif-Coupleur`, V5R19SP5HF0, 522 loops) carries
+  (`SP02_BETA_Moule-Negatif-Coupleur`, V5R19SP0HF0, 522 loops) carries
   786 of the 10,917 violated skips, and the V5R21SP2HF0 part (1,787
-  loops) is 80.9% undecided. The per-part distribution in the CSV is
+  loops) is 98.4% undecided (8,080 of 8,214 skips). The per-part distribution in the CSV is
   the real evidence; the aggregate ratio is a mean over unequal
   weights.
 - **The oracle had never seen real geometry.** The fixture run was
