@@ -15,9 +15,11 @@ La teselación **viene ya almacenada dentro del archivo**; el parser no la calcu
 - Stream compacto CAT3DFaceGP con tabla LCP de 2 bits en `CATSeeBodyCont`/
   `CATBRepModeContainer` (W26, `docs/evidence/2026-11-24-seebody-compact-face-gp.md`).
 - Ley de facetas 4 bits (2026-11-23, `docs/evidence/2026-11-23-unified-4bit-facets.md`).
-- Fallback exacto: cuando no hay facetas almacenadas, `src/catpart/geometry/surface.py`
-  decodifica superficies B-spline y **las tesela** (clases de error
-  `no-evaluable-surface` / `untriangulable-grid`).
+- Fallback sin facetas y sus clases de error: cuando no hay facetas almacenadas,
+  `src/catpart/geometry/surface.py` decodifica superficies B-spline y **las
+  tesela** (`no-evaluable-surface`, ruta a5; `src/catpart/geometry/errors.py:36`);
+  `untriangulable-grid` es de la ruta grid paralela (`grid.py`), no de
+  `surface.py` (`docs/evidence/2026-11-19-grid-meshing.md:4,25`).
 
 ## 2. Rastros de geometría exacta ya decodificados en el repo
 
@@ -43,7 +45,8 @@ acotada en los bytes y una malla solo podría inventarse.
 **(a) Extraer y reportar entidades exactas** — en gran parte ya hecho; queda
 exponer las superficies B-spline decodificadas (polos/nudos/pesos) como
 producto en vez de descartarlas tras teselar, y reportar curvas/planos del
-store. Semanas, no meses. Riesgo: cobertura (abajo).
+store. Duración "semanas, no meses": **estimación sin evidencia medida**.
+Riesgo: cobertura (abajo).
 
 **(b) Reconstruir un B-rep válido** — el bloqueo duro es el **espacio índice
 compuesto**: 1,036/1,317 stores localizados (78.7%) numeran referencias en un
@@ -58,12 +61,15 @@ superficies cuádricas exactas (`CYLINDRICAL_SURFACE` inalcanzable en
 **(c) Exportar a STEP AP214/AP242** — `step_export.py` emite un subconjunto
 fijado (`MANIFOLD_SOLID_BREP`, `ADVANCED_FACE`, `PLANE`) y **declara
 explícitamente que no es una parte AP214 válida de esquema ni tiene
-estructura de producto**. Ampliarlo a AP214 es trabajo de semanas (estructura de
-producto, unidades ya existen) pero solo para la fracción pool-only.
+estructura de producto**. Ampliarlo a AP214 es trabajo de semanas
+(**estimación sin evidencia**; estructura de producto, unidades ya existen)
+pero solo para la fracción pool-only.
 
 **Riesgo principal**: formato propietario sin especificación (BR5/BR6 documentan
-negativas constantes); el payload exacto de CATIA vive en `CGMGeom` y aún no se
-ha enmarcado. **Cobertura**: la fracción exacta alcanzable hoy es minoritaria
+negativas constantes); el payload exacto de CATIA aún no se ha enmarcado — el
+techo CGM sin enmarcar (~101.5 MB corpus;
+`docs/evidence/2026-11-17-br5-cgm-nurbs.md:25,73`) es **donde residiría**:
+inferencia del techo medido, no una localización decodificada. **Cobertura**: la fracción exacta alcanzable hoy es minoritaria
 (~21% de stores; ~66 partes con shell cerrado de ~1,442 `kind=part`).
 
 **Validación contra referencia**: no existe una referencia exacta corpus-wide.
@@ -79,18 +85,32 @@ referencia con geometría exacta y cubren ~1 snapshot, no el corpus.
 ## 4. Veredicto
 
 **Parcialmente factible a corto plazo**; "leer el archivo como CATIA" completo
-es **no factible** hoy: el payload exact-model de `CGMGeom` (~101.5 MB corpus
-sin marco) y el espacio índice compuesto (78.7% de stores) son los dos bloqueos
-reales. Lo que sí es alcanzable ya: la geometría exacta **ya decodificada**
-(superficies B-spline con polos, curvas, caras planas) existe en el árbol y hoy
-se descarta al teselar; exponerla y validarla contra los 9 STEP CATIA es el
-camino con mejor costo/beneficio.
+es **no factible** hoy: el payload exact-model aún sin enmarcar y el espacio
+índice compuesto (78.7% de stores) son los dos bloqueos reales. Del primero, el
+techo CGM sin enmarcar (~101.5 MB corpus) es donde residiría (**inferencia**;
+`docs/evidence/2026-11-17-br5-cgm-nurbs.md:25,73`). Lo que sí es alcanzable
+ya: la geometría exacta **ya decodificada** (superficies B-spline con polos,
+caras planas, y curvas solo decodificadas a nivel de layout con semántica
+abierta — `src/catpart/brep/curves.py:64-71` no discrimina identidad de
+vértice, orientación de segmento ni trim) existe en el árbol y hoy se descarta
+al teselar; exponerla y validarla contra los 9 STEP CATIA es el camino con
+mejor costo/beneficio.
 
 **Primer experimento (1-2 días)**: para la población submarine/TR-1700 (donde
 existen los 9 STEP CATIA), emitir las superficies B-spline decodificadas
 (`surface.py`: polos, nudos, pesos) + caras planas BR2 como *inventario exacto*
 por parte, y medir contra las superficies `B_SPLINE_SURFACE_WITH_KNOTS` de los
-STEP: (i) % de caras STEP emparejadas a una superficie exacta decodificada
+STEP. **Prerrequisitos que faltan para poder medirlo** (revisión independiente,
+verificados en el repo): (1) los 9 `.stp` no están en el repo (0 archivos
+`.stp` trackeados; solo se citan en
+`docs/evidence/2026-11-22-w9-step-assemblies.md`) — hay que traerlos a
+fixtures; (2) no hay lector STEP de `B_SPLINE_SURFACE_WITH_KNOTS` —
+`step_export.py` solo exporta, el lector hay que escribirlo; (3) `surface.py`
+hoy solo corre como fallback sin facetas (`src/catpart/geometry/export.py:215`,
+prioridad facets > a5 surface > grid), no como emisor directo del inventario;
+(4) falta el emparejamiento cara-cara entre caras STEP y caras del inventario —
+primera pieza a implementar. Después: (i) % de caras STEP emparejadas a una
+superficie exacta decodificada
 (muestreo de puntos de la STEP sobre la superficie .CATPart decodificada,
 umbril ~1e-3 mm con la maquinaria de distancia exacta de
 `scripts/triage/p4_weld_diagnosis.py` / `scripts/f_int.py`); (ii) p95 de
