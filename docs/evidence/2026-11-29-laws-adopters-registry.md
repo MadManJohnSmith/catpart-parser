@@ -47,9 +47,11 @@ not apply; its hygiene check is the validator + tests above.
 | acc-Cont-Lft single-rep gate | candidate | 1 / 1 | the W1-B fire gate (`export.py`) | inherited |
 
 No audit name resolved to `not_found`: every rule has either its own
-symbol or the hosting mechanism the audit names. "L1.1" has no token in
-`src/`; it is registered as `inherited` (it lives inside the #70 relist
-re-decode, exactly as the audit CSV records) — not invented.
+symbol or the hosting mechanism the audit names. "L1.1" has no dedicated
+symbol: the name appears in the relist warning message (`export.py:1347`)
+and a `composite.py` comment (`:2627`), and it is registered as
+`inherited` (it lives inside the #70 relist re-decode, exactly as the
+audit CSV records) — not invented.
 
 ## The debt's "T3 con fila rechazada"
 

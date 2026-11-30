@@ -7,8 +7,8 @@ them, the candidate|law state against the audit's bar, and what would
 confirm or refute the row. ``catpart.schema.laws_adopters`` is the
 fail-closed validator; the negative tests below are its committed
 fixtures for the discriminating edges (an invented rule, a state above
-the bar, a not_found row carrying a code site, pieces that do not
-account the count).
+the bar, a not_found row carrying a code site, a missing evidence
+source, a duplicate rule, pieces that do not account the count).
 """
 
 from __future__ import annotations
@@ -159,4 +159,24 @@ def test_accepts_a_not_found_row_citing_the_audit(tmp_path: Path) -> None:
 def test_rejects_pieces_that_do_not_account_the_count(tmp_path: Path) -> None:
     target = tmp_registry(tmp_path, "acc-Cont-Lft", lambda row: row["adopters"].update(pieces=[]))
     with pytest.raises(RegistryError, match="pieces"):
+        validate_registry(target, repo_root=REPO_ROOT)
+
+
+def test_rejects_a_missing_evidence_source(tmp_path: Path) -> None:
+    target = tmp_registry(
+        tmp_path,
+        "surface-members-filtered",
+        lambda row: row.update(source="docs/evidence/nonexistent-source.md"),
+    )
+    with pytest.raises(RegistryError, match="missing evidence"):
+        validate_registry(target, repo_root=REPO_ROOT)
+
+
+def test_rejects_a_duplicate_rule(tmp_path: Path) -> None:
+    row = copy.deepcopy(load_rows()[0])
+    target = tmp_path / "registry.jsonl"
+    target.write_text(
+        json.dumps(row) + "\n" + json.dumps(row) + "\n", encoding="utf-8"
+    )
+    with pytest.raises(RegistryError, match="duplicate rule"):
         validate_registry(target, repo_root=REPO_ROOT)
