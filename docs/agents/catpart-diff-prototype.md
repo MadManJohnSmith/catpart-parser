@@ -54,6 +54,15 @@ repo no tiene scipy); ambos casos se imprimen, nunca en silencio.
 - **Modificar/crear**: el formato requiere CATIA (o el SDK/CAA); el
   parser es de solo lectura por diseno.
 
+## Procedencia de las cifras (Par 1 y Par 2)
+
+Los numeros de los dos pares siguientes se midieron en la maquina
+**gallifrey** contra el corpus CATPart local de esa maquina (repo
+povdoigt/SP-02); en esta maquina el corpus tiene otros tamanos de
+archivo, asi que las cifras NO son re-derivables aqui. Para auditarlas
+faltan las rutas completas de los archivos medidos y el sha256 de cada
+uno; se anotaran cuando se recuperen de gallifrey (no se inventan).
+
 ## Par 1: mismo diseno, dos etapas (SP02_ALPHA vs SP02_BETA, catia_lucas)
 
 `SP02_BETA5_SEPA2_PRINCIPALE.CATPart`, mismo nombre en dos directorios

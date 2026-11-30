@@ -127,10 +127,12 @@ def section_containers(a: Path, b: Path) -> dict:
 
     ra, rb = one(a), one(b)
     if ra["status"] != "ok" or rb["status"] != "ok":
-        return {
-            "status": "reason",
-            "reason": "seccion omitida: " + (ra.get("reason") or rb.get("reason") or ""),
-        }
+        reasons = "; ".join(
+            f"{side}: {r['reason']}"
+            for side, r in (("A", ra), ("B", rb))
+            if r.get("reason")
+        )
+        return {"status": "reason", "reason": "seccion omitida: " + reasons}
     na, nb = ra["records"], rb["records"]
     fields = ("parent_name", "table_id", "index", "stream_id", "weight", "guid")
     changed = {
@@ -139,7 +141,7 @@ def section_containers(a: Path, b: Path) -> dict:
             for field in fields
             if na[name][field] != nb[name][field]
         }
-        for name in na.keys() & nb.keys()
+        for name in sorted(na.keys() & nb.keys())
         if any(na[name][f] != nb[name][f] for f in fields)
     }
     return {
@@ -171,10 +173,10 @@ def section_geometry(a: Path, b: Path) -> dict:
             out["bbox_min"] = [round(float(v), 4) for v in pts.min(axis=0)]
             out["bbox_max"] = [round(float(v), 4) for v in pts.max(axis=0)]
             out["_pts"] = pts
+        elif not HAVE_NUMPY:
+            out["bbox_note"] = "caja omitida: numpy no disponible"
         else:
-            out["bbox_note"] = (
-                "caja omitida: numpy no disponible" if not HAVE_NUMPY else None
-            )
+            out["bbox_note"] = "caja omitida: la pieza no tiene vertices"
         if HAVE_NUMPY and triangles:
             tri = np.asarray(triangles, dtype=int)
             if len(tri) and tri.max() < len(pts):
@@ -196,14 +198,18 @@ def section_geometry(a: Path, b: Path) -> dict:
                 out["area_note"] = "area/volumen omitidos: referencias fuera del pool"
         elif HAVE_NUMPY:
             out["area_note"] = "area/volumen omitidos: la pieza no tiene triangulos (pool solo vertices)"
+        else:
+            out["area_note"] = "area/volumen omitidos: numpy no disponible"
         return out
 
     ra, rb = one(a), one(b)
     if ra["status"] != "ok" or rb["status"] != "ok":
-        return {
-            "status": "reason",
-            "reason": "seccion omitida: " + (ra.get("reason") or rb.get("reason") or ""),
-        }
+        reasons = "; ".join(
+            f"{side}: {r['reason']}"
+            for side, r in (("A", ra), ("B", rb))
+            if r.get("reason")
+        )
+        return {"status": "reason", "reason": "seccion omitida: " + reasons}
     out = {"status": "ok", "a": ra, "b": rb, "diff": {}}
     for key in ("vertex_count", "triangle_count", "area", "signed_volume", "mesh_closed"):
         if key in ra and key in rb:
