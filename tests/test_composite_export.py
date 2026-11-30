@@ -59,6 +59,7 @@ COMPOSITE_VARIANTS = (
     "geometry-composite-law-dedup-coord-relist",
     "geometry-composite-law-primary-seam-tiny",
     "geometry-composite-law-primary-seam-declined",
+    "geometry-composite-law-extended-declined",
 )
 
 
@@ -1658,6 +1659,43 @@ def test_composite_primary_seam_keeps_a_large_overuse(tmp_path, capsys):
     assert "primary-loop-manifold-skip" not in classes
     _, faces = parse_ply(ply_path)
     assert len(faces) == 14
+
+
+# --- 2026-11-18: the extended-header decline (the fleet-A1 gap) ----------
+#
+# The 0x47 extended-header record whose triangles would push an edge
+# past two uses is declined WHOLE by the manifold-assembly gate
+# (docs/evidence/2026-11-18-extended-header-family.md section 12) and
+# named extended-header-geometry-declined.  The fixture re-lists the
+# y=110 face's two strip triangles behind one 0x47 header (ty=2,
+# b3=b4=0) over the closed 12-triangle box.
+
+
+def test_composite_extended_header_record_declined(tmp_path, capsys):
+    """The closed box plus one 0x47 extended-header record re-listing
+    the y=110 face: every edge is already at two uses, so the assembly
+    gate declines the record whole — extended_header_declined = 1, the
+    mesh stays the 12-triangle manifold box, and the warning class is
+    the named extended-header-geometry-declined.  Without the gate the
+    record's 2 triangles (1200 mm2) tip five face edges past two
+    uses — red."""
+    code, captured, ply_path = run_export(
+        tmp_path, capsys, "geometry-composite-law-extended-declined"
+    )
+    assert code == 0, captured.err
+    summary = json.loads(captured.out)
+    info = summary["composite"]
+    assert summary["triangle_count"] == 12  # the box only
+    assert summary["mesh"]["manifold"] is True
+    assert info["extended_header_records"] == 1  # parsed
+    assert info["extended_header_triangles"] == 0  # but never emitted
+    assert info["extended_header_declined"] == 1  # the whole record
+    assert "extended_members_filtered" not in info
+    classes = _warning_classes(summary)
+    assert "extended-header-geometry-declined" in classes
+    assert "extended-header-members-filtered" not in classes
+    _, faces = parse_ply(ply_path)
+    assert len(faces) == 12  # the record's 1200 mm2 stay out
 
 
 # --- 2026-11-18: the per-loop dup-pin weld (the surface-loss fix, #34) --

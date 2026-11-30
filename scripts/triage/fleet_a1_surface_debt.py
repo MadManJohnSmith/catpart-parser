@@ -54,8 +54,11 @@ Modes:
 - ``--files PATH [PATH ...]``: explicit .CATPart files.
 - ``--selftest``: the discriminating edges — the seam's tiny-fin
   positive must measure > 0 mm2, the seam-declined negative must not
-  report a loss (its slivers revert), and the dup-pin mesh-guard
-  positive must measure > 0 mm2; nonzero exit on any miss.
+  report a loss (its slivers revert), the dup-pin mesh-guard positive
+  must measure > 0 mm2, and the extended-header decline positive
+  (``extended-header-geometry-declined`` — the debt family no other
+  fixture-matrix variant fires) must measure > 0 mm2; nonzero exit on
+  any miss.
 
 Writes f_int's JSON-line records to ``--out`` (optional), then a
 per-route summary on stdout: parts / refused units / measured mm2 /
@@ -91,6 +94,7 @@ SELFTEST_VARIANTS = {
     "geometry-composite-law-primary-seam-tiny": "primary-loop-manifold-skip",
     "geometry-composite-law-primary-seam-declined": None,  # negative: slivers revert
     "geometry-composite-law-e0b-mesh-guard": "dup-pin-guard-refused",
+    "geometry-composite-law-extended-declined": "extended-header-geometry-declined",
 }
 
 # scripts/f_int.py (the audit's harness) inserts REPO_ROOT/src itself and
