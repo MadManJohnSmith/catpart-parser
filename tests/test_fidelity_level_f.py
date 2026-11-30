@@ -262,6 +262,53 @@ def test_corpus_path_resolution_both_layouts(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
+# Incremental JSONL streaming: rows hit disk as they are measured
+# ---------------------------------------------------------------------------
+
+
+def test_corpus_rows_are_flushed_incrementally(tmp_path: Path, monkeypatch):
+    # The measured regression: a 31-minute corpus-wide run cut short left
+    # ZERO rows because the JSONL was written only after the whole corpus.
+    # Every row must land on disk (flushed) as soon as it is measured, so
+    # a run that dies mid-corpus keeps the rows it already produced.
+    corpus_root = tmp_path / "corpus_root"
+    corpus_root.mkdir()
+    for name in ("a.CATPart", "b.CATPart"):
+        (corpus_root / name).write_bytes(b"x")
+    manifest = tmp_path / "manifest.csv"
+    manifest.write_text(
+        "kind,local_path,sha256,split\n"
+        "part,corpus/a.CATPart,aa11,dev\n"
+        "part,corpus/b.CATPart,bb22,dev\n",
+        encoding="utf-8",
+    )
+    jsonl = tmp_path / "rows.jsonl"
+
+    measured = []
+
+    def fake_measure_f_x(harness, path, max_exact_samples):
+        row = {"mode": "f_x", "part": f"part-{len(measured)}", "outcome": "measured"}
+        measured.append(row)
+        if len(measured) == 2:
+            raise RuntimeError("cut mid-corpus")
+        return row
+
+    import pytest
+
+    monkeypatch.setattr(fidelity, "measure_f_x", fake_measure_f_x)
+    with pytest.raises(RuntimeError, match="cut mid-corpus"):
+        fidelity.main([
+            "--corpus-manifest", str(manifest),
+            "--corpus-root", str(corpus_root),
+            "--jsonl", str(jsonl),
+        ])
+    # The first row survived on disk even though the run died at the second.
+    lines = jsonl.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0])["part"] == "part-0"
+
+
+# ---------------------------------------------------------------------------
 # CLI end-to-end over the synthetic fixtures (no corpus, no downloads)
 # ---------------------------------------------------------------------------
 
