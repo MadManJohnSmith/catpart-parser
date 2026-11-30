@@ -177,7 +177,7 @@ def section_geometry(a: Path, b: Path) -> dict:
             out["bbox_note"] = "caja omitida: numpy no disponible"
         else:
             out["bbox_note"] = "caja omitida: la pieza no tiene vertices"
-        if HAVE_NUMPY and triangles:
+        if HAVE_NUMPY and triangles and vertices:
             tri = np.asarray(triangles, dtype=int)
             if len(tri) and tri.max() < len(pts):
                 v0, v1, v2 = pts[tri[:, 0]], pts[tri[:, 1]], pts[tri[:, 2]]
@@ -217,7 +217,7 @@ def section_geometry(a: Path, b: Path) -> dict:
     method = "scipy.spatial.cKDTree" if HAVE_SCIPY else "fuerza bruta numpy (scipy no disponible)"
     if not HAVE_NUMPY:
         out["distance_note"] = "distancia omitida: numpy no disponible"
-    elif not ra.get("triangle_count") or not rb.get("triangle_count"):
+    elif "_pts" not in ra or "_pts" not in rb:
         out["distance_note"] = (
             "distancia omitida: se necesita malla con triangulos en ambas piezas"
         )
@@ -246,18 +246,23 @@ def build_report(a: Path, b: Path) -> dict:
 def print_report(rep: dict) -> None:
     fa, fb = rep["file"]["a"], rep["file"]["b"]
     print("== 1. archivo ==")
-    for key, label in (
-        ("size", "tamano"),
-        ("sha256", "sha256"),
-        ("detected_version", "version"),
-        ("kind", "kind"),
-        ("document_name", "document_name"),
-    ):
-        if fa["status"] != "ok" or fb["status"] != "ok":
-            print(f"  {label}: OMITIDO - {fa.get('reason') or fb.get('reason')}")
-            continue
-        mark = "  " if fa[key] == fb[key] else "->"
-        print(f"  {mark} {label}: A={fa[key]!r}  B={fb[key]!r}")
+    if fa["status"] != "ok" or fb["status"] != "ok":
+        reasons = "; ".join(
+            f"{side}: {r['reason']}"
+            for side, r in (("A", fa), ("B", fb))
+            if r.get("reason")
+        )
+        print(f"  OMITIDO - {reasons}")
+    else:
+        for key, label in (
+            ("size", "tamano"),
+            ("sha256", "sha256"),
+            ("detected_version", "version"),
+            ("kind", "kind"),
+            ("document_name", "document_name"),
+        ):
+            mark = "  " if fa[key] == fb[key] else "->"
+            print(f"  {mark} {label}: A={fa[key]!r}  B={fb[key]!r}")
     print("== 2. contenedores ==")
     cont = rep["containers"]
     if cont["status"] != "ok":
