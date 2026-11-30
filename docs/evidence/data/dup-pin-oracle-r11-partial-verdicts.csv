@@ -1,0 +1,54 @@
+split,detected_version,part,loops,battery_supported,summary_dup_pin_loops,skips_verified,skips_verified_corner,skips_violated,skips_undecided,loops_flagged_coincident,slot_conflicts,source
+dev,V5R19SP0HF0,SP02_ALPHA5_SEPA2_RETENUE_ROULEMENT.CATPart,46,,,27,38,5,0,0,,csv1
+dev,V5R19SP0HF0,SP02_MAQUETTE_VITE.CATPart,553,,,4,22,387,854,0,,csv1
+dev,V5R19SP0HF0,_NPart#194294.CATPart,291,,,60,10,158,2378,0,,csv1
+dev,V5R19SP0HF0,TUBE (1).CATPart,5,,,1,6,3,0,0,,csv1
+dev,V5R19SP0HF0,Patin.CATPart,60,,,0,0,174,0,0,,csv1
+dev,V5R21SP0HF0,_NPart#308450.CATPart,46,,,9,18,3,38,0,,csv1
+dev,V5R18SP0HF0,672982090_USB.CATPart,80,,,22,89,12,3,0,,csv1
+dev,V5R19SP0HF0,ST3215_Servo.CATPart,2195,,,558,671,3319,890,0,,csv1
+held-out,V5R21SP0HF0,Engrenagem Modifica Marcha.CATPart,289,,,25,161,432,307,0,,csv1
+dev,V5R20SP0HF0,lengua_6.CATPart,79,,,13,24,15,85,0,,csv1
+dev,V5R19SP0HF0,SP02_ALPHA_SEPA_ROULETTE.CATPart,29,,,6,29,2,0,0,,csv1
+dev,V5R19SP0HF0,SP02_ALPHA_SEPA_LOQUET_PRINCIPAL.CATPart,6,,,2,4,1,0,0,,csv1
+dev,V5R19SP0HF0,CRYSTAL-SMD_L2.0-W1.2~CRYSTAL-SMD_L2.0-W1.2~U5Q5.CATPart,134,,,77,59,72,63,0,,csv1
+dev,V5R19SP0HF0,Document.CATPart,18,,,9,18,5,0,0,,csv1
+dev,V5R19SP5HF0,SpatialLoft-4055E.CATPart,69,,,0,0,0,144,0,,csv1
+dev,V5R19SP0HF0,PATANT.CATPart,18,,,0,4,162,2,0,,csv1
+held-out,V5R21SP0HF0,ccam bush.CATPart,9,,,2,13,3,0,0,,csv1
+dev,V5R21SP0HF0,version_fta_v1_scaffold.CATPart,3,,,3,0,1,0,0,,csv1
+dev,V5R19SP0HF0,SP02_ALPHA5_SEPA2_BIELLE2.CATPart,10,,,3,10,2,0,0,,csv1
+dev,V5R19SP0HF0,SP02_ALPHA5_SEPA2_CAPUCHON.CATPart,187,,,33,32,289,39,0,,csv1
+dev,V5R19SP0HF0,SP02_BETA_TUBE (1).CATPart,8,,,0,16,0,0,0,,csv1
+held-out,V5R21SP0HF0,Spur Gear12.CATPart,370,,,64,436,407,288,0,,csv1
+dev,V5R21SP2HF0,CAASddEditStiffener.CATPart,1787,,,3,0,131,8080,1,,csv1
+dev,V5R19SP0HF0,2_Cellules_Li-ion.CATPart,8,,,6,4,2,0,0,,csv1
+dev,V5R21SP0HF0,fta_orphan_invalid_scaffold_20260805_134431.CATPart,3,,,3,0,1,0,0,,csv1
+dev,V5R20SP0HF0,cruceta.CATPart,99,,,8,17,189,0,0,,csv1
+dev,V5R19SP0HF0,SP02_BETA5_SEPA2_PALQUE-RETENUE.CATPart,229,,,26,52,408,0,0,,csv1
+dev,V5R20SP2HF0,RectangularConnector-MX10.CATPart,19,,,4,0,25,46,0,,csv1
+dev,V5R19SP0HF0,SP02_ALPHA_BAGUE_0.CATPart,4,,,0,8,0,0,0,,csv1
+dev,V5R21SP0HF0,Square.CATPart,174,,,36,59,146,153,0,,csv1
+dev,V5R19SP0HF0,SP02_ALPHA5_SEPA2_(trouver-un-nom) .CATPart,83,,,23,24,137,0,0,,csv1
+dev,V5R21SP0HF0,fta_all_semantic_types_scaffold_20260805_134416.CATPart,3,,,3,0,1,0,0,,csv1
+held-out,V5R21SP0HF0,Guia.CATPart,22,,,6,15,40,0,0,,csv1
+dev,V5R20SP0HF0,lengua_8.CATPart,115,,,11,21,32,150,0,,csv1
+dev,V5R19SP0HF0,Beta_Maintien_Servo.CATPart,530,,,5,10,1138,480,0,,csv1
+dev,V5R21SP0HF0,MPU6050_Sensor.CATPart,321,,,46,293,352,54,0,,csv1
+held-out,V5R21SP0HF0,DP80_Z20 CHAVETADA.CATPart,189,,,30,72,187,369,0,,csv1
+dev,V5R19SP5HF0,SpatialLoft-4076E.CATPart,149,,,0,0,0,214,0,,csv1
+dev,V5R21SP0HF0,Plexiglass_Bottom.CATPart,557,,,78,640,572,117,0,,csv1
+dev,V5R20SP0HF0,SP02_BETA5_SEPA2_BAGUE-RETENUE.CATPart,68,,,11,7,34,236,0,,csv1
+dev,V5R19SP0HF0,_NPart#194287.CATPart,207,,,2,1,2,383,0,,csv1
+dev,V5R19SP0HF0,SP02_ALPHA_Vis-Retrein.CATPart,63,,,14,38,401,44,0,,csv1
+dev,V5R19SP0HF0,Multi-branchable1.CATPart,366,,,6,4,65,647,0,,csv1
+dev,V5R19SP5HF0,valve cover.CATPart,701,,,23,175,262,829,0,,csv1
+held-out,V5R21SP0HF0,Bague exeterieur.CATPart,354,,,8,27,381,393,0,,csv1
+dev,V5R19SP0HF0,lengua_9.CATPart,43,,,2,16,96,87,0,,csv1
+dev,V5R20SP0HF0,base_labios_upper.CATPart,26,,,1,6,7,93,0,,csv1
+dev,V5R20SP0HF0,pd_multibody_booleans.CATPart,14,,,7,10,1,0,0,,csv1
+dev,V5R19SP0HF0,ALPHA_SEPA_SUPPORT_SERVO.CATPart,19,19,19,5,22,0,0,,0,log2
+dev,V5R19SP0HF0,SP02_ALPHA_Maintien-Vis-Sans-Fin.CATPart,35,35,35,2,22,39,19,,0,log2
+dev,V5R19SP0HF0,SP02_BETA_Moule-Negatif-Coupleur.CATPart,522,522,522,15,18,786,465,,2,log2
+dev,V5R19SP0HF0,SP02_Beta_Tige.CATPart,6,6,6,2,4,2,0,,0,log2
+dev,V5R16SP0HF0,Battery6Volts.CATPart,43,43,43,47,14,28,20,,3,log2
