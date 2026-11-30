@@ -1,0 +1,56 @@
+claim_id,claim,value,status,source
+EM-01,empty-mesh failures in report (all splits),107,fact,report
+EM-02,"empty-mesh failures, dev split",103,fact,report
+EM-03,dev manifest part rows (quartile base),1381,fact,manifest
+EM-04,dev failures median size_bytes,81012,fact,census CSV
+EM-05,dev manifest parts median size_bytes,175222,fact,manifest
+EM-06,dev failures joined to w2 baseline,103,fact,w2 CSV join
+EM-07,dev failures joined to w13 sweep,103,fact,w13 CSV join
+EM-14,dev manifest parts (all) with copies>1,480,fact,manifest
+EM-15,dev L2 parts in report (tie-out),1375,fact,report
+EM-C1,dev failures in top family SSadayuki/B31CAADoc/sample,42,fact,census CSV
+EM-C2,top-family dev failures with detected_version unknown,29,fact,census CSV
+EM-C3,top-family dev failures with a known version,13,fact,census CSV
+EM-C4,top-family dev failures w2 class store-no-facet,24,fact,w2 join
+EM-C4,top-family dev failures w2 class empty-brep,18,fact,w2 join
+EM-08,G3 committed: dev stored-unknown parts scanned,236,fact,git show e71476fd (origin/fleet/g3-prer15-census-r3)
+EM-09,G3 committed: stored-unknown dev parts recovering a version,178,fact,git show e71476fd (origin/fleet/g3-prer15-census-r3)
+EM-10,G3 committed: recoveries pre-R15 (R8-R14),156,fact,git show e71476fd (origin/fleet/g3-prer15-census-r3)
+EM-FAM,dev failures in family SSadayuki/B31CAADoc/sample,42,fact,census CSV
+EM-FAM,dev failures in family SSadayuki/B31CAADoc/online,34,fact,census CSV
+EM-FAM,dev failures in family zhoujason457-stack/CAA_PrjSrc/CAAxPDMInterfaces.edu,7,fact,census CSV
+EM-FAM,dev failures in family povdoigt/SP-02/CATIA,6,fact,census CSV
+EM-FAM,dev failures in family dolganin/SO_SPIDAR300/spidar300,5,fact,census CSV
+EM-FAM,dev failures in family zhoujason457-stack/CAA_PrjSrc/CAAStructureInterfaces.edu,3,fact,census CSV
+EM-FAM,dev failures in family Apoloo13/ASE_III/diseño_3d,2,fact,census CSV
+EM-FAM,dev failures in family zhoujason457-stack/CAA_PrjSrc/CAAV5V6MechanicalModeler.edu,1,fact,census CSV
+EM-FAM,dev failures in family huanhuan233/CAAclean/连接关系示例数据,1,fact,census CSV
+EM-FAM,dev failures in family zhoujason457-stack/CAA_PrjSrc/CAATPSInterfaces.edu,1,fact,census CSV
+EM-FAM,dev failures in family Dictor/HaneulMyo/model,1,fact,census CSV
+EM-VER,dev failures detected_version=unknown,52,fact,census CSV
+EM-VER,dev failures detected_version=V5R18SP3HF0,9,fact,census CSV
+EM-VER,dev failures detected_version=V5R19SP0HF0,6,fact,census CSV
+EM-VER,dev failures detected_version=V5R21SP0HF0,6,fact,census CSV
+EM-VER,dev failures detected_version=V5R18SP0HF0,6,fact,census CSV
+EM-VER,dev failures detected_version=V5R16SP0HF0,5,fact,census CSV
+EM-VER,dev failures detected_version=V5R15SP0HF0,4,fact,census CSV
+EM-VER,dev failures detected_version=V5R21SP2HF0,2,fact,census CSV
+EM-VER,dev failures detected_version=V5R17SP1HF0,2,fact,census CSV
+EM-VER,dev failures detected_version=V5R17SP5HF0,2,fact,census CSV
+EM-VER,dev failures detected_version=V5R19SP5HF0,2,fact,census CSV
+EM-VER,dev failures detected_version=V5R20SP0HF0,2,fact,census CSV
+EM-VER,dev failures detected_version=V5R23SP0HF0,1,fact,census CSV
+EM-VER,dev failures detected_version=V5R17SP3HF0,1,fact,census CSV
+EM-VER,dev failures detected_version=V5R16SP2HF0,1,fact,census CSV
+EM-VER,dev failures detected_version=V5R17SP0HF0,1,fact,census CSV
+EM-VER,dev failures detected_version=V5R24SP0HF0,1,fact,census CSV
+EM-Q,dev failures in Q1 of dev-parts size ranking,61,fact,census CSV
+EM-Q,dev failures in Q2 of dev-parts size ranking,25,fact,census CSV
+EM-Q,dev failures in Q3 of dev-parts size ranking,11,fact,census CSV
+EM-Q,dev failures in Q4 of dev-parts size ranking,6,fact,census CSV
+EM-W2,dev failures w2 content class store-no-facet,57,fact,w2 join
+EM-W2,dev failures w2 content class empty-brep,40,fact,w2 join
+EM-W2,dev failures w2 content class pool,6,fact,w2 join
+EM-11,inference: pre-R15 R8-R14 among dev unknown-version failures (n_unknown x 156/236),34,inference,EM-10 / EM-VER arithmetic
+EM-12,dev failures whose sha has >1 manifest row (duplicate content),0,fact,manifest join
+EM-13,dev failures with manifest copies>1,49,fact,manifest join
