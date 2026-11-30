@@ -326,6 +326,14 @@ VALID_VARIANTS = (
     # seam fail-closed (pre-seam emission returned unchanged).
     "geometry-composite-law-primary-seam-tiny",
     "geometry-composite-law-primary-seam-declined",
+    # Extended-header decline fixture (the 2026-11-18 family; the
+    # fleet-A1 harness gap): the closed box plus one 0x47 extended-
+    # header record re-listing the y=110 face — every edge is already
+    # at two uses, so the manifold-assembly gate declines the record
+    # whole (extended_header_declined = 1, the box's 12 triangles
+    # stay; docs/evidence/2026-11-18-extended-header-family.md
+    # section 12).
+    "geometry-composite-law-extended-declined",
 )
 CORRUPTED_VARIANTS = (
     "bad-magic",
@@ -492,6 +500,9 @@ COMPOSITE_VARIANTS = (
     # seam fail-closed (pre-seam emission returned unchanged).
     "geometry-composite-law-primary-seam-tiny",
     "geometry-composite-law-primary-seam-declined",
+    # The extended-header decline (2026-11-18 family; see
+    # VALID_VARIANTS above).
+    "geometry-composite-law-extended-declined",
 )
 
 # --- nested-store geometry (G4, #32) -----------------------------------
@@ -742,6 +753,25 @@ def _facet_record_049(normal, refs: tuple[int, ...]) -> bytes:
     )
 
 
+def _extended_record_047(triangle_refs: tuple[int, ...]) -> bytes:
+    """One 0x47 extended-header record (the 2026-11-18 law).
+
+    The 6-byte header ``01 47 ty b3 b4 ff`` (``ff`` at +5; 0x47 stores
+    no normal) + ``u32le n`` + the ``b3 + b4`` count bytes + ``n`` u16be
+    element-index refs.  This builder writes ``ty`` independent
+    triangles only (b3 = b4 = 0), so the counts law pins
+    ``n == 3 * ty + sum(counts)``
+    (docs/evidence/2026-11-18-extended-header-family.md section 2).
+    """
+    ty = len(triangle_refs) // 3
+    assert len(triangle_refs) == 3 * ty
+    return (
+        bytes([0x01, 0x47, ty, 0, 0, 0xFF])
+        + struct.pack("<I", len(triangle_refs))
+        + b"".join(struct.pack(">H", r) for r in triangle_refs)
+    )
+
+
 def _geometry_box_edges_lex() -> tuple[tuple[int, int], ...]:
     """The box's 12 edges as lex-rank pairs (F8: the 01 02 edge table's
     endpoints are lex-adjacent pool vertices)."""
@@ -977,6 +1007,16 @@ def _geometry_box_edges_lex() -> tuple[tuple[int, int], ...]:
 #                                        re-listed copies (rep 0 wins)
 #                                        -> box + fin, manifold, the
 #                                        fin's surface kept.
+# - geometry-composite-law-extended-declined  the extended-header
+#                                        decline (2026-11-18 family,
+#                                        the fleet-A1 gap): the box
+#                                        plus one 0x47 record (ty=2,
+#                                        b3=b4=0) re-listing the
+#                                        y=110 face — every edge at
+#                                        two uses already, the
+#                                        assembly gate declines the
+#                                        record whole (its 1200 mm2
+#                                        are the measured loss).
 
 COMPOSITE_POOL_WALK = (
     (0.0, 10.0, 0.0),
@@ -1658,6 +1698,24 @@ def _composite_store(variant: str) -> bytes:
                 extra_record = dup_record + _facet_record(
                     0x4C, (0.0, 1.0, 0.0), (5, 5, 7)
                 )
+        elif variant == "geometry-composite-law-extended-declined":
+            # The extended-header decline (2026-11-18 family, the
+            # fleet-A1 harness gap): the plain 12-point box (no skip
+            # slots) plus one 0x47 extended-header record re-listing
+            # the y=110 face's two strip triangles as ty=2 independent
+            # triangles — (11, 9, 5) and (3, 5, 9), the exact triangles
+            # the face's 0x4a strip emits.  The closed box has every
+            # edge at two uses, so the manifold-assembly gate declines
+            # the record whole: extended_header_declined = 1, the box's
+            # 12 triangles stay, and the record's 1200 mm2 are what
+            # the export leaves out (docs/evidence/
+            # 2026-11-18-extended-header-family.md section 12).
+            points = COMPOSITE_POINTS
+            elements = _composite_elements(points)
+            faces = COMPOSITE_FACES
+            width = 1
+            write_count_override = None
+            extra_record = _extended_record_047((11, 9, 5, 3, 5, 9))
         else:
             elements = _composite_elements(points)
             faces = COMPOSITE_FACES
