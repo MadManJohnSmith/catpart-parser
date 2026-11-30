@@ -193,6 +193,7 @@ def evaluate(name: str, subset: list[dict], agent, questions: dict, out_dir: Pat
             preds = agent.predict_batch([laya_state(r) for r in part], questions)
             for r, pred in zip(part, preds):
                 ans = (pred or {}).get("answers", {}).get("fail_family") or {}
+                route = ans.get("route")
                 probs = ans.get("probabilities") or {}
                 best = max(probs, key=probs.get) if probs else None
                 truth = r["fail_family"]

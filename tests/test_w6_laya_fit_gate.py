@@ -10,13 +10,14 @@ no models, no network.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "triage"))
 
 import router  # noqa: E402
-from w6_laya_fit import gate_decision, route_record  # noqa: E402
+from w6_laya_fit import evaluate, gate_decision, route_record  # noqa: E402
 
 
 def test_auto_route_with_probabilities_counts():
@@ -77,3 +78,51 @@ def test_route_record_tolerates_missing_report_kind():
     }
     assert route_record(rec) is not None
     assert router.route(route_record(rec)).bucket == "known_seam_not_manifold"
+
+
+def test_evaluate_writes_route_without_name_error(tmp_path):
+    # regression: the gate_decision() extraction dropped the `route` local
+    # in evaluate(), NameErroring on the first verdict — stub agent, no
+    # laya, no network
+    rec = {
+        "path": "smoke.CATPart",
+        "source": "corpus",
+        "version_family": "V5-6R2019",
+        "classification": "solid",
+        "error_class": "not-manifold",
+        "failed_check": "",
+        "open_class": "",
+        "warnings": [],
+        "triangle_count": 10,
+        "vertex_count": 12,
+        "degenerate_triangle_count": 0,
+        "display_points": 3,
+        "display_segments": 0,
+        "mesh_manifold": None,
+        "mesh_closed": None,
+        "boundary_edge_count": 0,
+        "size_bytes": 100,
+        "containers": ["CGMGeom"],
+        "seconds": 0.0,
+        "fail_family": "check:not-manifold",
+    }
+    pred = {
+        "answers": {
+            "fail_family": {
+                "route": "auto",
+                "choice": "check:not-manifold",
+                "probabilities": {"check:not-manifold": 0.7, "pass": 0.3},
+            }
+        }
+    }
+
+    class StubAgent:
+        def predict_batch(self, states, questions):
+            return [pred for _ in states]
+
+    out = evaluate("smoke", [rec], StubAgent(), {}, tmp_path)
+    row = json.loads((tmp_path / "w6-verdicts-smoke.jsonl").read_text().splitlines()[0])
+    assert row["route"] == "auto"
+    assert row["truth"] == "check:not-manifold"
+    assert out["auto_routed"] == 1
+    assert out["gated_out"] == 0
