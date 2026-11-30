@@ -1214,7 +1214,7 @@ def _scan_e5_surface(
     payload: int,
     end: int,
     tolerance_factor: float,
-) -> tuple[TessellatedPatch | None, int, int]:
+) -> tuple[TessellatedPatch | None, str, int, int]:
     """Decode, assess and tessellate one E5 ``0x00e7`` record.
 
     Returns ``(patch, status, points, tail_bytes)`` with ``status`` one of
