@@ -28,6 +28,7 @@ import pytest
 
 from catpart.fitness import LevelScore, SplitScore, evaluate_no_regret
 from catpart.fitness.history import CoverageScore
+from catpart.fitness.runner import _score_export
 from catpart.schema import load_schema
 from catpart.schema.validate import ValidationError, validate
 
@@ -254,6 +255,32 @@ def test_report_classifies_clean_and_crash_files(
     assert clean["l2"]["error_class"] == "missing-geometry-store"
     assert clean["l2"]["failed_check"] is None
     assert crash["l2"]["error_class"] == "missing-geometry-store"
+    # A failure records no summary data, the quality block included.
+    assert clean["l2"]["quality"] is None
+    assert crash["l2"]["quality"] is None
+
+
+def test_l2_record_carries_the_exporter_quality_block() -> None:
+    """The per-file ``l2`` record persists the export summary's quality
+    block (audit improvement 2, docs/evidence/2026-11-29-l2-by-version-
+    quality-draft.md); a summary without one records null."""
+    summary = {
+        "vertex_count": 3,
+        "triangle_count": 1,
+        "degenerate_triangle_count": 0,
+        "mesh": {"manifold": True, "closed": True, "oriented": True,
+                 "boundary_edge_count": 0},
+        "bounding_box": {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]},
+        "warnings": [{"class": "curve-entry-loops-exported-dup-pin",
+                      "detail": "5 facet loops referenced a skip slot"}],
+        "quality": {"status": "inferred", "declined": {}, "declined_total": 0},
+    }
+    record = _score_export(summary)
+    assert record["status"] == "pass"
+    assert record["quality"] == summary["quality"]
+
+    record = _score_export({k: v for k, v in summary.items() if k != "quality"})
+    assert record["quality"] is None
 
 
 def test_row_and_report_carry_the_inspect_schema_version(

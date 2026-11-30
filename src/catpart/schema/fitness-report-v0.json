@@ -263,7 +263,7 @@
           },
           "l2": {
             "type": ["object", "null"],
-            "description": "Per-part L2 measurement (ticket #33): status pass/fail/unavailable, the exporter's machine-readable error_class and detail on an export failure, failed_check on a sanity-gate failure (empty-mesh / not-manifold / nonfinite-bbox / degenerate-triangles), and the export summary's components (mesh invariants, bounding box, warnings). Null for rows outside the L2 population (kind != part). Absent in reports emitted before G5.",
+            "description": "Per-part L2 measurement (ticket #33): status pass/fail/unavailable, the exporter's machine-readable error_class and detail on an export failure, failed_check on a sanity-gate failure (empty-mesh / not-manifold / nonfinite-bbox / degenerate-triangles), and the export summary's components (mesh invariants, bounding box, warnings, quality loss/inference block). Null for rows outside the L2 population (kind != part). Absent in reports emitted before G5.",
             "properties": {
               "status": { "type": "string", "enum": ["pass", "fail", "unavailable"] },
               "error_class": { "type": ["string", "null"] },
