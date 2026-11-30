@@ -39,7 +39,9 @@ conflicto. Ningún otro archivo compartido.
 
 ## Gate sobre el árbol integrado: ROJO
 
-`bash scripts/check.sh` sobre `fleet/integration-dryrun` (head `1834c85`):
+`bash scripts/check.sh` sobre `fleet/integration-dryrun` (head `f1a529e`,
+el árbol de los 12 merges; el `1834c85` citado originalmente se reescribió
+antes del push y no es alcanzable desde la punta `a2c0c5d`):
 **RC=1, aborta en el primer paso.** `ruff check .` falla con 2 errores
 F821 (`Undefined name 'route'`) en `scripts/triage/w6_laya_fit.py:211` y
 `:222` — archivo que introduce `fleet/g1-w6-laya-v2-r9`. Al abortar el
@@ -112,3 +114,9 @@ está rojo y bloquea tocar main:
 Después de corregir 1 y 2, re-ejecutar `scripts/check.sh` completo sobre
 la integración para verificar también los pasos cargo/wasm/pkg/node con
 los cambios de a3.
+
+**Estado (post-ensayo):** el F821 de g1 ya está corregido en
+`fleet/g1-w6-laya-v2-r9` @ `afb3899` y la incompatibilidad t3×a3 en
+`fleet/integration-fix-r13` @ `329cd11` (ambos revisados con INTEGRAR).
+Esta nota describe el ensayo tal como se hizo; cualquier decisión sobre
+main exige repetirlo con las puntas actuales.
