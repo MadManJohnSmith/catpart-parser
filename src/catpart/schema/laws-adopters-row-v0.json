@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MadManJohnSmith/catpart-parser/main/src/catpart/schema/laws-adopters-row-v0.json",
+  "title": "catpart laws-adopters registry row, schema v0",
+  "description": "One line of the committed candidate-vs-law adopters registry (docs/evidence/data/phase4-laws-adopters-v0.jsonl): exactly one row per rule, recording where the audit's name lives in src/, the measured adopters (counts and the pieces behind them), the candidate|law state against the audit's bar, and what would confirm or refute the row. Population: the rules docs/evidence/audit-honesty.md section [DEUDA DE INGENIERIA] item 6 names as 0-2-adopter shipped rules without a candidate-vs-law record, measured per docs/evidence/2026-11-29-phase4-fidelity-and-laws.md section 4 and its registry CSV. Evolution is additive within a schema version: consumers must ignore properties they do not know, which is why additionalProperties stays true.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 0,
+      "description": "Version of this schema. Bumped only by a breaking change of the row shape; additive changes keep the version."
+    },
+    "rule": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The rule's name, exactly as it appears in docs/evidence/data/phase4-laws-registry.csv (the measured registry the phase4 audit enforces through tests/test_laws_registry.py). A row whose rule is not in that CSV is an invented law and the validator rejects it."
+    },
+    "state": {
+      "enum": ["candidate", "law"],
+      "description": "candidate|law per the audit's bar (section 4 of docs/evidence/2026-11-29-phase4-fidelity-and-laws.md): a rule is a law only with >= 5 adopting parts from >= 2 repositories; otherwise a candidate. The validator recomputes this from adopters instead of trusting the row."
+    },
+    "debt_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The debt item motivating the row: docs/evidence/audit-honesty.md section [DEUDA DE INGENIERIA] item 6 ('Leyes con 0-2 adoptantes shipped ... sin registro de candidate vs ley'). Rows the item names individually carry the name here; the rest are the item's 0-2-adopter class."
+    },
+    "debt_note": {
+      "type": "string",
+      "description": "Optional resolution of a debt-item phrase for this rule (e.g. the item's 'T3 con fila rechazada'), with the committed artifact that resolves it. Absent when the debt's phrasing needs no resolution."
+    },
+    "code_file": {
+      "type": "string",
+      "description": "Repo-relative path of the rule's primary code site. Empty exactly when code_resolution is not_found (the audit's name has no code site; the row then cites the audit only)."
+    },
+    "code_symbol": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The identifier at the code site (a warning-id constant, an escaped-header regex pair, a marker tuple) or, when inherited, the hosting mechanism the audit names. Never invented: it must be readable in the cited file or in the row's evidence source."
+    },
+    "code_resolution": {
+      "enum": ["found", "inherited", "not_found"],
+      "description": "How the audit's name maps to src/: found = the name or its warning id appears in code at code_file; inherited = the rule has no dedicated symbol and lives inside a hosting mechanism the audit names; not_found = no code site exists and the row registers the rule from the audit citation only."
+    },
+    "adopters": {
+      "type": "object",
+      "properties": {
+        "parts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Adopting parts measured on measured_on (the audit CSV's adopter_parts)."
+        },
+        "repos": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Adopting repositories measured on measured_on (the audit CSV's adopter_repos)."
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "The adopters behind the count: piece identifiers (or, for placement-level rules, the placement descriptor the evidence note records) as committed evidence states them. When pieces_note is empty this list must have exactly parts entries; otherwise the note explains why it does not."
+        },
+        "pieces_note": {
+          "type": "string",
+          "description": "Empty when pieces accounts the count exactly; otherwise why the pieces cannot be enumerated from committed artifacts (the count comes from a warning or ablation census whose per-part ids are not committed in this checkout, or the adopters are placements outside the corpus)."
+        },
+        "measured_on": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The commit (and src/ identity) the adopters were measured on, as the audit CSV's measured_on records it - or its not-re-measured qualifier."
+        }
+      },
+      "required": ["parts", "repos", "pieces", "pieces_note", "measured_on"],
+      "additionalProperties": true
+    },
+    "method": {
+      "type": "string",
+      "minLength": 1,
+      "description": "How adoption was measured, carried from the audit CSV's method column."
+    },
+    "runtime_firings": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The invoked-vs-adopted reading, carried from the audit CSV's runtime_firings column."
+    },
+    "oracle_validation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The oracle validation, carried from the audit CSV's oracle_validation column."
+    },
+    "confirm": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What would confirm the row's state: for a candidate, evidence that reaches the audit's bar (>= 5 adopting parts from >= 2 repositories by the row's method, with any trigger precondition the audit records); for a law, what keeps the status on a re-measure."
+    },
+    "refute": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What would refute the row: the measurement outcome that contradicts the recorded adoption or no-effect claim, or drops a law below the bar."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Repo-relative path of the evidence note the row's figures come from (the phase4 audit unless the rule's own note differs); must exist."
+    },
+    "registry_source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Repo-relative path of the measured registry CSV whose rule column names this row; must exist. This is what keeps a row from being an invented law."
+    }
+  },
+  "required": [
+    "schema_version",
+    "rule",
+    "state",
+    "debt_ref",
+    "code_file",
+    "code_symbol",
+    "code_resolution",
+    "adopters",
+    "method",
+    "runtime_firings",
+    "oracle_validation",
+    "confirm",
+    "refute",
+    "source",
+    "registry_source"
+  ],
+  "additionalProperties": true
+}
