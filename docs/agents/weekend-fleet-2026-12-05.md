@@ -232,3 +232,33 @@ No termines sin un commit empujado. Última línea: rama, SHA, check.sh verde/ro
   `docs/evidence/2026-12-0X-weekend-fleet-close.md` en `main` publica las dos cifras (sólidos exactos validados
   por OCCT; caras emparejadas contra CATIA), la lista de PRs y lo que quedó abierto, y se actualiza #83.
 - Un host inalcanzable no bloquea: los otros siguen y el orquestador reintenta ese host cada vez que despierta.
+
+## 8. Memoria y escalonado (decisión del owner, 2026-12-02)
+
+Riesgo: el OOM-killer de Linux mata las tareas cuando se agota la memoria. Además, lanzar muchos hijos a la vez
+dispara rate limiting del proveedor.
+
+**Memoria** (gallifrey: 23 GB, 12 núcleos, medido 2026-12-02; los demás hosts los mide su primer ticket):
+
+- El primer paso de cada hijo es `free -m` y reportar `MemAvailable`. El orquestador lleva ese dato por host.
+- Por host, **como máximo un proceso pesado a la vez**: corrida corpus-wide, fila de fitness, build de cargo,
+  OCCT sobre un STEP grande (p. ej. `MD-Medio-Stern.stp`, 314 MB). El segundo carril solo hace trabajo
+  liviano (revisión, notas, tests unitarios).
+- Todo comando pesado corre con tope:
+  `systemd-run --user --scope -p MemoryMax=<50% de MemTotal> -p MemorySwapMax=0 <cmd>`. En gallifrey el tope es 8G,
+  porque ahí también corren el orquestador y T3. Sin systemd, usar `ulimit -v`. Así el kernel mata solo ese
+  proceso y no la sesión del agente.
+- Usar `CARGO_BUILD_JOBS=2`, pytest sin paralelismo extra y corridas de corpus por lotes (`--limit`/`--split`,
+  JSONL incremental). Los STEP se leen uno por vez y en streaming, nunca todos en memoria.
+- Si un hijo muere por OOM (exit 137, `Killed`, `oom-kill`), no se re-despacha igual: se re-despacha con lote
+  más chico o tope menor, y el host baja a un solo carril hasta que un ticket cierre limpio.
+
+**Escalonado:**
+
+- Lanzar un hijo a la vez, con **≥ 3 minutos entre lanzamientos**. El temporizador es un `sleep 180` en
+  background, esperado con `t3_background_wait` (es un timer, no polling de un delegado). Orden de arranque:
+  wk-gal-0 → TARDIS → agentvm2 → agentvm1 → carriles B.
+- Si terminan varios hijos a la vez, sus reemplazos también se lanzan escalonados.
+- Un error de rate limit (`429`, `1302`, `rate limit`, `too many requests`) **no** es agotamiento de créditos.
+  Se reintenta con backoff de 5 → 10 → 20 → 40 min y se baja en uno la concurrencia global hasta que un
+  despacho pase limpio. Solo el error de cuota/saldo del start plan cuenta para la condición de fin (§7).
