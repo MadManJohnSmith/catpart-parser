@@ -105,7 +105,7 @@ class FaceSurface:      # su superficie
 | **agentvm1** | `src/catpart/brep/exact_solid.py` (nuevo), `step_export.py` | topología (loops, aristas, vértices) + escritura STEP del sólido |
 | **TARDIS** (oráculo) | `scripts/triage/step_oracle_*.py` (nuevos) | lector de los STEP de CATIA, emparejamiento por instancia y por cara |
 
-Ramas `fleet/wk-<host>-<n>-<slug>` desde `main`; **nadie empuja a `main`**; integra gallifrey.
+Ramas `fleet/wk-<host>-<n>-<slug>` desde `main`; **ningún hijo empuja a `main`**; integra el orquestador por PR (§7).
 
 ## 4. Colas por máquina
 
@@ -129,8 +129,8 @@ ha entregado, el agente trabaja con el stub de `exact_types.py` y fixtures sint�
    `exact_step` con desglose de rechazos por causa (validez OCCT, superficie, topología, distancia).
 5. **wk-gal-5 reporte**: campo `exact_step` en el reporte de fitness, reportado y no gate, con test que pinne
    el no-gating.
-6. **wk-gal-6 integración** (domingo noche): merge de `fleet/wk-*` en `fleet/wk-integration`,
-   `RUSTC_WRAPPER= bash scripts/check.sh`, una fila de fitness, nota con las dos cifras. Sin push a `main`.
+6. **wk-gal-6 fila de fitness** sobre `main` ya integrado: `RUSTC_WRAPPER= bash scripts/check.sh`, una fila con
+   `exact_step` reportado, nota con las dos cifras (la integración la hace el orquestador por PR, §7).
 
 ### agentvm2 — la cara de CATIA desde los bytes (la ley que habilita todo)
 
@@ -215,9 +215,20 @@ push; push solo a tu rama, nunca a main; solo tocas los archivos de tu host (§3
 No termines sin un commit empujado. Última línea: rama, SHA, check.sh verde/rojo, cifra medida.
 ```
 
-## 7. Lunes
+## 7. Orquestación e integración (decisión del owner, 2026-12-02)
 
-1. gallifrey integra `fleet/wk-*`, gate, fila de fitness con `exact_step` reportado.
-2. Por PR a `main` lo que pase el gate; el resto queda como evidencia en su rama.
-3. Actualizar #83 y el ROADMAP con las dos cifras comprometidas (sólidos exactos validados por OCCT;
-   caras emparejadas contra CATIA).
+- **Arranque automático**: tarea programada de T3 el **viernes 2026-12-04 a las 09:01 (America/Mexico_City)**
+  en el hilo del orquestador (Claude Opus 5.5, effort medium).
+- **El orquestador no implementa**: despacha con `delegate_task` (ZCode `account:zai-start-plan\GLM-5.3-Flash`,
+  `target.environmentId` por host; gallifrey = entorno local), lee solo el resumen final de cada hijo, decide el
+  siguiente ticket o lo reorienta, y arregla a mano solo lo trivial (conflicto de merge, lint). No hace polling:
+  sigue el `next` de cada delegado.
+- **Integración continua**: cada ticket cerrado se sube como PR desde su rama a `main`; el orquestador lo
+  mergea cuando CI está verde y la verificación cruzada (carril B) no encontró cifras sin respaldo. El contrato
+  wk-gal-0 entra primero. No se espera al lunes.
+- **Fin**: la corrida termina solo cuando (a) cada host devolvió error de cuota/créditos del start plan en dos
+  despachos seguidos (créditos agotados) y (b) todo trabajo útil de las ramas `fleet/wk-*` está mergeado en
+  `main` con CI verde, o registrado como negativo en una nota de evidencia en `main`. Entonces una nota
+  `docs/evidence/2026-12-0X-weekend-fleet-close.md` en `main` publica las dos cifras (sólidos exactos validados
+  por OCCT; caras emparejadas contra CATIA), la lista de PRs y lo que quedó abierto, y se actualiza #83.
+- Un host inalcanzable no bloquea: los otros siguen y el orquestador reintenta ese host cada vez que despierta.
