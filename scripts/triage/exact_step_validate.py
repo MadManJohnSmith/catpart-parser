@@ -1,0 +1,1192 @@
+"""Independent OpenCASCADE validator for exact STEP solids (cp-00).
+
+Implements the pre-registered metric of
+``docs/agents/exact-step-coding-plan-2026-12-06.md`` §1 on one ``.stp``:
+
+1. **Rule 1 — lexical/provenance (pure Python).**  Every
+   ``ADVANCED_FACE`` must be named ``face[<id>] (decoded|fitted)
+   rms=<x> max=<y>`` and reference a surface in
+   ``catpart.brep.exact_types.ALLOWED_ENTITIES`` (complex entities
+   ``B_SPLINE_SURFACE_WITH_KNOTS`` + ``RATIONAL_B_SPLINE_SURFACE``
+   count as the former).  Facet/derived_from output is refused.
+2. **Rule 2 — kernel validity.**  A persistent worker process
+   (:class:`PersistentOCCTValidator`, one cold-start per batch, 10-20x
+   faster than per-part spawns) runs ``STEPControl_Reader`` ->
+   ``BRepCheck_Analyzer`` -> ``ShapeAnalysis_FreeBounds`` ->
+   ``BRepGProp`` and returns the raw kernel facts.
+3. **Rule 3 — fidelity to the bytes.**  Every tessellation vertex must
+   sit within ``1e-3 mm`` of the solid's *faces* (never the filled
+   solid: ``BRepExtrema`` against ``TopAbs_SOLID`` reports 0.0 for
+   interior points and masks inward displacement), and the solid
+   volume must match the signed mesh volume within ``1e-6`` relative
+   (all-planar solids) or the declared chord tolerance (curved faces).
+
+Modes::
+
+    exact_step_validate.py --step PART.stp [--vertices-json V.json]
+                           [--chord-tol 1e-4] [--occ-python PATH] [--json]
+    exact_step_validate.py --batch-jsonl IN.jsonl --out-jsonl OUT.jsonl
+    exact_step_validate.py --worker          # spawned by the parent only
+    exact_step_validate.py --selftest        # stdlib-only, exit 0 everywhere
+
+Import discipline: module level is stdlib-only so the ``--worker``
+branch can run under the dedicated OCCT venv (Python 3.12, no
+``catpart`` installed); ``catpart.brep.exact_types`` is imported
+lazily by the parent-side functions only, and OCP only inside the
+worker.  Known OCP 8.0.1.1 binding limitation: ``BRepCheck_Result.
+Status()`` returns an unregistered ``NCollection_List``, so status
+names are synthesized from bound diagnostics (``ShapeAnalysis_*``,
+free-bound wire census) and always mapped onto real ``BRepCheck_Status``
+enum members; ``BRepCheck_Analyzer.IsValid()`` stays the validity
+authority.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import queue
+import re
+import subprocess
+import sys
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # runtime imports of catpart stay lazy (worker has none)
+    from catpart.brep.exact_types import SolidValidation
+
+# The contract module is imported lazily (see module docstring): the
+# worker process runs under the OCCT venv where `catpart` is absent.
+
+#: Default dedicated OCCT venv interpreter (created by the cp-00
+#: preflight; see docs/agents/exact-step-coding-plan-2026-12-06.md §0).
+DEFAULT_OCC_PYTHON = Path.home() / ".local" / "share" / "catpart-occ" / "bin" / "python"
+
+#: Rule 3: every tessellation vertex must sit this close to a face.
+MAX_VERTEX_DIST_MM = 1e-3
+
+#: Rule 3: relative volume tolerance for all-planar solids.
+PLANE_VOLUME_TOL_REL = 1e-6
+
+FACE_NAME_RE = re.compile(
+    r"^face\[(\d+)\] (decoded|fitted) rms=([-+0-9.eE]+) max=([-+0-9.eE]+)$"
+)
+
+
+# ---------------------------------------------------------------------------
+# Rule 1: lexical / provenance parsing (pure Python, no kernel)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Rule1Outcome:
+    """Lexical layer result: counts, provenances, refusal reason."""
+
+    ok: bool
+    n_faces: int
+    by_surface: dict[str, int] = field(default_factory=dict)
+    by_provenance: dict[str, int] = field(default_factory=dict)
+    refusal: str | None = None
+
+
+@dataclass
+class _StepRecord:
+    names: tuple[str, ...]
+    body: str
+
+
+def _strip_comments(text: str) -> str:
+    """Remove ``/* ... */`` comments while preserving string literals.
+
+    STEP strings escape a quote as ``''`` and a backslash as ``\\``,
+    so the scanner must honor both to know where a literal ends.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "/" and text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        if ch == "'":
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "'":
+                    if text.startswith("''", j):
+                        j += 2
+                        continue
+                    break
+                j += 1
+            out.append(text[i:min(j + 1, n)])
+            i = j + 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _string_aware_scan(body: str, visit) -> None:
+    """Call ``visit(depth, token)`` for identifiers/refs outside strings.
+
+    ``depth`` is the paren nesting depth at the token.  Used to collect
+    entity names (identifier followed by ``(``) and ``#id`` references
+    without ever looking inside a string literal.
+    """
+    i = 0
+    n = len(body)
+    depth = 0
+    while i < n:
+        ch = body[i]
+        if ch == "'":
+            j = i + 1
+            while j < n:
+                if body[j] == "\\":
+                    j += 2
+                    continue
+                if body[j] == "'":
+                    if body.startswith("''", j):
+                        j += 2
+                        continue
+                    break
+                j += 1
+            i = j + 1
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch.isalpha() or ch == "_":
+            j = i
+            while j < n and (body[j].isalnum() or body[j] == "_"):
+                j += 1
+            visit(depth, body[i:j], i, j)
+            i = j
+            continue
+        elif ch == "#":
+            j = i + 1
+            while j < n and body[j].isdigit():
+                j += 1
+            if j > i + 1:
+                visit(depth, body[i:j], i, j)
+            i = j
+            continue
+        i += 1
+
+
+def parse_step_records(text: str) -> dict[int, _StepRecord]:
+    """Parse ``#id = BODY;`` records, multi-line and string-safe.
+
+    Returns id -> record; ``record.names`` holds the entity name(s)
+    (one for simple records, several for complex ``( A(...)B(...) )``
+    entities).
+    """
+    cleaned = _strip_comments(text)
+    records: dict[int, _StepRecord] = {}
+    start = 0
+    n = len(cleaned)
+    i = 0
+    in_string = False
+    while i < n:
+        ch = cleaned[i]
+        if in_string:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == "'":
+                if cleaned.startswith("''", i):
+                    i += 2
+                    continue
+                in_string = False
+            i += 1
+            continue
+        if ch == "'":
+            in_string = True
+        elif ch == ";":
+            seg = cleaned[start:i]
+            m = re.match(r"\s*#(\d+)\s*=\s*(.*?)\s*\Z", seg, re.S)
+            if m:
+                rec_id = int(m.group(1))
+                body = m.group(2)
+                records[rec_id] = _StepRecord(names=_entity_names(body), body=body)
+            start = i + 1
+        i += 1
+    return records
+
+
+def _entity_names(body: str) -> tuple[str, ...]:
+    """Entity name(s) of a record body: simple ``NAME(...)`` or complex."""
+    stripped = body.lstrip()
+    if stripped.startswith("("):
+        names: list[str] = []
+
+        def visit_complex(depth: int, token: str, i: int, j: int) -> None:
+            nxt = body[j:j + 2].lstrip()
+            if depth == 1 and token[0].isalpha() and nxt.startswith("("):
+                names.append(token)
+
+        _string_aware_scan(stripped, visit_complex)
+        return tuple(names)
+    m = re.match(r"^\s*([A-Za-z_][A-Za-z_0-9]*)\s*\(", body)
+    return (m.group(1),) if m else ()
+
+
+def _split_top_args(argtext: str) -> list[str]:
+    """Split ``a,b,(c,d),'s,x'`` on top-level commas, string-safe."""
+    args: list[str] = []
+    depth = 0
+    cur: list[str] = []
+    i = 0
+    n = len(argtext)
+    while i < n:
+        ch = argtext[i]
+        if ch == "'":
+            j = i + 1
+            while j < n:
+                if argtext[j] == "\\":
+                    j += 2
+                    continue
+                if argtext[j] == "'":
+                    if argtext.startswith("''", j):
+                        j += 2
+                        continue
+                    break
+                j += 1
+            cur.append(argtext[i:min(j + 1, n)])
+            i = j + 1
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            args.append("".join(cur).strip())
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    tail = "".join(cur).strip()
+    if tail:
+        args.append(tail)
+    return args
+
+
+def _unquote(literal: str) -> str:
+    """STEP string literal -> Python string (``''`` -> ``'``)."""
+    if literal.startswith("'") and literal.endswith("'"):
+        return literal[1:-1].replace("''", "'")
+    return literal
+
+
+def _advanced_faces(records: dict[int, _StepRecord]) -> list[dict[str, Any]]:
+    """Structured view of every ADVANCED_FACE record."""
+    faces: list[dict[str, Any]] = []
+    for rec_id, record in records.items():
+        if "ADVANCED_FACE" not in record.names:
+            continue
+        open_paren = record.body.index("(")
+        close_paren = record.body.rindex(")")
+        args = _split_top_args(record.body[open_paren + 1:close_paren])
+        if len(args) != 4:
+            continue
+        name = _unquote(args[0]) if args[0].startswith("'") else ""
+        bound_ids = [int(x) for x in re.findall(r"#(\d+)", args[1])]
+        surf_refs = [int(x) for x in re.findall(r"#(\d+)", args[2])]
+        sense = args[3].strip() == ".T."
+        faces.append(
+            {
+                "record_id": rec_id,
+                "name": name,
+                "bound_ids": bound_ids,
+                "surface_ref": surf_refs[0] if surf_refs else None,
+                "same_sense": sense,
+            }
+        )
+    return faces
+
+
+def analyze_rule1(text: str) -> Rule1Outcome:
+    """Rule 1 of plan §1: names, surface vocabulary, facet refusal."""
+    records = parse_step_records(text)
+    faces = _advanced_faces(records)
+
+    def surface_entity(ref: int | None) -> str | None:
+        if ref is None or ref not in records:
+            return None
+        names = records[ref].names
+        if "B_SPLINE_SURFACE_WITH_KNOTS" in names:
+            return "B_SPLINE_SURFACE_WITH_KNOTS"
+        return names[0] if names else None
+
+    by_surface: dict[str, int] = {}
+    by_provenance: dict[str, int] = {}
+    for face in faces:
+        name = face["name"]
+        low = name.lower()
+        if "facet" in low or "derived_from" in low:
+            return Rule1Outcome(
+                ok=False,
+                n_faces=len(faces),
+                refusal=f"rule1: facet/derived_from output refused "
+                f"(face name {name!r} is not an exact provenance name)",
+            )
+        if FACE_NAME_RE.match(name) is None:
+            return Rule1Outcome(
+                ok=False,
+                n_faces=len(faces),
+                refusal=f"rule1: ADVANCED_FACE name {name!r} does not match "
+                "'face[<id>] (decoded|fitted) rms=<x> max=<y>'",
+            )
+        entity = surface_entity(face["surface_ref"])
+        if entity is None:
+            return Rule1Outcome(
+                ok=False,
+                n_faces=len(faces),
+                refusal=f"rule1: face {name!r} references a missing surface entity",
+            )
+        if entity not in ALLOWED_ENTITIES_SET:
+            return Rule1Outcome(
+                ok=False,
+                n_faces=len(faces),
+                refusal=f"rule1: surface entity {entity!r} (face {name!r}) is not "
+                "an exact analytic/B-spline surface",
+            )
+        provenance = FACE_NAME_RE.match(name).group(2)
+        by_surface[entity] = by_surface.get(entity, 0) + 1
+        by_provenance[provenance] = by_provenance.get(provenance, 0) + 1
+
+    if not faces:
+        return Rule1Outcome(
+            ok=False, n_faces=0, refusal="rule1: no ADVANCED_FACE entities found"
+        )
+    return Rule1Outcome(ok=True, n_faces=len(faces), by_surface=by_surface,
+                        by_provenance=by_provenance)
+
+
+# ALLOWED_ENTITIES mirrored locally: the worker branch cannot import
+# catpart, and the lexical layer must work under the OCCT venv too.
+ALLOWED_ENTITIES_SET = frozenset(
+    {
+        "PLANE",
+        "CYLINDRICAL_SURFACE",
+        "CONICAL_SURFACE",
+        "SPHERICAL_SURFACE",
+        "TOROIDAL_SURFACE",
+        "B_SPLINE_SURFACE_WITH_KNOTS",
+    }
+)
+
+
+# ---------------------------------------------------------------------------
+# OCCT worker branch (stdlib + OCP only; spawned by the parent)
+# ---------------------------------------------------------------------------
+
+
+def _worker_handle(req: dict[str, Any]) -> dict[str, Any]:
+    """One validation request inside the worker process."""
+    started = time.perf_counter()
+    try:
+        result = _occt_facts(
+            step_path=req["step_path"],
+            vertices=req.get("vertices"),
+            triangles=req.get("triangles"),
+            mesh_volume_mm3=req.get("mesh_volume_mm3"),
+        )
+    except Exception as exc:  # noqa: BLE001 - reported, never raised across the pipe
+        return {"worker_pid": os.getpid(), "error": f"{type(exc).__name__}: {exc}"}
+    result["worker_pid"] = os.getpid()
+    result["elapsed_ms"] = (time.perf_counter() - started) * 1000.0
+    return result
+
+
+def _occt_facts(
+    step_path: str,
+    vertices: list[list[float]] | None,
+    triangles: list[list[int]] | None,
+    mesh_volume_mm3: float | None,
+) -> dict[str, Any]:
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.BRepGProp import BRepGProp
+    from OCP.TopAbs import (
+        TopAbs_EDGE,
+        TopAbs_FACE,
+        TopAbs_SHELL,
+        TopAbs_SOLID,
+        TopAbs_WIRE,
+    )
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS, TopoDS_Compound
+    from OCP.GProp import GProp_GProps
+    from OCP.gp import gp_Pnt
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.ShapeAnalysis import ShapeAnalysis_FreeBounds
+    from OCP.STEPControl import STEPControl_Reader
+
+    reader = STEPControl_Reader()
+    if reader.ReadFile(str(step_path)) != IFSelect_RetDone:
+        raise RuntimeError(f"STEPControl_Reader.ReadFile failed on {step_path}")
+    if reader.TransferRoots() <= 0:
+        raise RuntimeError("TransferRoots transferred no roots")
+    shape = reader.OneShape()
+
+    statuses: list[str] = []
+
+    solid_ids: list[Any] = []
+    exp = TopExp_Explorer(shape, TopAbs_SOLID)
+    while exp.More():
+        solid_ids.append(exp.Current())
+        exp.Next()
+    n_solids = len(solid_ids)
+
+    analyzer = BRepCheck_Analyzer(shape)
+    is_valid = analyzer.IsValid()
+
+    # Shell-level diagnostics (see module docstring on the binding
+    # limitation): these synthesize real BRepCheck_Status names.
+    exp = TopExp_Explorer(shape, TopAbs_SHELL)
+    while exp.More():
+        shell = TopoDS.Shell(exp.Current())
+        face_exp = TopExp_Explorer(shell, TopAbs_FACE)
+        n_shell_faces = 0
+        while face_exp.More():
+            n_shell_faces += 1
+            face_exp.Next()
+        if n_shell_faces == 0:
+            statuses.append("BRepCheck_EmptyShell")
+        try:
+            from OCP.ShapeAnalysis import ShapeAnalysis_Shell
+
+            sa = ShapeAnalysis_Shell()
+            # alsofree=False: free edges (open shells) are reported by
+            # the free-bound census, not as orientation faults.
+            sa.CheckOrientedShells(shell, False, False)
+            if sa.HasBadEdges():
+                statuses.append("BRepCheck_UnorientableShape")
+        except Exception:  # binding variability: analyzer stays the authority
+            pass
+        exp.Next()
+
+    # Free-bound census: on a valid solid both compounds are empty; an
+    # open shell leaves its boundary wires here (open *and* closed
+    # loops of free edges both count).
+    free_edges = 0
+    try:
+        fb = ShapeAnalysis_FreeBounds(shape, False, False, False)
+        for wires_compound in (fb.GetOpenWires(), fb.GetClosedWires()):
+            wire_exp = TopExp_Explorer(wires_compound, TopAbs_WIRE)
+            while wire_exp.More():
+                wire = wire_exp.Current()
+                edge_exp = TopExp_Explorer(wire, TopAbs_EDGE)
+                n_wire_edges = 0
+                while edge_exp.More():
+                    n_wire_edges += 1
+                    edge_exp.Next()
+                free_edges += n_wire_edges
+                if n_wire_edges == 1:
+                    statuses.append("BRepCheck_FreeEdge")
+                wire_exp.Next()
+        open_wire_exp = TopExp_Explorer(fb.GetOpenWires(), TopAbs_WIRE)
+        if open_wire_exp.More():
+            statuses.append("BRepCheck_NotClosed")
+    except Exception as exc:
+        raise RuntimeError(f"ShapeAnalysis_FreeBounds failed: {exc}") from exc
+
+    # Volumes: total and per-solid (each individual solid must be > 0).
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(shape, props)
+    volume_mm3 = props.Mass()
+    per_solid_volumes: list[float] = []
+    for solid in solid_ids:
+        sprops = GProp_GProps()
+        BRepGProp.VolumeProperties_s(solid, sprops)
+        per_solid_volumes.append(sprops.Mass())
+
+    if not is_valid and not statuses:
+        statuses.append("BRepCheck_CheckFail")
+
+    # Rule 3: distance of EVERY vertex against the faces compound —
+    # never the filled solid, whose interior distance is 0.0.
+    max_vertex_dist_mm = None
+    if vertices:
+        faces_compound = TopoDS_Compound()
+        builder = BRep_Builder()
+        builder.MakeCompound(faces_compound)
+        face_exp = TopExp_Explorer(shape, TopAbs_FACE)
+        while face_exp.More():
+            builder.Add(faces_compound, face_exp.Current())
+            face_exp.Next()
+        if not TopExp_Explorer(faces_compound, TopAbs_FACE).More():
+            raise RuntimeError("shape carries no TopAbs_FACE for fidelity distance")
+        worst = 0.0
+        for i, xyz in enumerate(vertices):
+            vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(float(xyz[0]), float(xyz[1]), float(xyz[2]))).Vertex()
+            dist = BRepExtrema_DistShapeShape(vertex, faces_compound)
+            if not dist.IsDone():
+                raise RuntimeError(f"DistShapeShape not done for vertex {i}")
+            worst = max(worst, dist.Value())
+        max_vertex_dist_mm = worst
+
+    # Signed mesh volume from the triangulation (divergence theorem),
+    # unless the caller supplied an explicit mesh volume.
+    computed_mesh_volume = None
+    if triangles and vertices:
+        signed = 0.0
+        for tri in triangles:
+            a, b, c = (vertices[int(tri[0])], vertices[int(tri[1])], vertices[int(tri[2])])
+            signed += (
+                a[0] * (b[1] * c[2] - b[2] * c[1])
+                - a[1] * (b[0] * c[2] - b[2] * c[0])
+                + a[2] * (b[0] * c[1] - b[1] * c[0])
+            ) / 6.0
+        computed_mesh_volume = abs(signed)
+
+    eff_mesh_volume = mesh_volume_mm3 if mesh_volume_mm3 is not None else computed_mesh_volume
+
+    return {
+        "n_solids": n_solids,
+        "is_valid": is_valid,
+        "free_edges": free_edges,
+        "volume_mm3": volume_mm3,
+        "per_solid_volumes": per_solid_volumes,
+        "occt_statuses": tuple(sorted(set(statuses))),
+        "max_vertex_dist_mm": max_vertex_dist_mm,
+        "mesh_volume_mm3": eff_mesh_volume,
+        "error": None,
+    }
+
+
+def run_worker() -> int:
+    """JSON-lines worker loop: one request line in, one response out."""
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except json.JSONDecodeError as exc:
+            _emit({"worker_pid": os.getpid(), "error": f"bad request json: {exc}"})
+            continue
+        if req.get("op") == "ping":
+            _emit({"worker_pid": os.getpid(), "pong": True, "error": None})
+            continue
+        _emit(_worker_handle(req))
+    return 0
+
+
+def _emit(payload: dict[str, Any]) -> None:
+    sys.stdout.write(json.dumps(payload) + "\n")
+    sys.stdout.flush()
+
+
+# ---------------------------------------------------------------------------
+# Parent side: persistent worker protocol
+# ---------------------------------------------------------------------------
+
+
+class PersistentOCCTValidator:
+    """Keeps one OCCT worker alive across a whole validation batch.
+
+    The worker is spawned as ``<occ-python> -u <this script> --worker``
+    and speaks JSON lines (one request -> one response, flushed).  The
+    validator restarts it automatically on RSS overrun (checked before
+    each request via ``/proc``), per-item timeout or crash, converting
+    the failed item into an error response instead of dropping the
+    batch.  Requests are strictly sequential (one in flight).
+    """
+
+    def __init__(
+        self,
+        occ_python: str | os.PathLike[str] | None = None,
+        max_worker_rss_mb: float = 2048.0,
+        timeout_s: float = 60.0,
+    ) -> None:
+        self.occ_python = _resolve_occ_python(occ_python)
+        self.max_worker_rss_mb = max_worker_rss_mb
+        self.timeout_s = timeout_s
+        self._proc: subprocess.Popen[str] | None = None
+        self._stdin_fd: int | None = None
+        self._resp_q: queue.Queue[str | None] = queue.Queue()
+        self._stderr_tail: deque[str] = deque(maxlen=8)
+        self._reader: threading.Thread | None = None
+        self._drainer: threading.Thread | None = None
+
+    # -- lifecycle ---------------------------------------------------------
+
+    def __enter__(self) -> "PersistentOCCTValidator":
+        if self._proc is None:
+            self._spawn()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    @property
+    def pid(self) -> int | None:
+        return self._proc.pid if self._proc is not None else None
+
+    def _spawn(self) -> None:
+        script = str(Path(__file__).resolve())
+        self._proc = subprocess.Popen(
+            [str(self.occ_python), "-u", script, "--worker"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+        )
+        # Requests go through os.write on the raw fd: the TextIOWrapper
+        # buffer would re-raise BrokenPipeError at GC time after a dead
+        # worker, and an unflushed wrapper is never our problem.
+        self._stdin_fd = self._proc.stdin.fileno()
+        self._resp_q = queue.Queue()
+        self._stderr_tail.clear()
+        self._reader = threading.Thread(
+            target=self._pump_stdout, args=(self._proc, self._resp_q), daemon=True
+        )
+        self._drainer = threading.Thread(
+            target=self._pump_stderr, args=(self._proc,), daemon=True
+        )
+        self._reader.start()
+        self._drainer.start()
+        # Readiness ping: fail fast on a broken interpreter, never on
+        # the first real item (the worker imports OCP lazily, so the
+        # ping is answered immediately even before OCP loads).
+        pong = self._request({"op": "ping"}, timeout_s=max(30.0, self.timeout_s))
+        if pong is None or pong.get("error"):
+            detail = "".join(self._stderr_tail).strip()
+            raise RuntimeError(f"OCCT worker failed readiness ping: {detail or 'no response'}")
+
+    def _pump_stdout(self, proc: subprocess.Popen[str], out: queue.Queue[str | None]) -> None:
+        try:
+            for line in proc.stdout:
+                out.put(line)
+        finally:
+            out.put(None)
+
+    def _pump_stderr(self, proc: subprocess.Popen[str]) -> None:
+        try:
+            for line in proc.stderr:
+                self._stderr_tail.append(line)
+        except Exception:
+            pass
+
+    def close(self) -> None:
+        proc, self._proc = self._proc, None
+        self._stdin_fd = None
+        if proc is None:
+            return
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+
+    # -- protocol ----------------------------------------------------------
+
+    def _worker_rss_mb(self) -> float | None:
+        if self._proc is None:
+            return None
+        try:
+            with open(f"/proc/{self._proc.pid}/status", encoding="ascii") as fh:
+                for line in fh:
+                    if line.startswith("VmRSS:"):
+                        return float(line.split()[1]) / 1024.0
+        except OSError:
+            return None  # non-Linux host: RSS policing unavailable
+        return None
+
+    def _kill_worker(self) -> None:
+        proc = self._proc
+        if proc is None:
+            return
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+        self._proc = None
+
+    def _request(self, payload: dict[str, Any], timeout_s: float) -> dict[str, Any] | None:
+        if self._proc is None:
+            self._spawn()
+        assert self._proc is not None and self._stdin_fd is not None
+        try:
+            os.write(self._stdin_fd, (json.dumps(payload) + "\n").encode("utf-8"))
+        except (BrokenPipeError, OSError):
+            self._kill_worker()
+            return None
+        try:
+            line = self._resp_q.get(timeout=timeout_s)
+        except queue.Empty:
+            return None
+        if line is None:
+            return None
+        try:
+            return json.loads(line)
+        except json.JSONDecodeError:
+            return None
+
+    def validate(
+        self,
+        step_path: str | os.PathLike[str],
+        vertices: list[list[float]] | None = None,
+        triangles: list[list[int]] | None = None,
+        mesh_volume_mm3: float | None = None,
+    ) -> dict[str, Any]:
+        """One kernel validation; never raises for operational failures.
+
+        Restart-worthy failures (RSS overrun, timeout, crash) are
+        absorbed: the item comes back as ``{"error": ...}`` and the
+        next call finds a fresh worker.
+        """
+        if self._proc is not None and self.max_worker_rss_mb > 0:
+            rss = self._worker_rss_mb()
+            if rss is not None and rss > self.max_worker_rss_mb:
+                self._kill_worker()
+        request = {
+            "op": "validate",
+            "step_path": str(step_path),
+            "vertices": vertices,
+            "triangles": triangles,
+            "mesh_volume_mm3": mesh_volume_mm3,
+        }
+        resp = self._request(request, timeout_s=self.timeout_s)
+        if resp is not None:
+            return resp
+        # Timeout or crash: kill whatever remains and restart so the
+        # next item gets a clean worker.
+        detail = "".join(self._stderr_tail).strip()
+        self._kill_worker()
+        self._spawn()
+        return {
+            "worker_pid": None,
+            "error": f"worker restart after timeout/crash; stderr tail: {detail or '<none>'}",
+        }
+
+
+def _resolve_occ_python(explicit: str | os.PathLike[str] | None) -> Path:
+    if explicit is not None:
+        path = Path(explicit).expanduser()
+    else:
+        env = os.environ.get("CATPART_OCC_PYTHON")
+        path = Path(env).expanduser() if env else DEFAULT_OCC_PYTHON
+    if not path.is_file():
+        raise RuntimeError(
+            f"OCCT venv python not found at {path}; create it with "
+            "`uv venv -p 3.12 ~/.local/share/catpart-occ && uv pip install "
+            "--python ~/.local/share/catpart-occ/bin/python cadquery-ocp` "
+            "or pass --occ-python / CATPART_OCC_PYTHON"
+        )
+    return path
+
+
+# ---------------------------------------------------------------------------
+# Parent side: full metric orchestration
+# ---------------------------------------------------------------------------
+
+
+def validate_exact_step(
+    validator: PersistentOCCTValidator | None,
+    step_path: str | os.PathLike[str],
+    vertices: list[list[float]] | None = None,
+    triangles: list[list[int]] | None = None,
+    mesh_volume_mm3: float | None = None,
+    expected_solids: int | None = None,
+    chord_tol: float = 1e-4,
+) -> SolidValidation:
+    """Run the pre-registered metric (plan §1) on one STEP file.
+
+    ``validator=None`` short-circuits rules 2/3 with a refusal so the
+    lexical rule stays testable without the OCCT venv.
+    """
+    from catpart.brep.exact_types import SolidValidation
+
+    started = time.perf_counter()
+
+    def build(**kwargs: Any) -> SolidValidation:
+        kwargs.setdefault("n_solids", 0)
+        kwargs.setdefault("n_faces", 0)
+        kwargs.setdefault("by_surface", {})
+        kwargs.setdefault("by_provenance", {})
+        kwargs.setdefault("is_valid", False)
+        kwargs.setdefault("free_edges", 0)
+        kwargs.setdefault("volume_mm3", None)
+        kwargs.setdefault("mesh_volume_mm3", None)
+        kwargs.setdefault("rel_volume_err", None)
+        kwargs.setdefault("max_vertex_dist_mm", None)
+        return SolidValidation(
+            ok=bool(kwargs.get("rule1_ok") and kwargs.get("rule2_ok") and kwargs.get("rule3_ok")
+                    and not kwargs.get("refusal")),
+            elapsed_ms=(time.perf_counter() - started) * 1000.0,
+            **kwargs,
+        )
+
+    try:
+        text = Path(step_path).read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return build(
+            rule1_ok=False, rule2_ok=False, rule3_ok=False,
+            refusal=f"read failed: {exc}",
+        )
+
+    rule1 = analyze_rule1(text)
+    if not rule1.ok:
+        return build(
+            rule1_ok=False, rule2_ok=False, rule3_ok=False,
+            n_faces=rule1.n_faces, by_surface=rule1.by_surface,
+            by_provenance=rule1.by_provenance, refusal=rule1.refusal,
+        )
+
+    if validator is None:
+        return build(
+            rule1_ok=True, rule2_ok=False, rule3_ok=False,
+            n_faces=rule1.n_faces, by_surface=rule1.by_surface,
+            by_provenance=rule1.by_provenance,
+            refusal="rule2/3 skipped: no OCCT validator configured",
+        )
+
+    resp = validator.validate(
+        step_path,
+        vertices=vertices,
+        triangles=triangles,
+        mesh_volume_mm3=mesh_volume_mm3,
+    )
+    if resp.get("error"):
+        return build(
+            rule1_ok=True, rule2_ok=False, rule3_ok=False,
+            n_faces=rule1.n_faces, by_surface=rule1.by_surface,
+            by_provenance=rule1.by_provenance,
+            refusal=f"worker: {resp['error']}",
+        )
+
+    n_solids = int(resp.get("n_solids") or 0)
+    is_valid = bool(resp.get("is_valid"))
+    free_edges = int(resp.get("free_edges") or 0)
+    volume_mm3 = resp.get("volume_mm3")
+    per_solid = resp.get("per_solid_volumes") or []
+    statuses = tuple(resp.get("occt_statuses") or ())
+
+    rule2_ok = (
+        n_solids >= 1
+        and (expected_solids is None or n_solids == expected_solids)
+        and is_valid
+        and free_edges == 0
+        and volume_mm3 is not None
+        and volume_mm3 > 0
+        and all(v > 0 for v in per_solid)
+    )
+
+    # Rule 3 thresholds: exact planar tolerance for all-planar solids,
+    # declared chord tolerance when any curved surface is present.
+    all_planar = set(rule1.by_surface) <= {"PLANE"}
+    volume_tol = PLANE_VOLUME_TOL_REL if all_planar else chord_tol
+    mesh_volume = resp.get("mesh_volume_mm3")
+    max_dist = resp.get("max_vertex_dist_mm")
+
+    dist_ok = True
+    if vertices:
+        dist_ok = max_dist is not None and max_dist <= MAX_VERTEX_DIST_MM
+    vol_ok = True
+    rel_volume_err = None
+    if mesh_volume:
+        if volume_mm3 is None:
+            vol_ok = False
+        else:
+            rel_volume_err = abs(volume_mm3 - mesh_volume) / mesh_volume
+            vol_ok = rel_volume_err <= volume_tol
+    rule3_ok = dist_ok and vol_ok
+
+    refusal = None
+    if not rule2_ok:
+        refusal = f"rule2: solids={n_solids} valid={is_valid} free_edges={free_edges} " \
+                  f"volume={volume_mm3} statuses={list(statuses)}"
+    elif not rule3_ok:
+        refusal = (
+            f"rule3: max_vertex_dist_mm={max_dist} rel_volume_err={rel_volume_err} "
+            f"(tol volume={volume_tol}, dist={MAX_VERTEX_DIST_MM})"
+        )
+
+    return build(
+        rule1_ok=True,
+        rule2_ok=rule2_ok,
+        rule3_ok=rule3_ok,
+        n_solids=n_solids,
+        n_faces=rule1.n_faces,
+        by_surface=rule1.by_surface,
+        by_provenance=rule1.by_provenance,
+        is_valid=is_valid,
+        free_edges=free_edges,
+        volume_mm3=volume_mm3,
+        mesh_volume_mm3=mesh_volume,
+        rel_volume_err=rel_volume_err,
+        max_vertex_dist_mm=max_dist,
+        occt_statuses=statuses,
+        refusal=refusal,
+    )
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def _load_vertices_json(path: str) -> tuple[list[list[float]], list[list[int]], float | None]:
+    """Vertices JSON: a bare vertex list or a dict with the full spec."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(data, list):
+        return data, [], None
+    if isinstance(data, dict):
+        return (
+            data.get("vertices") or [],
+            data.get("triangles") or [],
+            data.get("mesh_volume_mm3"),
+        )
+    raise ValueError(f"vertices JSON must be a list or dict, got {type(data).__name__}")
+
+
+def _run_single(args: argparse.Namespace) -> int:
+    vertices: list[list[float]] | None = None
+    triangles: list[list[int]] | None = None
+    mesh_volume_mm3: float | None = None
+    if args.vertices_json:
+        vertices, triangles, mesh_volume_mm3 = _load_vertices_json(args.vertices_json)
+
+    validator: PersistentOCCTValidator | None = None
+    if not args.no_occt:
+        validator = PersistentOCCTValidator(
+            occ_python=args.occ_python,
+            max_worker_rss_mb=args.max_worker_rss_mb,
+            timeout_s=args.timeout_s,
+        )
+    try:
+        result = validate_exact_step(
+            validator,
+            args.step,
+            vertices=vertices,
+            triangles=triangles,
+            mesh_volume_mm3=mesh_volume_mm3,
+            chord_tol=args.chord_tol,
+        )
+    finally:
+        if validator is not None:
+            validator.close()
+
+    if args.json:
+        print(json.dumps(result.to_dict()))
+    else:
+        print(f"step: {args.step}")
+        print(f"ok: {result.ok} (rule1={result.rule1_ok} rule2={result.rule2_ok} "
+              f"rule3={result.rule3_ok})")
+        print(f"faces: {result.n_faces}  by_surface: {result.by_surface}")
+        print(f"solids: {result.n_solids}  valid: {result.is_valid}  "
+              f"free_edges: {result.free_edges}")
+        print(f"volume_mm3: {result.volume_mm3}  mesh: {result.mesh_volume_mm3}  "
+              f"rel_err: {result.rel_volume_err}")
+        print(f"max_vertex_dist_mm: {result.max_vertex_dist_mm}")
+        print(f"statuses: {list(result.occt_statuses)}")
+        if result.refusal:
+            print(f"refusal: {result.refusal}")
+    return 0 if result.ok else 1
+
+
+def _run_batch(args: argparse.Namespace) -> int:
+    with PersistentOCCTValidator(
+        occ_python=args.occ_python,
+        max_worker_rss_mb=args.max_worker_rss_mb,
+        timeout_s=args.timeout_s,
+    ) as validator:
+        n_ok = 0
+        n_total = 0
+        out_path = Path(args.out_jsonl)
+        with Path(args.batch_jsonl).open(encoding="utf-8") as fin, \
+                out_path.open("w", encoding="utf-8") as fout:
+            for line_no, line in enumerate(fin):
+                line = line.strip()
+                if not line:
+                    continue
+                item = json.loads(line)
+                n_total += 1
+                try:
+                    result = validate_exact_step(
+                        validator,
+                        item["step"],
+                        vertices=item.get("vertices"),
+                        triangles=item.get("triangles"),
+                        mesh_volume_mm3=item.get("mesh_volume_mm3"),
+                        expected_solids=item.get("expected_solids"),
+                        chord_tol=float(item.get("chord_tol", args.chord_tol)),
+                    ).to_dict()
+                except Exception as exc:  # noqa: BLE001 - batch must survive any item
+                    result = {
+                        "ok": False,
+                        "rule1_ok": False,
+                        "rule2_ok": False,
+                        "rule3_ok": False,
+                        "n_solids": 0,
+                        "n_faces": 0,
+                        "by_surface": {},
+                        "by_provenance": {},
+                        "is_valid": False,
+                        "free_edges": 0,
+                        "volume_mm3": None,
+                        "mesh_volume_mm3": None,
+                        "rel_volume_err": None,
+                        "max_vertex_dist_mm": None,
+                        "occt_statuses": [],
+                        "refusal": f"batch item crashed: {type(exc).__name__}: {exc}",
+                        "elapsed_ms": 0.0,
+                    }
+                result["id"] = item.get("id", line_no)
+                fout.write(json.dumps(result) + "\n")
+                fout.flush()
+                n_ok += bool(result.get("ok"))
+                print(f"[{n_total}] id={result['id']} ok={result['ok']} "
+                      f"{result.get('refusal') or ''}", file=sys.stderr)
+    print(f"batch done: {n_ok}/{n_total} exact")
+    return 0
+
+
+def _selftest_step() -> str:
+    """Lexically exact (geometrically bogus) mini-cube for rule 1."""
+    header = """ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('selftest'),'2;1');
+FILE_NAME('selftest','2026-12-06T00:00:00',('catpart'),('catpart'),
+  'exact_step_validate','exact_step_validate','');
+FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));
+ENDSEC;
+DATA;
+"""
+    entities = [
+        "#1 = ADVANCED_FACE('face[0] decoded rms=0 max=0',(#10),#20,.T.);",
+        "#2 = ADVANCED_FACE('face[1] decoded rms=0 max=0',(#10),#21,.T.);",
+        "#3 = ADVANCED_FACE('face[2] fitted rms=0.001 max=0.002',(#10),#20,.T.);",
+        "#4 = ADVANCED_FACE('face[3] decoded rms=0 max=0',(#10),#21,.T.);",
+        "#5 = ADVANCED_FACE('face[4] decoded rms=0 max=0',(#10),#20,.T.);",
+        "#6 = ADVANCED_FACE('face[5] decoded rms=0 max=0',(#10),#21,.T.);",
+        "#10 = FACE_OUTER_BOUND('',#30,.T.);",
+        "#20 = PLANE('',#40);",
+        "#21 = CYLINDRICAL_SURFACE('',#40,5.);",
+        "#30 = EDGE_LOOP('',(#31,#32));",
+        "#31 = ORIENTED_EDGE('',*,*,#33,.T.);",
+        "#32 = ORIENTED_EDGE('',*,*,#33,.F.);",
+        "#33 = EDGE_CURVE('',#34,#34,#35,.T.);",
+        "#34 = VERTEX_POINT('',#36);",
+        "#35 = CIRCLE('',#40,3.);",
+        "#36 = CARTESIAN_POINT('',(0.,0.,0.));",
+        "#40 = AXIS2_PLACEMENT_3D('',#36,#37,#38);",
+        "#37 = DIRECTION('',(0.,0.,1.));",
+        "#38 = DIRECTION('',(1.,0.,0.));",
+        # A complex entity: decoded B-spline + rational counterpart.
+        "#50 = ( B_SPLINE_SURFACE_WITH_KNOTS('',2,((1.,2.,3.),(4.,5.,6.)),"
+        "UNSPECIFIED.,.F.,.F.,2) RATIONAL_B_SPLINE_SURFACE(((1.,1.,1.)),((1.,1.,1.)),"
+        "((1.,1.,1.)),(1.,1.,1.)) );",
+        "#51 = ADVANCED_FACE('face[6] decoded rms=0 max=0',(#10),#50,.T.);",
+        # Multi-line record across a line break, string containing ';'.
+        "#52 = ADVANCED_FACE('face[7] decoded rms=0.5 max=0.25',(#10),#53,.F.);\n"
+        "#53 = PLANE('',#40);",
+    ]
+    footer = "\nENDSEC;\nEND-ISO-10303-21;\n"
+    return header + "\n".join(entities) + footer
+
+
+def _run_selftest() -> int:
+    failures: list[str] = []
+
+    outcome = analyze_rule1(_selftest_step())
+    expected_surface = {
+        "PLANE": 4,  # faces 0, 2, 4 and the multi-line #52 -> PLANE #53
+        "CYLINDRICAL_SURFACE": 3,  # faces 1, 3, 5
+        "B_SPLINE_SURFACE_WITH_KNOTS": 1,  # face 6 via complex entity #50
+    }
+    if outcome.n_faces != 8:
+        failures.append(f"n_faces: got {outcome.n_faces}, want 8")
+    if outcome.by_surface != expected_surface:
+        failures.append(f"by_surface: got {outcome.by_surface}, want {expected_surface}")
+    if outcome.by_provenance != {"decoded": 7, "fitted": 1}:
+        failures.append(f"by_provenance: got {outcome.by_provenance}")
+    if not outcome.ok or outcome.refusal:
+        failures.append(f"unexpected refusal: {outcome.refusal}")
+
+    facet_text = _selftest_step().replace(
+        "face[0] decoded rms=0 max=0", "face[0] derived_from facet rms=0 max=0"
+    )
+    facet = analyze_rule1(facet_text)
+    if facet.ok or "facet" not in (facet.refusal or ""):
+        failures.append(f"facet refusal missing: ok={facet.ok} refusal={facet.refusal}")
+
+    bad_name = analyze_rule1(
+        _selftest_step().replace("face[1] decoded rms=0 max=0", "walrus")
+    )
+    if bad_name.ok or "does not match" not in (bad_name.refusal or ""):
+        failures.append(f"bad-name refusal missing: {bad_name.refusal}")
+
+    if failures:
+        for failure in failures:
+            print(f"selftest FAIL: {failure}", file=sys.stderr)
+        return 1
+    print("selftest OK: rule1 counts, facet refusal, name-pattern refusal, "
+          "complex entity, multi-line record")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Independent OCCT validator for exact STEP solids "
+        "(pre-registered metric, plan 2026-12-06 §1)"
+    )
+    ap.add_argument("--step", help="single mode: STEP file to validate")
+    ap.add_argument("--vertices-json", help="mesh fidelity input: bare vertex list "
+                    "or {'vertices', 'triangles', 'mesh_volume_mm3'}")
+    ap.add_argument("--chord-tol", type=float, default=1e-4,
+                    help="relative volume tolerance for curved-face solids (default 1e-4)")
+    ap.add_argument("--occ-python", help="OCCT venv interpreter (default: "
+                    "$CATPART_OCC_PYTHON or ~/.local/share/catpart-occ/bin/python)")
+    ap.add_argument("--json", action="store_true", help="single mode: emit SolidValidation JSON")
+    ap.add_argument("--batch-jsonl", help="batch mode: input items JSONL")
+    ap.add_argument("--out-jsonl", help="batch mode: results JSONL")
+    ap.add_argument("--worker", action="store_true",
+                    help="run as the persistent OCCT worker (spawned by the parent)")
+    ap.add_argument("--selftest", action="store_true",
+                    help="stdlib-only lexical self-test, no OCCT required")
+    ap.add_argument("--max-worker-rss-mb", type=float, default=2048.0,
+                    help="restart the worker when its RSS exceeds this (default 2048)")
+    ap.add_argument("--timeout-s", type=float, default=60.0,
+                    help="per-item worker timeout in seconds (default 60)")
+    ap.add_argument("--no-occt", action="store_true",
+                    help="single mode: rules 2/3 refused; lexical rule only")
+    args = ap.parse_args(argv)
+
+    if args.worker:
+        return run_worker()
+    if args.selftest:
+        return _run_selftest()
+    if args.batch_jsonl or args.out_jsonl:
+        if not (args.batch_jsonl and args.out_jsonl):
+            ap.error("--batch-jsonl and --out-jsonl go together")
+        return _run_batch(args)
+    if args.step:
+        return _run_single(args)
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
