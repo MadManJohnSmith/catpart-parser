@@ -1521,7 +1521,34 @@ DUP_PIN_DISABLED = os.environ.get("CATPART_DISABLE_DUP_PIN", "").strip().lower()
 )
 
 
-def _e0b_dup_pin(elements, points, written_rank, dropped, triangles):
+class _FaceTracker:
+    """Allocates globally unique face ids for one composite decode pass.
+
+    A face id names one accepted record (short, extended or relaxed); the
+    metadata beside it is what the ``FaceGroup`` side channel reports
+    (``source_marker``, ``source_offset``, ``stored_normal``).  Ids are
+    allocated in emission order, so a pass is deterministic.  The tracker
+    is created per decode pass (the seam's registry/guarded passes, a
+    per-rep reading) and shared by every rep of that pass, so ids never
+    collide across reps.
+    """
+
+    def __init__(self):
+        self._next = 0
+        self.meta: dict[int, dict] = {}
+
+    def new_face(self, marker: int, offset: int, normal) -> int:
+        face_id = self._next
+        self._next += 1
+        self.meta[face_id] = {
+            "source_marker": f"0x{marker:02x}",
+            "source_offset": offset,
+            "stored_normal": normal,
+        }
+        return face_id
+
+
+def _e0b_dup_pin(elements, points, written_rank, dropped, triangles, *, track_faces=False):
     """The dup-pin weld, evaluated PER LOOP behind a mesh guard
     (2026-11-18, #34).
 
@@ -1564,22 +1591,34 @@ def _e0b_dup_pin(elements, points, written_rank, dropped, triangles):
     indexed), the degenerate-emission count (0 for welded loops —
     the W16 A4 split moves the collapsed halves to
     ``split_skips``), the split-off count, the welded-loop count
-    and the refused-loop count."""
+    and the refused-loop count.  With ``track_faces`` the dict also
+    carries ``tri_face_ids``, parallel to ``triangles``: the record id
+    of the dropped loop each welded triangle came from (the dropped
+    entries are then the ``(kind, normal, loop, rec_id)`` tuples
+    :func:`_triangulate` builds; the 3-tuple form stays accepted)."""
     if DUP_PIN_DISABLED:
-        return {
+        result = {
             "triangles": [],
             "degenerate": 0,
             "split_skips": 0,
             "loops": 0,
             "refused": len(dropped),
         }
+        if track_faces:
+            result["tri_face_ids"] = []
+        return result
     welded_triangles = []
+    welded_faces: list[int] = []
     degenerate = 0
     split_skips = 0
     welded = 0
     refused = 0
     guard = EdgeGuard.from_triangles(triangles)
-    for mk, normal, loop in dropped:
+    for entry in dropped:
+        mk, normal, loop = entry[:3]
+        # The record the dropped loop came from (the face id pool of this
+        # pass); direct callers may pass the historical 3-tuple.
+        rec_id = entry[3] if len(entry) > 3 else None
         pin = _dup_pin_map(elements, loop)
         if pin is None:
             refused += 1
@@ -1626,19 +1665,31 @@ def _e0b_dup_pin(elements, points, written_rank, dropped, triangles):
             refused += 1
             continue
         welded_triangles += tris
+        if track_faces:
+            welded_faces += [rec_id] * len(tris)
         degenerate += deg
         welded += 1
-    return {
+    result = {
         "triangles": welded_triangles,
         "degenerate": degenerate,
         "split_skips": split_skips,
         "loops": welded,
         "refused": refused,
     }
+    if track_faces:
+        result["tri_face_ids"] = welded_faces
+    return result
 
 
 def _triangulate(
-    elements, records, extended=(), seam_area=None, relist_skip=False
+    elements,
+    records,
+    extended=(),
+    seam_area=None,
+    relist_skip=False,
+    *,
+    track_faces=False,
+    tracker=None,
 ):
     """Triangles under the identity mapping (strip/polygon semantics).
 
@@ -1714,6 +1765,9 @@ def _triangulate(
         else:
             written_rank[i] = len(written_rank)
     points = [pt for _v, pt in elements if pt is not None]
+    if track_faces and tracker is None:
+        tracker = _FaceTracker()
+    tri_face_ids: list[int] = []
 
     triangles = []
     degenerate = 0
@@ -1733,14 +1787,16 @@ def _triangulate(
     kept_loops = 0
     relist_forced = 0
 
-    def emit(kind, normal, loop, count_loop=True):
+    def emit(kind, normal, loop, count_loop=True, rec_id=None):
         nonlocal degenerate, loops_exported, loops_curve_entry
         nonlocal primary_skips, primary_kept, kept_loops, relist_forced
         if not loop:
             return
         if any(r in skips for r in loop):
             loops_curve_entry += 1
-            dropped.append((kind, normal, loop))
+            dropped.append(
+                (kind, normal, loop, rec_id) if track_faces else (kind, normal, loop)
+            )
             return
         if count_loop:
             loops_exported += 1
@@ -1766,18 +1822,22 @@ def _triangulate(
             primary_kept += 1
             guard.fold(tris)
         triangles.extend(tris)
+        if track_faces:
+            tri_face_ids.extend([rec_id] * len(tris))
 
     for _off, mk, normal, counts, refs, _w in records:
         if mk not in EXPORTED_SHORT_MARKERS:
             continue
+        rec_id = tracker.new_face(mk, _off, normal) if track_faces else None
         o = 0
         for c in counts:
-            emit(mk, normal, refs[o : o + c])
+            emit(mk, normal, refs[o : o + c], rec_id=rec_id)
             o += c
 
     extended_declined = 0
     extended_filtered = 0
     for rec in extended:
+        rec_id = tracker.new_face(rec.marker, rec.offset, rec.normal) if track_faces else None
         rec_triangles = []
         rec_degenerate = 0
         rec_loops = 0
@@ -1785,7 +1845,11 @@ def _triangulate(
         for j in range(0, 3 * rec.triangles, 3):
             loop = rec.refs[j : j + 3]
             if any(r in skips for r in loop):
-                rec_dropped.append((0x42, rec.normal, loop))
+                rec_dropped.append(
+                    (0x42, rec.normal, loop, rec_id)
+                    if track_faces
+                    else (0x42, rec.normal, loop)
+                )
                 continue
             idxs = [written_rank[r] for r in loop]
             tris, deg = _loop_triangles(0x42, idxs, points)
@@ -1799,7 +1863,11 @@ def _triangulate(
                 continue
             kind = 0x42 if index < rec.strips else 0x4C
             if any(r in skips for r in loop):
-                rec_dropped.append((kind, rec.normal, loop))
+                rec_dropped.append(
+                    (kind, rec.normal, loop, rec_id)
+                    if track_faces
+                    else (kind, rec.normal, loop)
+                )
                 continue
             idxs = [written_rank[r] for r in loop]
             tris, deg = _loop_triangles(kind, idxs, points)
@@ -1826,6 +1894,8 @@ def _triangulate(
             accepted = bool(rec_triangles) and guard.admit(rec_triangles)
         if accepted:
             triangles += rec_triangles
+            if track_faces:
+                tri_face_ids.extend([rec_id] * len(rec_triangles))
             loops_exported += rec_loops
             loops_curve_entry += len(rec_dropped)
             dropped += rec_dropped
@@ -1845,6 +1915,7 @@ def _triangulate(
     for _off, mk, normal, counts, refs, _w in records:
         if mk not in RELAXED_SHORT_MARKERS:
             continue
+        rec_id = tracker.new_face(mk, _off, normal) if track_faces else None
         o = 0
         for c in counts:
             loop = refs[o:o + c]
@@ -1856,7 +1927,11 @@ def _triangulate(
             kind = 0x4C if mk == 0x44 else 0x42
             if any(r in skips for r in loop):
                 loops_curve_entry += 1
-                dropped.append((kind, normal, loop))
+                dropped.append(
+                    (kind, normal, loop, rec_id)
+                    if track_faces
+                    else (kind, normal, loop)
+                )
                 continue
             loops_exported += 1
             idxs = [written_rank[r] for r in loop]
@@ -1872,6 +1947,8 @@ def _triangulate(
                 continue
             if guard.admit(tris):
                 triangles.extend(tris)
+                if track_faces:
+                    tri_face_ids.extend([rec_id] * len(tris))
                 # (the fold already happened inside :meth:`EdgeGuard.
                 # admit`'s accept arm; the T3 commit's extra fold here
                 # double-counted every accepted relaxed loop's edges,
@@ -1904,10 +1981,25 @@ def _triangulate(
         stats["relaxed_loops_accepted"] = relaxed_accepted
         stats["relaxed_loops_declined"] = relaxed_declined
     if dropped:
-        dp = _e0b_dup_pin(elements, points, written_rank, dropped, triangles)
+        if track_faces:
+            dp = _e0b_dup_pin(
+                elements,
+                points,
+                written_rank,
+                dropped,
+                triangles,
+                track_faces=True,
+            )
+        else:
+            # The default call stays exactly the historical one (its
+            # signature is what wrappers/spies monkeypatch).
+            dp = _e0b_dup_pin(elements, points, written_rank, dropped, triangles)
         stats["dup_pin"] = dp
         if dp["split_skips"]:
             stats["dup_pin_split_skips"] = dp["split_skips"]
+    if track_faces:
+        stats["_tri_face_ids"] = tri_face_ids
+        stats["_face_meta"] = tracker.meta
     return triangles, degenerate, stats
 
 
@@ -2007,16 +2099,21 @@ def _apply_unordered_dedup(triangles, info, points=None, space_offsets=()):
         if incumbent is None or (rank, pos) < incumbent:
             best[key] = (rank, pos)
     keep = {pos for _rank, pos in best.values()}
-    kept = [
-        tri
-        for pos, tri in enumerate(triangles)
+    kept_positions = [
+        pos for pos, tri in enumerate(triangles)
         if keyed[pos] is None or pos in keep
     ]
+    kept = [triangles[pos] for pos in kept_positions]
     dropped = len(triangles) - len(kept)
     if not dropped:
         return triangles
     if mesh.mesh_stats(kept).manifold:
         info["unordered_dedup_dropped"] = dropped
+        face_ids = info.get("_tri_face_ids")
+        if face_ids is not None:
+            # Keep the parallel face-id array aligned with the kept
+            # triangles (the dropped duplicate copies lose their ids).
+            info["_tri_face_ids"] = [face_ids[pos] for pos in kept_positions]
         return kept
     # The duplicates do not explain the over-use (fins/coplanar residue
     # alongside): fail-closed — keep the emitted list, name the gap.
@@ -2128,7 +2225,7 @@ def _container_decode(payload, element_count):
     }
 
 
-def _decode_multiregion(data, lo: int, hi: int):
+def _decode_multiregion(data, lo: int, hi: int, track_faces=False):
     """The multi-region second-chance reading (W1-B, 2026-11-22).
 
     The single-rep reading resolves EVERY record of the body against the
@@ -2249,6 +2346,8 @@ def _decode_multiregion(data, lo: int, hi: int):
         seam off, the W1-B reading)."""
         points: list = []
         triangles: list = []
+        tri_face_ids: list[int] = []
+        tracker = _FaceTracker() if track_faces else None
         degenerate = 0
         space_offsets: list[int] = []
         loop_stats: dict = {"loops_exported": 0, "loops_curve_entry": 0}
@@ -2305,7 +2404,12 @@ def _decode_multiregion(data, lo: int, hi: int):
                 )
                 return None
             tris, deg, stats_k = _triangulate(
-                elements, records, extended=ext, seam_area=seam_area
+                elements,
+                records,
+                extended=ext,
+                seam_area=seam_area,
+                track_faces=track_faces,
+                tracker=tracker,
             )
             pts = [pt for _v, pt in elements if pt is not None]
             offset = len(points)
@@ -2314,6 +2418,8 @@ def _decode_multiregion(data, lo: int, hi: int):
             triangles.extend(
                 (a + offset, b + offset, c + offset) for a, b, c in tris
             )
+            if track_faces:
+                tri_face_ids += stats_k.pop("_tri_face_ids", [])
             degenerate += deg
             space_offsets.append(offset)
             reps += 1
@@ -2353,6 +2459,8 @@ def _decode_multiregion(data, lo: int, hi: int):
             triangles += [
                 (a + base, s + base, t + base) for a, s, t in c["triangles"]
             ]
+            if track_faces:
+                tri_face_ids += c.get("tri_face_ids", [])
             degenerate += c["degenerate"]
             dup_pin_split += c.get("split_skips", 0)
             loop_stats["loops_exported"] += c["loops"]
@@ -2392,6 +2500,9 @@ def _decode_multiregion(data, lo: int, hi: int):
         # stage-15 dedup's keeper rule reads them at the assembled
         # mesh).
         info["_space_offsets"] = tuple(space_offsets)
+        if track_faces:
+            info["_tri_face_ids"] = tri_face_ids
+            info["_face_meta"] = tracker.meta
         return (points, triangles, degenerate, info, tuple(space_offsets))
 
     def _adoptable(result):
@@ -2440,6 +2551,7 @@ def decode_composite_store(
     *,
     _seam_area=_SEAM_UNSET,
     _relist_skip=False,
+    track_faces: bool = False,
 ):
     """Decode one composite store span under the identity law (stage 3d;
     per-rep decomposition added 2026-11-12 stage 5, #34).
@@ -2567,6 +2679,7 @@ def decode_composite_store(
                 kinds,
                 allow_unrouted_elements=allow_unrouted_elements,
                 _seam_area=None,
+                track_faces=track_faces,
             )
         except ExportError:
             # Pool-less multi-region fallback (2026-11-24): stores whose
@@ -2583,7 +2696,7 @@ def decode_composite_store(
             if groups:
                 raise
             mr_status, mr_result, _mr_failure = _decode_multiregion(
-                data, span.body_lo, span.body_hi
+                data, span.body_lo, span.body_hi, track_faces=track_faces
             )
             if mr_status == "ok":
                 mr_points, mr_triangles, mr_degenerate, mr_info, _mr_offsets = mr_result
@@ -2605,6 +2718,7 @@ def decode_composite_store(
                 kinds,
                 allow_unrouted_elements=allow_unrouted_elements,
                 _seam_area=area,
+                track_faces=track_faces,
             )
         )
         seam_offsets = seam_info.pop("_space_offsets", ())
@@ -2677,6 +2791,7 @@ def decode_composite_store(
                         allow_unrouted_elements=allow_unrouted_elements,
                         _seam_area=area,
                         _relist_skip=True,
+                        track_faces=track_faces,
                     )
                 )
             except ExportError:
@@ -2734,7 +2849,7 @@ def decode_composite_store(
             degenerate or not mesh.mesh_stats(list(triangles)).manifold
         ):
             mr_status, mr_result, mr_failure = _decode_multiregion(
-                data, span.body_lo, span.body_hi
+                data, span.body_lo, span.body_hi, track_faces=track_faces
             )
             if mr_status == "family-declined":
                 info["multiregion_declined"] = mr_failure
@@ -2810,6 +2925,7 @@ def decode_composite_store(
                 elem_decl,
                 seam_area=seam_area,
                 relist_skip=_relist_skip,
+                track_faces=track_faces,
             )
         except ExportError as raw_exc:
             raw_detail = raw_exc.detail
@@ -2823,7 +2939,13 @@ def decode_composite_store(
         # path only sees stores the raw law declines.
         try:
             return _decode_mixedwrite(
-                data, lo, hi, groups, seam_area=seam_area, relist_skip=_relist_skip
+                data,
+                lo,
+                hi,
+                groups,
+                seam_area=seam_area,
+                relist_skip=_relist_skip,
+                track_faces=track_faces,
             )
         except ExportError as reps_exc:
             raise ExportError(
@@ -2850,6 +2972,7 @@ def decode_composite_store(
             len(pool_set),
             seam_area=seam_area,
             relist_skip=_relist_skip,
+            track_faces=track_faces,
         )
 
     records, n_hdrs = parse_strip_records(
@@ -2886,7 +3009,10 @@ def decode_composite_store(
         extended=extended,
         seam_area=seam_area,
         relist_skip=_relist_skip,
+        track_faces=track_faces,
     )
+    tri_face_ids = loop_stats.pop("_tri_face_ids", None)
+    face_meta = loop_stats.pop("_face_meta", None)
     # The dup-pin weld (2026-11-18, per loop): ``_triangulate`` already
     # evaluated every dropped loop independently (fully pinnable,
     # battery-supported and mesh-safe).  Merge the welded loops; the
@@ -2897,6 +3023,8 @@ def decode_composite_store(
     curve_entry_law = 0
     if dup_pin is not None and dup_pin["loops"]:
         triangles = triangles + dup_pin["triangles"]
+        if track_faces:
+            tri_face_ids += dup_pin.get("tri_face_ids", [])
         degenerate += dup_pin["degenerate"]
         loop_stats["loops_exported"] += dup_pin["loops"]
         loop_stats["loops_curve_entry"] -= dup_pin["loops"]
@@ -2947,6 +3075,9 @@ def decode_composite_store(
     # (:func:`decode_composite_store` pops the key and applies the law
     # there — the mesh the store actually exports).
     info["_space_offsets"] = (0,)
+    if track_faces:
+        info["_tri_face_ids"] = tri_face_ids
+        info["_face_meta"] = face_meta
     if kept_tris:
         info["_kept_loop_tris"] = kept_tris
         info["_kept_loop_count"] = kept_loops
@@ -3101,7 +3232,15 @@ def _decode_rep_node(payload, element_count, poolv):
 
 
 def _decode_per_rep(
-    data, lo, hi, groups, n_missing, n_pool, seam_area=None, relist_skip=False
+    data,
+    lo,
+    hi,
+    groups,
+    n_missing,
+    n_pool,
+    seam_area=None,
+    relist_skip=False,
+    track_faces=False,
 ):
     """The sequence-of-reps reading (stage-4b per-rep law, stage-5
     integration; pairing/territory corrected 2026-11-18, #50 B3).
@@ -3166,6 +3305,8 @@ def _decode_per_rep(
         )
     points: list = []
     triangles: list = []
+    tri_face_ids: list[int] = []
+    tracker = _FaceTracker() if track_faces else None
     degenerate = 0
     loop_stats = {"loops_exported": 0, "loops_curve_entry": 0}
     skipped_markers: dict[int, int] = {}
@@ -3266,6 +3407,8 @@ def _decode_per_rep(
             extended=ext_k,
             seam_area=seam_area,
             relist_skip=relist_skip,
+            track_faces=track_faces,
+            tracker=tracker,
         )
         # The dup-pin weld is per loop (2026-11-18): the rep's dropped
         # loops were evaluated independently (pinnable + battery + mesh
@@ -3283,6 +3426,8 @@ def _decode_per_rep(
             kept_loop_count += stats_k.pop("kept_loop_count", 0)
         points += d["pts"]
         triangles += [(a + base, b + base, c + base) for a, b, c in tri_k]
+        if track_faces:
+            tri_face_ids += stats_k.pop("_tri_face_ids", [])
         degenerate += deg_k
         loop_stats["loops_exported"] += stats_k["loops_exported"]
         loop_stats["loops_curve_entry"] += stats_k["loops_curve_entry"]
@@ -3332,6 +3477,8 @@ def _decode_per_rep(
         if not c["loops"]:
             continue
         triangles += [(a + b, s + b, t + b) for a, s, t in c["triangles"]]
+        if track_faces:
+            tri_face_ids += c.get("tri_face_ids", [])
         degenerate += c["degenerate"]
         dup_pin_split += c.get("split_skips", 0)
         loop_stats["loops_exported"] += c["loops"]
@@ -3373,6 +3520,9 @@ def _decode_per_rep(
     # (:func:`decode_composite_store` pops the key and applies the law
     # to the mesh the store actually exports).
     info["_space_offsets"] = tuple(space_offsets)
+    if track_faces:
+        info["_tri_face_ids"] = tri_face_ids
+        info["_face_meta"] = tracker.meta
     if reps_kept_tris:
         info["_kept_loop_tris"] = [
             (a + b, s + b, t + b) for b, tris in reps_kept_tris for a, s, t in tris
@@ -3465,7 +3615,7 @@ def _walk_mismatch(payload: bytes, elem_decl: int):
     return None
 
 
-def decode_raw_array(payload: bytes, elem_decl: int, poolv):
+def decode_raw_array(payload: bytes, elem_decl: int, poolv, *, track_faces: bool = False):
     """The raw-array reading of a walk-mismatch list-node payload
     (stage-4a law, ported from ``classify_residue_family.py --raw`` and
     the committed start rule — not re-derived).
@@ -3567,6 +3717,7 @@ def _decode_raw_array(
     elem_decl,
     seam_area=None,
     relist_skip=False,
+    track_faces=False,
 ):
     """Export path of the raw-array law: decode the array, then the
     committed export ladder on the raw element space — records parsed
@@ -3602,7 +3753,10 @@ def _decode_raw_array(
         extended=extended,
         seam_area=seam_area,
         relist_skip=relist_skip,
+        track_faces=track_faces,
     )
+    tri_face_ids = loop_stats.pop("_tri_face_ids", None)
+    face_meta = loop_stats.pop("_face_meta", None)
     # The raw-array path keeps the committed curve-entry rule (it has no
     # weld branch; measured corpus incidence 0) and names the extended
     # family like every other path (N1): consume the weld candidate and
@@ -3638,6 +3792,9 @@ def _decode_raw_array(
             info["extended_members_filtered"] = ext_filtered
     # One index space on this path (see the single-region note above).
     info["_space_offsets"] = (0,)
+    if track_faces:
+        info["_tri_face_ids"] = tri_face_ids
+        info["_face_meta"] = face_meta
     if kept_tris:
         info["_kept_loop_tris"] = kept_tris
         info["_kept_loop_count"] = kept_loops
@@ -3940,7 +4097,7 @@ def _decode_node_mixedwrite(payload: bytes, element_count: int, counts_end: int,
 
 
 def _decode_mixedwrite(
-    data, lo: int, hi: int, groups, seam_area=None, relist_skip=False
+    data, lo: int, hi: int, groups, seam_area=None, relist_skip=False, track_faces=False
 ):
     """The stage-8 mixed-write per-rep composition (stage 9, #34): the
     stage-5 per-rep decomposition applied to the walk-mismatch residue
@@ -4050,6 +4207,8 @@ def _decode_mixedwrite(
         )
     points: list = []
     triangles: list = []
+    tri_face_ids: list[int] = []
+    tracker = _FaceTracker() if track_faces else None
     degenerate = 0
     loop_stats = {"loops_exported": 0, "loops_curve_entry": 0}
     skipped_markers: dict[int, int] = {}
@@ -4125,6 +4284,8 @@ def _decode_mixedwrite(
             extended=ext_k,
             seam_area=seam_area,
             relist_skip=relist_skip,
+            track_faces=track_faces,
+            tracker=tracker,
         )
         # The dup-pin weld is per loop (see _decode_per_rep).
         if "dup_pin" in stats_k:
@@ -4138,6 +4299,8 @@ def _decode_mixedwrite(
             kept_loop_count += stats_k.pop("kept_loop_count", 0)
         points += d["pts"]
         triangles += [(a + base, b + base, c + base) for a, b, c in tri_k]
+        if track_faces:
+            tri_face_ids += stats_k.pop("_tri_face_ids", [])
         degenerate += deg_k
         loop_stats["loops_exported"] += stats_k["loops_exported"]
         loop_stats["loops_curve_entry"] += stats_k["loops_curve_entry"]
@@ -4182,6 +4345,8 @@ def _decode_mixedwrite(
         if not c["loops"]:
             continue
         triangles += [(a + b, s + b, t + b) for a, s, t in c["triangles"]]
+        if track_faces:
+            tri_face_ids += c.get("tri_face_ids", [])
         degenerate += c["degenerate"]
         dup_pin_split += c.get("split_skips", 0)
         loop_stats["loops_exported"] += c["loops"]
@@ -4220,6 +4385,9 @@ def _decode_mixedwrite(
     # The disjoint per-rep index spaces, in emission order (see the
     # _decode_per_rep note above).
     info["_space_offsets"] = tuple(space_offsets)
+    if track_faces:
+        info["_tri_face_ids"] = tri_face_ids
+        info["_face_meta"] = tracker.meta
     if reps_kept_tris:
         info["_kept_loop_tris"] = [
             (a + b, s + b, t + b) for b, tris in reps_kept_tris for a, s, t in tris

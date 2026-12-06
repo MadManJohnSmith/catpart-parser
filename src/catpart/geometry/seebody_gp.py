@@ -104,6 +104,13 @@ class SeeBodyScan:
     records_exact_close: int
     records_accepted: int
     degenerate_filtered: int
+    #: Per-triangle face id: the accepted ``0x51``/``0x50`` sub-record that
+    #: emitted it (empty for callers that predate the side channel; the
+    #: scan always fills it on the shipped path).
+    tri_face_ids: tuple[int, ...] = ()
+    #: ``face_id -> {"source_marker", "source_offset", "rgb"}`` for every
+    #: accepted sub-record.
+    face_meta: dict[int, dict] = dataclasses.field(default_factory=dict)
 
 
 def _read_p1g(data: bytes, p: int) -> tuple[int, int]:
@@ -182,6 +189,9 @@ def _scan(data: bytes) -> SeeBodyScan | None:
     all_pts: list[tuple[float, float, float]] = []
     all_tris: list[tuple[int, int, int]] = []
     all_cols: list[tuple[int, int, int]] = []
+    all_fids: list[int] = []
+    face_meta: dict[int, dict] = {}
+    next_fid = 0
     tot_recs = tot_exact = tot_acc = tot_degenerate = 0
 
     for ni, (npos, n_verts, fend, elems) in enumerate(nodes):
@@ -263,6 +273,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
         guard = mesh.EdgeGuard()
         node_tris: list[tuple[int, int, int]] = []
         node_cols: list[tuple[int, int, int]] = []
+        node_fids: list[int] = []
         last_rgb = DEFAULT_COLOR
         tot_recs += len(events)
 
@@ -397,6 +408,13 @@ def _scan(data: bytes) -> SeeBodyScan | None:
             if ok and p in (rend, rend - 1) and rec_tris and guard.admit(rec_tris):
                 node_tris.extend(rec_tris)
                 node_cols.extend([last_rgb] * len(rec_tris))
+                face_meta[next_fid] = {
+                    "source_marker": f"0x{flag:02x}",
+                    "source_offset": rstart,
+                    "rgb": last_rgb,
+                }
+                node_fids.extend([next_fid] * len(rec_tris))
+                next_fid += 1
                 tot_degenerate += rec_degenerate
                 tot_acc += 1
 
@@ -405,6 +423,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
             all_pts.extend(points)
             all_tris.extend((a + base, b + base, c + base) for a, b, c in node_tris)
             all_cols.extend(node_cols)
+            all_fids.extend(node_fids)
 
     if not all_tris or not mesh.mesh_stats(all_tris).manifold:
         return None
@@ -417,6 +436,8 @@ def _scan(data: bytes) -> SeeBodyScan | None:
         records_exact_close=tot_exact,
         records_accepted=tot_acc,
         degenerate_filtered=tot_degenerate,
+        tri_face_ids=tuple(all_fids),
+        face_meta=face_meta,
     )
 
 

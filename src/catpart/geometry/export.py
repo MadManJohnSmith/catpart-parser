@@ -38,7 +38,24 @@ probed only when the named families found nothing.
 
 from __future__ import annotations
 
+import dataclasses
 import mmap
+
+try:  # the shared B-Rep contract (cp-00); the local twin keeps this
+    # module self-contained until the contract lands.
+    from catpart.brep.exact_types import FaceGroup
+except ImportError:
+
+    @dataclasses.dataclass(frozen=True)
+    class FaceGroup:
+        face_id: int
+        component_id: int
+        triangles: tuple[tuple[int, int, int], ...]
+        provenance: str
+        stored_normal: tuple[float, float, float] | None = None
+        source_marker: str | None = None
+        source_offset: int | None = None
+        rgb: tuple[int, int, int] | None = None
 
 from catpart.geometry.errors import ExportError
 from catpart.geometry import (
@@ -82,6 +99,153 @@ WARN_GRID_REFUSED = "grid-candidates-refused"
 WARN_FACE_GP_MESHED = "bagrep-face-gp-meshed"
 WARN_SEEBODY_GP_MESHED = "seebody-compact-face-gp-meshed"
 WARN_NO_SURFACE_DISPLAY = "no-surface-display"
+
+
+@dataclasses.dataclass
+class _FaceTrack:
+    """The face side channel of one export, parallel to its triangles.
+
+    ``tri_face_ids[k]`` names the face of ``triangles[k]`` and
+    ``face_meta`` carries what is known about each face id
+    (``source_marker``, ``source_offset``, ``stored_normal``, ``rgb`` and
+    an optional ``provenance`` override).  A face id with no metadata is
+    a segmentation id (``provenance="segmented"``), never a record.
+    """
+
+    tri_face_ids: list[int] = dataclasses.field(default_factory=list)
+    face_meta: dict[int, dict] = dataclasses.field(default_factory=dict)
+
+
+def _segmented_track(triangles) -> _FaceTrack:
+    """The face channel of a route with no per-face record: one id."""
+    return _FaceTrack([0] * len(triangles), {})
+
+
+def _tracked(result, track, track_faces):
+    """Append the face channel to a 3-tuple result when tracking."""
+    if track_faces:
+        return (*result, track)
+    return result
+
+
+def _edge_components(triangles):
+    """Connected components of ``triangles`` under shared undirected edges.
+
+    Two triangles are connected when they share at least one edge
+    ``(min(a, b), max(a, b))``.  Returns a list of triangle tuples, one
+    per component, in order of first appearance (deterministic).
+    """
+    parent = list(range(len(triangles)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(i: int, j: int) -> None:
+        ri, rj = find(i), find(j)
+        if ri != rj:
+            parent[rj] = ri
+
+    edge_owner: dict[tuple[int, int], int] = {}
+    for pos, tri in enumerate(triangles):
+        for a, b in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[0], tri[2])):
+            key = (a, b) if a <= b else (b, a)
+            owner = edge_owner.get(key)
+            if owner is None:
+                edge_owner[key] = pos
+            else:
+                union(owner, pos)
+    groups: dict[int, list] = {}
+    order: list[int] = []
+    for pos, tri in enumerate(triangles):
+        root = find(pos)
+        if root not in groups:
+            groups[root] = []
+            order.append(root)
+        groups[root].append(tri)
+    return [tuple(groups[root]) for root in order]
+
+
+def _build_face_groups(triangles, track: _FaceTrack) -> tuple[FaceGroup, ...]:
+    """Partition the triangles into ``FaceGroup``s by face id and island.
+
+    Each face id is split into connected components by shared edge
+    (``component_id = 0, 1, ...``).  ``provenance`` is ``"record"`` only
+    when the face id carries record metadata; a bare id is
+    ``"segmented"`` (never an invented record).
+    """
+    if len(track.tri_face_ids) != len(triangles):
+        raise ExportError(
+            "io-error",
+            f"internal error: face side channel has {len(track.tri_face_ids)} "
+            f"entries for {len(triangles)} triangles",
+        )
+    by_face: dict[int, list] = {}
+    order: list[int] = []
+    for tri, face_id in zip(triangles, track.tri_face_ids):
+        if face_id not in by_face:
+            by_face[face_id] = []
+            order.append(face_id)
+        by_face[face_id].append(tri)
+    groups: list[FaceGroup] = []
+    for face_id in order:
+        meta = track.face_meta.get(face_id) or {}
+        provenance = meta.get("provenance", "record" if meta else "segmented")
+        for component_id, component in enumerate(_edge_components(by_face[face_id])):
+            groups.append(
+                FaceGroup(
+                    face_id=face_id,
+                    component_id=component_id,
+                    triangles=component,
+                    provenance=provenance,
+                    stored_normal=meta.get("stored_normal"),
+                    source_marker=meta.get("source_marker"),
+                    source_offset=meta.get("source_offset"),
+                    rgb=meta.get("rgb"),
+                )
+            )
+    return tuple(groups)
+
+
+def export_mesh_with_faces(data):
+    """Export ``data`` plus its ``FaceGroup`` side channel.
+
+    Returns ``(summary, vertices, triangles, groups)`` where the first
+    three are bit-for-bit :func:`_export_data`'s output (the tracking is
+    an opt-in side channel, never a change to the mesh or summary) and
+    ``groups`` partitions every triangle by face id and connected
+    component.  ``provenance`` is ``"record"`` for faces decoded from a
+    facet/face-GP record and ``"segmented"`` for routes that carry no
+    per-face record (surface, grid, display).
+    """
+    summary, vertices, triangles, track = _export_data(data, track_faces=True)
+    return summary, vertices, triangles, _build_face_groups(triangles, track)
+
+
+def build_export_with_faces(path, out_path):
+    """Export ``path`` to the PLY ``out_path`` and return the face groups.
+
+    The PLY is exactly :func:`build_export`'s; the return is
+    ``(summary, groups)`` with the side channel of
+    :func:`export_mesh_with_faces`.
+    """
+    try:
+        with open(path, "rb") as fh:
+            data = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
+    except OSError as exc:
+        raise ExportError("unreadable-file", str(exc)) from exc
+    try:
+        summary, vertices, triangles, groups = export_mesh_with_faces(data)
+    finally:
+        data.close()
+    try:
+        with open(out_path, "wb") as fh:
+            ply.write_binary_little_endian_ply(fh, vertices, triangles)
+    except OSError as exc:
+        raise ExportError("io-error", f"cannot write {out_path}: {exc}") from exc
+    return summary, groups
 
 
 def build_export(path, out_path) -> dict:
@@ -187,14 +351,20 @@ def quality_block(summary: dict) -> dict:
     }
 
 
-def _export_data(data) -> tuple[dict, list, list]:
-    """Every route of :func:`_export_routes`, plus the ``quality`` block."""
-    summary, vertices, triangles = _export_routes(data)
+def _export_data(data, *, track_faces: bool = False):
+    """Every route of :func:`_export_routes`, plus the ``quality`` block.
+
+    With ``track_faces`` the face side channel rides as a fourth return
+    value (``summary, vertices, triangles, track``); the first three are
+    exactly the default call's.
+    """
+    result = _export_routes(data, track_faces=track_faces)
+    summary = result[0]
     summary["quality"] = quality_block(summary)
-    return summary, vertices, triangles
+    return result
 
 
-def _export_routes(data) -> tuple[dict, list, list]:
+def _export_routes(data, *, track_faces: bool = False):
     """Export ``data``, preferring the nested store and falling back to surfaces.
 
     The nested-store path is exactly ``_export_store_data`` (unchanged
@@ -218,15 +388,17 @@ def _export_routes(data) -> tuple[dict, list, list]:
     """
     spans: list[tuple[int, int]] = []
     try:
-        summary, vertices, triangles = _export_store_data(data, spans)
+        result = _export_store_data(data, spans, track_faces=track_faces)
     except ExportError as exc:
-        return _surface_fallback(data, exc, None, spans)
-    if triangles:
-        return summary, vertices, triangles
-    return _surface_fallback(data, None, (summary, vertices, triangles), spans)
+        return _surface_fallback(data, exc, None, spans, track_faces=track_faces)
+    if result[2]:
+        return result
+    return _surface_fallback(data, None, result[:3], spans, track_faces=track_faces)
 
 
-def _export_store_data(data, spans: list[tuple[int, int]] | None = None):
+def _export_store_data(
+    data, spans: list[tuple[int, int]] | None = None, *, track_faces: bool = False
+):
     """Decode ``data``'s first exportable nested store.
 
     Returns ``(summary, vertices, triangles)``. With several candidate
@@ -267,12 +439,12 @@ def _export_store_data(data, spans: list[tuple[int, int]] | None = None):
         if spans is not None:
             spans.append((span.body_lo, span.body_hi))
         try:
-            summary, vertices, triangles = _export_store(data, span, ordinal)
+            result = _export_store(data, span, ordinal, track_faces=track_faces)
         except ExportError as exc:
             if first_error is None:
                 first_error = _recovered_error(exc, span, data)
             continue
-        return summary, vertices, triangles
+        return result
     if not located and first_error is None:
         # Stage 3a recovery extension (#34): probe the non-CATStdCont
         # containers, xdoclink first (G1's next_block_store family is
@@ -299,12 +471,14 @@ def _export_store_data(data, spans: list[tuple[int, int]] | None = None):
                 if spans is not None:
                     spans.append((span.body_lo, span.body_hi))
                 try:
-                    summary, vertices, triangles = _export_store(data, span, ordinal)
+                    result = _export_store(
+                        data, span, ordinal, track_faces=track_faces
+                    )
                 except ExportError as exc:
                     if first_error is None:
                         first_error = _recovered_error(exc, span, data)
                     continue
-                return summary, vertices, triangles
+                return result
         if not located and first_error is None:
             # Stage 12 recovery extension (#34, 2026-11-13): the final
             # probe family — every remaining valid block whatever its
@@ -333,12 +507,14 @@ def _export_store_data(data, spans: list[tuple[int, int]] | None = None):
                 if spans is not None:
                     spans.append((span.body_lo, span.body_hi))
                 try:
-                    summary, vertices, triangles = _export_store(data, span, ordinal)
+                    result = _export_store(
+                        data, span, ordinal, track_faces=track_faces
+                    )
                 except ExportError as exc:
                     if first_error is None:
                         first_error = _recovered_error(exc, span, data)
                     continue
-                return summary, vertices, triangles
+                return result
         if not located and first_error is None:
             if not stdcont:
                 raise ExportError(
@@ -364,6 +540,8 @@ def _surface_fallback(
     original: ExportError | None,
     previous: tuple[dict, list, list] | None = None,
     spans=(),
+    *,
+    track_faces: bool = False,
 ) -> tuple[dict, list, list]:
     """The exact-surface route for a part with no facet triangles.
 
@@ -378,7 +556,9 @@ def _surface_fallback(
     """
     result = surface.scan_part(data)
     if result.candidates == 0:
-        return _grid_fallback(data, original, previous, spans)
+        return _grid_fallback(
+            data, original, previous, spans, track_faces=track_faces
+        )
     if result.e5_candidates:
         frame_detail = (
             f"{result.candidates - result.e5_candidates} a5 03 34 surface "
@@ -505,7 +685,9 @@ def _surface_fallback(
         },
     }
     _self_check(summary)
-    return summary, vertices, triangles
+    return _tracked(
+        (summary, vertices, triangles), _segmented_track(triangles), track_faces
+    )
 
 
 def _grid_fallback(
@@ -513,6 +695,8 @@ def _grid_fallback(
     original: ExportError | None,
     previous: tuple[dict, list, list] | None,
     spans=(),
+    *,
+    track_faces: bool = False,
 ) -> tuple[dict, list, list]:
     """The structured-point-grid route for a part with no facets and no a5 frame.
 
@@ -527,7 +711,9 @@ def _grid_fallback(
     """
     result = grid.scan_part(data)
     if not result.has_mesh:
-        return _face_gp_fallback(data, original, previous, spans, result)
+        return _face_gp_fallback(
+            data, original, previous, spans, result, track_faces=track_faces
+        )
     vertices = list(result.vertices)
     triangles = list(result.triangles)
     stats = mesh.mesh_stats(triangles)
@@ -619,10 +805,14 @@ def _grid_fallback(
         },
     }
     _self_check(summary)
-    return summary, vertices, triangles
+    return _tracked(
+        (summary, vertices, triangles), _segmented_track(triangles), track_faces
+    )
 
 
-def _face_gp_fallback(data, original, previous, spans, grid_scan) -> tuple[dict, list, list]:
+def _face_gp_fallback(
+    data, original, previous, spans, grid_scan, *, track_faces: bool = False
+) -> tuple[dict, list, list]:
     """The ``CATSurfacicRep`` patch-stream route for a part with no facets,
     no a5 frame and no triangulable grid (#63).
 
@@ -643,7 +833,9 @@ def _face_gp_fallback(data, original, previous, spans, grid_scan) -> tuple[dict,
     """
     scan = face_gp.scan_part(data)
     if scan is None:
-        return _seebody_fallback(data, original, previous, spans, grid_scan)
+        return _seebody_fallback(
+            data, original, previous, spans, grid_scan, track_faces=track_faces
+        )
 
     vertices = list(scan.vertices)
     triangles = list(scan.triangles)
@@ -732,10 +924,14 @@ def _face_gp_fallback(data, original, previous, spans, grid_scan) -> tuple[dict,
         },
     }
     _self_check(summary)
-    return summary, vertices, triangles
+    return _tracked(
+        (summary, vertices, triangles), _segmented_track(triangles), track_faces
+    )
 
 
-def _seebody_fallback(data, original, previous, spans, grid_scan) -> tuple[dict, list, list]:
+def _seebody_fallback(
+    data, original, previous, spans, grid_scan, *, track_faces: bool = False
+) -> tuple[dict, list, list]:
     """The compact CATSeeBodyCont face-GP route (W26, 2026-11-24).
 
     The official ``empty-mesh`` parts carry a declared vertex region with
@@ -751,7 +947,9 @@ def _seebody_fallback(data, original, previous, spans, grid_scan) -> tuple[dict,
     """
     scan = seebody_gp.scan_part(data)
     if scan is None:
-        return _display_fallback(data, original, previous, spans, grid_scan)
+        return _display_fallback(
+            data, original, previous, spans, grid_scan, track_faces=track_faces
+        )
 
     vertices = list(scan.vertices)
     triangles = list(scan.triangles)
@@ -828,10 +1026,13 @@ def _seebody_fallback(data, original, previous, spans, grid_scan) -> tuple[dict,
         },
     }
     _self_check(summary)
-    return summary, vertices, triangles
+    track = _FaceTrack(list(scan.tri_face_ids), dict(scan.face_meta))
+    return _tracked((summary, vertices, triangles), track, track_faces)
 
 
-def _display_fallback(data, original, previous, spans, grid_scan) -> tuple[dict, list, list]:
+def _display_fallback(
+    data, original, previous, spans, grid_scan, *, track_faces: bool = False
+) -> tuple[dict, list, list]:
     """Display the decoded carriers of a part with no surface, or fail.
 
     The last rung: the part has no facet triangles, no evaluable ``a5 03
@@ -856,10 +1057,13 @@ def _display_fallback(data, original, previous, spans, grid_scan) -> tuple[dict,
     scan = display.scan_part(data, spans, previous_vertices)
     if not scan.has_carriers:
         if previous is not None:
-            return previous
+            return _tracked(
+                previous, _segmented_track(previous[2]), track_faces
+            )
         raise original
     tree = display.scan_feature_tree(data)
-    return _display_summary(previous, scan, tree, grid_scan)
+    result = _display_summary(previous, scan, tree, grid_scan)
+    return _tracked(result, _segmented_track(result[2]), track_faces)
 
 
 def _display_summary(previous, scan, tree, grid_scan) -> tuple[dict, list, list]:
@@ -1018,8 +1222,15 @@ def _store_recovery_record(data, span: store.StoreSpan) -> dict | None:
     return recovery
 
 
-def _export_store(data, span, ordinal: int) -> tuple[dict, list, list]:
-    """Decode one store span through G3's export gate."""
+def _export_store(
+    data, span, ordinal: int, *, track_faces: bool = False
+) -> tuple[dict, list, list]:
+    """Decode one store span through G3's export gate.
+
+    With ``track_faces`` the face side channel is the fourth return value
+    (see :func:`export_mesh_with_faces`); the first three are exactly the
+    default call's.
+    """
     groups, kinds = pool.scan_pool_groups(data, span.body_lo, span.body_hi)
     if pool.has_composite_space(kinds):
         # G6 stage 2c (#34): composite stores decode under the recovered
@@ -1028,7 +1239,9 @@ def _export_store(data, span, ordinal: int) -> tuple[dict, list, list]:
         # keeps its undecoded-variant classification with the specific
         # gap named (small-form-only; big-form = U3, unabsorbed pools,
         # law-failing records).
-        return _export_composite_store(data, span, ordinal, groups, kinds)
+        return _export_composite_store(
+            data, span, ordinal, groups, kinds, track_faces=track_faces
+        )
     flat = [v for g in groups for v in g.vertices]
     if not flat:
         return _unrouted_element_space(
@@ -1044,6 +1257,7 @@ def _export_store(data, span, ordinal: int) -> tuple[dict, list, list]:
             # verbatim (fail-closed; the second-chance route below is
             # untouched).
             unclassified.no_pool_error(data, span, kinds),
+            track_faces=track_faces,
         )
     lex = facets.lex_rank_map(flat)
     # The store-width context is bounded to the clean store class (#35,
@@ -1070,8 +1284,12 @@ def _export_store(data, span, ordinal: int) -> tuple[dict, list, list]:
                 f"size {len(flat)} (G3 open question 2 — a further element "
                 "source or a second pool form; no guessing)",
             ),
+            track_faces=track_faces,
         )
-    soup = facets.decode_soup(flat, lex, scan)
+    if track_faces:
+        soup, tri_face_ids, face_meta = facets.decode_soup_with_faces(flat, lex, scan)
+    else:
+        soup = facets.decode_soup(flat, lex, scan)
 
     warnings = []
     if soup.degenerate_skipped:
@@ -1171,10 +1389,15 @@ def _export_store(data, span, ordinal: int) -> tuple[dict, list, list]:
         # stage-12 corpus passes are recovered composite stores).
         summary["store_recovery"] = _store_recovery_record(data, span)
     _self_check(summary)
-    return summary, flat, list(soup.triangles)
+    result = (summary, flat, list(soup.triangles))
+    if track_faces:
+        return (*result, _FaceTrack(list(tri_face_ids), face_meta))
+    return result
 
 
-def _unrouted_element_space(data, span, ordinal: int, groups, kinds, original):
+def _unrouted_element_space(
+    data, span, ordinal: int, groups, kinds, original, *, track_faces: bool = False
+):
     """The stage-13 second-chance element-space route (#34, 2026-11-13).
 
     Fires ONLY where the clean path was about to raise the no-pool
@@ -1193,14 +1416,27 @@ def _unrouted_element_space(data, span, ordinal: int, groups, kinds, original):
     """
     try:
         return _export_composite_store(
-            data, span, ordinal, groups, kinds, allow_unrouted_elements=True
+            data,
+            span,
+            ordinal,
+            groups,
+            kinds,
+            allow_unrouted_elements=True,
+            track_faces=track_faces,
         )
     except ExportError:
         raise original from None
 
 
 def _export_composite_store(
-    data, span, ordinal: int, groups, kinds, allow_unrouted_elements=False
+    data,
+    span,
+    ordinal: int,
+    groups,
+    kinds,
+    allow_unrouted_elements=False,
+    *,
+    track_faces: bool = False,
 ):
     """Decode one composite store span under the identity law.
 
@@ -1237,8 +1473,19 @@ def _export_composite_store(
     gate is the landed law.
     """
     points, triangles, degenerate, info = composite.decode_composite_store(
-        data, span, groups, kinds, allow_unrouted_elements=allow_unrouted_elements
+        data,
+        span,
+        groups,
+        kinds,
+        allow_unrouted_elements=allow_unrouted_elements,
+        track_faces=track_faces,
     )
+    track = None
+    if track_faces:
+        track = _FaceTrack(
+            list(info.pop("_tri_face_ids", ())),
+            dict(info.pop("_face_meta", {})),
+        )
     stats = mesh.mesh_stats(list(triangles))
     warnings = []
     if degenerate:
@@ -1496,7 +1743,10 @@ def _export_composite_store(
         # path (the stage-12 corpus passes export through here).
         summary["store_recovery"] = recovery
     _self_check(summary)
-    return summary, points, list(triangles)
+    result = (summary, points, list(triangles))
+    if track_faces:
+        return (*result, track)
+    return result
 
 
 def _marker_names(skipped: dict[int, int]) -> str:
