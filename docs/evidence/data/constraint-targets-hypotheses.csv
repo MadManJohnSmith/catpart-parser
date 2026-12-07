@@ -1,0 +1,10 @@
+hypothesis,tested,hits,control_tested,control_hits,control_kind,rate,control_rate,label
+operand-paths-precede-constraint,1849,359,1849,131,"random pool position, same product",0.194159,0.070849,candidate
+constraint-record-references-geometry-element,338,6,338,9,"random file offset, same radius",0.017751,0.026627,negative
+constraint-record-references-two-instances,338,15,338,4,"random file offset, same radius",0.044379,0.011834,candidate
+geometry-element-refs-near-constraint-refs,564,564,564,110,"random file offset, same radius",1.000000,0.195035,confirmed
+e8-e9-u16-is-pool-index,91,21,91,0,uniform u16 null,0.230769,0.000000,candidate
+e8-e9-u16-is-instance-name-index,21,0,21,2,"random pool index, same product",0.000000,0.095238,negative
+geometry-path-names-instance,2542,0,2542,223,uniform dictionary null,0.000000,0.087726,negative
+ap-window-lies-inside-mz-id,256469,256469,256469,122599,uniform over [A-P] characters,1.000000,0.478027,confirmed
+operand-paths-share-document,153,138,130,113,"random adjacent path pair, same product",0.901961,0.869231,negative

@@ -2391,7 +2391,7 @@
         "detail": "constraint-prefixed dot names in the pool"
       },
       "layout": [],
-      "meaning": "Assembly constraints (Coincidence.N, Offset.N, Fix.N, Angle.N, Contact...) are framed, counted per product and filtered by name; their target records are not decoded. The typed vocabulary over 370 dev products is 1,038 occurrences on 153 products. An AI can tell a constraint exists but not what it constrains.",
+      "meaning": "Assembly constraints (Coincidence.N, Offset.N, Fix.N, Angle.N, Contact...) are framed, counted per product and filtered by name; their target records are not decoded. The typed vocabulary over 370 dev products is 1,038 occurrences on 153 products. An AI can tell a constraint exists but not what it constrains. The structure pool carries constraint names with spaces (Surface contact.N, Contact linéique.N) that the name framing law cannot match: 565 of 1,849 pool-carried occurrences.",
       "semantic_layer": "parameters",
       "confidence": "candidate",
       "coverage": [
@@ -2402,12 +2402,17 @@
         {
           "claim": "dyn-14 substring classifier over product names: Coincidence 459, Offset 266, Fix 97, Contact 9",
           "source": "docs/evidence/data/spec-tree-product-vocabulary.csv"
+        },
+        {
+          "claim": "space-aware pool vocabulary: 1,849 constraint occurrences on 91 dev products, 565 names containing a space",
+          "source": "docs/evidence/data/constraint-targets-per-constraint.csv"
         }
       ],
       "evidence": [
         "docs/specs/phase6-assembly-viewer-spec.md",
         "docs/evidence/2026-11-16-p26-binding-probe.md",
-        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
+        "docs/evidence/2026-12-07-constraint-targets.md"
       ],
       "decoder": {
         "python": "catpart.fixtures_assembly:read_product_structure",
@@ -2424,18 +2429,27 @@
         "detail": "id tokens within +-256 B of a constraint name"
       },
       "layout": [],
-      "meaning": "The instances a constraint relates are not identified by an id token: e8/e9 ids resolve to 0 instance records, and the 132 AP ids shared by an instance and a constraint record are many-to-many (the largest is owned by 66 names and sits near 58 constraints) on 28 products. Reopen criterion: an AP id owned by exactly one constraint and exactly its two related instances, consistently across >= 2 products.",
+      "meaning": "The instances a constraint relates are not identified by an id token: 0 of 21 in-range e8/e9 u16 ids resolve to an instance (control 2), 0 of 2,542 geometry paths name an instance (control 223), and the 20-nibble AP token is a window of a longer MZ geometry id (256,469 of 256,469 pool windows; control 122,599), not an object id shared by an instance and a constraint. Reopen criterion: an operand encoding that names exactly the two instances a constraint relates, consistently across >= 2 products.",
       "semantic_layer": "parameters",
       "confidence": "negative",
       "coverage": [
         {
-          "claim": "AP ids shared instance<->constraint: 132 on 28 products; e8/e9 shared: 0",
-          "source": "docs/evidence/data/spec-tree-product-id-resolution.csv"
+          "claim": "e8/e9 u16 valid pool indexes: 21/91; resolving to an instance: 0/21 (control 2/21)",
+          "source": "docs/evidence/data/constraint-targets-hypotheses.csv"
+        },
+        {
+          "claim": "geometry paths naming an instance: 0/2,542 (control 223/2,542)",
+          "source": "docs/evidence/data/constraint-targets-hypotheses.csv"
+        },
+        {
+          "claim": "AP windows inside an MZ id: 256,469/256,469 (control 122,599/256,469)",
+          "source": "docs/evidence/data/constraint-targets-hypotheses.csv"
         }
       ],
       "evidence": [
-        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
-        "docs/evidence/data/spec-tree-product-id-resolution.csv"
+        "docs/evidence/2026-12-07-constraint-targets.md",
+        "docs/evidence/data/constraint-targets-hypotheses.csv",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
       ],
       "decoder": {
         "python": null,
@@ -2452,18 +2466,19 @@
         "detail": "8-byte f64 windows within +-256 B of an Offset constraint"
       },
       "layout": [],
-      "meaning": "The numeric distance of an Offset constraint is not an adjacent f64 that can be confirmed against instance placements: 204 Offset occurrences, 7 carry an e6 value, and 0 match a placement distance (202 no-distance-signal, 2 no-match); only 1 of 67 products with an Offset has any distinct pairwise distance. Reopen criterion: an Offset value equal to a placed-instance distance, or the offset parameter record located and joined to its constraint.",
+      "meaning": "The numeric distance of an Offset constraint is not testable from the pool name: 282 Offset occurrences, 0 carry an adjacent e6 value, 281 sit in single-pose products with no distinct placement distance, and the operand pair does not resolve to the two surfaces, so no measured gap exists to compare. dyn-22's 7 e6 values were framed-name occurrences outside the pool. Reopen criterion: the offset parameter record located and joined to its constraint, or an operand rule that names the two surfaces.",
       "semantic_layer": "parameters",
       "confidence": "negative",
       "coverage": [
         {
-          "claim": "204 Offset occurrences; 7 e6 values; 0 distance matches (202 no-distance-signal, 2 no-match)",
-          "source": "docs/evidence/data/spec-tree-product-offset-values.csv"
+          "claim": "282 Offset occurrences: 281 no-distance-signal, 1 no-numeric-payload, 0 confirmed; 0 adjacent e6 values; 1 product with a placement distance",
+          "source": "docs/evidence/data/constraint-targets-offset-diagnosis.csv"
         }
       ],
       "evidence": [
-        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
-        "docs/evidence/data/spec-tree-product-offset-values.csv"
+        "docs/evidence/2026-12-07-constraint-targets.md",
+        "docs/evidence/data/constraint-targets-offset-diagnosis.csv",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
       ],
       "decoder": {
         "python": null,
@@ -2502,18 +2517,23 @@
           "meaning": "DASSAULT-SYSTEMES / CATIA / 041803P"
         }
       ],
-      "meaning": "The exact-model (CGM) container: the part's precise geometry dictionary. It carries object ids and the identity of the geometry container, plus the NURBS/knot payloads of exact curves and surfaces.",
+      "meaning": "The exact-model (CGM) container's object dictionary: object ids, the identity of the geometry container and a serialized object stream. It carries no coordinate, knot or weight payload in the measured population; exact curves and surfaces are not decoded from it.",
       "semantic_layer": "exact-geometry",
       "confidence": "confirmed",
       "coverage": [
         {
           "claim": "FINJPL writer id at +0x6a on all 1,089 files; release token 041803P on all 1,089",
           "source": "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+        },
+        {
+          "claim": "0 guarded f64 triples, 0 knot runs, 0 weight runs over 30 parts (25 curves-only + 5 mesh controls); the two-family grid tiles 0/30 exactly",
+          "source": "docs/evidence/2026-12-07-cgmgeom.md"
         }
       ],
       "evidence": [
         "docs/evidence/2026-11-17-br5-cgm-nurbs.md",
-        "docs/format/geometry.md"
+        "docs/format/geometry.md",
+        "docs/evidence/2026-12-07-cgmgeom.md"
       ],
       "decoder": {
         "python": "catpart.brep.cgm_nurbs:scan_dictionary",
@@ -4533,6 +4553,76 @@
         "rust": "port/src/geometry/facets.rs"
       },
       "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "constraint_operand_paths",
+      "file_kind": "product",
+      "parent": "assembly_constraints",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "structure-pool item CtorToProd:...!Geometry:<MZ id>!"
+      },
+      "layout": [
+        {
+          "name": "mz_reference",
+          "type": "path",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "4-byte little-endian lead + ASCII MZ<doc>.S.<shape>.<version>(<expression>)"
+        }
+      ],
+      "meaning": "Operand candidates of an assembly constraint are MZ geometry references carried by the structure pool: a path from the product to Shape 1 and then to a geometry element of a part representation. 599 references decode on 25 products; 453 constraint occurrences have at least two consecutive operand paths immediately before them (359 exactly two, control 131 of 1,849 random positions). They never name an instance (0/2,542).",
+      "semantic_layer": "parameters",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "operand paths precede the constraint: 359/1,849 vs control 131/1,849",
+          "source": "docs/evidence/data/constraint-targets-hypotheses.csv"
+        },
+        {
+          "claim": "1,849 pool constraint occurrences; 453 with paths_before=2; 599 decoded operand MZ references on 25 products",
+          "source": "docs/evidence/data/constraint-targets-per-constraint.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-constraint-targets.md",
+        "docs/evidence/data/constraint-targets-per-constraint.csv",
+        "docs/evidence/data/constraint-targets-hypotheses.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "R18-R26"
+    },
+    {
+      "id": "constraint_name_framing",
+      "file_kind": "product",
+      "parent": "product_pool.items",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "structure-pool chain item length (walk_chain)"
+      },
+      "layout": [],
+      "meaning": "The spec-tree name framing law (maximal run of [A-Za-z0-9_.-]) cannot match constraint names that contain a space (Surface contact.N, Contact linéique.N): 565 of 1,849 pool-carried constraint occurrences. The pool chain frames items by length and carries them, so a constraint census must read the pool, not only framed names.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "565 of 1,849 constraint occurrences have a space in the name",
+          "source": "docs/evidence/data/constraint-targets-per-constraint.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-constraint-targets.md",
+        "docs/evidence/data/constraint-targets-per-constraint.csv",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "R18-R26"
     }
   ]
 }

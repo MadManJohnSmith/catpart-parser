@@ -1,0 +1,24 @@
+metric,value,detail
+pairs_total,721,rows in version-diff-pairs.csv
+pairs_evaluated,721,status ok
+pairs_timeout,0,status timeout
+pairs_error,0,status error
+pairs_identical,0,no changed bytes
+pairs_mesh_exported,574,mesh decoded on both sides
+pairs_mesh_unavailable,128,no mesh on a side
+pairs_mesh_timeout,19,mesh attempt timed out; spec tree still diffed
+pairs_with_explained_diff,480,at least one semantic entry or a non-zero mesh delta
+pairs_with_explained_bytes,31,at least one changed byte covered by a semantic span
+pairs_with_parameter_change,0,a shared parameter name changed value
+pairs_with_geometry_change,407,mesh exported and a geometric delta is non-zero
+changed_bytes_total,3601063317,sum of changed_bytes
+explained_bytes_total,1805,sum of explained_bytes
+unexplained_bytes_total,3601061512,sum of unexplained_bytes
+explained_fraction,0.000001,explained / changed over the run
+feature_changes,356,added + removed + renamed
+parameter_changes,0,added + removed + changed
+constraint_changes,693,added + removed
+instance_changes,279,added + removed + moved
+param_geom_checked,0,mm parameter changes with a mesh bbox to check
+param_geom_agree,0,value delta matches the dyn-21 extent relation
+param_geom_disagree,0,value delta does not match the bbox delta
