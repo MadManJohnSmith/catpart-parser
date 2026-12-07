@@ -397,6 +397,65 @@ def test_export_only_emitter_skips_rule3_numbers(tmp_path):
     assert row["rel_volume_err"] is None
 
 
+def test_tuple_emitter_with_zero_mesh_volume_is_refused(tmp_path):
+    """Only the export-only form opts out; a tuple with a 0.0 mesh fails."""
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+
+    def respond_zero(text, mesh_volume_mm3):
+        return _ok_facts(0.0, measured=1.0 / 6.0)
+
+    module.run_corpus(
+        module.replace(
+            cfg,
+            emitter=_scripted_emitter(),
+            validator_factory=_make_validator(respond_zero)[0],
+        )
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "validation_failed"
+    assert row["rule3_ok"] is False and row["rel_volume_err"] is None
+    assert row["refusal"].startswith("rule3:")
+
+
+def test_tuple_emitter_without_mesh_is_refused(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+
+    def export_only_tuple(path):
+        return _scripted_emitter()(path)[0], None, None
+
+    module.run_corpus(
+        module.replace(
+            cfg,
+            emitter=export_only_tuple,
+            validator_factory=_make_validator(_respond_ok)[0],
+        )
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "validation_failed"
+    assert row["rule3_ok"] is False
+    assert row["refusal"].startswith("rule3:")
+
+
+def test_fallback_metric_export_only_skips_rule3(tmp_path):
+    """The runner-side fallback mirrors the delegated metric's opt-out."""
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+    module.run_corpus(
+        module.replace(
+            cfg,
+            emitter=_scripted_emitter(tuple_form=False),
+            validator_factory=_make_validator(_respond_ok)[0],
+            validate_module=None,
+        )
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "exact_ok"
+    assert row["mesh_volume_mm3"] is None
+    assert row["rel_volume_err"] is None
+
+
 # ---------------------------------------------------------------------------
 # Manifest filtering
 # ---------------------------------------------------------------------------
@@ -594,7 +653,8 @@ def test_delegation_normalizes_solid_validation(tmp_path):
     calls = []
 
     def stub(validator, step_path, vertices=None, triangles=None,
-             mesh_volume_mm3=None, chord_tol=1e-4):
+             mesh_volume_mm3=None, chord_tol=1e-4,
+             allow_missing_rule3=False):
         calls.append(
             {
                 "validator": validator,
@@ -602,6 +662,7 @@ def test_delegation_normalizes_solid_validation(tmp_path):
                 "vertices": vertices,
                 "mesh_volume_mm3": mesh_volume_mm3,
                 "chord_tol": chord_tol,
+                "allow_missing_rule3": allow_missing_rule3,
             }
         )
         payload = {
@@ -634,6 +695,7 @@ def test_delegation_normalizes_solid_validation(tmp_path):
     assert calls[0]["validator"] is instances[0]
     assert calls[0]["mesh_volume_mm3"] is not None
     assert calls[0]["chord_tol"] == pytest.approx(1e-6)
+    assert calls[0]["allow_missing_rule3"] is False
     rows = _read_rows(cfg.out_jsonl)
     assert [row["status"] for row in rows] == ["exact_ok", "exact_ok"]
     assert rows[0]["occt_statuses"] == ["BRepCheck_NoError"]

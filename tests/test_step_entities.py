@@ -483,7 +483,12 @@ def _validate(tmp_path: Path, text: str, vertices: list[list[float]]):
     path = tmp_path / "part.stp"
     path.write_text(text, encoding="utf-8")
     with esv.PersistentOCCTValidator() as validator:
-        return esv.validate_exact_step(validator, path, vertices=vertices)
+        # These fixtures pin kernel surface decoding and assert the
+        # distance component of rule 3 only; they carry no triangulation,
+        # so the volume comparison has no mesh to compare against.
+        return esv.validate_exact_step(
+            validator, path, vertices=vertices, allow_missing_rule3=True
+        )
 
 
 @requires_occt

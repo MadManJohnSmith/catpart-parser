@@ -20,6 +20,9 @@ Implements the pre-registered metric of
    interior points and masks inward displacement), and the solid
    volume must match the signed mesh volume within ``1e-6`` relative
    (all-planar solids) or the declared chord tolerance (curved faces).
+   Rule 3 is fail-closed: a worker response without a usable mesh
+   volume (or without the vertex-distance field when vertices were
+   supplied) is a refusal, never a pass.
 
 Modes::
 
@@ -45,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import queue
 import re
@@ -811,11 +815,19 @@ def validate_exact_step(
     mesh_volume_mm3: float | None = None,
     expected_solids: int | None = None,
     chord_tol: float = 1e-4,
+    allow_missing_rule3: bool = False,
 ) -> SolidValidation:
     """Run the pre-registered metric (plan §1) on one STEP file.
 
     ``validator=None`` short-circuits rules 2/3 with a refusal so the
     lexical rule stays testable without the OCCT venv.
+
+    Rule 3 is fail-closed: a passing rule 2 is not enough.  By default
+    the worker must report a complete fidelity comparison (a finite,
+    positive mesh volume and the solid volume, plus max vertex distance
+    when vertices were supplied).  ``allow_missing_rule3=True`` is the
+    explicit legacy escape hatch for export-only callers that have no
+    mesh at all; it only skips the checks whose inputs are absent.
     """
     from catpart.brep.exact_types import SolidValidation
 
@@ -901,17 +913,37 @@ def validate_exact_step(
     mesh_volume = resp.get("mesh_volume_mm3")
     max_dist = resp.get("max_vertex_dist_mm")
 
-    dist_ok = True
-    if vertices:
-        dist_ok = max_dist is not None and max_dist <= MAX_VERTEX_DIST_MM
+    # Rule 3 is fail-closed.  The legacy export-only caller opts in with
+    # ``allow_missing_rule3=True``; even then, a supplied input makes the
+    # matching comparison mandatory (vertices -> distance, triangles or
+    # mesh volume -> volume), so a zero/negative/NaN volume can never pass.
+    require_volume = (
+        not allow_missing_rule3
+        or mesh_volume_mm3 is not None
+        or triangles is not None
+    )
     vol_ok = True
     rel_volume_err = None
-    if mesh_volume:
-        if volume_mm3 is None:
+    if require_volume:
+        if (
+            mesh_volume is None
+            or not math.isfinite(mesh_volume)
+            or mesh_volume <= 0.0
+            or volume_mm3 is None
+            or not math.isfinite(volume_mm3)
+        ):
             vol_ok = False
         else:
             rel_volume_err = abs(volume_mm3 - mesh_volume) / mesh_volume
             vol_ok = rel_volume_err <= volume_tol
+
+    dist_ok = True
+    if not allow_missing_rule3 or vertices is not None:
+        dist_ok = bool(vertices) and (
+            max_dist is not None
+            and math.isfinite(max_dist)
+            and max_dist <= MAX_VERTEX_DIST_MM
+        )
     rule3_ok = dist_ok and vol_ok
 
     refusal = None

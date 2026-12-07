@@ -1722,10 +1722,14 @@ def _coaxial_cone_geometry(
         (origin_b, axis_b, radius_b, semi_b),
     ):
         sign = 1.0 if _dot(axis, axis_a) >= 0.0 else -1.0
+        # ``shift`` is measured along this surface's own signed axis, so
+        # it already carries the direction: ``radius + shift * tangent``
+        # is the intercept of ``rho(h_a)`` in the ``origin_a`` frame.
+        # Applying ``sign`` again mirrors opposite-facing cones.
         shift = _dot(_sub(origin_a, origin), axis)
         tangent = math.tan(semi_angle)
         slopes.append(sign * tangent)
-        intercepts.append(radius + sign * shift * tangent)
+        intercepts.append(radius + shift * tangent)
     if abs(slopes[0] - slopes[1]) <= 1e-12:
         return None
     height = (intercepts[1] - intercepts[0]) / (slopes[0] - slopes[1])

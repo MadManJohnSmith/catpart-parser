@@ -1,11 +1,8 @@
 """dyn-47 brep audit repros: each test pins ONE audited defect.
 
-The findings fixed by dyn-48 (AUD-01, AUD-04) are plain regression tests
-now.  The still-open ones are ``xfail(strict=True)``: each fails on
-today's tree for the documented reason and turns into an XPASS (a CI
-failure) the moment the defect is fixed, which is the prompt to delete
-the test and flip the finding row.  They are CI-safe synthetic repros: no
-corpus, no OCCT, no cargo.
+All four repros (AUD-01 through AUD-04) are now fixed regressions and run
+green (AUD-01/AUD-04 fixed in dyn-48; AUD-02/AUD-03 fixed in dyn-49).
+They are CI-safe synthetic repros: no corpus, no OCCT, no cargo.
 
 The matching rows live in ``docs/evidence/data/brep-audit-findings.csv``
 and the prose in ``docs/evidence/2026-12-07-brep-audit.md``.
@@ -14,8 +11,6 @@ and the prose in ``docs/evidence/2026-12-07-brep-audit.md``.
 from __future__ import annotations
 
 import math
-
-import pytest
 
 from catpart.brep import boundary_weld, exact_solid
 from catpart.brep.exact_types import FaceSurface
@@ -96,12 +91,6 @@ def _load_exact_step_validate():
     return module
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="AUD-02: exact_step_validate.validate_exact_step guards the rule-3 "
-    "volume comparison with `if mesh_volume:`; a 0.0 mesh volume (and a "
-    "missing vertex list) leaves rule3_ok True without any comparison",
-)
 def test_rule3_is_not_ok_without_a_volume_comparison(tmp_path) -> None:
     esv = _load_exact_step_validate()
     step_path = tmp_path / "selftest.stp"
@@ -160,12 +149,6 @@ def _cone_residual(surface: FaceSurface, point) -> float:
     return radial - (radius + math.tan(semi_angle) * height)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="AUD-03: exact_solid._coaxial_cone_geometry writes "
-    "radius + sign*shift*tan(semi) although shift is already measured along "
-    "the signed axis; the emitted circle misses the second cone",
-)
 def test_coaxial_cone_intersection_lies_on_both_cones() -> None:
     first = _cone((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 1.0, math.pi / 4.0)
     second = _cone((0.0, 0.0, 10.0), (0.0, 0.0, -1.0), 20.0, math.pi / 4.0)
