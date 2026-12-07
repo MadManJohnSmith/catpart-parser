@@ -39,6 +39,7 @@ import dataclasses
 import importlib.util
 import json
 import mmap
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -54,6 +55,7 @@ from catpart.brep.exact_types import (
     FaceSurface,
 )
 from catpart.brep.shell_closure import close_shells
+from catpart.brep.sliver_absorb import absorb_slivers, sliver_reasons
 from catpart.brep.surface_fit import refine_face_groups
 from catpart.geometry.export import export_mesh_with_faces
 
@@ -63,6 +65,10 @@ Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]
 
 DEFAULT_HEADER_NAME = "catpart_exact_solid"
+
+#: Opt-in sliver absorption (dyn-45): CLI ``--absorb-slivers`` or this env
+#: variable set to ``1``.  Off by default.
+ABSORB_SLIVERS_ENV = "CATPART_ABSORB_SLIVERS"
 
 #: Deterministic cap on the fit work one part may request, in decoded
 #: triangles.  It is a fail-closed budget, not a timeout: no clock is read,
@@ -90,6 +96,11 @@ def _refusal(reason: str, metadata: dict[str, Any] | None = None) -> ExactStepEx
         refusal=reason,
         metadata=dict(metadata or {}),
     )
+
+
+def _env_absorb_slivers() -> bool:
+    """Whether ``CATPART_ABSORB_SLIVERS=1`` opts into sliver absorption."""
+    return os.environ.get(ABSORB_SLIVERS_ENV, "") == "1"
 
 
 def _with_metadata(export: ExactStepExport, extra: dict[str, Any]) -> ExactStepExport:
@@ -199,6 +210,18 @@ def _surface_refusal(surface: FaceSurface | None) -> str | None:
     return None
 
 
+def _is_sliver_face(
+    vertices: Sequence[Sequence[float]],
+    groups: Sequence[FaceGroup],
+    face_id: int,
+) -> bool:
+    """Whether the re-indexed face is a dyn-31 sliver group."""
+    for group in groups:
+        if group.face_id == face_id:
+            return bool(sliver_reasons(vertices, group))
+    return False
+
+
 # ---------------------------------------------------------------------------
 # Core pipeline
 # ---------------------------------------------------------------------------
@@ -275,6 +298,7 @@ def _emit_from_groups(
     header_name: str | None = None,
     shell_closure: bool = True,
     planar_caps: bool = False,
+    absorb_slivers_enabled: bool = False,
     fit_budget_triangles: int | None = None,
 ) -> tuple[ExactStepExport, list[Triangle]]:
     """Fit, re-index and render already-exported mesh geometry.
@@ -343,6 +367,19 @@ def _emit_from_groups(
         return _refusal(f"fit-failed:{type(exc).__name__}: {exc}", base), final_triangles
     base["refined_group_count"] = len(refined)
 
+    sliver_refusal = False
+    if absorb_slivers_enabled:
+        try:
+            absorption = absorb_slivers(vertices, refined, fitted, tol_mm=tol_mm)
+        except Exception as exc:  # noqa: BLE001 - absorption is fail-closed
+            return _refusal(
+                f"sliver-absorb-failed:{type(exc).__name__}: {exc}", base
+            ), final_triangles
+        refined = absorption.groups
+        fitted = absorption.fitted
+        base["sliver_absorb"] = absorption.stats
+        base["sliver_absorbed_group_count"] = len(refined)
+
     rewritten, surfaces, stats = _reindex_face_keys(refined, fitted)
     base.update(stats)
 
@@ -369,6 +406,12 @@ def _emit_from_groups(
             for face in shell.faces:
                 reason = _surface_refusal(surfaces.get(int(face.face_id)))
                 if reason is not None:
+                    if (
+                        absorb_slivers_enabled
+                        and reason == "unfitted-faces"
+                        and _is_sliver_face(vertices, rewritten, int(face.face_id))
+                    ):
+                        reason = "sliver-unabsorbable"
                     return _refusal(
                         reason, {**base, "face_id": int(face.face_id)}
                     ), final_triangles
@@ -397,6 +440,7 @@ def emit_exact_step(
     header_name: str | None = None,
     shell_closure: bool = True,
     planar_caps: bool = False,
+    absorb_slivers: bool | None = None,
     fit_budget_triangles: int | None = None,
 ) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
     """Emit one CATPart as an exact STEP solid (corpus-runner contract).
@@ -404,9 +448,12 @@ def emit_exact_step(
     Returns ``(export, vertices, triangles)``.  Expected file defects
     never raise: they come back as an ``ExactStepExport`` with an empty
     ``step_text`` and a named ``refusal`` (see the module docstring).
+    ``absorb_slivers`` defaults to ``CATPART_ABSORB_SLIVERS=1``.
     ``fit_budget_triangles`` is forwarded to :func:`_emit_from_groups`
     (``None`` uses :data:`FIT_BUDGET_TRIANGLES`, ``<= 0`` disables it).
     """
+    if absorb_slivers is None:
+        absorb_slivers = _env_absorb_slivers()
     data = None
     try:
         with open(path, "rb") as handle:
@@ -430,6 +477,7 @@ def emit_exact_step(
         header_name=header_name,
         shell_closure=shell_closure,
         planar_caps=planar_caps,
+        absorb_slivers_enabled=absorb_slivers,
         fit_budget_triangles=fit_budget_triangles,
     )
     vertex_list = [tuple(float(component) for component in vertex) for vertex in vertices]
@@ -694,6 +742,11 @@ def main(argv: Iterable[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="emit JSON")
     parser.add_argument(
+        "--absorb-slivers",
+        action="store_true",
+        help="absorb unfitted sliver face groups into a fitting neighbour (dyn-45)",
+    )
+    parser.add_argument(
         "--selftest", action="store_true", help="synthetic self-test, no part needed"
     )
     args = parser.parse_args(list(argv) if argv is not None else None)
@@ -704,7 +757,10 @@ def main(argv: Iterable[str] | None = None) -> int:
         parser.print_help()
         return 2
 
-    export, vertices, triangles = emit_exact_step(Path(args.part))
+    export, vertices, triangles = emit_exact_step(
+        Path(args.part),
+        absorb_slivers=args.absorb_slivers or None,
+    )
     if export.step_text and args.out_stp:
         Path(args.out_stp).write_text(export.step_text, encoding="utf-8")
 

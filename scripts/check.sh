@@ -58,6 +58,10 @@ echo "check: unfitted-face taxonomy CSVs"
 echo "check: none-face diagnosis CSVs"
 "$PY" scripts/triage/check_none_faces_csvs.py
 
+# dyn-45 sliver absorption: before/after, regression sample and classes CSVs.
+echo "check: sliver-absorption CSVs"
+"$PY" scripts/triage/check_sliver_absorption_csvs.py
+
 # dyn-29 empty-mesh triage: per-part, class and sheet-sample CSVs.
 echo "check: empty-mesh triage CSVs"
 "$PY" scripts/triage/check_empty_mesh_csvs.py
