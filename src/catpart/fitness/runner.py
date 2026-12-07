@@ -72,7 +72,10 @@ import csv
 import hashlib
 import json
 import math
+import os
 import re
+import subprocess
+import sys
 import tempfile
 import uuid
 from collections.abc import Callable
@@ -80,6 +83,8 @@ from datetime import datetime, timezone
 from importlib import metadata
 from pathlib import Path
 
+from catpart.brep.exact_solid import ExactStepExport, render_exact_solid_step
+from catpart.brep.surface_fit import refine_face_groups
 from catpart.cli import build_inspect_report
 from catpart.fitness import FitnessError
 from catpart.fitness.history import (
@@ -105,7 +110,11 @@ from catpart.fitness.history import (
 from catpart.fitness.invariants import check_invariants
 from catpart.fitness.l3 import OUTCOME_ORDER, score_l3
 from catpart.geometry import ExportError, build_export
-from catpart.geometry.export import WARN_NO_FACETS, WARN_OPEN_SHELL
+from catpart.geometry.export import (
+    WARN_NO_FACETS,
+    WARN_OPEN_SHELL,
+    export_mesh_with_faces,
+)
 from catpart.schema import load_schema
 from catpart.schema.validate import SchemaError, ValidationError, validate
 
@@ -538,6 +547,248 @@ def _l3_scalar(repo_root: Path) -> CoverageScore:
     )
 
 
+#: Wall-clock cap for the single exact-STEP validator subprocess of a run.
+#: The validator keeps one OCCT worker alive across the whole batch, so
+#: this bounds a pathological part, not the per-part cold start.
+EXACT_STEP_TIMEOUT_S = 600.0
+
+
+def _default_occ_python() -> Path:
+    """The dedicated OCCT interpreter: ``$CATPART_OCC_PYTHON`` or the cp-00 default."""
+    configured = os.environ.get("CATPART_OCC_PYTHON")
+    if configured:
+        return Path(configured)
+    return Path.home() / ".local" / "share" / "catpart-occ" / "bin" / "python"
+
+
+def _default_validator_script(manifest_path: Path) -> Path | None:
+    """Find ``scripts/triage/exact_step_validate.py`` walking up from the manifest.
+
+    The same root derivation as :func:`_l3_repo_root`: the repository that
+    holds the manifest, never the working directory. ``None`` means this
+    checkout carries no validator (a manifest-only fixture repository).
+    """
+    start = Path(manifest_path).resolve().parent
+    for candidate in (start, *start.parents):
+        script = candidate / "scripts" / "triage" / "exact_step_validate.py"
+        if script.is_file():
+            return script
+    return None
+
+
+def _refusal_key(refusal: object) -> str:
+    """A short, stable histogram key from a validator refusal string."""
+    if not isinstance(refusal, str) or not refusal.strip():
+        return "unknown"
+    head = refusal.split(":", 1)[0].strip()
+    return head or "unknown"
+
+
+def _exact_step_export(file_path: Path) -> tuple[ExactStepExport, list, list]:
+    """Emit one exact STEP through the mesh -> fit -> render pipeline.
+
+    The decoded mesh comes from the same G4 export seam as L2 (the face
+    side channel included), the analytic surfaces from the face-group
+    refiner, and the STEP text from the topology writer. A per-face
+    surface map keyed by ``face_id`` is what the writer consumes; when a
+    face id has several components the last fitted surface wins (the
+    writer's own lookup is face-id based).
+    """
+    data = file_path.read_bytes()
+    _summary, vertices, triangles, groups = export_mesh_with_faces(data)
+    refined, fitted = refine_face_groups(vertices, groups)
+    surfaces: dict[int, object] = {}
+    for group in refined:
+        surface = fitted.get((group.face_id, group.component_id))
+        if surface is not None:
+            surfaces[group.face_id] = surface
+    export = render_exact_solid_step(vertices, refined, surfaces)
+    return export, vertices, triangles
+
+
+def _run_exact_batch(
+    items: list[dict],
+    scratch_dir: Path,
+    occ_python: Path,
+    validator_script: Path,
+    refuse: Callable[[str], None],
+) -> list[dict]:
+    """One validator subprocess for every emitted part; never raises.
+
+    Mirrors ``exact_step_validate.py::_run_batch``: a JSONL of
+    ``{id, step, vertices, triangles}`` items in, one result JSONL out,
+    with the OCCT worker spawned once by the validator itself. Any
+    process-level failure is recorded through ``refuse`` and returns the
+    results parsed so far (possibly none), so ``run_fitness`` never
+    aborts on the exact-STEP side channel.
+    """
+    if not items:
+        return []
+    batch_path = scratch_dir / "exact-batch.jsonl"
+    out_path = scratch_dir / "exact-out.jsonl"
+    with batch_path.open("w", encoding="utf-8") as fh:
+        for item in items:
+            fh.write(json.dumps(item) + "\n")
+    command = [
+        sys.executable,
+        str(validator_script),
+        "--batch-jsonl",
+        str(batch_path),
+        "--out-jsonl",
+        str(out_path),
+        "--occ-python",
+        str(occ_python),
+    ]
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=EXACT_STEP_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        refuse("validator-timeout")
+        return []
+    except OSError as exc:
+        refuse(f"validator-spawn:{type(exc).__name__}")
+        return []
+    if completed.returncode != 0:
+        refuse(f"validator-exit:{completed.returncode}")
+    if not out_path.is_file():
+        refuse("validator-no-output")
+        return []
+    outcomes: list[dict] = []
+    with out_path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                parsed = json.loads(line)
+            except json.JSONDecodeError:
+                refuse("validator-malformed")
+                continue
+            if not isinstance(parsed, dict):
+                refuse("validator-malformed")
+                continue
+            outcomes.append(parsed)
+    return outcomes
+
+
+def _exact_step_block(
+    results: list[tuple[dict[str, str], str, str | None, dict | None, dict | None]],
+    corpus_root: Path,
+    *,
+    occ_python: Path,
+    validator_script: Path | None,
+    include_exact_step: bool,
+) -> dict | None:
+    """The additive, non-gating ``exact_step`` report block (ticket cp-12).
+
+    Returns ``None`` (no subprocess at all) when the measurement is
+    disabled, the OCCT interpreter is absent, or the validator script is
+    absent. Otherwise it emits exact STEP for every eligible part
+    (``kind=part`` on disk, ``L2_PASS`` with a non-null mesh), batches all
+    accepted texts through ONE validator subprocess, and aggregates the
+    outcome. Nothing here feeds ``scalars``, ``accepted`` or
+    ``no_regret``: exact-STEP coverage is measured, never gated.
+    """
+    if not include_exact_step:
+        return None
+    if validator_script is None or not validator_script.is_file():
+        return None
+    if occ_python is None or not occ_python.is_file():
+        return None
+
+    by_split = {
+        split: {
+            "parts": sum(
+                1
+                for row, *_rest in results
+                if row["split"] == split and row["kind"] == L2_POPULATION_KIND
+            ),
+            "parts_eligible": 0,
+            "parts_exact": 0,
+            "solids": 0,
+        }
+        for split in SPLITS
+    }
+    refusals: dict[str, int] = {}
+
+    def refuse(reason: str) -> None:
+        refusals[reason] = refusals.get(reason, 0) + 1
+
+    with tempfile.TemporaryDirectory(prefix="catpart-fitness-exact-") as scratch:
+        scratch_dir = Path(scratch)
+        items: list[dict] = []
+        owners: dict[int, str] = {}
+        for row, _classification, _error, _output, l2 in results:
+            if row["kind"] != L2_POPULATION_KIND:
+                continue
+            if l2 is None or l2["status"] != L2_PASS or l2["mesh"] is None:
+                continue
+            file_path = corpus_root / row["local_path"]
+            if not file_path.is_file():
+                continue
+            by_split[row["split"]]["parts_eligible"] += 1
+            try:
+                export, vertices, triangles = _exact_step_export(file_path)
+            except Exception as exc:  # noqa: BLE001 - per-file boundary, never aborts the run
+                refuse(f"emit-crash:{type(exc).__name__}")
+                continue
+            if export.refusal is not None:
+                refuse(f"emit:{export.refusal}")
+                continue
+            item_id = len(items)
+            step_path = scratch_dir / f"{item_id:06d}.stp"
+            step_path.write_text(export.step_text, encoding="utf-8")
+            owners[item_id] = row["split"]
+            items.append(
+                {
+                    "id": item_id,
+                    "step": str(step_path),
+                    "vertices": vertices,
+                    "triangles": triangles,
+                }
+            )
+        outcomes = _run_exact_batch(
+            items, scratch_dir, occ_python, validator_script, refuse
+        )
+
+    by_surface: dict[str, int] = {}
+    by_provenance: dict[str, int] = {}
+    solids = 0
+    for outcome in outcomes:
+        split = owners.get(outcome.get("id"))
+        if split is None:
+            refuse("validator-malformed")
+            continue
+        if not bool(outcome.get("ok")):
+            refuse(_refusal_key(outcome.get("refusal")))
+            continue
+        n_solids = int(outcome.get("n_solids") or 0)
+        by_split[split]["parts_exact"] += 1
+        by_split[split]["solids"] += n_solids
+        solids += n_solids
+        for key, target in (
+            ("by_surface", by_surface),
+            ("by_provenance", by_provenance),
+        ):
+            for name, count in (outcome.get(key) or {}).items():
+                target[str(name)] = target.get(str(name), 0) + int(count)
+
+    return {
+        "solids": solids,
+        "parts": sum(block["parts"] for block in by_split.values()),
+        "parts_eligible": sum(block["parts_eligible"] for block in by_split.values()),
+        "parts_exact": sum(block["parts_exact"] for block in by_split.values()),
+        "by_split": by_split,
+        "by_surface": by_surface,
+        "by_provenance": by_provenance,
+        "refusals": refusals,
+    }
+
+
 def _per_file_record(
     row: dict[str, str],
     classification: str,
@@ -625,6 +876,9 @@ def run_fitness(
     fitness_dir: Path | None = None,
     now: Callable[[], datetime] | None = None,
     engine: str = "python",
+    occ_python: Path | None = None,
+    validator_script: Path | None = None,
+    include_exact_step: bool = True,
 ) -> dict:
     """Run the fitness protocol over ``manifest_path`` and return the history row.
 
@@ -656,12 +910,27 @@ def run_fitness(
     reduced per-file record, and this runner's report carries the full
     inspect document (``container_names`` and all) — a cache hit here
     would silently thin the committed report.
+
+    ``occ_python``/``validator_script``/``include_exact_step`` control
+    the additive, non-gating ``exact_step`` block of the report (ticket
+    cp-12): the dedicated OCCT interpreter (default
+    ``$CATPART_OCC_PYTHON`` or ``~/.local/share/catpart-occ/bin/python``),
+    the independent validator script (default: found by walking up from
+    the manifest), and the on/off switch. When either interpreter or
+    script is absent the block is ``None`` and no subprocess runs; it
+    never feeds the scalars, ``accepted`` or ``no_regret``.
     """
     manifest_path = Path(manifest_path)
     repo_root = manifest_path.resolve().parent.parent
     corpus_root = Path(corpus_root) if corpus_root is not None else repo_root
     fitness_dir = Path(fitness_dir) if fitness_dir is not None else repo_root / "fitness"
     clock = now if now is not None else datetime.now
+    occ_python = Path(occ_python) if occ_python is not None else _default_occ_python()
+    validator_script = (
+        Path(validator_script)
+        if validator_script is not None
+        else _default_validator_script(manifest_path)
+    )
 
     rows = _read_manifest(manifest_path)
     corpus_digest = _corpus_digest(manifest_path)
@@ -712,6 +981,16 @@ def run_fitness(
 
     l3_root = _l3_repo_root(manifest_path)
     l3_score = _l3_scalar(l3_root) if l3_root is not None else None
+
+    # The exact-STEP block is an additive measurement: it is computed
+    # after every gate scalar and never read by the no-regret rule.
+    exact_step = _exact_step_block(
+        results,
+        corpus_root,
+        occ_python=occ_python,
+        validator_script=validator_script,
+        include_exact_step=include_exact_step,
+    )
 
     baseline = load_last_accepted_row(fitness_dir / "history.jsonl")
     if baseline is None:
@@ -789,6 +1068,7 @@ def run_fitness(
         "accepted": accepted,
         "baseline_run_id": baseline_run_id,
         "no_regret": no_regret.to_json(),
+        "exact_step": exact_step,
         "files": [_per_file_record(row, c, err, out, l2) for row, c, err, out, l2 in results],
     }
     history_row = {
