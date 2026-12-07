@@ -1806,6 +1806,11 @@ def _cone_seed_parameters(
 
     The axis sign is normalized toward increasing radius, since a seed
     eigenvector (or neighbour normal) is only defined up to sign.
+
+    This seed assumes the fitted axis passes through the centered
+    origin.  That holds for a full 360-degree band, whose centroid is on
+    the axis, but not for a partial cone patch; :func:`_cone_normal_seed`
+    is the primary seed and this one is the fallback.
     """
 
     axis_seed = _unit(seed_axis)
@@ -1847,6 +1852,153 @@ def _cone_seed_parameters(
     return axis_seed, semi_angle, radius, length_scale
 
 
+@dataclasses.dataclass(frozen=True)
+class _ConeSeed:
+    """A cone initialization in the centered frame (``origin = centroid``)."""
+
+    axis: Point3
+    offset: Point3
+    radius: float
+    semi_angle: float
+    length_scale: float
+
+
+def _cone_normal_seed(
+    centered: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    centroid: Point3,
+    seed_axis: Point3,
+) -> _ConeSeed | None:
+    """Seed the apex and slope from the triangle normals, then the points.
+
+    The normal planes ``n . (p - apex) = 0`` of a cone all pass through
+    its apex, so a weighted 3x3 least-squares solve gives an apex
+    independent of where the patch sits relative to the centroid.  The
+    same axis then turns the points into ``rho = tan(alpha) h`` around
+    that apex, which is the exact one-parameter slope for a cone.  This
+    is what makes a narrow cone patch (far apex, few millimetres of
+    radius change) distinguishable from a cylinder, where the centroid
+    seed :func:`_cone_seed_parameters` sees almost no height/radius
+    covariance.
+    """
+
+    axis = _unit(seed_axis)
+    if axis is None:
+        return None
+    weighted: list[tuple[float, Point3, Point3]] = []
+    total = 0.0
+    for triangle in triangles:
+        cross = _triangle_cross(triangle)
+        area = 0.5 * _norm(cross)
+        if area <= 0.0:
+            continue
+        normal = _unit(cross)
+        if normal is None:
+            continue
+        center = _sub(_centroid(list(triangle)), centroid)
+        weighted.append((area, normal, center))
+        total += area
+    if total <= 0.0:
+        return None
+    mean_abs = sum(
+        weight * abs(_dot(normal, axis)) for weight, normal, _center in weighted
+    ) / total
+    # |n . axis| = sin(alpha): zero on a cylinder, one on a plane.
+    if not (
+        math.sin(CONE_MIN_SEMI_ANGLE)
+        < mean_abs
+        < math.sin(math.pi / 2.0 - CONE_MIN_SEMI_ANGLE)
+    ):
+        return None
+
+    matrix = [[0.0, 0.0, 0.0] for _ in range(3)]
+    rhs = [0.0, 0.0, 0.0]
+    for weight, normal, center in weighted:
+        value = _dot(normal, center)
+        for i in range(3):
+            rhs[i] += weight * normal[i] * value
+            for j in range(3):
+                matrix[i][j] += weight * normal[i] * normal[j]
+    apex = _solve_symmetric(matrix, rhs)
+    if apex is None:
+        return None
+    apex_point = (apex[0], apex[1], apex[2])
+    heights = [_dot(point, axis) - _dot(apex_point, axis) for point in centered]
+    if sum(heights) < 0.0:
+        axis = _scale(axis, -1.0)
+        heights = [-height for height in heights]
+    if min(heights, default=0.0) < -1e-6 * max(
+        1.0, max((abs(height) for height in heights), default=0.0)
+    ):
+        # Some vertices sit on the opposite nappe: not a single cone.
+        return None
+    radii = [
+        _norm(
+            _sub(
+                _sub(point, apex_point),
+                _scale(axis, _dot(_sub(point, apex_point), axis)),
+            )
+        )
+        for point in centered
+    ]
+    denominator = sum(height * height for height in heights)
+    if denominator <= 1e-18:
+        return None
+    slope = sum(height * radius for height, radius in zip(heights, radii)) / denominator
+    if not math.isfinite(slope) or slope <= math.tan(CONE_MIN_SEMI_ANGLE):
+        return None
+    semi_angle = math.atan(slope)
+    if not math.pi / 2.0 - CONE_MIN_SEMI_ANGLE > semi_angle > CONE_MIN_SEMI_ANGLE:
+        return None
+    height_at_centroid = -_dot(apex_point, axis)
+    if height_at_centroid <= 0.0:
+        return None
+    radius = slope * height_at_centroid
+    if not math.isfinite(radius) or radius < 0.0:
+        return None
+    perpendicular = _sub(apex_point, _scale(axis, _dot(apex_point, axis)))
+    length_scale = max(
+        1.0,
+        max(radii, default=0.0),
+        max((abs(height) for height in heights), default=0.0),
+        radius,
+    )
+    return _ConeSeed(
+        axis=axis,
+        offset=perpendicular,
+        radius=radius,
+        semi_angle=semi_angle,
+        length_scale=length_scale,
+    )
+
+
+def _cone_initial_params(
+    seed: _ConeSeed,
+) -> tuple[Point3, Point3, Point3, list[float], list[float]] | None:
+    """``(axis, e1, e2, initial params, LM steps)`` for one cone seed."""
+    frame = _perp_basis(seed.axis)
+    if frame is None:
+        return None
+    e1, e2 = frame
+    u1 = _dot(seed.offset, e1)
+    u2 = _dot(seed.offset, e2)
+    steps = [
+        1e-7,
+        1e-7,
+        1e-7 * seed.length_scale,
+        1e-7 * seed.length_scale,
+        seed.length_scale,
+        1e-7,
+    ]
+    return (
+        seed.axis,
+        e1,
+        e2,
+        [0.0, 0.0, u1, u2, seed.radius, seed.semi_angle],
+        steps,
+    )
+
+
 def _cone_candidate(
     centered: list[Point3],
     triangles: list[tuple[Point3, Point3, Point3]],
@@ -1859,68 +2011,89 @@ def _cone_candidate(
     if axis_seed is None:
         return None
     lm_points = centered if lm_points is None else lm_points
-    estimate = _cone_seed_parameters(seed_axis, lm_points)
-    if estimate is None:
-        return None
-    axis_seed, semi_angle, radius, length_scale = estimate
-    frame = _perp_basis(axis_seed)
-    if frame is None:
-        return None
-    e1, e2 = frame
-    steps = [1e-7, 1e-7, 1e-7 * length_scale, 1e-7 * length_scale, length_scale, 1e-7]
-    refined = _levenberg_marquardt_generic(
-        lambda params: _cone_residuals(lm_points, axis_seed, e1, e2, params),
-        [0.0, 0.0, 0.0, 0.0, radius, semi_angle],
-        steps,
-    )
-    if refined is None:
-        return None
-    params, _residuals = refined
-    geometry = _cone_geometry(axis_seed, e1, e2, params)
-    if geometry is None:
-        return None
-    axis, center, fitted_radius, fitted_angle = geometry
-    if not math.isfinite(fitted_radius):
-        return None
-    exact_residuals = _cone_residuals(centered, axis_seed, e1, e2, params)
-    if exact_residuals is None:
-        return None
-    max_mm = _max_abs(exact_residuals)
-    rms_mm = _rms(exact_residuals)
-    span = _angular_span(centered, axis, center)
-    cosine = math.cos(fitted_angle)
-    sine = math.sin(fitted_angle)
-    center_global = _add(centroid, center)
+    seeds: list[_ConeSeed] = []
+    normal_seed = _cone_normal_seed(centered, triangles, centroid, axis_seed)
+    if normal_seed is not None:
+        seeds.append(normal_seed)
+    estimate = _cone_seed_parameters(axis_seed, lm_points)
+    if estimate is not None:
+        fallback_axis, semi_angle, radius, length_scale = estimate
+        seeds.append(
+            _ConeSeed(
+                axis=fallback_axis,
+                offset=(0.0, 0.0, 0.0),
+                radius=radius,
+                semi_angle=semi_angle,
+                length_scale=length_scale,
+            )
+        )
+    best: _ConeFit | None = None
+    for seed in seeds:
+        prepared = _cone_initial_params(seed)
+        if prepared is None:
+            continue
+        axis_frame, e1, e2, initial, steps = prepared
+        refined = _levenberg_marquardt_generic(
+            lambda params: _cone_residuals(lm_points, axis_frame, e1, e2, params),
+            initial,
+            steps,
+        )
+        if refined is None:
+            continue
+        params, _residuals = refined
+        geometry = _cone_geometry(axis_frame, e1, e2, params)
+        if geometry is None:
+            continue
+        axis, center, fitted_radius, fitted_angle = geometry
+        if not math.isfinite(fitted_radius):
+            continue
+        exact_residuals = _cone_residuals(centered, axis_frame, e1, e2, params)
+        if exact_residuals is None:
+            continue
+        max_mm = _max_abs(exact_residuals)
+        rms_mm = _rms(exact_residuals)
+        span = _angular_span(centered, axis, center)
+        cosine = math.cos(fitted_angle)
+        sine = math.sin(fitted_angle)
+        center_global = _add(centroid, center)
 
-    def outward(point: Point3) -> Point3 | None:
-        delta = _sub(point, center_global)
-        axial = _dot(delta, axis)
-        radial = _unit(_sub(delta, _scale(axis, axial)))
-        if radial is None:
-            return None
-        return _unit(_add(_scale(radial, cosine), _scale(axis, -sine)))
+        def outward(point: Point3) -> Point3 | None:
+            delta = _sub(point, center_global)
+            axial = _dot(delta, axis)
+            radial = _unit(_sub(delta, _scale(axis, axial)))
+            if radial is None:
+                return None
+            return _unit(_add(_scale(radial, cosine), _scale(axis, -sine)))
 
-    shift = 0.0
-    radius_out = fitted_radius
-    if radius_out < 0.0:
-        # The centroid plane fell behind the apex: move the origin to the
-        # apex so the emitted radius is exactly the non-negative endpoint.
-        tangent = math.tan(fitted_angle)
-        if tangent <= 0.0:
-            return None
-        shift = -radius_out / tangent
-        radius_out = 0.0
-    return _ConeFit(
-        axis=axis,
-        center=center,
-        origin=_add(center, _scale(axis, shift)),
-        radius=radius_out,
-        semi_angle=fitted_angle,
-        rms_mm=rms_mm,
-        max_mm=max_mm,
-        span_rad=span,
-        same_sense=_joint_axis_score(triangles, outward),
-    )
+        shift = 0.0
+        radius_out = fitted_radius
+        if radius_out < 0.0:
+            # The centroid plane fell behind the apex: move the origin to
+            # the apex so the emitted radius is exactly the non-negative
+            # endpoint.
+            tangent = math.tan(fitted_angle)
+            if tangent <= 0.0:
+                continue
+            shift = -radius_out / tangent
+            radius_out = 0.0
+        candidate = _ConeFit(
+            axis=axis,
+            center=center,
+            origin=_add(center, _scale(axis, shift)),
+            radius=radius_out,
+            semi_angle=fitted_angle,
+            rms_mm=rms_mm,
+            max_mm=max_mm,
+            span_rad=span,
+            same_sense=_joint_axis_score(triangles, outward),
+        )
+        if best is None or (candidate.rms_mm, candidate.max_mm) < (
+            best.rms_mm,
+            best.max_mm,
+        ):
+            best = candidate
+    return best
+
 
 
 def fit_cone_group(
@@ -1966,21 +2139,24 @@ def fit_cone_group(
 
     scored: list[tuple[float, Point3]] = []
     for seed in seeds:
-        estimate = _cone_seed_parameters(seed, lm_points)
-        if estimate is None:
+        initial_seed = _cone_normal_seed(centered, triangles, centroid, seed)
+        if initial_seed is None:
+            estimate = _cone_seed_parameters(seed, lm_points)
+            if estimate is None:
+                continue
+            axis_seed, semi_angle, radius, length_scale = estimate
+            initial_seed = _ConeSeed(
+                axis=axis_seed,
+                offset=(0.0, 0.0, 0.0),
+                radius=radius,
+                semi_angle=semi_angle,
+                length_scale=length_scale,
+            )
+        prepared = _cone_initial_params(initial_seed)
+        if prepared is None:
             continue
-        axis_seed, semi_angle, radius, _length_scale = estimate
-        frame = _perp_basis(axis_seed)
-        if frame is None:
-            continue
-        e1, e2 = frame
-        residuals = _cone_residuals(
-            lm_points,
-            axis_seed,
-            e1,
-            e2,
-            [0.0, 0.0, 0.0, 0.0, radius, semi_angle],
-        )
+        axis_seed, e1, e2, initial, _steps = prepared
+        residuals = _cone_residuals(lm_points, axis_seed, e1, e2, initial)
         if residuals is None:
             continue
         scored.append((_max_abs(residuals), seed))
@@ -3370,13 +3546,16 @@ def refine_face_groups(
     Pass 1 fits planes; pass 2 fits cylinders to the non-planar groups with
     neighbour-plane seeds.  A group that fits neither and contains an
     internal dihedral above ``split_angle_deg`` is partitioned along the
-    sharp edges into ``record-subsplit`` components and re-fitted.  With
+    sharp edges into ``record-subsplit`` components and re-fitted.  After
+    that split pass, a still-unfitted group is tried as a cone (cp-08a):
+    doing it after the split keeps every plane/cylinder decision and every
+    record-subsplit boundary of the cp-04 contract byte-identical.  With
     ``merge_cosurface`` adjacent groups of the same entity that remain
     aligned after a union refit are folded into ``record-merged`` groups.
     """
 
     current = list(groups)  # type: ignore[arg-type]
-    surfaces, _adjacency = _fit_all_groups(vertices, current, circles, tol_mm)
+    surfaces, adjacency = _fit_all_groups(vertices, current, circles, tol_mm)
 
     split_radians = math.radians(split_angle_deg)
     integer_ids = [
@@ -3426,8 +3605,19 @@ def refine_face_groups(
             if surfaces[index] is not None
         }
         current = split_groups
-        surfaces, _adjacency = _fit_all_groups(
+        surfaces, adjacency = _fit_all_groups(
             vertices, current, circles, tol_mm, prior
+        )
+
+    for index, group in enumerate(current):
+        if surfaces[index] is not None:
+            continue
+        surfaces[index] = fit_cone_group(
+            vertices,
+            group,
+            neighbor_axes=_neighbor_axes(adjacency[index], surfaces),
+            tol_mm=tol_mm,
+            expand_neighbor_crosses=False,
         )
 
     if merge_cosurface:

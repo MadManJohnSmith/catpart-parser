@@ -40,13 +40,15 @@ The pipeline is:
     pre-registered metric.  Refusals are fail-closed and never produce
     partial STEP text.
 
-``PLANE`` and ``CYLINDRICAL_SURFACE`` faces are emitted (``cp-07a``).
-Plane/plane edges are ``LINE``; plane/cylinder edges are the exact
-``CIRCLE``, generatrix ``LINE`` or oblique ``ELLIPSE``; every other
-supported pair projects a cubic clamped ``B_SPLINE_CURVE_WITH_KNOTS``
-onto ``S1 cap S2``.  The surface/edge emitters stay separate functions
-so ``cp-08`` (cones, spheres, tori, B-spline surfaces) adds branches
-without touching the topology.
+``PLANE``, ``CYLINDRICAL_SURFACE`` and ``CONICAL_SURFACE`` faces are
+emitted (``cp-07a``/``cp-08a``).  Plane/plane edges are ``LINE``;
+plane/cylinder and plane/cone edges are the exact ``CIRCLE``, generatrix
+``LINE`` or oblique ``ELLIPSE``; every other supported pair projects a
+cubic clamped ``B_SPLINE_CURVE_WITH_KNOTS`` onto ``S1 cap S2``.  A cone
+apex that is interior to its single closed wire has no seam edge to bound
+the nappe and is refused as ``cone-apex-degenerate``; the surface/edge
+emitters stay separate functions so later families add branches without
+touching the topology.
 """
 
 from __future__ import annotations
@@ -115,9 +117,13 @@ except ImportError:  # pragma: no cover - the fallback is the isolated path
 
 try:  # pragma: no cover - the merged tree always carries dyn-10
     from catpart.brep.quadric_intersections import (
+        signed_distance as _quadric_signed_distance,
         solve_corner_svd as _solve_corner_svd,
+        unit_gradient as _quadric_unit_gradient,
     )
 except ImportError:  # pragma: no cover - isolated exact-types fallback path
+    _quadric_signed_distance = None
+    _quadric_unit_gradient = None
     _solve_corner_svd = None
 
 
@@ -148,6 +154,12 @@ ANALYTIC_EDGE_TOLERANCE_MM = 5.0e-5
 #: B-spline stays this close to both analytic surfaces.
 SPLINE_SURFACE_TOLERANCE_MM = 5.0e-5
 
+#: A cone vertex this close to the analytic apex (plus the surface fit
+#: envelope) is a singular apex.  When it is interior to the face the
+#: bezel has no seam edge to bound it with, so the renderer refuses with
+#: ``cone-apex-degenerate`` instead of emitting an unclosed face.
+CONE_APEX_TOLERANCE_MM = 1.0e-6
+
 #: Gauss-Newton corner refit convergence on the incident signed
 #: distances (the planar 3x3 refit is the linear special case).
 CORNER_GN_RESIDUAL_MM = 1.0e-11
@@ -156,7 +168,9 @@ _SPLINE_MAX_DATA_POINTS = 400
 
 _UNIT_MM = "MM"
 
-_SUPPORTED_ENTITIES = frozenset({"PLANE", "CYLINDRICAL_SURFACE"})
+_SUPPORTED_ENTITIES = frozenset(
+    {"PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE"}
+)
 
 _RAY_DIRECTIONS: tuple[Point, ...] = (
     (0.7351, 0.2137, 0.6413),
@@ -392,6 +406,100 @@ def _cylinder_equation(surface: FaceSurface) -> tuple[Point, Point, float]:
     return origin, axis, radius
 
 
+def _cone_equation(
+    surface: FaceSurface,
+) -> tuple[Point, Point, float, float]:
+    """Return ``(axis_origin, unit_axis, radius_at_origin, semi_angle)``."""
+    params = surface.params
+    axis_value = params.get("axis")
+    if axis_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no usable axis",
+        )
+    axis = _unit(tuple(float(component) for component in axis_value))
+    if axis is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has a zero-length axis",
+        )
+    origin_value = (
+        params.get("origin")
+        or params.get("axis_point")
+        or params.get("point")
+    )
+    if origin_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no axis origin",
+        )
+    origin = tuple(float(component) for component in origin_value)
+    radius_value = params.get("radius")
+    if radius_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no radius",
+        )
+    radius = float(radius_value)
+    if not math.isfinite(radius) or radius < 0.0:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has radius {radius!r}",
+        )
+    semi_value = params.get("semi_angle")
+    if semi_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no semi_angle",
+        )
+    semi_angle = float(semi_value)
+    if not 0.0 < semi_angle < math.pi / 2.0:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has semi_angle {semi_angle!r}",
+        )
+    return origin, axis, radius, semi_angle
+
+
+def _cone_distance_gradient(
+    origin: Point,
+    axis: Point,
+    radius: float,
+    semi_angle: float,
+    point: Point,
+) -> tuple[float, Point]:
+    """Signed distance and unit gradient of one cone, apex included.
+
+    Mirrors :mod:`catpart.brep.quadric_intersections` exactly: the
+    perpendicular residual is used on the positive nappe and the radial
+    distance from the apex beyond it, so the corner refit sees the same
+    scalar field as its truncated-SVD solver.
+    """
+    cosine = math.cos(semi_angle)
+    sine = math.sin(semi_angle)
+    delta = _sub(point, origin)
+    axial = _dot(delta, axis)
+    radial = _radial_vector(point, origin, axis)
+    rho = _norm(radial)
+    signed_line = (rho - radius) * cosine - axial * sine
+    projection = (rho - radius) * sine + axial * cosine
+    apex_projection = -radius / sine
+    if projection >= apex_projection - 1e-12 and rho > 1.0e-12:
+        gradient = _unit(
+            _sub(_scale(radial, cosine / rho), _scale(axis, sine))
+        )
+        if gradient is not None:
+            return signed_line, gradient
+    apex = _sub(origin, _scale(axis, radius / math.tan(semi_angle)))
+    away = _norm(_sub(point, apex))
+    gradient = _unit(_sub(point, apex))
+    if gradient is None:
+        gradient = axis
+    if signed_line == 0.0:
+        return away, gradient
+    return math.copysign(away, signed_line), gradient
+
+
 def _radial_vector(
     point: Sequence[float], origin: Sequence[float], axis: Sequence[float]
 ) -> Point:
@@ -419,9 +527,26 @@ def _signed_distance_gradient(
             )
         gradient = _scale(radial, 1.0 / length)
         return length - radius, gradient
+    if surface.entity == "CONICAL_SURFACE":
+        if _quadric_signed_distance is not None:
+            try:
+                return (
+                    _quadric_signed_distance(surface, point),
+                    _quadric_unit_gradient(surface, point),
+                )
+            except (TypeError, ValueError, ZeroDivisionError) as exc:
+                raise ExactSolidError(
+                    "unsupported-surface",
+                    f"face surface {surface.entity!r} cannot be evaluated: {exc}",
+                ) from exc
+        origin, axis, radius, semi_angle = _cone_equation(surface)
+        return _cone_distance_gradient(
+            origin, axis, radius, semi_angle, point
+        )
     raise ExactSolidError(
         "unsupported-surface",
-        f"{surface.entity!r}: cp-07a emits PLANE and CYLINDRICAL_SURFACE only",
+        f"{surface.entity!r}: the exact emitter supports PLANE, "
+        "CYLINDRICAL_SURFACE and CONICAL_SURFACE",
     )
 
 
@@ -433,14 +558,46 @@ def _face_orientation(
     """Return ``(same_sense, mesh_normal_hint)`` for one face group.
 
     Planar faces keep the cp-06 area-weighted normal.  A full cylindrical
-    face has area-weighted normals that cancel exactly, so orientation
-    is measured by the area-weighted radial component of every triangle
-    normal (positive on a boss, negative inside a hole).
+    or conical face has area-weighted normals that cancel exactly, so
+    orientation is measured against the analytic surface normal at every
+    triangle centroid (the radial component for a cylinder, the exact
+    ``radial cos(a) - axis sin(a)`` gradient for a cone).
     """
     if surface.entity == "PLANE":
         mesh_normal = _mesh_normal(points, triangles)
         normal, _ = _plane_equation(surface)
         return _dot(normal, mesh_normal) >= 0.0, mesh_normal
+    if surface.entity == "CONICAL_SURFACE":
+        total = 0.0
+        hint: Point | None = None
+        for triangle in triangles:
+            a, b, c = (
+                points[triangle[0]],
+                points[triangle[1]],
+                points[triangle[2]],
+            )
+            cross = _cross(_sub(b, a), _sub(c, a))
+            area = 0.5 * _norm(cross)
+            if area == 0.0:
+                continue
+            normal = _unit(cross)
+            if normal is None:
+                continue
+            centroid = (
+                (a[0] + b[0] + c[0]) / 3.0,
+                (a[1] + b[1] + c[1]) / 3.0,
+                (a[2] + b[2] + c[2]) / 3.0,
+            )
+            _value, outward = _signed_distance_gradient(surface, centroid)
+            total += area * _dot(normal, outward)
+            if hint is None:
+                hint = outward
+        if hint is None or total == 0.0:
+            raise ExactSolidError(
+                "face-degenerate-triangle",
+                "conical face has zero projected area about its axis",
+            )
+        return total > 0.0, hint
     origin, axis, _ = _cylinder_equation(surface)
     total = 0.0
     hint: Point | None = None
@@ -1340,6 +1497,263 @@ def _verify_conic(
     return True
 
 
+def _axisymmetric_equation(
+    surface: FaceSurface,
+) -> tuple[Point, Point, float, float]:
+    """``(origin, axis, radius, semi_angle)``; a cylinder has angle 0."""
+    if surface.entity == "CONICAL_SURFACE":
+        origin, axis, radius, semi_angle = _cone_equation(surface)
+        return origin, axis, radius, semi_angle
+    origin, axis, radius = _cylinder_equation(surface)
+    return origin, axis, radius, 0.0
+
+
+def _coaxial_cone_geometry(
+    surface_a: FaceSurface, surface_b: FaceSurface
+) -> tuple | None:
+    """The single circle of two coaxial cones/cylinders, or ``None``.
+
+    In the common meridian frame both surfaces are ``rho = intercept +
+    slope * h`` (a cylinder is slope 0); a cone/cone or cone/cylinder
+    pair with different slopes meets at exactly one height, hence one
+    circle.  Equal slopes mean the surfaces are parallel in ``(h, rho)``
+    and the intersection is empty or coincident (not an edge).
+    """
+    origin_a, axis_a, radius_a, semi_a = _axisymmetric_equation(surface_a)
+    origin_b, axis_b, radius_b, semi_b = _axisymmetric_equation(surface_b)
+    if abs(_dot(axis_a, axis_b)) < 1.0 - 1e-6:
+        return None
+    delta = _sub(origin_b, origin_a)
+    perpendicular = _sub(delta, _scale(axis_a, _dot(delta, axis_a)))
+    if _norm(perpendicular) > 1e-3:
+        return None
+    if surface_a.entity == surface_b.entity == "CYLINDRICAL_SURFACE":
+        return None
+    slopes: list[float] = []
+    intercepts: list[float] = []
+    for origin, axis, radius, semi_angle in (
+        (origin_a, axis_a, radius_a, semi_a),
+        (origin_b, axis_b, radius_b, semi_b),
+    ):
+        sign = 1.0 if _dot(axis, axis_a) >= 0.0 else -1.0
+        shift = _dot(_sub(origin_a, origin), axis)
+        tangent = math.tan(semi_angle)
+        slopes.append(sign * tangent)
+        intercepts.append(radius + sign * shift * tangent)
+    if abs(slopes[0] - slopes[1]) <= 1e-12:
+        return None
+    height = (intercepts[1] - intercepts[0]) / (slopes[0] - slopes[1])
+    circle_radius = intercepts[0] + slopes[0] * height
+    if not math.isfinite(circle_radius) or circle_radius < 1e-9:
+        return None
+    center = _add(origin_a, _scale(axis_a, height))
+    return (
+        "CIRCLE",
+        center,
+        axis_a,
+        _ref_direction(axis_a),
+        circle_radius,
+        circle_radius,
+        (),
+    )
+
+
+def _plane_cone_geometry(plane: FaceSurface, cone: FaceSurface) -> tuple | None:
+    """Line/circle/ellipse of a plane/cone intersection, or ``None``.
+
+    A plane through the apex gives up to two generatrix lines; an oblique
+    plane gives an ellipse only when it does not cut the second nappe.
+    Parabola and hyperbola return ``None`` so the caller uses the
+    fit-aware projected B-spline.
+    """
+    normal, offset = _plane_equation(plane)
+    origin, axis, radius, semi_angle = _cone_equation(cone)
+    cosine = math.cos(semi_angle)
+    sine = math.sin(semi_angle)
+    tangent = math.tan(semi_angle)
+    apex = _sub(origin, _scale(axis, radius / tangent))
+    plane_normal_dot = _dot(normal, axis)
+    in_plane_normal = math.sqrt(max(0.0, 1.0 - plane_normal_dot * plane_normal_dot))
+    apex_offset = offset - _dot(normal, apex)
+    if abs(apex_offset) <= 1e-9:
+        if in_plane_normal <= 1e-12:
+            return None
+        radial_normal = _sub(normal, _scale(axis, plane_normal_dot))
+        radial_dir = _unit(radial_normal)
+        second_dir = _unit(_cross(axis, normal))
+        if radial_dir is None or second_dir is None:
+            return None
+        value = -plane_normal_dot * cosine / (sine * in_plane_normal)
+        if abs(value) > 1.0 + 1e-12:
+            return None
+        value = max(-1.0, min(1.0, value))
+        root = math.sqrt(max(0.0, 1.0 - value * value))
+        directions: list[Point] = []
+        for sign in (1.0, -1.0):
+            radial = _add(
+                _scale(radial_dir, value), _scale(second_dir, sign * root)
+            )
+            generator = _add(_scale(axis, cosine), _scale(radial, sine))
+            unit = _unit(generator)
+            if unit is not None:
+                directions.append(unit)
+        if not directions:
+            return None
+        return ("LINE", apex, None, None, 0.0, 0.0, tuple(directions))
+    if abs(plane_normal_dot) > 1.0 - 1e-6:
+        height = apex_offset / plane_normal_dot
+        if height < -1e-9:
+            return None
+        circle_radius = max(0.0, height * tangent)
+        center = _add(apex, _scale(axis, height))
+        return (
+            "CIRCLE",
+            center,
+            axis,
+            _ref_direction(axis),
+            circle_radius,
+            circle_radius,
+            (),
+        )
+    discriminant = plane_normal_dot * plane_normal_dot - sine * sine
+    if (
+        abs(plane_normal_dot) > sine + 1e-4
+        and discriminant > 1e-12
+        and apex_offset * plane_normal_dot > 0.0
+    ):
+        if in_plane_normal <= 1e-12:
+            return None
+        in_plane_axis = _unit(_sub(axis, _scale(normal, plane_normal_dot)))
+        if in_plane_axis is None:
+            return None
+        center_offset = (
+            apex_offset * plane_normal_dot * in_plane_normal / discriminant
+        )
+        center = _add(
+            _add(apex, _scale(normal, apex_offset)),
+            _scale(in_plane_axis, center_offset),
+        )
+        major = abs(apex_offset) * sine * cosine / discriminant
+        minor = abs(apex_offset) * sine / math.sqrt(discriminant)
+        major_dir = in_plane_axis
+        if major < minor:
+            major, minor = minor, major
+            alternate = _unit(_cross(normal, in_plane_axis))
+            if alternate is not None:
+                major_dir = alternate
+        return ("ELLIPSE", center, normal, major_dir, major, minor, ())
+    return None
+
+
+def _analytic_cone_edge(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    points: Sequence[Point],
+    v_start: Point,
+    v_end: Point,
+    closed: bool,
+) -> EdgeCurveGeometry | None:
+    """The analytic line/circle/ellipse of a cone pair, or ``None``.
+
+    Plane/cone has the closed line/circle/ellipse branches; coaxial
+    cone/cylinder and cone/cone pairs meet in one circle; every other
+    pair stays on the fit-aware projected-B-spline path.
+    """
+    entities = {surface_a.entity, surface_b.entity}
+    if entities == {"PLANE", "CONICAL_SURFACE"}:
+        plane, cone = (
+            (surface_a, surface_b)
+            if surface_a.entity == "PLANE"
+            else (surface_b, surface_a)
+        )
+        geometry = _plane_cone_geometry(plane, cone)
+    elif "CONICAL_SURFACE" in entities and entities <= {
+        "CONICAL_SURFACE",
+        "CYLINDRICAL_SURFACE",
+    }:
+        geometry = _coaxial_cone_geometry(surface_a, surface_b)
+    else:
+        return None
+    if geometry is None:
+        return None
+    tolerance = max(
+        ANALYTIC_EDGE_TOLERANCE_MM,
+        surface_a.max_mm + surface_b.max_mm + EDGE_REFIT_TOLERANCE_MM,
+    )
+    kind, center, axis, reference, semi_1, semi_2, directions = geometry
+    if kind == "LINE":
+        if closed:
+            return None
+        best: tuple[float, Point] | None = None
+        for direction in directions:
+            worst = 0.0
+            for point in points:
+                offset = _sub(point, center)
+                perpendicular = _sub(
+                    offset, _scale(direction, _dot(offset, direction))
+                )
+                worst = max(worst, _norm(perpendicular))
+            if worst <= tolerance and (
+                best is None or worst < best[0]
+            ):
+                best = (worst, direction)
+        if best is None:
+            return None
+        chord = _unit(_sub(v_end, v_start))
+        if chord is None:
+            return None
+        return EdgeCurveGeometry(
+            kind="LINE",
+            start=v_start,
+            end=v_end,
+            closed=False,
+            direction=chord,
+        )
+    if axis is None or reference is None or semi_1 <= 0.0 or semi_2 <= 0.0:
+        return None
+    if not _verify_conic(
+        points,
+        kind,
+        center,
+        axis,
+        reference,
+        semi_1,
+        semi_2,
+        tolerance,
+    ):
+        return None
+    same_sense = True
+    if not closed:
+        ellipse = kind == "ELLIPSE"
+        angles = [
+            _angular_parameter(
+                point,
+                center,
+                axis,
+                reference,
+                semi_1 if ellipse else None,
+                semi_2 if ellipse else None,
+            )
+            for point in points
+        ]
+        covered = _arc_sense_and_cover(angles)
+        if covered is None:
+            return None
+        same_sense = covered
+    return EdgeCurveGeometry(
+        kind=kind,
+        start=v_start,
+        end=v_end,
+        closed=closed,
+        same_sense=same_sense,
+        center=center,
+        axis=axis,
+        reference=reference,
+        semi_axis_1=semi_1,
+        semi_axis_2=semi_2,
+    )
+
+
 def _build_edge_curve(
     surface_a: FaceSurface,
     surface_b: FaceSurface,
@@ -1366,6 +1780,12 @@ def _build_edge_curve(
             "closed edge chain has fewer than three points",
         )
     entities = {surface_a.entity, surface_b.entity}
+    if "CONICAL_SURFACE" in entities:
+        cone_edge = _analytic_cone_edge(
+            surface_a, surface_b, points, v_start, v_end, closed
+        )
+        if cone_edge is not None:
+            return cone_edge
     if entities == {"PLANE", "CYLINDRICAL_SURFACE"}:
         plane, cylinder = (
             (surface_a, surface_b)
@@ -2348,11 +2768,13 @@ def _split_closed_chain(chain: Sequence[int]) -> list[tuple[int, ...]]:
     ]
 
 
-def _cylinder_loops(
-    points: Mapping[int, Point], loop: Sequence[int], surface: FaceSurface
+def _axisymmetric_loops(
+    points: Mapping[int, Point],
+    loop: Sequence[int],
+    origin: Point,
+    axis: Point,
 ) -> tuple[float, float]:
-    """Return ``(winding, unwrapped_theta_h_area)`` for one cylinder loop."""
-    origin, axis, _ = _cylinder_equation(surface)
+    """Return ``(winding, unwrapped_theta_h_area)`` about one axis."""
     reference = _ref_direction(axis)
     second = _cross(axis, reference)
     angles: list[float] = []
@@ -2389,20 +2811,31 @@ def _cylinder_loops(
     return winding, area / 2.0
 
 
-def _classify_cylinder_loops(
+def _cylinder_loops(
+    points: Mapping[int, Point], loop: Sequence[int], surface: FaceSurface
+) -> tuple[float, float]:
+    """Return ``(winding, unwrapped_theta_h_area)`` for one cylinder loop."""
+    origin, axis, _ = _cylinder_equation(surface)
+    return _axisymmetric_loops(points, loop, origin, axis)
+
+
+def _classify_axisymmetric_loops(
     loops: Sequence[LoopTopology],
     points: Mapping[int, Point],
-    surface: FaceSurface,
+    origin: Point,
+    axis: Point,
     face_id: int,
+    label: str,
 ) -> list[LoopTopology]:
-    """Classify the bounds of a cylindrical face.
+    """Classify the bounds of a cylindrical or conical face.
 
     A 360-degree periodic face (two full rings, optionally with local
     lateral-hole rims) has no outer bound: every wire is a ``FACE_BOUND``
-    and OpenCASCADE accepts it.  A single-loop cylinder patch (fillets,
-    partial faces) keeps the outer-bound role.  Anything else falls back
-    to the unwrapped ``(theta, h)`` signed area, which is the cylinder
-    analogue of the planar loop frame.
+    and OpenCASCADE accepts it.  A single-loop patch (fillets, partial
+    faces) keeps the outer-bound role.  Anything else falls back to the
+    unwrapped ``(theta, h)`` signed area, the axisymmetric analogue of
+    the planar loop frame.  A cone shares this parameterization with a
+    cylinder; only the radial law differs, so the same roles apply.
     """
     if len(loops) == 1:
         return [dataclasses.replace(loops[0], is_outer=True)]
@@ -2410,7 +2843,9 @@ def _classify_cylinder_loops(
     full_rings = 0
     areas: list[float] = []
     for loop in loops:
-        winding, area = _cylinder_loops(points, loop.vertices, surface)
+        winding, area = _axisymmetric_loops(
+            points, loop.vertices, origin, axis
+        )
         if abs(abs(winding) - 2.0 * math.pi) <= 0.5:
             full_rings += 1
         areas.append(area)
@@ -2437,7 +2872,7 @@ def _classify_cylinder_loops(
             raise ExactSolidError(
                 "loop-role-undecided",
                 f"face[{face_id}] has two loops with the same "
-                "unwrapped cylinder orientation",
+                f"unwrapped {label} orientation",
             )
     ordered = sorted(
         classified,
@@ -2448,6 +2883,69 @@ def _classify_cylinder_loops(
         outer = loop is classified[outer_position]
         result.append(dataclasses.replace(loop, is_outer=outer))
     return result
+
+
+def _classify_cylinder_loops(
+    loops: Sequence[LoopTopology],
+    points: Mapping[int, Point],
+    surface: FaceSurface,
+    face_id: int,
+) -> list[LoopTopology]:
+    origin, axis, _ = _cylinder_equation(surface)
+    return _classify_axisymmetric_loops(
+        loops, points, origin, axis, face_id, "cylinder"
+    )
+
+
+def _classify_cone_loops(
+    loops: Sequence[LoopTopology],
+    points: Mapping[int, Point],
+    surface: FaceSurface,
+    face_id: int,
+) -> list[LoopTopology]:
+    origin, axis, _radius, _semi_angle = _cone_equation(surface)
+    return _classify_axisymmetric_loops(
+        loops, points, origin, axis, face_id, "cone"
+    )
+
+
+def _check_cone_apex(points: Sequence[Point], face: _FaceInput) -> None:
+    """Refuse a cone face whose apex is an interior singular vertex.
+
+    A fan of triangles around an apex has a single circular boundary
+    wire; the cone face would be finite only at a point with no seam edge
+    to bound it, and OpenCASCADE rejects that face.  A cone face that
+    reaches the apex through a boundary corner (two radial edges) is a
+    valid patch and passes.  The fit envelope is included because the
+    fitted apex and the decoded vertex carry the same residual.
+    """
+    origin, axis, radius, semi_angle = _cone_equation(face.surface)
+    apex = _sub(origin, _scale(axis, radius / math.tan(semi_angle)))
+    tolerance = (
+        CONE_APEX_TOLERANCE_MM
+        + 2.0 * max(0.0, face.surface.max_mm)
+    )
+    near_apex = {
+        int(vertex)
+        for triangle in face.triangles
+        for vertex in triangle
+        if _norm(_sub(points[int(vertex)], apex)) <= tolerance
+    }
+    if not near_apex:
+        return
+    boundary = {
+        int(vertex)
+        for loop in extract_face_boundary_loops(face.triangles)
+        for vertex in loop
+    }
+    interior = near_apex - boundary
+    if interior:
+        raise ExactSolidError(
+            "cone-apex-degenerate",
+            f"face[{face.face_id}] CONICAL_SURFACE apex vertex "
+            f"{sorted(interior)} is interior to a single boundary loop; "
+            "no seam edge can bound it",
+        )
 
 
 def build_shell_topology(
@@ -2469,6 +2967,9 @@ def build_shell_topology(
     faces = _as_face_inputs(shell_groups, surfaces)
     if not faces:
         raise ExactSolidError("no-closed-shell", "shell has no face groups")
+    for face in faces:
+        if face.surface.entity == "CONICAL_SURFACE":
+            _check_cone_apex(points, face)
 
     face_loops: list[tuple[tuple[int, ...], ...]] = []
     owner: dict[tuple[int, int], int] = {}
@@ -2608,7 +3109,10 @@ def build_shell_topology(
                     faces[face_index].surface.entity,
                     faces[other].surface.entity,
                 }
-                if entities == {"PLANE", "CYLINDRICAL_SURFACE"}:
+                if entities in (
+                    {"PLANE", "CYLINDRICAL_SURFACE"},
+                    {"PLANE", "CONICAL_SURFACE"},
+                ):
                     processed.append(chain_vertices)
                 else:
                     processed.extend(_split_closed_chain(chain_vertices))
@@ -2680,7 +3184,8 @@ def build_shell_topology(
                 raise ExactSolidError(
                     "unsupported-surface",
                     f"face[{faces[face_index].face_id}] is {surface.entity!r}; "
-                    "cp-07a emits PLANE and CYLINDRICAL_SURFACE only",
+                    "the exact emitter supports PLANE, CYLINDRICAL_SURFACE "
+                    "and CONICAL_SURFACE",
                 )
         seed = points[corner]
         shift_limit = _corner_shift_limit(seed)
@@ -2891,6 +3396,10 @@ def build_shell_topology(
             classified = _classify_cylinder_loops(
                 loop_topologies, points, face.surface, face.face_id
             )
+        elif face.surface.entity == "CONICAL_SURFACE":
+            classified = _classify_cone_loops(
+                loop_topologies, points, face.surface, face.face_id
+            )
         else:
             positive = [loop for loop in loop_topologies if loop.signed_area > 0.0]
             if not positive:
@@ -3039,10 +3548,25 @@ def _emit_surface(writer: _Writer, surface: FaceSurface) -> str:
             "CYLINDRICAL_SURFACE",
             f"CYLINDRICAL_SURFACE('',{placement},{_real(radius)})",
         )
+    if surface.entity == "CONICAL_SURFACE":
+        origin, axis, radius, semi_angle = _cone_equation(surface)
+        if radius <= 0.0:
+            # AP214's radius is a positive length; a fitted apex origin
+            # (radius exactly zero) is the same infinite cone seen from
+            # one reference plane farther along the axis.
+            shift = 1.0 / math.tan(semi_angle)
+            origin = _add(origin, _scale(axis, shift))
+            radius = 1.0
+        placement = _emit_placement(writer, origin, axis)
+        return writer.add(
+            "CONICAL_SURFACE",
+            f"CONICAL_SURFACE('',{placement},{_real(radius)},"
+            f"{_real(semi_angle)})",
+        )
     raise ExactSolidError(
         "unsupported-surface",
-        f"{surface.entity!r}: cp-07a emits PLANE and "
-        "CYLINDRICAL_SURFACE only",
+        f"{surface.entity!r}: the exact emitter supports PLANE, "
+        "CYLINDRICAL_SURFACE and CONICAL_SURFACE",
     )
 
 
@@ -3274,40 +3798,123 @@ def _validate_cylinder_fit(
         )
 
 
+def _validate_cone_fit(
+    points: Sequence[Point],
+    face: ShellFaceGroup,
+    surface: FaceSurface,
+) -> None:
+    """Refuse a conical surface that does not contain its decoded vertices.
+
+    The tolerance is the same fit-aware envelope used for cylinders
+    (``EDGE_REFIT_TOLERANCE_MM + 2 * max_mm``); a wrong radius, axis or
+    semi-angle misses by millimetres.
+    """
+    _cone_equation(surface)
+    tolerance = EDGE_REFIT_TOLERANCE_MM + 2.0 * max(0.0, surface.max_mm)
+    worst = 0.0
+    for triangle in face.triangles:
+        for vertex in triangle:
+            value = _surface_distance(points[vertex], surface)
+            worst = max(worst, value)
+    if worst > tolerance:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face[{face.face_id}] CONICAL_SURFACE does not contain "
+            f"its decoded vertices (max residual {worst:.6g} mm, "
+            f"tolerance {tolerance:.6g} mm)",
+        )
+
+
 def _chord_volume_tolerance(
     solids: Sequence[SolidComponent],
     points: Sequence[Point],
     surface_map: Mapping[int, FaceSurface],
 ) -> float:
-    """Honest relative volume bound for the faceted-vs-exact cylinders.
+    """Honest relative volume bound for the faceted-vs-exact quadrics.
 
-    The bound sums ``area * (chord sagitta + vertex residual)`` over the
-    lateral triangles, doubled for safety, and never drops below the
-    ``1e-4`` chord floor the validator expects on curved solids.
+    The bound sums ``area * (chord sagitta + 2 * vertex residual)`` over
+    the lateral triangles and doubles it for safety, and never drops
+    below the ``1e-4`` chord floor the validator expects on curved
+    solids.  Cylinders and cones share the angular sagitta
+    ``rho * (1 - cos(span/2))``; a cone uses the largest radial distance
+    of the triangle because its radius grows along the axis.
     """
     bound = 0.0
     mesh_volume = 0.0
-    has_cylinder = False
+    has_curved = False
     for solid in solids:
         shells = (solid.outer, *solid.voids)
         mesh_volume += sum(shell.signed_volume for shell in shells)
         for shell in shells:
             for face in shell.faces:
                 surface = surface_map.get(int(face.face_id))
-                if surface is None or surface.entity != "CYLINDRICAL_SURFACE":
+                if surface is None or surface.entity not in {
+                    "CYLINDRICAL_SURFACE",
+                    "CONICAL_SURFACE",
+                }:
                     continue
-                has_cylinder = True
-                origin, axis, radius = _cylinder_equation(surface)
+                has_curved = True
+                if surface.entity == "CYLINDRICAL_SURFACE":
+                    origin, axis, radius = _cylinder_equation(surface)
+                    reference = _ref_direction(axis)
+                    second = _cross(axis, reference)
+                    residual = 0.0
+                    for triangle in face.triangles:
+                        for vertex in triangle:
+                            planar = _sub(points[vertex], origin)
+                            radial = _norm(
+                                _sub(planar, _scale(axis, _dot(planar, axis)))
+                            )
+                            residual = max(residual, abs(radial - radius))
+                    for triangle in face.triangles:
+                        a, b, c = (
+                            points[triangle[0]],
+                            points[triangle[1]],
+                            points[triangle[2]],
+                        )
+                        area = 0.5 * _norm(_cross(_sub(b, a), _sub(c, a)))
+                        if area == 0.0:
+                            continue
+                        angles = []
+                        for point in (a, b, c):
+                            planar = _radial_vector(point, origin, axis)
+                            angles.append(
+                                math.atan2(
+                                    _dot(planar, second),
+                                    _dot(planar, reference),
+                                )
+                            )
+                        angular_span = 0.0
+                        for left in range(3):
+                            for right in range(left + 1, 3):
+                                difference = abs(
+                                    _wrap_angle(angles[left] - angles[right])
+                                )
+                                angular_span = max(
+                                    angular_span,
+                                    min(difference, 2.0 * math.pi - difference),
+                                )
+                        sagitta = radius * (
+                            1.0 - math.cos(0.5 * min(angular_span, math.pi))
+                        )
+                        bound += area * (sagitta + 2.0 * residual)
+                    continue
+                origin, axis, _radius, _semi_angle = _cone_equation(surface)
+                reference = _ref_direction(axis)
+                second = _cross(axis, reference)
                 residual = 0.0
+                radial_by_vertex: dict[int, float] = {}
                 for triangle in face.triangles:
                     for vertex in triangle:
                         planar = _sub(points[vertex], origin)
                         radial = _norm(
                             _sub(planar, _scale(axis, _dot(planar, axis)))
                         )
-                        residual = max(residual, abs(radial - radius))
-                reference = _ref_direction(axis)
-                second = _cross(axis, reference)
+                        radial_by_vertex[vertex] = radial
+                        residual = max(
+                            residual,
+                            _surface_distance(points[vertex], surface),
+                        )
                 for triangle in face.triangles:
                     a, b, c = (
                         points[triangle[0]],
@@ -3333,13 +3940,19 @@ def _chord_volume_tolerance(
                                 _wrap_angle(angles[left] - angles[right])
                             )
                             angular_span = max(
-                                angular_span, min(difference, 2.0 * math.pi - difference)
+                                angular_span,
+                                min(difference, 2.0 * math.pi - difference),
                             )
-                    sagitta = radius * (
+                    triangle_radius = max(
+                        radial_by_vertex[triangle[0]],
+                        radial_by_vertex[triangle[1]],
+                        radial_by_vertex[triangle[2]],
+                    )
+                    sagitta = triangle_radius * (
                         1.0 - math.cos(0.5 * min(angular_span, math.pi))
                     )
                     bound += area * (sagitta + 2.0 * residual)
-    if not has_cylinder:
+    if not has_curved:
         return 1e-6
     if mesh_volume <= 0.0:
         return max(1e-4, bound)
@@ -3358,14 +3971,18 @@ def _render_data(
 ) -> ExactStepExport:
     points = tuple(_point(vertex) for vertex in vertices)
     surface_map = _surface_lookup(surfaces)
+    has_cone = False
     for solid in solids:
         for shell in (solid.outer, *solid.voids):
             for face in shell.faces:
                 surface = surface_map.get(int(face.face_id))
                 if surface is not None and surface.entity == "CYLINDRICAL_SURFACE":
                     _validate_cylinder_fit(points, face, surface)
+                elif surface is not None and surface.entity == "CONICAL_SURFACE":
+                    has_cone = True
+                    _validate_cone_fit(points, face, surface)
     chord_tol = _chord_volume_tolerance(solids, points, surface_map)
-    has_cylinders = chord_tol > 1e-6
+    has_curved = chord_tol > 1e-6
     writer = _Writer()
     annotations: list[str] = [
         f"units: caller-supplied {length_unit} (U2 0/108)",
@@ -3374,9 +3991,9 @@ def _render_data(
         "topology: canonical shared edges; fan-walk boundary loops; "
         f"corner refit shift limit {CORNER_REFIT_TOLERANCE_MM:g} {length_unit}",
     ]
-    if has_cylinders:
+    if has_curved:
         annotations.append(
-            f"cylinder chord volume bound: {chord_tol:.6g} (relative)"
+            f"curved-surface chord volume bound: {chord_tol:.6g} (relative)"
         )
 
     # Product structure, always emitted even for the fallback contract.
@@ -3495,7 +4112,13 @@ def _render_data(
         f"SHAPE_DEFINITION_REPRESENTATION({definition_shape},{representation})",
     )
 
-    if has_cylinders:
+    if has_cone:
+        description = (
+            f"catpart exact solid; length_unit={length_unit} is caller-supplied "
+            "(U2 0/108); PLANE+CYLINDRICAL_SURFACE+CONICAL_SURFACE B-Rep "
+            "emitted by cp-08a"
+        )
+    elif has_curved:
         description = (
             f"catpart exact solid; length_unit={length_unit} is caller-supplied "
             "(U2 0/108); PLANE+CYLINDRICAL_SURFACE B-Rep emitted by cp-07a"
@@ -3600,7 +4223,8 @@ def render_exact_solid_step(
                     return _refused(
                         "unsupported-surface",
                         f"face[{face.face_id}] is {surface.entity!r}; "
-                        "cp-07a emits PLANE and CYLINDRICAL_SURFACE only",
+                        "the exact emitter supports PLANE, CYLINDRICAL_SURFACE "
+                        "and CONICAL_SURFACE",
                     )
     try:
         return _render_data(
