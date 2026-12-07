@@ -55,6 +55,10 @@ echo "check: corner-refit CSVs"
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
 
+# dyn-26 Issue #83 verdict CSVs: per-step arithmetic and taxonomy.
+echo "check: issue83 verdict CSVs"
+"$PY" scripts/triage/check_issue83_verdict_csvs.py
+
 # Format dictionary (docs/format/dictionary.json): schema/evidence health
 # and the coverage CSV must reproduce from the dictionary.
 echo "check: format dictionary + coverage"
