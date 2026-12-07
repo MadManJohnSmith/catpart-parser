@@ -199,6 +199,53 @@
       "additionalProperties": true,
       "description": "Per-level scalars (ADR-0001). L1/L2 are split-shaped; L3 is a single construct-coverage scalar (ticket #58). L2 is populated since ticket #33."
     },
+    "exact_step": {
+      "type": ["object", "null"],
+      "description": "Additive, NON-GATING exact-STEP solid measurement (ticket cp-12, plan 2026-12-06 §1). Null when disabled, when the OCCT interpreter or the validator script is unavailable, or when nothing could be measured. It is never part of scalars, accepted or no_regret: it only records, per run, how many eligible kind=part rows emitted an exact STEP solid that the independent OpenCASCADE validator accepted. by_split keys are the manifest splits (dev, held-out). parts = kind=part rows in the split; parts_eligible = parts on disk with L2 pass and a non-null mesh; parts_exact = parts whose validator result has ok=true; solids = sum of n_solids over the exact parts. by_surface/by_provenance aggregate the faces of the exact parts. refusals is a histogram of clean reason keys (emit:<refusal>, emit-crash:<Type>, rule1/rule2/rule3, validator-*).",
+      "properties": {
+        "solids": { "type": "integer", "minimum": 0 },
+        "parts": { "type": "integer", "minimum": 0 },
+        "parts_eligible": { "type": "integer", "minimum": 0 },
+        "parts_exact": { "type": "integer", "minimum": 0 },
+        "by_split": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "parts": { "type": "integer", "minimum": 0 },
+              "parts_eligible": { "type": "integer", "minimum": 0 },
+              "parts_exact": { "type": "integer", "minimum": 0 },
+              "solids": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["parts", "parts_eligible", "parts_exact", "solids"],
+            "additionalProperties": true
+          }
+        },
+        "by_surface": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "by_provenance": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "refusals": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "required": [
+        "solids",
+        "parts",
+        "parts_eligible",
+        "parts_exact",
+        "by_split",
+        "by_surface",
+        "by_provenance",
+        "refusals"
+      ],
+      "additionalProperties": true
+    },
     "accepted": {
       "type": "boolean",
       "description": "Verdict of the run under the no-regret rule (ADR-0001)."
