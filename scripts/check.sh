@@ -58,6 +58,10 @@ echo "check: unfitted-face taxonomy CSVs"
 echo "check: empty-mesh triage CSVs"
 "$PY" scripts/triage/check_empty_mesh_csvs.py
 
+# dyn-38 CGMGeom exact-geometry triage: per-part and grammar CSVs.
+echo "check: CGMGeom triage CSVs"
+"$PY" scripts/triage/check_cgmgeom_csvs.py
+
 # dyn-23 edge-spline / rule-2 evidence family: diagnosis + before/after.
 echo "check: edge/rule-2 CSVs"
 "$PY" scripts/triage/check_edge_rule2_csvs.py
