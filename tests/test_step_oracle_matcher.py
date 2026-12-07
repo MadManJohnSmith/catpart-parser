@@ -57,12 +57,12 @@ DATA;
 #31=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-05),#32,'','');
 #32=(NAMED_UNIT(#33)LENGTH_UNIT()SI_UNIT(.MILLI.,.METRE.));
 #33=DIMENSIONAL_EXPONENTS(1.0,0.0,0.0,0.0,0.0,0.0,0.0);
-#40=CARTESIAN_POINT('',(0.0,0.0,0.0));
-#41=DIRECTION('',(0.0,0.0,1.0));
+#40=CARTESIAN_POINT('',(3.0,-2.0,5.0));
+#41=DIRECTION('',(0.0,1.0,0.0));
 #42=DIRECTION('',(1.0,0.0,0.0));
-#43=AXIS2_PLACEMENT_3D('',#41,#40,#42);
+#43=AXIS2_PLACEMENT_3D('',#40,#41,#42);
 #44=CARTESIAN_POINT('',(10.0,0.0,0.0));
-#45=AXIS2_PLACEMENT_3D('',#41,#44,#42);
+#45=AXIS2_PLACEMENT_3D('',#44,#41,#42);
 #50=PLANE('',#43);
 #51=PLANE('',#45);
 #70=EDGE_LOOP('',());
@@ -298,11 +298,13 @@ def _cli_fixture(tmp_path: Path) -> tuple[Path, Path]:
             "occt_volume": "", "n_faces": 2,
             "surface_counts": {"plane": 2}, "ceiling_class": "planar_only",
             "cyl_single_360_faces": 0, "cyl_paired_180_groups": 0,
+            # same frame as the exported STEP: the matcher compares in the
+            # export frame, the JOIN_SCALES 1000 only labels the row
             "faces": [
-                {"entity": "PLANE", "origin": [0.0, 0.0, 0.0],
-                 "normal": [0.0, 0.0, 1.0]},
-                {"entity": "PLANE", "origin": [0.01, 0.0, 0.0],
-                 "normal": [0.0, 0.0, 1.0]},
+                {"entity": "PLANE", "origin": [3.0, -2.0, 5.0],
+                 "normal": [0.0, 1.0, 0.0]},
+                {"entity": "PLANE", "origin": [10.0, 0.0, 0.0],
+                 "normal": [0.0, 1.0, 0.0]},
             ],
         },
         {

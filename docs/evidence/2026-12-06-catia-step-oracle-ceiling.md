@@ -74,14 +74,14 @@ and `submarine-Tr-1700-S42-vela-Mast` (several values can coexist in one
 file; the CSV keeps every distinct value).
 
 **Cylinders: one 360° face vs two 180° faces.** Across the nine exports the
-catalog records 18,700 single-face 360° cylinders and 12,142 co-cylindrical
+catalog records 18,700 single-face 360° cylinders and 19,468 co-cylindrical
 two-face groups. The convention is per export, not global:
-`MD-Medio-Stern` (17,215 single / 232 paired) and `BW-section-bow`
-(1,485 / 98) mostly export whole cylinders as one face, while
-`MD-Compart-02A-mtu` (0 / 5,376), `MD-MTU-16V-652-MB81` (0 / 2,911),
-`MD-Control-power-room` (0 / 2,192), `MD-swbd-panel-0A1w` (0 / 471),
-`BW-Flooding-compartment-sup` (0 / 476), `VM-vela-Mast` (0 / 262) and
-`submarine-Tr-1700-S42-vela-Mast` (0 / 124) export only split halves.
+`MD-Medio-Stern` (17,215 single / 261 paired) and `BW-section-bow`
+(1,485 / 19) mostly export whole cylinders as one face, while
+`MD-Compart-02A-mtu` (0 / 7,174), `MD-MTU-16V-652-MB81` (0 / 6,732),
+`MD-Control-power-room` (0 / 3,174), `MD-swbd-panel-0A1w` (0 / 761),
+`BW-Flooding-compartment-sup` (0 / 665), `VM-vela-Mast` (0 / 525) and
+`submarine-Tr-1700-S42-vela-Mast` (0 / 157) export only split halves.
 
 ## Oracle ceiling by surface band
 
@@ -97,16 +97,16 @@ Face totals: 336,675 `PLANE` (76.0559%), 95,483 `CYLINDRICAL_SURFACE`
 
 | step_file | n_plane | n_cylindrical | n_conical | n_spherical | n_toroidal | n_bspline | n_other_surface | cyl_single_360_faces | cyl_paired_180_groups |
 |---|---|---|---|---|---|---|---|---|---|
-| BW-Flooding-compartment-sup | 4311 | 3306 | 268 | 47 | 382 | 135 | 98 | 0 | 476 |
-| BW-section-bow | 4876 | 2998 | 105 | 45 | 1416 | 565 | 13 | 1485 | 98 |
-| MD-Compart-02A-mtu | 43756 | 14450 | 0 | 0 | 0 | 0 | 0 | 0 | 5376 |
-| MD-Control-power-room | 62258 | 10743 | 396 | 62 | 8 | 1 | 0 | 0 | 2192 |
-| MD-MTU-16V-652-MB81 | 34163 | 30036 | 2224 | 144 | 1592 | 160 | 0 | 0 | 2911 |
-| MD-Medio-Stern | 168144 | 27652 | 266 | 36 | 109 | 24 | 0 | 17215 | 232 |
-| MD-swbd-panel-0A1w | 13818 | 2552 | 120 | 20 | 0 | 0 | 0 | 0 | 471 |
-| VM-vela-Mast | 4067 | 3011 | 146 | 5 | 288 | 396 | 309 | 0 | 262 |
-| submarine-Tr-1700-S42-vela-Mast | 1282 | 735 | 30 | 0 | 236 | 605 | 259 | 0 | 124 |
-| TOTAL | 336675 | 95483 | 3555 | 359 | 4031 | 1886 | 679 | 18700 | 12142 |
+| BW-Flooding-compartment-sup | 4311 | 3306 | 268 | 47 | 382 | 135 | 98 | 0 | 665 |
+| BW-section-bow | 4876 | 2998 | 105 | 45 | 1416 | 565 | 13 | 1485 | 19 |
+| MD-Compart-02A-mtu | 43756 | 14450 | 0 | 0 | 0 | 0 | 0 | 0 | 7174 |
+| MD-Control-power-room | 62258 | 10743 | 396 | 62 | 8 | 1 | 0 | 0 | 3174 |
+| MD-MTU-16V-652-MB81 | 34163 | 30036 | 2224 | 144 | 1592 | 160 | 0 | 0 | 6732 |
+| MD-Medio-Stern | 168144 | 27652 | 266 | 36 | 109 | 24 | 0 | 17215 | 261 |
+| MD-swbd-panel-0A1w | 13818 | 2552 | 120 | 20 | 0 | 0 | 0 | 0 | 761 |
+| VM-vela-Mast | 4067 | 3011 | 146 | 5 | 288 | 396 | 309 | 0 | 525 |
+| submarine-Tr-1700-S42-vela-Mast | 1282 | 735 | 30 | 0 | 236 | 605 | 259 | 0 | 157 |
+| TOTAL | 336675 | 95483 | 3555 | 359 | 4031 | 1886 | 679 | 18700 | 19468 |
 
 Band totals: `planar_only` 6,601 (31.8981%), `planar_cyl` 12,686
 (61.3028%), `five_analytic` 961 (4.6439%), `analytic_plus_bspline` 333
