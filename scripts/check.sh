@@ -105,6 +105,10 @@ echo "check: spec-tree CSV width"
 echo "check: feature-kind semantics CSVs"
 "$PY" scripts/triage/check_feature_kinds_csvs.py
 
+# dyn-44 name-run value grammar: per-part, candidates and before/after CSVs.
+echo "check: name-run value CSVs"
+"$PY" scripts/triage/check_name_run_values_csvs.py
+
 # dyn-36 assembly-graph evidence family: products, TR-1700 poses, summary.
 echo "check: assembly-graph CSVs"
 "$PY" scripts/triage/check_assembly_graph_csvs.py
