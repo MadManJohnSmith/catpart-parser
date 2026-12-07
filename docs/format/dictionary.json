@@ -2463,18 +2463,23 @@
           "meaning": "DASSAULT-SYSTEMES / CATIA / 041803P"
         }
       ],
-      "meaning": "The exact-model (CGM) container: the part's precise geometry dictionary. It carries object ids and the identity of the geometry container, plus the NURBS/knot payloads of exact curves and surfaces.",
+      "meaning": "The exact-model (CGM) container's object dictionary: object ids, the identity of the geometry container and a serialized object stream. It carries no coordinate, knot or weight payload in the measured population; exact curves and surfaces are not decoded from it.",
       "semantic_layer": "exact-geometry",
       "confidence": "confirmed",
       "coverage": [
         {
           "claim": "FINJPL writer id at +0x6a on all 1,089 files; release token 041803P on all 1,089",
           "source": "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+        },
+        {
+          "claim": "0 guarded f64 triples, 0 knot runs, 0 weight runs over 30 parts (25 curves-only + 5 mesh controls); the two-family grid tiles 0/30 exactly",
+          "source": "docs/evidence/2026-12-07-cgmgeom.md"
         }
       ],
       "evidence": [
         "docs/evidence/2026-11-17-br5-cgm-nurbs.md",
-        "docs/format/geometry.md"
+        "docs/format/geometry.md",
+        "docs/evidence/2026-12-07-cgmgeom.md"
       ],
       "decoder": {
         "python": "catpart.brep.cgm_nurbs:scan_dictionary",
