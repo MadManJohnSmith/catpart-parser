@@ -361,6 +361,11 @@ _UNSET = object()
 
 #: A quadric must halve the RMS of any simpler entity that fits the group.
 QUADRIC_RMS_RATIO = 0.5
+#: RMS noise floor for the Occam comparison.  A cylinder band's vertices
+#: also lie exactly on a sphere through both rim circles; without a floor
+#: the sphere's 0.0 mm RMS would "beat" the cylinder's 1e-16 mm RMS and
+#: claim a more complex surface that the mesh does not distinguish.
+QUADRIC_RMS_FLOOR_MM = 1e-9
 #: Cone apex-half-angle guard: below this a cylinder is the honest answer.
 CONE_MIN_SEMI_ANGLE = 0.005
 #: LM keeps the angle strictly inside the STEP domain while it searches.
@@ -382,6 +387,12 @@ SPHERE_MIN_POINTS = 8
 TORUS_MIN_RADIUS = 1e-4
 TORUS_MAX_RADIUS_FACTOR = 50.0
 TORUS_MIN_POINTS = 12
+#: A ring torus needs a real hole: ``major > minor``.  A horn torus
+#: (``major == minor``) has a singular tube centre on the axis and a
+#: spindle torus (``major < minor``) self-intersects; both are refused
+#: by the fitter and labelled ``torus-spindle-degenerate`` by the
+#: emitter.  The relative margin keeps a numerically near-horn patch out.
+TORUS_MIN_RING_MARGIN = 1e-3
 
 BSPLINE_BBOX_SLACK = 5.0
 BSPLINE_COARSE_GRID = 8
@@ -2416,7 +2427,10 @@ def fit_sphere_group(
 
     plane_geometry = _plane_geometry(points, triangles)
     if plane_geometry is not None and plane_geometry[3] <= tol_mm:
-        if rms_mm >= QUADRIC_RMS_RATIO * plane_geometry[2]:
+        if (
+            plane_geometry[2] <= QUADRIC_RMS_FLOOR_MM
+            or rms_mm >= QUADRIC_RMS_RATIO * plane_geometry[2]
+        ):
             return None
     cylinder = (
         fit_cylinder_group(vertices, group, tol_mm=tol_mm)
@@ -2424,7 +2438,10 @@ def fit_sphere_group(
         else _cylinder
     )
     if cylinder is not None and cylinder.max_mm <= tol_mm:  # type: ignore[attr-defined]
-        if rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm:  # type: ignore[attr-defined]
+        if (
+            cylinder.rms_mm <= QUADRIC_RMS_FLOOR_MM  # type: ignore[attr-defined]
+            or rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm  # type: ignore[attr-defined]
+        ):
             return None
     cone = (
         fit_cone_group(vertices, group, tol_mm=tol_mm, _cylinder=cylinder)
@@ -2432,7 +2449,10 @@ def fit_sphere_group(
         else _cone
     )
     if cone is not None and cone.max_mm <= tol_mm:  # type: ignore[attr-defined]
-        if rms_mm >= QUADRIC_RMS_RATIO * cone.rms_mm:  # type: ignore[attr-defined]
+        if (
+            cone.rms_mm <= QUADRIC_RMS_FLOOR_MM  # type: ignore[attr-defined]
+            or rms_mm >= QUADRIC_RMS_RATIO * cone.rms_mm  # type: ignore[attr-defined]
+        ):
             return None
 
     center_global = _add(centroid, center)
@@ -2668,6 +2688,44 @@ def _torus_circle_score(
     return _max_abs(residuals_out)
 
 
+def _torus_axial_score(
+    centroids: list[Point3],
+    normals: list[Point3],
+    axis: Point3,
+    diagonal: float,
+) -> float:
+    """Normalized variance of the tube-centre axial coordinate.
+
+    On a torus every ``p - r n`` lies on the tube-centre circle in one
+    plane perpendicular to the axis, so ``h - r n_h`` is constant for the
+    true axis and some minor radius ``r``.  The least-squares regression
+    of ``h`` on ``n_h`` removes ``r`` analytically; its residual is a
+    cheap, offset-independent axis score (the 2D Kasa score below is
+    biased when the patch centroid is far from the axis).
+    """
+    if len(centroids) != len(normals) or not centroids:
+        return math.inf
+    heights = [_dot(point, axis) for point in centroids]
+    components = [_dot(normal, axis) for normal in normals]
+    mean_height = sum(heights) / len(heights)
+    mean_component = sum(components) / len(components)
+    variance = sum(
+        (component - mean_component) ** 2 for component in components
+    )
+    if variance <= 1e-30:
+        return math.inf
+    covariance = sum(
+        (component - mean_component) * (height - mean_height)
+        for component, height in zip(components, heights)
+    )
+    slope = covariance / variance
+    residual = sum(
+        (height - (mean_height + slope * (component - mean_component))) ** 2
+        for component, height in zip(components, heights)
+    ) / len(heights)
+    return math.sqrt(max(0.0, residual)) / diagonal
+
+
 def _torus_candidate(
     centered: list[Point3],
     triangles: list[tuple[Point3, Point3, Point3]],
@@ -2782,34 +2840,64 @@ def fit_torus_group(
     )
     if not seeds:
         return None
-    ranked: list[tuple[float, Point3]] = []
+    centroids = [
+        (
+            (a[0] + b[0] + c[0]) / 3.0,
+            (a[1] + b[1] + c[1]) / 3.0,
+            (a[2] + b[2] + c[2]) / 3.0,
+        )
+        for a, b, c in triangles
+    ]
+    normals = [
+        normal
+        for normal in _triangle_normals(triangles)
+        if normal is not None
+    ]
+    if len(normals) != len(centroids):
+        normals = []
+        centroids = []
+    ranked: list[tuple[float, float, Point3]] = []
     for seed in seeds:
         score = _torus_circle_score(seed, lm_points, refine=False)
         if score is None:
             continue
-        ranked.append((score, seed))
-    ranked.sort(key=lambda item: item[0])
-    scored: list[tuple[float, Point3]] = []
-    for _kasa_score, seed in ranked[:6]:
+        axial = _torus_axial_score(centroids, normals, seed, diagonal)
+        ranked.append((axial, score, seed))
+    # The axial residual is offset-independent and puts the true torus
+    # axis ahead of a spurious seed that happens to win the centroid-
+    # biased 2D Kasa score on a narrow off-centroid patch.
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    scored: list[tuple[float, float, Point3]] = []
+    for axial, _kasa_score, seed in ranked[:6]:
         score = _torus_circle_score(seed, lm_points)
         if score is None:
             continue
-        scored.append((score, seed))
-    scored.sort(key=lambda item: item[0])
+        scored.append((axial, score, seed))
+    if not scored:
+        return None
     # An already-excellent 2D tube circle needs only its own seed refined;
     # large groups get a shorter shortlist because each LM is costlier.
-    if scored and scored[0][0] <= tol_mm:
+    # The axial order (already offset-independent) drives the shortlist;
+    # the best centroid-biased 2D seed is unioned in and any seed already
+    # inside the 2D tolerance is added, so neither estimator can hide the
+    # true axis on a narrow patch.
+    best_2d = min(scored, key=lambda item: item[1])
+    if best_2d[1] <= tol_mm:
         torus_top = 1
     elif len(centered) > LARGE_GROUP_POINTS:
         torus_top = 2
     else:
         torus_top = KASA_PREFILTER_TOP
-    selected = [seed for _score, seed in scored[:torus_top]]
-    for score, seed in scored[torus_top:]:
+    selected = [seed for _axial, _score, seed in scored[:torus_top]]
+    selected.append(best_2d[2])
+    for _axial, score, seed in scored:
         if score <= KASA_PREFILTER_TOL_FACTOR * tol_mm:
             selected.append(seed)
-    if not selected:
-        return None
+    unique: list[Point3] = []
+    for seed in selected:
+        if all(_norm(_sub(seed, kept)) > 1e-9 for kept in unique):
+            unique.append(seed)
+    selected = unique[: MAX_SEEDS]
 
     plane_geometry = _plane_geometry(points, triangles)
     plane_fits = plane_geometry is not None and plane_geometry[3] <= tol_mm
@@ -2861,26 +2949,47 @@ def fit_torus_group(
             continue
         if candidate.major_radius > TORUS_MAX_RADIUS_FACTOR * diagonal:
             continue
+        # Degenerate gates: ``major -> infinity`` is a cylinder, ``major
+        # -> 0`` is a sphere, and a spindle/horn torus self-intersects or
+        # has a singular tube centre.  Only a genuine ring torus is
+        # emitted; the emitter repeats this gate on decoded surfaces.
+        if (
+            candidate.major_radius
+            <= candidate.minor_radius * (1.0 + TORUS_MIN_RING_MARGIN)
+        ):
+            continue
         if candidate.minor_radius > TORUS_MAX_RADIUS_FACTOR * diagonal:
             continue
-        if plane_fits and candidate.rms_mm >= QUADRIC_RMS_RATIO * plane_rms:
+        if plane_fits and (
+            plane_rms <= QUADRIC_RMS_FLOOR_MM
+            or candidate.rms_mm >= QUADRIC_RMS_RATIO * plane_rms
+        ):
             continue
         if (
             cylinder is not None
             and cylinder.max_mm <= tol_mm
-            and candidate.rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm
+            and (
+                cylinder.rms_mm <= QUADRIC_RMS_FLOOR_MM
+                or candidate.rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm
+            )
         ):
             continue
         if (
             cone is not None
             and cone.max_mm <= tol_mm
-            and candidate.rms_mm >= QUADRIC_RMS_RATIO * cone.rms_mm
+            and (
+                cone.rms_mm <= QUADRIC_RMS_FLOOR_MM
+                or candidate.rms_mm >= QUADRIC_RMS_RATIO * cone.rms_mm
+            )
         ):
             continue
         if (
             sphere is not None
             and sphere.max_mm <= tol_mm
-            and candidate.rms_mm >= QUADRIC_RMS_RATIO * sphere.rms_mm
+            and (
+                sphere.rms_mm <= QUADRIC_RMS_FLOOR_MM
+                or candidate.rms_mm >= QUADRIC_RMS_RATIO * sphere.rms_mm
+            )
         ):
             continue
         candidates.append(candidate)
@@ -3547,9 +3656,11 @@ def refine_face_groups(
     neighbour-plane seeds.  A group that fits neither and contains an
     internal dihedral above ``split_angle_deg`` is partitioned along the
     sharp edges into ``record-subsplit`` components and re-fitted.  After
-    that split pass, a still-unfitted group is tried as a cone (cp-08a):
-    doing it after the split keeps every plane/cylinder decision and every
-    record-subsplit boundary of the cp-04 contract byte-identical.  With
+    that split pass, a still-unfitted group walks the cp-08a/cp-08b
+    ladder: cone, then sphere, then ring torus.  Doing it after the split
+    keeps every plane/cylinder decision and every record-subsplit
+    boundary of the cp-04 contract byte-identical, and a group that fits
+    a simpler entity is never re-examined as a more complex one.  With
     ``merge_cosurface`` adjacent groups of the same entity that remain
     aligned after a union refit are folded into ``record-merged`` groups.
     """
@@ -3612,12 +3723,36 @@ def refine_face_groups(
     for index, group in enumerate(current):
         if surfaces[index] is not None:
             continue
-        surfaces[index] = fit_cone_group(
+        axes = _neighbor_axes(adjacency[index], surfaces)
+        cone = fit_cone_group(
             vertices,
             group,
-            neighbor_axes=_neighbor_axes(adjacency[index], surfaces),
+            neighbor_axes=axes,
             tol_mm=tol_mm,
             expand_neighbor_crosses=False,
+        )
+        surfaces[index] = cone
+        if surfaces[index] is not None:
+            continue
+        sphere = fit_sphere_group(
+            vertices,
+            group,
+            tol_mm=tol_mm,
+            _cylinder=None,
+            _cone=None,
+        )
+        surfaces[index] = sphere
+        if surfaces[index] is not None:
+            continue
+        surfaces[index] = fit_torus_group(
+            vertices,
+            group,
+            neighbor_axes=axes,
+            tol_mm=tol_mm,
+            expand_neighbor_crosses=False,
+            _cylinder=None,
+            _cone=None,
+            _sphere=None,
         )
 
     if merge_cosurface:

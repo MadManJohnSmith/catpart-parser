@@ -815,19 +815,40 @@ def _analytic_residuals(
 def _curve_distance_to_samples(
     curve: IntersectionCurve, samples: Sequence[Point3]
 ) -> float:
+    """Mean distance from the samples to the candidate curve.
+
+    The mean (never the sample centroid) is what selects between the two
+    concentric circles of a torus cut or the two symmetric branches of a
+    cone: a centroid sits on the common axis, where the smaller circle
+    is closer regardless of which branch the mesh chain actually uses.
+    """
     if not samples:
         return float("inf")
     if curve.entity == "LINE":
         origin = _as_point(curve.params["origin"])
         direction = _as_point(curve.params["direction"])
-        return min(
+        return sum(
             _norm(_cross(_sub(sample, origin), direction)) for sample in samples
-        )
+        ) / len(samples)
+    if curve.entity == "CIRCLE":
+        center = _as_point(curve.params["center"])
+        axis = _as_point(curve.params["axis"])
+        radius = float(curve.params["radius"])
+        total = 0.0
+        for sample in samples:
+            delta = _sub(sample, center)
+            axial = _dot(delta, axis)
+            radial = _norm(_sub(delta, _scale(axis, axial)))
+            total += math.hypot(radial - radius, axial)
+        return total / len(samples)
     curve_points = _curve_sample_points(curve, count=64)
-    return min(
-        (_norm(_sub(sample, point)) for sample in samples for point in curve_points),
-        default=float("inf"),
-    )
+    total = 0.0
+    for sample in samples:
+        total += min(
+            (_norm(_sub(sample, point)) for point in curve_points),
+            default=float("inf"),
+        )
+    return total / len(samples)
 
 
 def _choose_nearest(
@@ -837,14 +858,9 @@ def _choose_nearest(
         return None
     if not samples:
         return candidates[0]
-    centroid = (
-        sum(point[0] for point in samples) / len(samples),
-        sum(point[1] for point in samples) / len(samples),
-        sum(point[2] for point in samples) / len(samples),
-    )
     return min(
         candidates,
-        key=lambda candidate: _curve_distance_to_samples(candidate, [centroid]),
+        key=lambda candidate: _curve_distance_to_samples(candidate, samples),
     )
 
 

@@ -117,11 +117,13 @@ except ImportError:  # pragma: no cover - the fallback is the isolated path
 
 try:  # pragma: no cover - the merged tree always carries dyn-10
     from catpart.brep.quadric_intersections import (
+        intersect_analytic_pair as _intersect_analytic_pair,
         signed_distance as _quadric_signed_distance,
         solve_corner_svd as _solve_corner_svd,
         unit_gradient as _quadric_unit_gradient,
     )
 except ImportError:  # pragma: no cover - isolated exact-types fallback path
+    _intersect_analytic_pair = None
     _quadric_signed_distance = None
     _quadric_unit_gradient = None
     _solve_corner_svd = None
@@ -169,8 +171,20 @@ _SPLINE_MAX_DATA_POINTS = 400
 _UNIT_MM = "MM"
 
 _SUPPORTED_ENTITIES = frozenset(
-    {"PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE"}
+    {
+        "PLANE",
+        "CYLINDRICAL_SURFACE",
+        "CONICAL_SURFACE",
+        "SPHERICAL_SURFACE",
+        "TOROIDAL_SURFACE",
+    }
 )
+
+#: A ring torus needs ``major > minor``.  Horn tori (``major == minor``)
+#: have a singular tube centre on the axis and spindle tori
+#: (``major < minor``) self-intersect; the emitter refuses both with
+#: ``torus-spindle-degenerate`` instead of writing an invalid surface.
+TORUS_MIN_RING_MARGIN = 1e-3
 
 _RAY_DIRECTIONS: tuple[Point, ...] = (
     (0.7351, 0.2137, 0.6413),
@@ -461,6 +475,85 @@ def _cone_equation(
     return origin, axis, radius, semi_angle
 
 
+def _sphere_equation(surface: FaceSurface) -> tuple[Point, float]:
+    """Return ``(center, positive radius)`` for a spherical surface."""
+    params = surface.params
+    center_value = params.get("center") or params.get("origin")
+    if center_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no usable center",
+        )
+    center = tuple(float(component) for component in center_value)
+    if not all(math.isfinite(component) for component in center):
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has a non-finite center",
+        )
+    radius = float(params.get("radius", float("nan")))
+    if not math.isfinite(radius) or radius <= 0.0:
+        raise ExactSolidError(
+            "sphere-pole-degenerate",
+            f"face surface {surface.entity!r} has radius {radius!r}; "
+            "a sphere needs a positive radius",
+        )
+    return center, radius
+
+
+def _torus_equation(
+    surface: FaceSurface,
+) -> tuple[Point, Point, float, float]:
+    """Return ``(origin, unit_axis, major_radius, minor_radius)``.
+
+    Only ring tori are emittable.  A spindle/horn torus is refused with
+    the named ``torus-spindle-degenerate`` class because its implicit
+    surface either self-intersects or has a singular tube centre, so the
+    fitted patch cannot be represented by an ``ADVANCED_FACE`` without
+    inventing a topology the mesh does not have.
+    """
+    params = surface.params
+    axis_value = params.get("axis")
+    axis = (
+        _unit(tuple(float(component) for component in axis_value))
+        if axis_value is not None
+        else None
+    )
+    if axis is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no usable axis",
+        )
+    origin_value = params.get("origin") or params.get("center")
+    if origin_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no usable origin",
+        )
+    origin = tuple(float(component) for component in origin_value)
+    major = float(params.get("major_radius", float("nan")))
+    minor = float(params.get("minor_radius", float("nan")))
+    if not math.isfinite(major) or not math.isfinite(minor):
+        raise ExactSolidError(
+            "torus-degenerate",
+            f"face surface {surface.entity!r} has non-finite radii "
+            f"major={major!r} minor={minor!r}",
+        )
+    if major <= 0.0 or minor <= 0.0:
+        raise ExactSolidError(
+            "torus-degenerate",
+            f"face surface {surface.entity!r} has non-positive radii "
+            f"major={major!r} minor={minor!r}",
+        )
+    if major <= minor * (1.0 + TORUS_MIN_RING_MARGIN):
+        raise ExactSolidError(
+            "torus-spindle-degenerate",
+            f"face surface {surface.entity!r} is not a ring torus "
+            f"(major={major:g}, minor={minor:g}): a horn/spindle torus "
+            "has a singular or self-intersecting tube",
+        )
+    return origin, axis, major, minor
+
+
 def _cone_distance_gradient(
     origin: Point,
     axis: Point,
@@ -527,7 +620,13 @@ def _signed_distance_gradient(
             )
         gradient = _scale(radial, 1.0 / length)
         return length - radius, gradient
-    if surface.entity == "CONICAL_SURFACE":
+    if surface.entity in {
+        "CONICAL_SURFACE",
+        "SPHERICAL_SURFACE",
+        "TOROIDAL_SURFACE",
+    }:
+        if surface.entity == "TOROIDAL_SURFACE":
+            _torus_equation(surface)
         if _quadric_signed_distance is not None:
             try:
                 return (
@@ -539,6 +638,17 @@ def _signed_distance_gradient(
                     "unsupported-surface",
                     f"face surface {surface.entity!r} cannot be evaluated: {exc}",
                 ) from exc
+        if surface.entity == "SPHERICAL_SURFACE":
+            center, radius = _sphere_equation(surface)
+            radial = _sub(point, center)
+            length = _norm(radial)
+            gradient = _unit(radial)
+            if gradient is None:
+                raise ExactSolidError(
+                    "sphere-pole-degenerate",
+                    "sphere signed distance is undefined at its center",
+                )
+            return length - radius, gradient
         origin, axis, radius, semi_angle = _cone_equation(surface)
         return _cone_distance_gradient(
             origin, axis, radius, semi_angle, point
@@ -546,7 +656,8 @@ def _signed_distance_gradient(
     raise ExactSolidError(
         "unsupported-surface",
         f"{surface.entity!r}: the exact emitter supports PLANE, "
-        "CYLINDRICAL_SURFACE and CONICAL_SURFACE",
+        "CYLINDRICAL_SURFACE, CONICAL_SURFACE, SPHERICAL_SURFACE and "
+        "TOROIDAL_SURFACE",
     )
 
 
@@ -567,7 +678,11 @@ def _face_orientation(
         mesh_normal = _mesh_normal(points, triangles)
         normal, _ = _plane_equation(surface)
         return _dot(normal, mesh_normal) >= 0.0, mesh_normal
-    if surface.entity == "CONICAL_SURFACE":
+    if surface.entity in {
+        "CONICAL_SURFACE",
+        "SPHERICAL_SURFACE",
+        "TOROIDAL_SURFACE",
+    }:
         total = 0.0
         hint: Point | None = None
         for triangle in triangles:
@@ -595,7 +710,8 @@ def _face_orientation(
         if hint is None or total == 0.0:
             raise ExactSolidError(
                 "face-degenerate-triangle",
-                "conical face has zero projected area about its axis",
+                f"{surface.entity.lower()} face has zero projected area "
+                "about its analytic normal",
             )
         return total > 0.0, hint
     origin, axis, _ = _cylinder_equation(surface)
@@ -1754,6 +1870,130 @@ def _analytic_cone_edge(
     )
 
 
+def _periodic_analytic_edge(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    points: Sequence[Point],
+    v_start: Point,
+    v_end: Point,
+    closed: bool,
+) -> EdgeCurveGeometry | None:
+    """Analytic line/circle/ellipse for a sphere or torus pair.
+
+    Reuses the dyn-10 :func:`intersect_analytic_pair` branches
+    (plane/sphere, plane/torus and the coaxial quadrics) and verifies
+    every mesh chain vertex against the emitted conic.  A Villarceau
+    plane cut or any other quartic intersection is left to the
+    fit-aware projected B-spline fallback, never approximated by an
+    unrelated analytic curve.
+    """
+    if _intersect_analytic_pair is None:  # pragma: no cover - merged tree
+        return None
+    if not (
+        {"SPHERICAL_SURFACE", "TOROIDAL_SURFACE"}
+        & {surface_a.entity, surface_b.entity}
+    ):
+        return None
+    tolerance = max(
+        ANALYTIC_EDGE_TOLERANCE_MM,
+        surface_a.max_mm + surface_b.max_mm + EDGE_REFIT_TOLERANCE_MM,
+    )
+    try:
+        curve = _intersect_analytic_pair(
+            surface_a,
+            surface_b,
+            points,
+            tol_mm=tolerance,
+            bspline_tol_mm=SPLINE_SURFACE_TOLERANCE_MM,
+        )
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+    if curve is None or curve.entity not in {"LINE", "CIRCLE", "ELLIPSE"}:
+        return None
+    if curve.entity == "LINE":
+        origin = tuple(float(value) for value in curve.params["origin"])
+        direction = _unit(
+            tuple(float(value) for value in curve.params["direction"])
+        )
+        if direction is None or closed:
+            return None
+        for point in points:
+            offset = _sub(point, origin)
+            perpendicular = _sub(
+                offset, _scale(direction, _dot(offset, direction))
+            )
+            if _norm(perpendicular) > tolerance:
+                return None
+        chord = _unit(_sub(v_end, v_start))
+        if chord is None:
+            return None
+        return EdgeCurveGeometry(
+            kind="LINE",
+            start=v_start,
+            end=v_end,
+            closed=False,
+            direction=chord,
+        )
+    center = tuple(float(value) for value in curve.params["center"])
+    axis = _unit(tuple(float(value) for value in curve.params["axis"]))
+    if axis is None:
+        return None
+    if curve.entity == "CIRCLE":
+        reference = _ref_direction(axis)
+        semi_1 = semi_2 = float(curve.params["radius"])
+    else:
+        reference = _unit(
+            tuple(float(value) for value in curve.params["major_dir"])
+        )
+        if reference is None:
+            return None
+        semi_1 = float(curve.params["major_radius"])
+        semi_2 = float(curve.params["minor_radius"])
+    if semi_1 <= 0.0 or semi_2 <= 0.0:
+        return None
+    if not _verify_conic(
+        points,
+        curve.entity,
+        center,
+        axis,
+        reference,
+        semi_1,
+        semi_2,
+        tolerance,
+    ):
+        return None
+    same_sense = True
+    if not closed:
+        ellipse = curve.entity == "ELLIPSE"
+        angles = [
+            _angular_parameter(
+                point,
+                center,
+                axis,
+                reference,
+                semi_1 if ellipse else None,
+                semi_2 if ellipse else None,
+            )
+            for point in points
+        ]
+        covered = _arc_sense_and_cover(angles)
+        if covered is None:
+            return None
+        same_sense = covered
+    return EdgeCurveGeometry(
+        kind=curve.entity,
+        start=v_start,
+        end=v_end,
+        closed=closed,
+        same_sense=same_sense,
+        center=center,
+        axis=axis,
+        reference=reference,
+        semi_axis_1=semi_1,
+        semi_axis_2=semi_2,
+    )
+
+
 def _build_edge_curve(
     surface_a: FaceSurface,
     surface_b: FaceSurface,
@@ -1786,6 +2026,12 @@ def _build_edge_curve(
         )
         if cone_edge is not None:
             return cone_edge
+    if entities & {"SPHERICAL_SURFACE", "TOROIDAL_SURFACE"}:
+        periodic_edge = _periodic_analytic_edge(
+            surface_a, surface_b, points, v_start, v_end, closed
+        )
+        if periodic_edge is not None:
+            return periodic_edge
     if entities == {"PLANE", "CYLINDRICAL_SURFACE"}:
         plane, cylinder = (
             (surface_a, surface_b)
@@ -2909,6 +3155,160 @@ def _classify_cone_loops(
     )
 
 
+def _unwrap_loop_angles(angles: Sequence[float]) -> tuple[list[float], float]:
+    """Unwrap one closed loop; return the values and the closing winding."""
+    if not angles:
+        return [], 0.0
+    unwrapped = [float(angles[0])]
+    for angle in angles[1:]:
+        delta = math.remainder(float(angle) - unwrapped[-1], 2.0 * math.pi)
+        unwrapped.append(unwrapped[-1] + delta)
+    closing = math.remainder(float(angles[0]) - unwrapped[-1], 2.0 * math.pi)
+    winding = unwrapped[-1] + closing - unwrapped[0]
+    return unwrapped, winding
+
+
+def _sphere_uv(
+    center: Point, axis: Point, reference: Point, point: Point
+) -> tuple[float, float]:
+    """Azimuth/latitude of ``point`` on the emitted spherical placement."""
+    second = _cross(axis, reference)
+    delta = _sub(point, center)
+    axial = _dot(delta, axis)
+    radial = _sub(delta, _scale(axis, axial))
+    longitude = math.atan2(_dot(radial, second), _dot(radial, reference))
+    latitude = math.atan2(axial, _norm(radial))
+    return longitude, latitude
+
+
+def _torus_uv(
+    origin: Point,
+    axis: Point,
+    reference: Point,
+    major: float,
+    point: Point,
+) -> tuple[float, float]:
+    """Longitude/tube-angle of ``point`` on the emitted toroidal placement."""
+    second = _cross(axis, reference)
+    delta = _sub(point, origin)
+    axial = _dot(delta, axis)
+    radial = _sub(delta, _scale(axis, axial))
+    longitude = math.atan2(_dot(radial, second), _dot(radial, reference))
+    tube = math.atan2(axial, _norm(radial) - major)
+    return longitude, tube
+
+
+def _classify_periodic_uv_loops(
+    loops: Sequence[LoopTopology],
+    points: Mapping[int, Point],
+    uv: Any,
+    face_id: int,
+    label: str,
+) -> list[LoopTopology]:
+    """Classify the bounds of a doubly-periodic spherical/toroidal face.
+
+    A closed-in-u (sphere band, torus cut by a plane) or closed-in-v
+    (torus elbow between two tube circles) wire set has no outer wire in
+    the parameter rectangle, exactly like the cylinder 360-degree case:
+    every wire is a ``FACE_BOUND`` and OpenCASCADE accepts the face.  A
+    patch open in both parameters falls back to the signed area in the
+    unwrapped ``(u, v)`` frame.  A full sphere/torus face has no boundary
+    wire at all; that is refused earlier with a named seam class because
+    the writer cannot synthesize the closing seam.
+    """
+    if len(loops) == 1:
+        return [dataclasses.replace(loops[0], is_outer=True)]
+    full_period: list[bool] = []
+    areas: list[float] = []
+    for loop in loops:
+        us: list[float] = []
+        vs: list[float] = []
+        for vertex in loop.vertices:
+            u, v = uv(points[vertex])
+            us.append(u)
+            vs.append(v)
+        unwrapped_u, winding_u = _unwrap_loop_angles(us)
+        unwrapped_v, winding_v = _unwrap_loop_angles(vs)
+        full = abs(abs(winding_u) - 2.0 * math.pi) <= 0.5 or (
+            abs(abs(winding_v) - 2.0 * math.pi) <= 0.5
+        )
+        full_period.append(full)
+        count = len(unwrapped_u)
+        area = 0.0
+        for position in range(count):
+            following = (position + 1) % count
+            area += (
+                unwrapped_u[position] * unwrapped_v[following]
+                - unwrapped_u[following] * unwrapped_v[position]
+            )
+        areas.append(0.5 * area)
+    if any(full_period):
+        return [
+            dataclasses.replace(loop, is_outer=False) for loop in loops
+        ]
+    outer_position = max(range(len(areas)), key=lambda i: abs(areas[i]))
+    signs = {
+        position: (1 if areas[position] > 0.0 else -1 if areas[position] < 0.0 else 0)
+        for position in range(len(areas))
+    }
+    outer_sign = signs[outer_position]
+    for position, sign in signs.items():
+        if position != outer_position and sign == outer_sign:
+            raise ExactSolidError(
+                "loop-role-undecided",
+                f"face[{face_id}] has two {label} loops with the same "
+                "unwrapped (u, v) orientation",
+            )
+    classified = [
+        dataclasses.replace(loop, signed_area=areas[position])
+        for position, loop in enumerate(loops)
+    ]
+    ordered = sorted(
+        classified,
+        key=lambda loop: (not loop.is_outer, -abs(loop.signed_area)),
+    )
+    result: list[LoopTopology] = []
+    for loop in ordered:
+        outer = loop is classified[outer_position]
+        result.append(dataclasses.replace(loop, is_outer=outer))
+    return result
+
+
+def _classify_sphere_loops(
+    loops: Sequence[LoopTopology],
+    points: Mapping[int, Point],
+    surface: FaceSurface,
+    face_id: int,
+) -> list[LoopTopology]:
+    center, _radius = _sphere_equation(surface)
+    axis = (0.0, 0.0, 1.0)
+    reference = _ref_direction(axis)
+    return _classify_periodic_uv_loops(
+        loops,
+        points,
+        lambda point: _sphere_uv(center, axis, reference, point),
+        face_id,
+        "sphere",
+    )
+
+
+def _classify_torus_loops(
+    loops: Sequence[LoopTopology],
+    points: Mapping[int, Point],
+    surface: FaceSurface,
+    face_id: int,
+) -> list[LoopTopology]:
+    origin, axis, major, _minor = _torus_equation(surface)
+    reference = _ref_direction(axis)
+    return _classify_periodic_uv_loops(
+        loops,
+        points,
+        lambda point: _torus_uv(origin, axis, reference, major, point),
+        face_id,
+        "torus",
+    )
+
+
 def _check_cone_apex(points: Sequence[Point], face: _FaceInput) -> None:
     """Refuse a cone face whose apex is an interior singular vertex.
 
@@ -2974,8 +3374,26 @@ def build_shell_topology(
     face_loops: list[tuple[tuple[int, ...], ...]] = []
     owner: dict[tuple[int, int], int] = {}
     for face_index, face in enumerate(faces):
+        if face.surface.entity == "SPHERICAL_SURFACE":
+            _sphere_equation(face.surface)
+        elif face.surface.entity == "TOROIDAL_SURFACE":
+            _torus_equation(face.surface)
         loops = extract_face_boundary_loops(face.triangles)
         if not loops:
+            if face.surface.entity == "SPHERICAL_SURFACE":
+                raise ExactSolidError(
+                    "sphere-pole-degenerate",
+                    f"face[{face.face_id}] SPHERICAL_SURFACE covers the "
+                    "closed sphere with no boundary wire; the writer "
+                    "cannot synthesize a meridian seam",
+                )
+            if face.surface.entity == "TOROIDAL_SURFACE":
+                raise ExactSolidError(
+                    "torus-seam-degenerate",
+                    f"face[{face.face_id}] TOROIDAL_SURFACE covers the "
+                    "closed torus with no boundary wire; the writer "
+                    "cannot synthesize a u/v seam",
+                )
             raise ExactSolidError(
                 "face-loop-unclosed",
                 f"face[{face.face_id}] has no boundary loop",
@@ -3184,8 +3602,9 @@ def build_shell_topology(
                 raise ExactSolidError(
                     "unsupported-surface",
                     f"face[{faces[face_index].face_id}] is {surface.entity!r}; "
-                    "the exact emitter supports PLANE, CYLINDRICAL_SURFACE "
-                    "and CONICAL_SURFACE",
+                    "the exact emitter supports PLANE, CYLINDRICAL_SURFACE, "
+                    "CONICAL_SURFACE, SPHERICAL_SURFACE and "
+                    "TOROIDAL_SURFACE",
                 )
         seed = points[corner]
         shift_limit = _corner_shift_limit(seed)
@@ -3400,6 +3819,14 @@ def build_shell_topology(
             classified = _classify_cone_loops(
                 loop_topologies, points, face.surface, face.face_id
             )
+        elif face.surface.entity == "SPHERICAL_SURFACE":
+            classified = _classify_sphere_loops(
+                loop_topologies, points, face.surface, face.face_id
+            )
+        elif face.surface.entity == "TOROIDAL_SURFACE":
+            classified = _classify_torus_loops(
+                loop_topologies, points, face.surface, face.face_id
+            )
         else:
             positive = [loop for loop in loop_topologies if loop.signed_area > 0.0]
             if not positive:
@@ -3563,10 +3990,28 @@ def _emit_surface(writer: _Writer, surface: FaceSurface) -> str:
             f"CONICAL_SURFACE('',{placement},{_real(radius)},"
             f"{_real(semi_angle)})",
         )
+    if surface.entity == "SPHERICAL_SURFACE":
+        center, radius = _sphere_equation(surface)
+        # Any placement axis is a valid sphere parameterization; +Z keeps
+        # the emitted file deterministic and matches the loop classifier.
+        placement = _emit_placement(writer, center, (0.0, 0.0, 1.0))
+        return writer.add(
+            "SPHERICAL_SURFACE",
+            f"SPHERICAL_SURFACE('',{placement},{_real(radius)})",
+        )
+    if surface.entity == "TOROIDAL_SURFACE":
+        origin, axis, major, minor = _torus_equation(surface)
+        placement = _emit_placement(writer, origin, axis)
+        return writer.add(
+            "TOROIDAL_SURFACE",
+            f"TOROIDAL_SURFACE('',{placement},{_real(major)},"
+            f"{_real(minor)})",
+        )
     raise ExactSolidError(
         "unsupported-surface",
         f"{surface.entity!r}: the exact emitter supports PLANE, "
-        "CYLINDRICAL_SURFACE and CONICAL_SURFACE",
+        "CYLINDRICAL_SURFACE, CONICAL_SURFACE, SPHERICAL_SURFACE and "
+        "TOROIDAL_SURFACE",
     )
 
 
@@ -3825,6 +4270,59 @@ def _validate_cone_fit(
         )
 
 
+def _validate_sphere_fit(
+    points: Sequence[Point],
+    face: ShellFaceGroup,
+    surface: FaceSurface,
+) -> None:
+    """Refuse a spherical surface that does not contain its vertices.
+
+    The tolerance is the fit-aware envelope used for the other quadrics
+    (``EDGE_REFIT_TOLERANCE_MM + 2 * max_mm``).
+    """
+    _sphere_equation(surface)
+    tolerance = EDGE_REFIT_TOLERANCE_MM + 2.0 * max(0.0, surface.max_mm)
+    worst = 0.0
+    for triangle in face.triangles:
+        for vertex in triangle:
+            value = _surface_distance(points[vertex], surface)
+            worst = max(worst, abs(value))
+    if worst > tolerance:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face[{face.face_id}] SPHERICAL_SURFACE does not contain "
+            f"its decoded vertices (max residual {worst:.6g} mm, "
+            f"tolerance {tolerance:.6g} mm)",
+        )
+
+
+def _validate_torus_fit(
+    points: Sequence[Point],
+    face: ShellFaceGroup,
+    surface: FaceSurface,
+) -> None:
+    """Refuse a toroidal surface that does not contain its vertices.
+
+    ``_torus_equation`` first rejects horn/spindle tori by name; the
+    distance check then uses the same fit-aware envelope as the other
+    quadrics.
+    """
+    _torus_equation(surface)
+    tolerance = EDGE_REFIT_TOLERANCE_MM + 2.0 * max(0.0, surface.max_mm)
+    worst = 0.0
+    for triangle in face.triangles:
+        for vertex in triangle:
+            value = _surface_distance(points[vertex], surface)
+            worst = max(worst, abs(value))
+    if worst > tolerance:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face[{face.face_id}] TOROIDAL_SURFACE does not contain "
+            f"its decoded vertices (max residual {worst:.6g} mm, "
+            f"tolerance {tolerance:.6g} mm)",
+        )
+
+
 def _chord_volume_tolerance(
     solids: Sequence[SolidComponent],
     points: Sequence[Point],
@@ -3851,9 +4349,57 @@ def _chord_volume_tolerance(
                 if surface is None or surface.entity not in {
                     "CYLINDRICAL_SURFACE",
                     "CONICAL_SURFACE",
+                    "SPHERICAL_SURFACE",
+                    "TOROIDAL_SURFACE",
                 }:
                     continue
                 has_curved = True
+                if surface.entity in {
+                    "SPHERICAL_SURFACE",
+                    "TOROIDAL_SURFACE",
+                }:
+                    residual = 0.0
+                    for triangle in face.triangles:
+                        for vertex in triangle:
+                            residual = max(
+                                residual,
+                                abs(_surface_distance(points[vertex], surface)),
+                            )
+                    if surface.entity == "SPHERICAL_SURFACE":
+                        _center, radius = _sphere_equation(surface)
+                        curvature = 1.0 / radius
+                        cap = 2.0 * radius
+                    else:
+                        _origin, _axis, major, minor = _torus_equation(surface)
+                        # The tightest normal/geodesic curvature of a ring
+                        # torus is at the inner equator or around the tube.
+                        curvature = max(
+                            1.0 / minor, 1.0 / max(major - minor, minor)
+                        )
+                        cap = 2.0 * minor
+                    for triangle in face.triangles:
+                        a, b, c = (
+                            points[triangle[0]],
+                            points[triangle[1]],
+                            points[triangle[2]],
+                        )
+                        cross = _cross(_sub(b, a), _sub(c, a))
+                        area = 0.5 * _norm(cross)
+                        if area == 0.0:
+                            continue
+                        side_a = _norm(_sub(b, c))
+                        side_b = _norm(_sub(c, a))
+                        side_c = _norm(_sub(a, b))
+                        circumradius = (
+                            side_a * side_b * side_c / (2.0 * _norm(cross))
+                            if _norm(cross) > 0.0
+                            else 0.0
+                        )
+                        sagitta = min(
+                            cap, curvature * circumradius * circumradius
+                        )
+                        bound += area * (sagitta + 2.0 * residual)
+                    continue
                 if surface.entity == "CYLINDRICAL_SURFACE":
                     origin, axis, radius = _cylinder_equation(surface)
                     reference = _ref_direction(axis)
@@ -3972,6 +4518,8 @@ def _render_data(
     points = tuple(_point(vertex) for vertex in vertices)
     surface_map = _surface_lookup(surfaces)
     has_cone = False
+    has_sphere = False
+    has_torus = False
     for solid in solids:
         for shell in (solid.outer, *solid.voids):
             for face in shell.faces:
@@ -3981,6 +4529,12 @@ def _render_data(
                 elif surface is not None and surface.entity == "CONICAL_SURFACE":
                     has_cone = True
                     _validate_cone_fit(points, face, surface)
+                elif surface is not None and surface.entity == "SPHERICAL_SURFACE":
+                    has_sphere = True
+                    _validate_sphere_fit(points, face, surface)
+                elif surface is not None and surface.entity == "TOROIDAL_SURFACE":
+                    has_torus = True
+                    _validate_torus_fit(points, face, surface)
     chord_tol = _chord_volume_tolerance(solids, points, surface_map)
     has_curved = chord_tol > 1e-6
     writer = _Writer()
@@ -4112,7 +4666,17 @@ def _render_data(
         f"SHAPE_DEFINITION_REPRESENTATION({definition_shape},{representation})",
     )
 
-    if has_cone:
+    if has_sphere or has_torus:
+        quadrics = ["PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE"]
+        if has_sphere:
+            quadrics.append("SPHERICAL_SURFACE")
+        if has_torus:
+            quadrics.append("TOROIDAL_SURFACE")
+        description = (
+            f"catpart exact solid; length_unit={length_unit} is caller-supplied "
+            f"(U2 0/108); {'+'.join(quadrics)} B-Rep emitted by cp-08b"
+        )
+    elif has_cone:
         description = (
             f"catpart exact solid; length_unit={length_unit} is caller-supplied "
             "(U2 0/108); PLANE+CYLINDRICAL_SURFACE+CONICAL_SURFACE B-Rep "
@@ -4223,8 +4787,9 @@ def render_exact_solid_step(
                     return _refused(
                         "unsupported-surface",
                         f"face[{face.face_id}] is {surface.entity!r}; "
-                        "the exact emitter supports PLANE, CYLINDRICAL_SURFACE "
-                        "and CONICAL_SURFACE",
+                        "the exact emitter supports PLANE, CYLINDRICAL_SURFACE, "
+                        "CONICAL_SURFACE, SPHERICAL_SURFACE and "
+                        "TOROIDAL_SURFACE",
                     )
     try:
         return _render_data(
