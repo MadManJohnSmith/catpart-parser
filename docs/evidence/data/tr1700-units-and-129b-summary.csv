@@ -1,0 +1,14 @@
+section,metric,value,detail
+tr1700,assemblies,9,TR-1700 STEP exports
+tr1700,hypotheses,8,scored per assembly
+tr1700,leaves,769,"flattened leaves, all nine assemblies"
+tr1700,baseline_paired,289,Hungarian pairs under the production scale
+tr1700,baseline_within_1mm,14,distance <= 1 mm
+tr1700,baseline_within_5mm,32,distance <= 5 mm
+tr1700,best_hypothesis,leaf-x1e-3,"most 1 mm pairs, then smallest summed median"
+records,total,577,129-byte records
+records,unit,411,|q| = 1
+records,non-unit,164,|q| != 1
+records,near-unit,2,0 < ||q|-1| < 0.01
+records,row_frame,577,"|A| = |B| = 1, A.B = 0"
+records,frame_match_nonunit,82,non-unit records whose frame matches a document rotation
