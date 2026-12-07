@@ -225,6 +225,47 @@ def _walk_vertex_region(data: bytes, npos: int, n_floats: int, count_end: int):
     return (npos, n_verts, fp, elems)
 
 
+class _KeepResolver:
+    """Resolve LCP element references in O(1) each (AUD-06).
+
+    A reference to a written element resolves to its written rank; a
+    reference to a keep slot resolves to the immediately preceding
+    written element (the LCP keep-slot convention), and a keep run that
+    reaches the first slot resolves to the LCP initial state, the origin
+    ``(0, 0, 0)`` (P1i) - appended lazily, only when a record actually
+    references it, so a node whose records never use it keeps its exact
+    point list.
+
+    One forward pass records the rank every slot resolves to, so a node
+    with one long keep run costs O(slots) once instead of a walk back
+    over the run per reference (quadratic in the run length).
+    """
+
+    __slots__ = ("_resolved", "_points", "_origin_rank")
+
+    def __init__(self, elems, points: list[tuple[float, float, float]]) -> None:
+        self._resolved: list[int | None] = []
+        self._points = points
+        self._origin_rank: int | None = None
+        rank: int | None = None
+        for _v, pt in elems:
+            if pt is not None:
+                rank = len(points)
+                points.append(pt)
+            self._resolved.append(rank)
+
+    def resolve(self, r: int) -> int | None:
+        if r >= len(self._resolved):
+            return None
+        rank = self._resolved[r]
+        if rank is not None:
+            return rank
+        if self._origin_rank is None:
+            self._origin_rank = len(self._points)
+            self._points.append((0.0, 0.0, 0.0))
+        return self._origin_rank
+
+
 def _scan(data: bytes) -> SeeBodyScan | None:
     nodes = _find_cgr_nodes(data)
     if not nodes:
@@ -291,34 +332,8 @@ def _scan(data: bytes) -> SeeBodyScan | None:
         terms = [m.start() for m in _TERM_RE.finditer(data, fend, hi)]
         events.sort(key=lambda e: e[0])
 
-        written_rank: dict[int, int] = {}
         points: list[tuple[float, float, float]] = []
-        for i, (_v, pt) in enumerate(elems):
-            if pt is not None:
-                written_rank[i] = len(points)
-                points.append(pt)
-        # The LCP initial state is the origin (P1i).  A keep run that
-        # reaches the first slot therefore resolves to (0, 0, 0): the
-        # origin point is appended lazily, only when a record actually
-        # references it, so a node whose records never use it keeps its
-        # exact point list.
-        origin_rank: int | None = None
-
-        def _resolve(r: int) -> int | None:
-            nonlocal origin_rank
-            if r >= n_verts:
-                return None
-            if elems[r][1] is not None:
-                return written_rank[r]
-            j = r - 1
-            while j >= 0 and elems[j][1] is None:
-                j -= 1
-            if j >= 0:
-                return written_rank[j]
-            if origin_rank is None:
-                origin_rank = len(points)
-                points.append((0.0, 0.0, 0.0))
-            return origin_rank
+        resolver = _KeepResolver(elems, points)
 
         def _read_ref(p: int) -> tuple[int, int]:
             if width == 1:
@@ -362,7 +377,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                 a, p = _read_ref(p)
                 b, p = _read_ref(p)
                 c, p = _read_ref(p)
-                ra, rb, rc = _resolve(a), _resolve(b), _resolve(c)
+                ra, rb, rc = resolver.resolve(a), resolver.resolve(b), resolver.resolve(c)
                 if ra is None or rb is None or rc is None:
                     ok = False
                     break
@@ -387,7 +402,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                             rloop = []
                             for _j in range(c):
                                 r, p = _read_ref(p)
-                                rr = _resolve(r)
+                                rr = resolver.resolve(r)
                                 if rr is None:
                                     ok = False
                                     break
@@ -420,7 +435,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                             rloop = []
                             for _j in range(c):
                                 r, p = _read_ref(p)
-                                rr = _resolve(r)
+                                rr = resolver.resolve(r)
                                 if rr is None:
                                     ok = False
                                     break
@@ -447,7 +462,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                             rloop = []
                             for _j in range(c):
                                 r, p = _read_ref(p)
-                                rr = _resolve(r)
+                                rr = resolver.resolve(r)
                                 if rr is None:
                                     ok = False
                                     break

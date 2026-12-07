@@ -30,27 +30,18 @@ from catpart.geometry import composite
 def _rust_strip_degenerate_count(idxs, points) -> int:
     """Mirror of port/src/geometry/seebody_gp.rs ``loop_triangles`` (strips).
 
-    The Rust twin reverses ``tri`` for odd windows BEFORE reading a, b, c
-    and testing the exact-zero cross product; the Python reference
-    classifies ``lp[t], lp[t+1], lp[t+2]`` in loop order.
+    Since AUD-01 the Rust twin classifies ``lp[t], lp[t+1], lp[t+2]`` in
+    loop order (exactly like the Python reference) and applies the
+    odd-window winding flip only to the emitted index triple.
     """
     count = 0
     for t in range(len(idxs) - 2):
-        tri = (idxs[t], idxs[t + 1], idxs[t + 2])
-        if t % 2 == 1:
-            tri = (tri[2], tri[1], tri[0])
-        a, b, c = points[tri[0]], points[tri[1]], points[tri[2]]
+        a, b, c = points[idxs[t]], points[idxs[t + 1]], points[idxs[t + 2]]
         if a == b or b == c or a == c or composite._cross_zero(a, b, c):
             count += 1
     return count
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="AUD-01: port/src/geometry/seebody_gp.rs loop_triangles flips the "
-    "strip triple before the exact-zero cross test; Python classifies in "
-    "loop order, so the two twins disagree on near-degenerate strips",
-)
 def test_strip_degeneracy_predicate_is_winding_invariant() -> None:
     # The six LCP elements of the brep-audit twin-fuzz seed 20261207 case
     # 128 (500 seeded mutations of the seebody fixtures).
