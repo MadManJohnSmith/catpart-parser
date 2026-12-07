@@ -485,17 +485,22 @@ def _run_selftest(occ_python: str | None) -> int:
     if len(surfaces) != 12:
         failures.append(f"unique surfaces: got {len(surfaces)}, want 12")
 
-    curved = FaceSurface(
-        entity="CYLINDRICAL_SURFACE",
-        params={"origin": (0.0, 0.0, 0.0), "axis": (0.0, 0.0, 1.0), "radius": 5.0},
+    unsupported = FaceSurface(
+        entity="CONICAL_SURFACE",
+        params={
+            "origin": (0.0, 0.0, 0.0),
+            "axis": (0.0, 0.0, 1.0),
+            "radius": 5.0,
+            "semi_angle": 0.5,
+        },
         same_sense=True,
         provenance="fitted",
         rms_mm=0.0,
         max_mm=0.0,
     )
-    reason = _surface_refusal(curved)
+    reason = _surface_refusal(unsupported)
     if reason is None or not reason.startswith("unsupported-surface:"):
-        failures.append(f"curved surface not refused: {reason}")
+        failures.append(f"unsupported surface not refused: {reason}")
     if _surface_refusal(None) != "unfitted-faces":
         failures.append("missing surface is not reported as unfitted-faces")
 
