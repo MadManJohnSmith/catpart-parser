@@ -138,7 +138,7 @@ SOURCE_EXACT = "scripts/triage/exact_step_emitter.emit_exact_step"
 #: measured but what each type's record owns is not decoded.
 FEATURE_KIND_REASON = (
     "feature-type semantics are not decoded (dictionary entry "
-    "feature_type_semantics: unknown); only the type token is measured"
+    "feature_type_semantics: candidate); the kind is name-derived, not a decoded record layout"
 )
 
 #: Parameter reason for a missing unit: the record stores no unit.
@@ -202,18 +202,6 @@ KNOWN_UNKNOWN_ENTRIES: tuple[dict, ...] = (
             "the instances a constraint relates are not identified by an "
             "id token: e8/e9 ids resolve to 0 instance records and the 132 "
             "shared AP ids are many-to-many on 28 products"
-        ),
-    },
-    {
-        "id": "feature_type_semantics",
-        "layer": "feature-history/spec-tree",
-        "confidence": CONFIDENCE_CANDIDATE,
-        "detail": (
-            "a feature kind is name-derived from its tree type token and "
-            "parameter-name stem (56 of 1,158 stems measured, Hole, "
-            "EdgeFillet and Chamfer confirmed); no feature record is bound "
-            "to its parameter record, so the per-type record layout is not "
-            "decoded"
         ),
     },
     {
