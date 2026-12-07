@@ -380,3 +380,48 @@ def test_a_node_final_b0_block_still_refuses_the_record() -> None:
     rec = face_record([(0, 1, 2), (0, 1, 3)], 4)
     data = node + rec + b"\xb0\x04\x04\xff" + b"\xbd\xff\x80\x00" + b"\x00"
     assert seebody_gp.scan_part(data) is None
+
+
+def count_first_node(points, slots) -> bytes:
+    """A compact node under the count-first token form (dyn-30):
+    ``ff ff 00 ff`` + u32le float count instead of ``ff ff 02 00`` +
+    P1g."""
+    n_verts = len(points)
+    assert len(slots) == n_verts
+    floats = []
+    for pt, slot in zip(points, slots):
+        shape = SHAPES[slot]
+        if shape == 3:
+            floats += list(pt)
+        elif shape == 2:
+            floats += [pt[1], pt[2]]
+        elif shape == 1:
+            floats += [pt[2]]
+    out = b"\x04\x04\xfd\xff"
+    out += b"\xff\xff\x00\xff" + struct.pack("<I", 3 * n_verts)
+    out += b"\x11" * 5
+    out += b"\xa5\xd4\x68\x53\x00"
+    table = bytearray((n_verts + 3) // 4)
+    for i, slot in enumerate(slots):
+        table[i // 4] |= slot << (2 * (i % 4))
+    out += bytes(table)
+    out += struct.pack("<I", len(floats))
+    out += b"".join(struct.pack("<f", value) for value in floats)
+    return out
+
+
+def test_count_first_token_node_decodes():
+    """dyn-30: the count-first node form is the only exact-walk node form
+    on 9/25 see-body-empty parts; the same walk-exact gate applies."""
+    node = count_first_node(TETRA, [0, 0, 0, 0])
+    nodes = seebody_gp._find_cgr_nodes(node)
+    assert len(nodes) == 1
+    _pos, n_verts, _end, elements = nodes[0]
+    assert n_verts == len(TETRA)
+    assert [pt for _v, pt in elements] == TETRA
+
+
+def test_count_first_token_node_fails_closed_on_a_wrong_count():
+    node = count_first_node(TETRA, [0, 0, 0, 0])
+    corrupt = node.replace(struct.pack("<I", 12), struct.pack("<I", 13), 1)
+    assert seebody_gp._find_cgr_nodes(corrupt) == []
