@@ -47,6 +47,9 @@ echo "check: w12 CSV quoting"
 # W20 evidence-data family (Dodge routing verdict): docs/evidence/data/w20-*.csv.
 echo "check: w20 CSV quoting"
 "$PY" scripts/triage/check_w20_csvs.py
+# Revision manifest (git history harvest): structure + split hygiene.
+echo "check: revision manifest"
+"$PY" scripts/triage/check_revision_manifest.py
 # Port crate (Phase 5 spec §7, ticket #51): the cargo steps mirror
 # ci.yml's port job, same order. From V0 the Rust toolchain is a
 # REQUIRED dev dependency — a machine without it fails the gate
