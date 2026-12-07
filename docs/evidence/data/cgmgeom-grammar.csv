@@ -1,0 +1,7 @@
+record_kind,tag,length_law,fields,records,parts,bytes,status,detail
+idrun32,k=0x0-0xf,13 + 4*count + 2,marker u32; x u32; flag u8; count u32; ids u32[]; terminator u16=0,487,9,11917,dictionary-framed,0:31;1:6;2:6;4:25;5:25;6:3;7:137;8:32;9:53;10:56;11:29;12:82;14:2
+idrun16,k=0x0-0xf,11 + 4*count + 2,marker u32; x u32; flag u8; count u16; ids u32[]; terminator u16=0,1358,30,34722,dictionary-framed,0:16;1:1110;2:9;3:17;4:23;5:14;6:18;7:19;8:19;9:14;10:9;11:9;12:22;13:26;14:29;15:4
+companion,flag=0..4,31 + 4*flag,marker u32=1; x u32; flag u8; 00; (flag+1) u32; count u16; ids u32[]; 00; trailer 6B,430,3,13530,grid-framed-not-decoded,0:381;1:48;2:1
+marker1-unparsed,0x01,unknown,marker u32 + opaque,1870,30,,counted-not-decoded,k=1 markers whose id-list parse failed
+version-tag,2-0 / 2X-0,variable,version word + ASCII tag,0,0,,candidate,B4 GE-V7 content-dependent tag family
+residue,none,unknown,unframed bytes after the first refusal,,30,125173,unframed,no in-record length discriminator (CGM grid probe section 6)

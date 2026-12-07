@@ -1,0 +1,51 @@
+"""CI-safe link check for the domain docs (GLOSSARY.md + docs/adr/*.md).
+
+Every repo-relative Markdown link must resolve to a path that exists in the
+checkout, so a glossary term or an ADR can never point at a note that was
+renamed or never committed. External URLs and pure anchors are out of scope.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "#")
+
+
+def _domain_docs() -> list[Path]:
+    return [ROOT / "GLOSSARY.md", *sorted((ROOT / "docs" / "adr").glob("*.md"))]
+
+
+def _repo_relative_links(text: str) -> list[tuple[str, str]]:
+    """Return (raw target, path without anchor) for repo-relative links."""
+    links = []
+    for target in LINK_RE.findall(text):
+        if target.startswith(EXTERNAL_PREFIXES):
+            continue
+        path = target.split("#", 1)[0]
+        if path:
+            links.append((target, path))
+    return links
+
+
+def test_glossary_and_adr_links_exist() -> None:
+    broken = []
+    for doc in _domain_docs():
+        for target, path in _repo_relative_links(doc.read_text(encoding="utf-8")):
+            if not (doc.parent / path).resolve().exists():
+                broken.append(f"{doc.relative_to(ROOT)} -> {target}")
+    assert not broken, "broken repo-relative links:\n" + "\n".join(broken)
+
+
+def test_every_glossary_term_has_a_source_link() -> None:
+    text = (ROOT / "GLOSSARY.md").read_text(encoding="utf-8")
+    entries = re.split(r"(?m)^\*\*", text)[1:]
+    missing = [
+        entry.split("**", 1)[0]
+        for entry in entries
+        if not LINK_RE.search(entry)
+    ]
+    assert not missing, "glossary terms without a source link: " + ", ".join(missing)
