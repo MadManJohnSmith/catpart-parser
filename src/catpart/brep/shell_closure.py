@@ -23,7 +23,13 @@ which step changed what:
    separately because they add surface that the decoded bytes did not
    carry.  A cap set is accepted only when the component becomes a closed
    manifold with non-zero signed volume; a flat zero-thickness sheet caps
-   to zero volume and is rejected.
+   to zero volume and is rejected.  The measured rule-3 gate (dyn-39) is
+   stricter: the loop must be planar to float32 precision, the capped
+   volume must not be a sheet, no cap may pass through existing geometry,
+   and *every* component of the part must be closed afterwards - the
+   cp-00 metric compares the whole mesh volume and every mesh vertex
+   against the solid, so a part with an unrelated open component can never
+   pass rule 3 even when one component is capped correctly.
 
 All steps are fail-closed: non-finite input, an internal error, a
 non-improving result, or an increase in non-manifold edges returns the
@@ -54,6 +60,18 @@ Triangle = tuple[int, int, int]
 Edge = tuple[int, int]
 
 _EPS = 1e-12
+
+#: Planarity residual allowed for a cap loop, relative to the component
+#: diagonal: four float32 ULPs.  A genuinely planar loop stored at float32
+#: precision cannot be more planar than this, while the previous
+#: ``1e-5 * diagonal`` admitted loops deviating by 45% of their size
+#: (measured on the 78 rule-3 cap shells, dyn-39).
+_PLANARITY_REL_TOL = 4.0 * 2.0**-23
+
+#: A cap must enclose more than a sheet: ``|V| / A**1.5`` (dimensionless)
+#: at least this.  The measured exact caps are >= 0.195; a zero-thickness
+#: capped sheet measures ~1.8e-8.
+_MIN_CAP_VOLUME_RATIO = 1e-6
 
 
 # ---------------------------------------------------------------------------
@@ -608,9 +626,8 @@ def _plane_fit(points: Sequence[Point]) -> tuple[Point, float, float] | None:
     return unit, offset, deviation
 
 
-def _project_polygon(
-    points: Sequence[Point], normal: Point
-) -> list[tuple[float, float]]:
+def _plane_basis(normal: Point) -> tuple[Point, Point]:
+    """Orthonormal in-plane basis ``(u, v)`` for a unit ``normal``."""
     helper = (0.0, 0.0, 1.0)
     if abs(normal[2]) > 0.9:
         helper = (1.0, 0.0, 0.0)
@@ -626,6 +643,13 @@ def _project_polygon(
         normal[2] * u[0] - normal[0] * u[2],
         normal[0] * u[1] - normal[1] * u[0],
     )
+    return u, v
+
+
+def _project_polygon(
+    points: Sequence[Point], normal: Point
+) -> list[tuple[float, float]]:
+    u, v = _plane_basis(normal)
     return [
         (
             point[0] * u[0] + point[1] * u[1] + point[2] * u[2],
@@ -661,6 +685,23 @@ def _point_in_triangle(
     return (d1 >= -1e-12 and d2 >= -1e-12 and d3 >= -1e-12) or (
         d1 <= 1e-12 and d2 <= 1e-12 and d3 <= 1e-12
     )
+
+
+def _point_in_polygon(
+    point: tuple[float, float], polygon: Sequence[tuple[float, float]]
+) -> bool:
+    """Ray-casting point-in-polygon for convex and concave cap outlines."""
+    inside = False
+    count = len(polygon)
+    x, y = point
+    for index in range(count):
+        x1, y1 = polygon[index]
+        x2, y2 = polygon[(index + 1) % count]
+        if (y1 > y) != (y2 > y):
+            crossing = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+            if crossing > x:
+                inside = not inside
+    return inside
 
 
 def _segments_intersect(
@@ -762,6 +803,10 @@ def _cap_open_components(
     new_flat = [(group_index, triangle) for group_index, triangle in flat]
     cap_groups: list[FaceGroup] = []
     caps: list[PlanarCap] = []
+    # (loop, normal, offset, component vertices, projected polygon, diagonal)
+    cap_checks: list[
+        tuple[list[int], Point, float, set[int], list[tuple[float, float]], float]
+    ] = []
     for report in _component_reports(vertices, flat):
         if report.closed:
             continue
@@ -782,9 +827,12 @@ def _cap_open_components(
         diagonal = math.dist(
             (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
         )
-        planar_tol = max(tol_mm, 1e-5 * diagonal)
+        planar_tol = max(tol_mm, _PLANARITY_REL_TOL * diagonal)
         cap_triangles: list[Triangle] = []
         cap_meta: list[tuple[int, int, float, Point, float]] = []
+        pending_checks: list[
+            tuple[list[int], Point, float, set[int], list[tuple[float, float]], float]
+        ] = []
         valid = True
         for loop in loops:
             points = [vertices[index] for index in loop]
@@ -815,6 +863,9 @@ def _cap_open_components(
             cap_meta.append(
                 (len(loop), len(triangulation), abs(_polygon_area2(projected)), normal, offset)
             )
+            pending_checks.append(
+                (loop, normal, offset, indices, projected, diagonal)
+            )
         if not valid or not cap_triangles:
             continue
 
@@ -832,6 +883,11 @@ def _cap_open_components(
         volume = _signed_volume(vertices, capped)
         volume_eps = 1e-9 * max(1.0, diagonal) ** 3
         if abs(volume) <= volume_eps:
+            continue
+        # Volume sanity: a cap over a sheet encloses ~zero volume relative
+        # to its area; the measured exact caps are far above the ratio.
+        cap_area = sum(meta[2] for meta in cap_meta)
+        if cap_area > 0.0 and abs(volume) <= _MIN_CAP_VOLUME_RATIO * cap_area**1.5:
             continue
         final = capped
         if volume < 0.0:
@@ -867,6 +923,7 @@ def _cap_open_components(
                     plane_offset=meta[4],
                 )
             )
+        cap_checks.extend(pending_checks)
 
     if not caps:
         return tuple(groups), ()
@@ -878,6 +935,38 @@ def _cap_open_components(
         for index, group in enumerate(groups)
     ]
     output.extend(cap_groups)
+
+    # Gate 1 (measured, dyn-39): every component must be closed and
+    # consistently wound after capping.  The cp-00 rule-3 volume and
+    # vertex-distance checks are global, so a cap on one component while
+    # another component stays open can never validate; 77 of the 78
+    # rule-3 cap shells measured exactly that.  Fail closed (no cap at
+    # all) instead of emitting a half-closed part.
+    final_reports = _component_reports(vertices, _flat_triangles(output))
+    if any(not report.closed or not report.oriented for report in final_reports):
+        return tuple(groups), ()
+
+    # Gate 2: no cap may pass through existing geometry (conservative
+    # vertex test: a non-loop vertex of the component lying on the cap
+    # plane and inside the cap polygon).  Only reached when gate 1 passes,
+    # so the quadratic part is paid at most once per part.
+    for loop, normal, offset, indices, projected, diagonal in cap_checks:
+        basis_u, basis_v = _plane_basis(normal)
+        planar_tol = max(tol_mm, _PLANARITY_REL_TOL * diagonal)
+        loop_set = set(loop)
+        for index in indices - loop_set:
+            point = vertices[index]
+            if (
+                abs(normal[0] * point[0] + normal[1] * point[1] + normal[2] * point[2] - offset)
+                > planar_tol
+            ):
+                continue
+            projected_point = (
+                point[0] * basis_u[0] + point[1] * basis_u[1] + point[2] * basis_u[2],
+                point[0] * basis_v[0] + point[1] * basis_v[1] + point[2] * basis_v[2],
+            )
+            if _point_in_polygon(projected_point, projected):
+                return tuple(groups), ()
     return tuple(output), tuple(caps)
 
 
