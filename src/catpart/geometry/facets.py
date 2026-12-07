@@ -386,24 +386,34 @@ class TriangleSoup:
     degenerate_skipped: int
 
 
-def decode_soup(
+def _decode_soup(
     pool: list[tuple[float, float, float]],
     lex: list[int],
     scan: FacetScan,
-) -> TriangleSoup:
-    """Decode the pinned facet families to a triangle soup (F3/F4/F5/F7).
+    track_faces: bool,
+):
+    """The shared soup walk; returns ``(soup, tri_face_ids, face_meta)``.
 
-    Strips: (r_t, r_{t+1}, r_{t+2}) with the flip on odd t, phase reset
-    per loop. Polygons (0x4c): fan from the first corner. Skips exactly
-    the degenerate strip triangles (repeated vertex or zero cross
-    product — coordinate equality, as in G3's decoder); polygon fans
-    skip only repeated vertices. Repeated references are real geometry.
+    With ``track_faces`` every emitted triangle carries the index of the
+    accepted record that produced it (``rec_id``: its position in
+    ``scan.records``) and each such record's metadata is recorded under
+    that id (``stored_normal``, ``source_marker`` as ``"0x.."``,
+    ``source_offset``).  Without it the two side channels stay empty and
+    the soup is byte-identical to the historical decode.
     """
     triangles: list[tuple[int, int, int]] = []
+    tri_face_ids: list[int] = []
+    face_meta: dict[int, dict] = {}
     degenerate = 0
-    for rec in scan.records:
+    for rec_id, rec in enumerate(scan.records):
         if rec.marker not in SOUP_MARKERS:
             continue
+        if track_faces:
+            face_meta[rec_id] = {
+                "stored_normal": rec.normal,
+                "source_marker": f"0x{rec.marker:02x}",
+                "source_offset": rec.offset,
+            }
         for refs in record_loops(rec):
             pts = [lex[x] for x in refs]
             if rec.marker in POLY_MARKERS:
@@ -414,6 +424,8 @@ def decode_soup(
                         degenerate += 1
                         continue
                     triangles.append(tri)
+                    if track_faces:
+                        tri_face_ids.append(rec_id)
             else:
                 for t in range(len(pts) - 2):
                     tri = (pts[t], pts[t + 1], pts[t + 2])
@@ -428,4 +440,52 @@ def decode_soup(
                         degenerate += 1
                         continue
                     triangles.append(tri)
-    return TriangleSoup(triangles=tuple(triangles), degenerate_skipped=degenerate)
+                    if track_faces:
+                        tri_face_ids.append(rec_id)
+    return (
+        TriangleSoup(triangles=tuple(triangles), degenerate_skipped=degenerate),
+        tuple(tri_face_ids),
+        face_meta,
+    )
+
+
+def decode_soup(
+    pool: list[tuple[float, float, float]],
+    lex: list[int],
+    scan: FacetScan,
+    *,
+    track_faces: bool = False,
+):
+    """Decode the pinned facet families to a triangle soup (F3/F4/F5/F7).
+
+    Strips: (r_t, r_{t+1}, r_{t+2}) with the flip on odd t, phase reset
+    per loop. Polygons (0x4c): fan from the first corner. Skips exactly
+    the degenerate strip triangles (repeated vertex or zero cross
+    product — coordinate equality, as in G3's decoder); polygon fans
+    skip only repeated vertices. Repeated references are real geometry.
+
+    With ``track_faces`` the face side channel is returned too:
+    ``(TriangleSoup, tri_face_ids, face_meta)`` (see
+    :func:`decode_soup_with_faces`); the default call keeps the
+    historical ``TriangleSoup`` return.
+    """
+    soup, tri_face_ids, face_meta = _decode_soup(pool, lex, scan, track_faces)
+    if track_faces:
+        return soup, tri_face_ids, face_meta
+    return soup
+
+
+def decode_soup_with_faces(
+    pool: list[tuple[float, float, float]],
+    lex: list[int],
+    scan: FacetScan,
+) -> tuple[TriangleSoup, tuple[int, ...], dict[int, dict]]:
+    """Decode the soup plus its per-triangle face ids and record metadata.
+
+    ``tri_face_ids[k]`` is the ``rec_id`` (index into ``scan.records``) of
+    the accepted record that emitted ``soup.triangles[k]``;
+    ``face_meta[rec_id]`` carries that record's ``stored_normal``,
+    ``source_marker`` (``"0x<marker>"``) and ``source_offset``.  The
+    soup itself is exactly :func:`decode_soup`'s.
+    """
+    return _decode_soup(pool, lex, scan, True)
