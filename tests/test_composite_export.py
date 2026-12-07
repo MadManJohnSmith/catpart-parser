@@ -3014,3 +3014,76 @@ def test_dup_pin_split_skips_count_only_loops_with_a_real_remainder():
     assert (pin["loops"], pin["refused"], pin["split_skips"]) == (1, 0, 1)
     pin = _e0b_dup_pin(elements, points, written_rank, [(0x42, None, [2, 0, 1, 3])], [])
     assert (pin["loops"], pin["refused"], pin["split_skips"]) == (0, 1, 0)
+
+
+def test_extent_recovery_recovers_table_starting_with_zero_bytes():
+    """dyn-30: the zero block is a LOWER bound, not a terminator.
+
+    A region whose first elements are full writes starts its 2-bit table
+    with zero bytes; the committed greedy skip walks past them and the
+    primary walk fails.  The committed extent law selects the unique
+    walk-exact extent (e = 1, the true table)."""
+    from fixtures_gen import _composite_elements, _composite_node_payload
+
+    from catpart.geometry.composite import _region_decode_with_extent, decode_region
+    from catpart.geometry.errors import ExportError
+
+    points = [(1.0 + 3.0 * i, 10.0, 20.0) for i in range(16)]
+    elements = _composite_elements(points)
+    assert all(slot == 0 for slot, _pt in elements)  # every write is [x][y][z]
+    payload = _composite_node_payload(elements)
+    with pytest.raises(ExportError):
+        decode_region(payload, 16)
+    recovered, info = _region_decode_with_extent(payload, 16)
+    assert info["extent"] == 1
+    assert [pt for _v, pt in recovered] == points
+
+
+def test_attribute_header_table_decodes_and_stays_fail_closed():
+    """dyn-30: ``01 00 01 0k`` + the k-component attribute array + ``00``
+    + the P1t table (the stage-7 container note's "PART 1").  The walk
+    must be exact and the pool absorbed; either failure declines."""
+    from fixtures_gen import _composite_elements, _pack_slots, _p1g_count
+
+    from catpart.geometry.composite import LIST_TOKEN, _attribute_table_decode
+
+    points = [
+        (1.0, 10.0, 20.0),
+        (1.0, 12.0, 20.0),
+        (2.0, 12.0, 20.0),
+        (2.0, 12.0, 25.0),
+        (3.0, 12.0, 25.0),
+        (3.0, 12.0, 30.0),
+    ]
+    elements = _composite_elements(points)
+    words = b"".join(
+        struct.pack("<fff", *pt) if slot == 0
+        else struct.pack("<ff", pt[1], pt[2]) if slot == 3
+        else struct.pack("<f", pt[2]) if slot == 2
+        else b""
+        for slot, pt in elements
+    )
+    table = _pack_slots([slot for slot, _pt in elements])
+    write_count = sum(3 if s == 0 else 2 if s == 3 else 1 for s, _p in elements)
+    payload = (
+        LIST_TOKEN
+        + _p1g_count(len(elements))
+        + _p1g_count(len(elements))
+        + b"\x01\x00\x01\x01"  # attribute header: k = 1 f32 per element
+        + b"".join(struct.pack("<f", 0.5) for _ in elements)
+        + b"\x00"
+        + table
+        + _p1g_count(write_count)
+        + words
+    )
+    decoded = _attribute_table_decode(payload, len(elements), list(points))
+    assert decoded is not None
+    got_elements, info = decoded
+    assert [pt for _v, pt in got_elements] == points
+    assert info["stage"] == "identity-attribute-table"
+    assert info["attribute_components"] == 1
+    # an unabsorbed pool declines
+    assert _attribute_table_decode(payload, len(elements), [*points, (99.0, 99.0, 99.0)]) is None
+    # a wrong attribute width shifts the table: the walk fails
+    shifted = payload.replace(b"\x01\x00\x01\x01", b"\x01\x00\x01\x02", 1)
+    assert _attribute_table_decode(shifted, len(elements), list(points)) is None
