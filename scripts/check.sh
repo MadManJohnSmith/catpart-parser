@@ -70,6 +70,9 @@ echo "check: no-closed-shell CSVs"
 # dyn-30 mesh-gap evidence family: 32-part gap fix + regression sample.
 echo "check: mesh-gap CSVs"
 "$PY" scripts/triage/check_mesh_gap_csvs.py
+# dyn-37 round-2 mesh-gap family: 17-part before/after, new regression, census.
+echo "check: mesh-gap round-2 CSVs"
+"$PY" scripts/triage/check_mesh_gap2_csvs.py
 
 # cp-08a cone-support evidence family: per-part before/after + failure classes.
 echo "check: cone CSVs"
