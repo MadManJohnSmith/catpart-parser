@@ -86,6 +86,9 @@ echo "check: exact-step wave-5 CSVs"
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
+# dyn-32 feature-kind semantics: table, per-part inventory and cross-checks.
+echo "check: feature-kind semantics CSVs"
+"$PY" scripts/triage/check_feature_kinds_csvs.py
 
 # dyn-36 assembly-graph evidence family: products, TR-1700 poses, summary.
 echo "check: assembly-graph CSVs"
