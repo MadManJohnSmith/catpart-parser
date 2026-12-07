@@ -1,0 +1,5 @@
+root_cause_class,count,dev_count,tr1700_count,fraction_of_population,outcome_exact_ok,outcome_validation_failed,outcome_emitter_refused,gate_admitted,gate_admitted_fraction
+exact,6,4,2,0.060606,6,0,0,6,1.000000
+unfitted-faces,15,11,4,0.151515,0,0,15,5,0.333333
+cap-opens-remain,77,5,72,0.777778,0,77,0,0,0.000000
+near-miss-volume,1,0,1,0.010101,0,1,0,1,1.000000

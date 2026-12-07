@@ -71,6 +71,10 @@ echo "check: no-closed-shell CSVs"
 echo "check: mesh-gap CSVs"
 "$PY" scripts/triage/check_mesh_gap_csvs.py
 
+# dyn-39 cap rule-3 / crack weld evidence family: diag, classes, crack, before/after.
+echo "check: cap/crack CSVs"
+"$PY" scripts/triage/check_cap_crack_csvs.py
+
 # cp-08a cone-support evidence family: per-part before/after + failure classes.
 echo "check: cone CSVs"
 "$PY" scripts/triage/check_cone_csvs.py
