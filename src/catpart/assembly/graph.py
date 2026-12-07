@@ -66,7 +66,12 @@ from catpart.assembly.constraints import (
     constraint_unit,
     operands_reason,
 )
-from catpart.assembly.resolve import EXACT, Resolver
+from catpart.assembly.resolve import (
+    EXACT,
+    IDENTITY_SCAN_BYTES,
+    Resolver,
+    identity_names,
+)
 from catpart.assembly.transforms import (
     IDENTITY,
     matmul,
@@ -223,10 +228,12 @@ class _FileIndex:
     are deterministic.  Resolution is exact-stem first; a mismatch goes
     through the documented normalisation ladder of
     :mod:`catpart.assembly.resolve`, which resolves only a unique candidate
-    and never guesses.
+    and never guesses.  With ``identity`` the ladder is followed by the
+    opt-in identity tier (dyn-56), whose document index is read lazily.
     """
 
-    def __init__(self, root: Path, *, max_stage: int = 4) -> None:
+    def __init__(self, root: Path, *, max_stage: int = 4,
+                 identity: bool = False) -> None:
         self.root = root
         self.by_stem: dict[str, list[_Candidate]] = collections.defaultdict(list)
         paths: list[str] = []
@@ -242,7 +249,31 @@ class _FileIndex:
                 continue
             self.by_stem[path.stem.lower()].append(_Candidate(path, kind))
             paths.append(path.relative_to(root).as_posix())
-        self._resolver = Resolver(paths, max_stage=max_stage)
+        self.paths = paths
+        self._resolver = Resolver(
+            paths,
+            max_stage=max_stage,
+            identity_loader=self._identity_names if identity else None,
+        )
+
+    def _identity_names(self) -> dict[str, list[str]]:
+        """Attested identity names of every indexed document, by relative path.
+
+        One bounded prefix read per file (:data:`IDENTITY_SCAN_BYTES`): the
+        identity block and the root property records live at the head of the
+        container, so a full-file scan is never needed.
+        """
+        mapping: dict[str, list[str]] = {}
+        for rel in self.paths:
+            try:
+                with open(self.root / rel, "rb") as fh:
+                    data = fh.read(IDENTITY_SCAN_BYTES)
+            except OSError:
+                continue
+            names = identity_names(data)
+            if names:
+                mapping[rel] = names
+        return mapping
 
     def rel(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
@@ -830,17 +861,27 @@ def build_assembly_graph(
     :mod:`catpart.assembly.resolve`: ``"normalised"`` (default) applies the
     documented normalisation stages and resolves only a unique candidate;
     ``"exact"`` reproduces the pre-dyn-46 stem-exact behaviour (used by the
-    triage evaluation to measure before/after on the same walk).
+    triage evaluation to measure before/after on the same walk); ``"identity"``
+    is the normalised ladder followed by the opt-in identity tier (the CATIA
+    identity-block document name and the root PartNumber/document name of the
+    specification tree), which also resolves only a unique candidate.
 
     Raises :class:`AssemblyGraphError` when the built document violates the
     committed schema, and ``OSError`` for an unreadable root path.
     """
-    if resolution not in ("exact", "normalised"):
-        raise ValueError(f"resolution must be 'exact' or 'normalised', got {resolution!r}")
+    if resolution not in ("exact", "normalised", "identity"):
+        raise ValueError(
+            "resolution must be 'exact', 'normalised' or 'identity', "
+            f"got {resolution!r}"
+        )
     root = Path(product_path)
     if not root.is_file():
         raise FileNotFoundError(f"product file not found: {root}")
-    index = _FileIndex(root.parent, max_stage=4 if resolution == "normalised" else 0)
+    index = _FileIndex(
+        root.parent,
+        max_stage=0 if resolution == "exact" else 4,
+        identity=resolution == "identity",
+    )
     builder = _Builder(index, resolve_parts=resolve_parts, max_depth=max_depth)
     builder.build(root)
     source = {

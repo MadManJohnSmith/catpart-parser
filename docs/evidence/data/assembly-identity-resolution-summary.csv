@@ -1,0 +1,15 @@
+metric,value,note
+absent_basename,5355,absent basename references offered to the identity tier
+absent_path,131,path-shaped absent references (never identity-matched)
+dev_products,370,dev product rows of the manifest (held-out never opened)
+identity_ambiguous,18,absent references with several identity candidates
+identity_documents,1716,sibling CATPart/CATProduct documents probed once
+identity_remaining_absent,5155,absent references no document identity claims
+identity_resolved,182,absent references resolved by a unique identity candidate
+identity_resolved:root-part-number,2,resolved by the root PartNumber
+identity_resolved:root-product,180,resolved by the root product name
+ladder_absent,5486,no ladder candidate
+ladder_ambiguous,5,several candidates at the first matching ladder stage
+ladder_exact,0,resolved by the dyn-46 exact stage
+ladder_normalised,162,resolved by the dyn-46 normalisation ladder
+missing_file_total,5653,dyn-36 missing-file records reproduced with resolution=exact
