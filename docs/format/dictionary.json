@@ -1887,17 +1887,56 @@
       "file_kind": "part",
       "parent": "feature_type_vocabulary",
       "locator": {
-        "kind": "unknown",
-        "detail": "per-type record layout"
+        "kind": "framing_rule",
+        "detail": "feature stem at the head of the type or parameter name (Hole, Hole_Diameter -> Hole; GSMSweepAngle -> GSMSweep)"
       },
-      "layout": [],
-      "meaning": "What each feature type's record means (which parameters and geometry it owns) is not decoded; the dictionary knows the type names only. The next experiment is the per-type record layout: join a Pad/Sketch instance to its dictionary entries and parameter records, one type at a time.",
+      "layout": [
+        {
+          "name": "type_token",
+          "type": "ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "feature stem carried by a tree instance name (Pad.1) or a parameter name (Hole_Diameter)"
+        },
+        {
+          "name": "parameter_stem",
+          "type": "ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "the dimensional parameter names of one kind share the stem (Hole_Diameter, Hole_Depth, Hole_THDepth)"
+        },
+        {
+          "name": "feature_kind",
+          "type": "enum",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "modeling operation: pad, pocket, hole, edge-fillet, chamfer, sketch, pattern, mirror, boolean, gsm-*"
+        }
+      ],
+      "meaning": "Each parametric feature kind is identified by its tree type token and by the stem of the parameter names that carry its dimensions; 56 of the 1,158 measured stems get a kind, 3 of them confirmed (Hole, EdgeFillet, Chamfer) by a >= 90% parameter->token co-occurrence over >= 5 dev parts and a passing mesh cross-check. What is NOT decoded: a feature instance record is still never bound to its parameter record -- 45 of 2,269 value-site names are 32-ref targets and 66 share a pointer id with a feature run, which is sparse coincidence, not a parent edge (feature_dependency_graph stays negative). The kind is name-derived semantics, not a decoded per-type record layout.",
       "semantic_layer": "feature-history/spec-tree",
-      "confidence": "unknown",
-      "coverage": [],
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "56 of 1,158 type stems carry a measured kind: 3 confirmed, 53 candidate, 0 negative; Hole/EdgeFillet/Chamfer confirmed",
+          "source": "docs/evidence/2026-12-07-feature-type-semantics.md"
+        },
+        {
+          "claim": "2,269 parameter value sites on 1,377 dev parts; 182 mesh cross-checks: 145 pass, 0 violate, 37 unavailable",
+          "source": "docs/evidence/data/feature-kinds-crosschecks.csv"
+        },
+        {
+          "claim": "45 of 2,269 value-site names are 32-ref targets and 66 share a pointer id with a feature run: no feature->parameter parent edge",
+          "source": "docs/evidence/data/feature-kinds-table.csv"
+        }
+      ],
       "evidence": [
-        "docs/evidence/2026-11-22-feature-tree.md",
-        "docs/format/parametric-records.md"
+        "docs/evidence/2026-12-07-feature-type-semantics.md",
+        "docs/evidence/data/feature-kinds-table.csv",
+        "docs/evidence/data/feature-kinds-per-part.csv",
+        "docs/evidence/data/feature-kinds-crosschecks.csv",
+        "docs/format/parametric-records.md",
+        "docs/evidence/2026-12-06-spec-tree-forensics.md"
       ],
       "decoder": {
         "python": null,

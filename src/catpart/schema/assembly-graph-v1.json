@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MadManJohnSmith/catpart-parser/main/src/catpart/schema/assembly-graph-v1.json",
+  "title": "catpart assembly graph, schema v1",
+  "description": "Output of catpart.assembly.build_assembly_graph: a product/part file graph with instance edges (4x4 transforms in mm), typed constraints, cycles, explicit unresolved references and instance counts. Nodes are files reached from the root; world bboxes are unions over every occurrence. Evidence: docs/evidence/2026-12-07-assembly-graph.md.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Version of this schema. Bumped only by a breaking output change."
+    },
+    "root": {
+      "type": "string",
+      "description": "Node id of the entry-point product."
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "product_path": { "type": "string" },
+        "search_root": { "type": "string" },
+        "resolve_parts": { "type": "boolean" },
+        "max_depth": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["product_path", "search_root", "resolve_parts", "max_depth"],
+      "additionalProperties": false
+    },
+    "nodes": {
+      "type": "array",
+      "description": "Product and part files, sorted by id. instances is the multiplicity in the flattened assembly; world_bbox is the union over every occurrence.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["product", "part"] },
+          "name": { "type": "string" },
+          "file": { "type": "string", "description": "Path relative to the search root (POSIX)." },
+          "file_kind": { "enum": ["CATProduct", "CATPart"] },
+          "depth": { "type": "integer", "minimum": 0 },
+          "instances": { "type": "integer", "minimum": 0 },
+          "bbox": {
+            "description": "Local bbox in mm (parts with an exported mesh), or null.",
+            "type": ["object", "null"],
+            "properties": {
+              "min": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "max": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+            },
+            "required": ["min", "max"],
+            "additionalProperties": false
+          },
+          "world_bbox": {
+            "description": "World-space bbox union over all occurrences, or null.",
+            "type": ["object", "null"],
+            "properties": {
+              "min": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "max": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+            },
+            "required": ["min", "max"],
+            "additionalProperties": false
+          },
+          "mesh": {
+            "type": ["object", "null"],
+            "properties": {
+              "status": { "enum": ["triangles", "vertices-only", "empty", "unreadable", "not-resolved"] },
+              "vertices": { "type": "integer", "minimum": 0 },
+              "triangles": { "type": "integer", "minimum": 0 },
+              "source": { "type": "string" }
+            },
+            "required": ["status", "vertices", "triangles", "source"],
+            "additionalProperties": false
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "class": { "type": "string" },
+                "detail": { "type": "string" }
+              },
+              "required": ["class", "detail"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "kind", "name", "file", "file_kind", "depth", "instances", "bbox", "world_bbox", "mesh", "warnings"],
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "description": "Instance relations (one per pool/walk record), sorted by (parent, depth, instance name). transform is a row-major 4x4 in mm or null when the placement is undecodable; never an invented identity.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "parent": { "type": "string" },
+          "child": { "type": ["string", "null"] },
+          "instance_name": { "type": "string" },
+          "part_number": { "type": "string" },
+          "placement_status": { "enum": ["placed", "identity", "undecodable"] },
+          "transform": {
+            "type": ["array", "null"],
+            "items": { "type": "number" },
+            "minItems": 16,
+            "maxItems": 16
+          },
+          "transform_source": { "type": "string" },
+          "scale": { "type": "number" },
+          "unit": { "type": "string" },
+          "depth": { "type": "integer", "minimum": 0 },
+          "cycle": { "type": "boolean" }
+        },
+        "required": ["id", "parent", "child", "instance_name", "part_number", "placement_status", "transform", "transform_source", "scale", "unit", "depth", "cycle"],
+        "additionalProperties": false
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "description": "Constraint records attached to their product, typed by the measured vocabulary. operands is null: the id tokens near a constraint do not identify the related instances (documented negative).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "product": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "type": "string" },
+          "occurrence": { "type": "integer", "minimum": 0 },
+          "offset": { "type": "integer", "minimum": 0 },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "value": { "type": "number" },
+                "unit": { "type": "string" },
+                "source": { "type": "string" },
+                "confidence": { "enum": ["confirmed", "candidate"] }
+              },
+              "required": ["name", "value", "unit", "source", "confidence"],
+              "additionalProperties": false
+            }
+          },
+          "operands": { "type": "null" },
+          "operands_reason": { "type": "string" },
+          "dictionary_id": { "type": "string" },
+          "targets_dictionary_id": { "type": "string" },
+          "offset_dictionary_id": { "type": "string" },
+          "confidence": { "enum": ["confirmed", "candidate"] }
+        },
+        "required": ["product", "name", "kind", "occurrence", "offset", "parameters", "operands", "operands_reason", "dictionary_id", "targets_dictionary_id", "offset_dictionary_id", "confidence"],
+        "additionalProperties": false
+      }
+    },
+    "cycles": {
+      "type": "array",
+      "description": "Product back references found on the walk, canonicalised by rotation.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          }
+        },
+        "required": ["nodes"],
+        "additionalProperties": false
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "description": "Every reference that did not become a clean child, classified; nothing is dropped silently.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": ["missing-file", "ambiguous-file", "shared-part", "empty-mesh", "undecodable-placement", "cycle-reference", "unreadable-file", "walk-error", "depth-limit", "expansion-limit"]
+          },
+          "parent": { "type": ["string", "null"] },
+          "reference": { "type": "string" },
+          "detail": { "type": "string" }
+        },
+        "required": ["kind", "parent", "reference", "detail"],
+        "additionalProperties": false
+      }
+    },
+    "instance_counts": {
+      "type": "array",
+      "description": "Multiplicity of every node in the flattened assembly (a part used N times has count N), sorted by node id.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "node": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["node", "count"],
+        "additionalProperties": false
+      }
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "nodes": { "type": "integer", "minimum": 0 },
+        "products": { "type": "integer", "minimum": 0 },
+        "parts": { "type": "integer", "minimum": 0 },
+        "edges": { "type": "integer", "minimum": 0 },
+        "leaves": { "type": "integer", "minimum": 0 },
+        "instance_total": { "type": "integer", "minimum": 0 },
+        "constraints": { "type": "integer", "minimum": 0 },
+        "cycles": { "type": "integer", "minimum": 0 },
+        "unresolved": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["nodes", "products", "parts", "edges", "leaves", "instance_total", "constraints", "cycles", "unresolved"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema_version", "root", "source", "nodes", "edges", "constraints", "cycles", "unresolved", "instance_counts", "stats"],
+  "additionalProperties": false
+}

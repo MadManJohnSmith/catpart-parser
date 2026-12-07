@@ -213,7 +213,7 @@ def test_to_prompt_is_deterministic_and_bounded():
     assert first == second
     assert len(first) <= 256 * 4
     assert "features 2" in first
-    assert "known unknowns 14" in first
+    assert "known unknowns 13" in first
     assert "[=]" in first  # the assumption marker for mm
     small = to_prompt(document, max_tokens=32)
     assert len(small) <= 32 * 4
@@ -250,7 +250,7 @@ def test_cli_json_and_text(tmp_path, capsys):
     assert main([str(path), "--no-mesh"]) == 0
     text = capsys.readouterr().out
     assert text.startswith("CATPart")
-    assert "known unknowns 14" in text
+    assert "known unknowns 13" in text
 
 
 def test_cli_error_is_machine_readable(tmp_path, capsys):
