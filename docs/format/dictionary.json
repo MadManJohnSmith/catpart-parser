@@ -4103,6 +4103,44 @@
       "versions": "V5R9-V5R23 (the nine measured dev parts)"
     },
     {
+      "id": "seebody_compact_lcp.leading_keep_origin",
+      "file_kind": "part",
+      "parent": "seebody_compact_lcp",
+      "locator": {
+        "kind": "region_rule",
+        "detail": "inside the node's element space: slot 0 of the 2-bit LCP table is a keep (shape 0) and a face record references an element whose whole prefix is keep"
+      },
+      "layout": [
+        {
+          "name": "slot0",
+          "type": "2-bit",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "keep (shape 0): no coordinate is written and the LCP state stays at its initial value"
+        },
+        {
+          "name": "origin",
+          "type": "f32[3]",
+          "size": "12",
+          "endianness": "little",
+          "meaning": "the LCP initial state (0, 0, 0) (P1i): the vertex a keep-run reference resolves to, appended only when referenced"
+        }
+      ],
+      "meaning": "A keep run that reaches the first LCP slot resolves to the LCP initial state, the origin: the origin vertex joins the node's point list only when a face record references it, so every other node keeps its exact point list.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-12-07-mesh-gap-round2.md",
+        "docs/format/geometry.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.seebody_gp:_scan",
+        "rust": "port/src/geometry/seebody_gp.rs:resolve_ref"
+      },
+      "versions": "unknown (one measured dev part)"
+    },
+    {
       "id": "strip_records",
       "file_kind": "part",
       "parent": "nested_store",
