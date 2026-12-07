@@ -50,6 +50,11 @@ def framed(name: str) -> bytes:
     return bytes((len(raw) + 1,)) + raw
 
 
+def framed_bytes(payload: bytes) -> bytes:
+    """The framing law over raw bytes (a UTF-8 name or a malformed run)."""
+    return bytes((len(payload) + 1,)) + payload
+
+
 def value_record(value: float, prefix: bytes = SKELETON) -> bytes:
     return prefix + b"\xe6" + struct.pack("<d", value)
 
@@ -252,6 +257,78 @@ FIXTURES: list[tuple[str, str, bytes]] = [
         "empty_input",
         "no bytes: an empty tree",
         b"",
+    ),
+    # ------------------------------------------------------------------
+    # widened framing (F-03, dyn-42): space, parentheses and UTF-8 names
+    (
+        "widened_space_name",
+        "a space name in a name-table chain frames: Shape 1",
+        b"\x08Shape 1\x06_Name",
+    ),
+    (
+        "widened_non_ascii_name",
+        "a UTF-8 name (Pi\u00e8ce1) frames beside its table neighbour",
+        b"\x08Pi\xc3\xa8ce1\x0b_ViewsList",
+    ),
+    (
+        "widened_parenthesised_name",
+        "a parenthesised name (Face_generated(BCP1)) frames",
+        b"\x15Face_generated(BCP1)\x08_Shapes",
+    ),
+    (
+        "widened_mixed_charset",
+        "space + parentheses + digits in one name: SP02_BETA_TUBE (1)",
+        b"\x13SP02_BETA_TUBE (1)\x0c_Connectors",
+    ),
+    (
+        "widened_constraint_name",
+        "an assembly constraint name with a space: Surface contact.1",
+        b"\x12Surface contact.1\x0d_ToConnector",
+    ),
+    (
+        "widened_parameter_with_space",
+        "an fe-marked space name + skeleton + e6 f64le: parameter 2.5",
+        b"\xfe\x0cHole Depth1" + SKELETON + b"\xe6" + struct.pack("<d", 2.5),
+    ),
+    (
+        "widened_rejected_no_neighbour",
+        "the length law holds but the run has no name-table neighbour",
+        b"\x08Shape 1",
+    ),
+    (
+        "widened_rejected_invalid_utf8",
+        "a high-byte run that is not UTF-8 is never a name",
+        b"\x08A\xff\xffB1\x06_Name",
+    ),
+    (
+        "widened_rejected_short_core",
+        "fewer than four identifier bytes: binary float payload, not a name",
+        b"\x07A\xc3\xa9\xc3\xa9B\x06_Name",
+    ),
+    (
+        "widened_rejected_leading_space",
+        "a name never starts with a space",
+        b"\x09 Shape 1\x06_Name",
+    ),
+    (
+        "widened_rejected_overlap",
+        "an identifier frame keeps its exact item: the widened run is skipped",
+        b"\x22A " + b"B" * 31 + b"\x06_Name",
+    ),
+    (
+        "widened_rejected_identifier_continuation",
+        "a name prefix inside a longer identifier run is never framed",
+        b"\x08Shape 1" + b"C" * 70,
+    ),
+    (
+        "widened_rejected_unbalanced_paren",
+        "a bracketed name must balance: an unclosed ( is not a name",
+        b"\x14Face_generated(BCP1\x08_Shapes",
+    ),
+    (
+        "widened_nested_balanced_paren",
+        "balanced nesting is a name: A(B(C)D)E",
+        b"\x0aA(B(C)D)E\x06_Name",
     ),
 ]
 

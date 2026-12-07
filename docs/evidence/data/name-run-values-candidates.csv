@@ -1,0 +1,10 @@
+hypothesis,width,offset,name_rule,sites,named,dimensional,hits,violates,no_bbox,camera_sites,camera_hits,control_tested,control_dimensional,control_hits
+ref-87-e6,,,32 <u32 idx> 87 e6 <f64>,12499,12499,0,0,0,,,,,,
+ref-d4-e8c00737-e6,,,32 <u32 idx> d4 <u8> e8 c0 07 37 e6 <f64>,6,6,2,2,0,,,,,,
+ref-ea-u32-80,,,"32 <u32 idx> ea <u32> 80 <u16> <u16> (link, no value)",75440,75440,,,,,,,,,
+ref-any-e6-window,,,"32 <u32 idx> then e6 <f64> within 24 B, no ref between",592,592,592,245,347,,,,,,
+fe-id-e8c00737-e6,,,"fe <u8 id> <u8> e8 <u16> 37 e6 <f64>, name = table[id-0x35]",2786,2786,331,280,51,,,,2786,155,115
+fe-id-e8c00737-e6-base34,,,fe-id family with base 0x34 (control),2786,2786,645,615,30,,,,,,
+fe-id-e8c00737-e6-base36,,,fe-id family with base 0x36 (control),2786,2786,106,86,20,,,,,,
+camera-fe-id-e6,,,"fe <u8 3d|3e|3f> <u8> e8 c0 07 37 e6 <f64>; id order = viewAngle, focus, zoom",1191,1191,1191,1149,42,,,,,,
+width-sweep,all,0-8,last vocabulary name of a run; u8/u16/u32/f32/f64 LE and f32/f64 BE,44667,44667,252,93,159,,,,,,

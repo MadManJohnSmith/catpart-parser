@@ -1,0 +1,149 @@
+row_kind,class,metric,value,text
+class,space,items,44368,
+class,space,admitted,4779,
+class,space,chain_next,4056,
+class,space,chain_prev,684,
+class,space,chain_fe,39,
+class,space,no_context,6434,
+class,space,overlap,89,
+class,space,continuation,1097,
+class,space,not_name,30212,
+class,space,short_core,1757,
+class,space,example,1300,Shape 1
+class,paren,items,10716,
+class,paren,admitted,536,
+class,paren,chain_next,529,
+class,paren,chain_prev,7,
+class,paren,chain_fe,0,
+class,paren,no_context,611,
+class,paren,overlap,2,
+class,paren,continuation,17,
+class,paren,not_name,9517,
+class,paren,short_core,33,
+class,paren,example,19,Face_generated(Cavity1)
+class,non-ascii,items,9622669,
+class,non-ascii,admitted,609,
+class,non-ascii,chain_next,520,
+class,non-ascii,chain_prev,72,
+class,non-ascii,chain_fe,17,
+class,non-ascii,no_context,2670,
+class,non-ascii,overlap,0,
+class,non-ascii,continuation,1307,
+class,non-ascii,not_name,9504581,
+class,non-ascii,short_core,113502,
+class,non-ascii,example,44,Pièce1
+class,space+paren,items,598,
+class,space+paren,admitted,98,
+class,space+paren,chain_next,98,
+class,space+paren,chain_prev,0,
+class,space+paren,chain_fe,0,
+class,space+paren,no_context,70,
+class,space+paren,overlap,0,
+class,space+paren,continuation,6,
+class,space+paren,not_name,424,
+class,space+paren,short_core,0,
+class,space+paren,example,6,Sheet.4 (Detail)
+class,space+non-ascii,items,204809,
+class,space+non-ascii,admitted,88,
+class,space+non-ascii,chain_next,60,
+class,space+non-ascii,chain_prev,28,
+class,space+non-ascii,chain_fe,0,
+class,space+non-ascii,no_context,39,
+class,space+non-ascii,overlap,0,
+class,space+non-ascii,continuation,22,
+class,space+non-ascii,not_name,204080,
+class,space+non-ascii,short_core,580,
+class,space+non-ascii,example,9,Roulement à bille
+class,paren+non-ascii,items,438220,
+class,paren+non-ascii,admitted,0,
+class,paren+non-ascii,chain_next,0,
+class,paren+non-ascii,chain_prev,0,
+class,paren+non-ascii,chain_fe,0,
+class,paren+non-ascii,no_context,5,
+class,paren+non-ascii,overlap,0,
+class,paren+non-ascii,continuation,0,
+class,paren+non-ascii,not_name,438212,
+class,paren+non-ascii,short_core,3,
+class,space+paren+non-ascii,items,11558,
+class,space+paren+non-ascii,admitted,28,
+class,space+paren+non-ascii,chain_next,26,
+class,space+paren+non-ascii,chain_prev,2,
+class,space+paren+non-ascii,chain_fe,0,
+class,space+paren+non-ascii,no_context,0,
+class,space+paren+non-ascii,overlap,0,
+class,space+paren+non-ascii,continuation,0,
+class,space+paren+non-ascii,not_name,11530,
+class,space+paren+non-ascii,short_core,0,
+class,space+paren+non-ascii,example,5,TUBE (1)(Symétrie miroir)
+control,lcg-window,windows,1751,
+control,lcg-window,bytes,7172096,
+control,lcg-window,old_frames,422,
+control,lcg-window,widened_frames,0,
+sample,60-parts,parts,60,
+sample,60-parts,admitted,136,
+sample,60-parts,chain_next,112,
+sample,60-parts,chain_prev,24,
+sample,60-parts,chain_fe,0,
+sample,60-parts,distinct,61,
+sample,60-parts,periodic_flagged,0,
+sample,60-parts,name,1,7-5530843-7 v2
+sample,60-parts,name,1,Beam_315 SuperTrace
+sample,60-parts,name,1,Beam_315.1 Trace
+sample,60-parts,name,1,Beam_316 SuperTrace
+sample,60-parts,name,1,Beam_316.1 Trace
+sample,60-parts,name,1,Beam_317 SuperTrace
+sample,60-parts,name,1,Beam_317.1 Trace
+sample,60-parts,name,1,Beam_318 SuperTrace
+sample,60-parts,name,1,Beam_318.1 Trace
+sample,60-parts,name,1,Beam_319 SuperTrace
+sample,60-parts,name,1,Beam_319.1 Trace
+sample,60-parts,name,1,Beam_327 SuperTrace
+sample,60-parts,name,1,Beam_327.1 Trace
+sample,60-parts,name,1,Beam_328 SuperTrace
+sample,60-parts,name,1,Beam_328.1 Trace
+sample,60-parts,name,1,Beam_329 SuperTrace
+sample,60-parts,name,1,Beam_329.1 Trace
+sample,60-parts,name,1,Beam_330 SuperTrace
+sample,60-parts,name,1,Beam_330.1 Trace
+sample,60-parts,name,1,Beam_331 SuperTrace
+sample,60-parts,name,1,Beam_331.1 Trace
+sample,60-parts,name,1,Bearing 4x10x4
+sample,60-parts,name,1,Center Axis.1
+sample,60-parts,name,1,Cuerpo D10
+sample,60-parts,name,1,Cuerpo base
+sample,60-parts,name,1,D3 abrazadera
+sample,60-parts,name,1,D6 abrazadera
+sample,60-parts,name,1,Deck_200 Molded surface
+sample,60-parts,name,1,Deck_223 Molded surface
+sample,60-parts,name,1,Diametro motor
+sample,60-parts,name,2,Distance between
+sample,60-parts,name,2,Element FD
+sample,60-parts,name,2,Element FP
+sample,60-parts,name,1,Face_generated(CavityCnctPt1)
+sample,60-parts,name,2,Length From OML
+sample,60-parts,name,1,Logical Pin.1
+sample,60-parts,name,1,Logical Termination.1
+sample,60-parts,name,2,MARK  NO. 2
+sample,60-parts,name,2,Mesure entre
+sample,60-parts,name,2,New Material
+sample,60-parts,name,1,Nouveau matériau
+sample,60-parts,name,2,Or DS
+sample,60-parts,name,1,Pillar_064 SuperTrace
+sample,60-parts,name,1,Pillar_064.1 Trace
+sample,60-parts,name,1,Pillar_066 SuperTrace
+sample,60-parts,name,1,Pillar_066.1 Trace
+sample,60-parts,name,2,Result of PL4
+sample,60-parts,name,1,SP02_BETA_PROPU v1
+sample,60-parts,name,48,Shape 1
+sample,60-parts,name,2,Shell_058 Molded surface
+sample,60-parts,name,1,Start cntr
+sample,60-parts,name,1,Steel A42
+sample,60-parts,name,1,Support cntr
+sample,60-parts,name,1,TUBE (1)(Symétrie miroir)
+sample,60-parts,name,1,Tornillo 2
+sample,60-parts,name,1,Tuerca abrazadera
+sample,60-parts,name,1,Type propu
+sample,60-parts,name,5,V5R15SP1HF0 built on 04-06-2005.20.00
+sample,60-parts,name,15,V5R16SP4HF0 built on 03-02-2006.20.00
+sample,60-parts,name,1,brazo 2
+sample,60-parts,name,1,separador simple

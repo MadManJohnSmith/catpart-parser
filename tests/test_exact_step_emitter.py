@@ -19,6 +19,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -38,7 +39,7 @@ def _load(name: str, path: Path):
 ese = _load("exact_step_emitter", EMITTER_SCRIPT)
 esv = _load("exact_step_validate", VALIDATOR_SCRIPT)
 
-from catpart.brep.exact_types import FaceGroup, FaceSurface  # noqa: E402
+from catpart.brep.exact_types import FaceGroup  # noqa: E402
 
 Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]
@@ -330,32 +331,14 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
     def unsupported(vertices, groups, **kwargs):
         refined, fitted = real_refine(vertices, groups, **kwargs)
         key = next(iter(fitted))
-        fitted[key] = FaceSurface(
-            entity="B_SPLINE_SURFACE_WITH_KNOTS",
-            params={
-            "u_degree": 1,
-            "v_degree": 1,
-            "control_points": [
-                [(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)],
-                [(1.0, 0.0, 0.0), (1.0, 1.0, 0.0)],
-            ],
-            "u_multiplicities": [2, 2],
-            "v_multiplicities": [2, 2],
-            "u_knots": [0.0, 1.0],
-            "v_knots": [0.0, 1.0],
-        },
-            same_sense=True,
-            provenance="fitted",
-            rms_mm=0.0,
-            max_mm=0.0,
-        )
+        fitted[key] = SimpleNamespace(entity="OFFSET_SURFACE")
         return refined, fitted
 
     monkeypatch.setattr(ese, "refine_face_groups", unsupported)
 
     export, _, _ = ese.emit_exact_step(_part_file(tmp_path))
 
-    assert export.refusal == "unsupported-surface:B_SPLINE_SURFACE_WITH_KNOTS"
+    assert export.refusal == "unsupported-surface:OFFSET_SURFACE"
 
 
 def test_selftest_passes(monkeypatch) -> None:
@@ -377,6 +360,8 @@ def test_selftest_passes(monkeypatch) -> None:
                 "CONICAL_SURFACE",
                 "SPHERICAL_SURFACE",
                 "TOROIDAL_SURFACE",
+                "SURFACE_OF_REVOLUTION",
+                "B_SPLINE_SURFACE_WITH_KNOTS",
             }
         ),
     )

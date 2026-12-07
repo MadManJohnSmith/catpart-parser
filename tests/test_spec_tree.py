@@ -89,6 +89,65 @@ def test_attribute_name_is_unknown():
 
 
 # --------------------------------------------------------------------------
+# widened framing (F-03, dyn-42): space, parentheses and UTF-8 names
+
+
+def test_widened_space_name_in_a_table_frames():
+    tree = scan_spec_tree(b"\x08Shape 1\x06_Name")
+    assert [(item.name, item.kind) for item in tree] == [
+        ("Shape 1", KIND_UNKNOWN),
+        ("_Name", KIND_UNKNOWN),
+    ]
+
+
+def test_widened_non_ascii_name_frames():
+    tree = scan_spec_tree(b"\x08Pi\xc3\xa8ce1\x0b_ViewsList")
+    assert tree.items[0].name == "Pièce1"
+    assert tree.items[0].kind == KIND_UNKNOWN
+
+
+def test_widened_parenthesised_name_frames():
+    tree = scan_spec_tree(b"\x15Face_generated(BCP1)\x08_Shapes")
+    assert tree.items[0].name == "Face_generated(BCP1)"
+
+
+def test_widened_name_needs_a_table_neighbour():
+    assert scan_spec_tree(b"\x08Shape 1").items == ()
+
+
+def test_widened_name_rejects_invalid_utf8():
+    names = [item.name for item in scan_spec_tree(b"\x08A\xff\xffB1\x06_Name")]
+    assert names == ["_Name"]
+
+
+def test_widened_name_keeps_at_least_four_identifier_bytes():
+    # AééB is valid UTF-8 but only two identifier bytes: binary payload.
+    names = [item.name for item in scan_spec_tree(b"\x07A\xc3\xa9\xc3\xa9B\x06_Name")]
+    assert names == ["_Name"]
+
+
+def test_widened_name_never_starts_or_ends_with_space():
+    names = [item.name for item in scan_spec_tree(b"\x09 Shape 1\x06_Name")]
+    assert names == ["_Name"]
+
+
+def test_widened_law_keeps_identifier_frames_bit_identical():
+    tree = scan_spec_tree(b"\x07Sketch Surface\x06Pad.1")
+    assert [(item.name, item.offset) for item in tree] == [
+        ("Sketch", 1),
+        ("Pad.1", 16),
+    ]
+
+
+def test_widened_parameter_name_with_space_decodes_its_value():
+    data = b"\xfe\x0cHole Depth1" + value_record(2.5)
+    (item,) = scan_spec_tree(data).items
+    assert item.name == "Hole Depth1"
+    assert item.kind == KIND_PARAMETER
+    assert item.value == 2.5
+
+
+# --------------------------------------------------------------------------
 # the value record
 
 
