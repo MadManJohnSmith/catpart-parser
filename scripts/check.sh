@@ -54,6 +54,10 @@ echo "check: corner-refit CSVs"
 echo "check: unfitted-face taxonomy CSVs"
 "$PY" scripts/triage/check_unfitted_faces_csvs.py
 
+# dyn-31 none-face diagnosis: per-part, class, greedy and face-sample CSVs.
+echo "check: none-face diagnosis CSVs"
+"$PY" scripts/triage/check_none_faces_csvs.py
+
 # dyn-29 empty-mesh triage: per-part, class and sheet-sample CSVs.
 echo "check: empty-mesh triage CSVs"
 "$PY" scripts/triage/check_empty_mesh_csvs.py
