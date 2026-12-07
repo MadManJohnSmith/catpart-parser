@@ -57,6 +57,9 @@ echo "check: unfitted-face taxonomy CSVs"
 # dyn-23 edge-spline / rule-2 evidence family: diagnosis + before/after.
 echo "check: edge/rule-2 CSVs"
 "$PY" scripts/triage/check_edge_rule2_csvs.py
+# cp-08b torus/sphere evidence family: before/after, classes, regression.
+echo "check: torus/sphere CSVs"
+"$PY" scripts/triage/check_torus_sphere_csvs.py
 # dyn-28 no-closed-shell evidence family: diag + classes + before/after.
 echo "check: no-closed-shell CSVs"
 "$PY" scripts/triage/check_no_closed_shell_csvs.py
