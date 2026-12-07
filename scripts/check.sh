@@ -96,6 +96,9 @@ echo "check: format dictionary + coverage"
 # Revision manifest (git history harvest): structure + split hygiene.
 echo "check: revision manifest"
 "$PY" scripts/triage/check_revision_manifest.py
+# dyn-41: every repo-relative link in GLOSSARY.md and docs/adr/*.md resolves.
+echo "check: glossary/ADR links"
+"$PY" -m pytest -q tests/test_glossary_links.py
 # Port crate (Phase 5 spec §7, ticket #51): the cargo steps mirror
 # ci.yml's port job, same order. From V0 the Rust toolchain is a
 # REQUIRED dev dependency — a machine without it fails the gate
