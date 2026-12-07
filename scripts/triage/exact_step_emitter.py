@@ -221,6 +221,10 @@ def _emit_from_groups(
             tol_mm=tol_mm,
             merge_cosurface=merge_cosurface,
         )
+    except TimeoutError:
+        # The runner's per-part cap (cp-07c) must stay a timeout row, not
+        # be folded into the structured refusal taxonomy by this catch.
+        raise
     except Exception as exc:  # noqa: BLE001 - a fit defect is a refusal, not a crash
         return _refusal(f"fit-failed:{type(exc).__name__}: {exc}", base)
     base["refined_group_count"] = len(refined)
@@ -232,6 +236,8 @@ def _emit_from_groups(
         extraction = exact_solid.extract_closed_components(vertices, rewritten)
     except ExactSolidError as exc:
         return _refusal(exc.refusal, {**base, "detail": exc.detail})
+    except TimeoutError:
+        raise
     except Exception as exc:  # noqa: BLE001 - topology defects are refusals
         return _refusal(f"topology-failed:{type(exc).__name__}: {exc}", base)
     if not extraction.solids:
@@ -260,6 +266,8 @@ def _emit_from_groups(
             surfaces,
             part_name=header_name or DEFAULT_HEADER_NAME,
         )
+    except TimeoutError:
+        raise
     except Exception as exc:  # noqa: BLE001 - render defects are refusals
         return _refusal(f"render-failed:{type(exc).__name__}: {exc}", base)
     if export.refusal is None and not export.step_text:
@@ -285,6 +293,9 @@ def emit_exact_step(
         with open(path, "rb") as handle:
             data = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
         _summary, vertices, triangles, groups = export_mesh_with_faces(data)
+    except TimeoutError:
+        # SIGALRM raised by the runner's per-part cap: let it through.
+        raise
     except Exception as exc:  # noqa: BLE001 - unreadable/undecodable part
         return _refusal(f"export-failed:{type(exc).__name__}: {exc}"), [], []
     finally:
