@@ -15,6 +15,7 @@ close byte-exact or an over-using edge leaves the part without a mesh.
 from __future__ import annotations
 
 import struct
+import time
 
 from catpart.geometry import build_export, mesh, seebody_gp
 
@@ -446,3 +447,67 @@ def test_the_origin_is_not_added_when_no_record_uses_it():
     assert scan is not None
     assert len(scan.vertices) == len(TETRA) - 1  # the origin stays out
     assert (0.0, 0.0, 0.0) not in scan.vertices
+
+
+# --- AUD-06: keep-run resolution is O(1) per reference -----------------------
+
+
+def _naive_resolve(elems, r):
+    """The pre-AUD-06 walk-back, kept as the oracle for the resolver."""
+    if r >= len(elems):
+        return None
+    j = r
+    while j >= 0 and elems[j][1] is None:
+        j -= 1
+    return j if j >= 0 else -1  # -1: the origin
+
+
+def test_resolving_a_long_keep_run_is_linear():
+    """AUD-06: 200k keep slots behind one written element resolve in O(1)
+    per reference; the walk-back visits the whole run per reference."""
+    elems = [(1, None)] * 200_000
+    elems[0] = (0, (1.0, 2.0, 3.0))
+    points = []
+    resolver = seebody_gp._KeepResolver(elems, points)
+    start = time.perf_counter()
+    for _ in range(100_000):
+        assert resolver.resolve(199_999) == 0
+    elapsed = time.perf_counter() - start
+    assert elapsed < 10.0, f"200k-slot keep run took {elapsed:.1f}s"
+
+
+def test_the_keep_resolver_matches_the_naive_walk():
+    state = 20261207
+    for _ in range(60):
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF
+        length = state % 40
+        pattern = []
+        written = []
+        for _i in range(length):
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF
+            is_written = state % 3 == 0
+            pattern.append(is_written)
+            if is_written:
+                written.append(len(pattern) - 1)
+        elems = [
+            (0, (float(i), 0.0, 0.0)) if is_written else (1, None)
+            for i, is_written in enumerate(pattern)
+        ]
+        rank_of = {index: rank for rank, index in enumerate(written)}
+        points = []
+        resolver = seebody_gp._KeepResolver(elems, points)
+        origin_used = False
+        for r in range(length + 2):
+            naive = _naive_resolve(elems, r)
+            if naive is None:
+                expected = None
+            elif naive == -1:
+                expected = len(written)
+                origin_used = True
+            else:
+                expected = rank_of[naive]
+            assert resolver.resolve(r) == expected, (pattern, r)
+        expected_points = [(float(i), 0.0, 0.0) for i in written]
+        if origin_used:
+            expected_points.append((0.0, 0.0, 0.0))
+        assert points == expected_points

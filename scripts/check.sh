@@ -58,6 +58,10 @@ echo "check: unfitted-face taxonomy CSVs"
 echo "check: none-face diagnosis CSVs"
 "$PY" scripts/triage/check_none_faces_csvs.py
 
+# dyn-45 sliver absorption: before/after, regression sample and classes CSVs.
+echo "check: sliver-absorption CSVs"
+"$PY" scripts/triage/check_sliver_absorption_csvs.py
+
 # dyn-29 empty-mesh triage: per-part, class and sheet-sample CSVs.
 echo "check: empty-mesh triage CSVs"
 "$PY" scripts/triage/check_empty_mesh_csvs.py
@@ -118,6 +122,10 @@ echo "check: name-run value CSVs"
 echo "check: assembly-graph CSVs"
 "$PY" scripts/triage/check_assembly_graph_csvs.py
 
+# dyn-46 assembly-resolution family: missing-file, placements, TR-1700 before/after.
+echo "check: assembly-resolution CSVs"
+"$PY" scripts/triage/check_assembly_resolution_csvs.py
+
 # dyn-34 version-diff evidence family: per-pair + summary CSVs.
 echo "check: version-diff CSVs"
 "$PY" scripts/triage/check_version_diff_csvs.py
@@ -131,9 +139,12 @@ echo "check: describe CSVs"
 echo "check: parameter-gap CSVs"
 "$PY" scripts/triage/check_parameter_gap_csvs.py
 
-# dyn-47 brep audit: findings + twin-fuzz evidence CSVs.
+# dyn-47/48 brep audit: findings, twin-fuzz and fixes before/after CSVs.
 echo "check: brep-audit CSVs"
 "$PY" scripts/triage/check_brep_audit_csvs.py
+# dyn-48 see-body parity fixtures: the committed JSON stays Python-fresh.
+echo "check: see-body parity fixtures"
+"$PY" -m pytest -q tests/test_seebody_gp_parity_fixtures.py
 
 # dyn-33 constraint-targets family: per-constraint, hypotheses, offset diagnosis.
 echo "check: constraint-targets CSVs"

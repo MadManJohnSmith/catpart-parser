@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Width/format checker for the dyn-47 brep-audit evidence CSVs.
+"""Width/format checker for the brep-audit evidence CSVs.
 
-Two committed families (the dispatch rule: a new data family lands WITH
+Three committed families (the dispatch rule: a new data family lands WITH
 its checker):
 
 - ``docs/evidence/data/brep-audit-findings.csv``: one row per audited
   finding (id, file, line, class, severity, confidence, summary,
   repro_test, impact);
 - ``docs/evidence/data/brep-audit-twin-fuzz.csv``: one row per fuzzed
-  twin function (twin, cases, divergences, seed, first divergence).
+  twin function (twin, cases, divergences, seed, first divergence);
+- ``docs/evidence/data/brep-audit-fixes-before-after.csv``: one row per
+  measured fix (check, metric, before, after, delta, detail) - the
+  history the live twin-fuzz CSV no longer holds after a rerun.
 
 Every rule here is a real way a row could misstate the evidence, not a
 style rule:
@@ -20,7 +23,9 @@ style rule:
 - a parity row with a divergence must carry the first divergent input
   (hex) and a detail, while a clean row must carry neither (a leftover
   hex would make a 0-divergence row look like it found something);
-- ``0 <= divergences <= cases`` and the two required twin rows exist.
+- ``0 <= divergences <= cases`` and the two required twin rows exist;
+- a before/after row's ``delta`` must be ``after - before`` and each
+  measured check must keep its row (the note quotes these numbers).
 
 Usage::
 
@@ -38,6 +43,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FINDINGS = REPO_ROOT / "docs" / "evidence" / "data" / "brep-audit-findings.csv"
 TWIN_FUZZ = REPO_ROOT / "docs" / "evidence" / "data" / "brep-audit-twin-fuzz.csv"
+FIXES = REPO_ROOT / "docs" / "evidence" / "data" / "brep-audit-fixes-before-after.csv"
 
 FINDINGS_HEADER = [
     "id",
@@ -58,6 +64,7 @@ TWIN_FUZZ_HEADER = [
     "first_divergence_hex",
     "first_divergence_detail",
 ]
+FIXES_HEADER = ["check", "metric", "before", "after", "delta", "detail"]
 
 CLASSES = frozenset(
     {"geometry", "metric", "parity", "test", "determinism", "tolerance", "robustness"}
@@ -68,6 +75,10 @@ SEVERITIES = frozenset(
 CONFIDENCES = frozenset({"confirmed", "plausible"})
 REQUIRED_TWINS = frozenset({"seebody_gp", "spec_tree"})
 FUZZ_CASES = 500
+#: Every fix family the dyn-48 note quotes must keep its measured row.
+REQUIRED_FIX_CHECKS = frozenset(
+    {"twin_fuzz", "seebody_parity", "boundary_weld_dev40", "audit_repro"}
+)
 
 _HEX = frozenset("0123456789abcdef")
 
@@ -186,17 +197,57 @@ def check_twin_fuzz(path: Path) -> list[str]:
     return errors
 
 
+def check_fixes(path: Path) -> list[str]:
+    errors: list[str] = []
+    rows = _rows(path, FIXES_HEADER, errors)
+    seen: set[tuple[str, str]] = set()
+    checks: set[str] = set()
+    for number, row in enumerate(rows, start=2):
+        where = f"{path}:{number}"
+        if not row["check"].strip() or not row["metric"].strip():
+            errors.append(f"{where}: empty check/metric")
+            continue
+        checks.add(row["check"])
+        key = (row["check"], row["metric"])
+        if key in seen:
+            errors.append(f"{where}: duplicate row {key}")
+        seen.add(key)
+        if not all(_is_int(row[column]) for column in ("before", "after", "delta")):
+            errors.append(f"{where}: before/after/delta must be integers")
+            continue
+        before, after, delta = (
+            int(row["before"]),
+            int(row["after"]),
+            int(row["delta"]),
+        )
+        if delta != after - before:
+            errors.append(f"{where}: delta {delta} != after {after} - before {before}")
+        if not row["detail"].strip():
+            errors.append(f"{where}: empty detail")
+        if "\n" in row["detail"]:
+            errors.append(f"{where}: multi-line free text in a CSV cell")
+    missing = REQUIRED_FIX_CHECKS - checks
+    if missing:
+        errors.append(f"{path}: missing fix row(s) {sorted(missing)}")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--findings", type=Path, default=FINDINGS)
     parser.add_argument("--fuzz", type=Path, default=TWIN_FUZZ)
+    parser.add_argument("--fixes", type=Path, default=FIXES)
     args = parser.parse_args(argv)
-    errors = check_findings(args.findings) + check_twin_fuzz(args.fuzz)
+    errors = (
+        check_findings(args.findings)
+        + check_twin_fuzz(args.fuzz)
+        + check_fixes(args.fixes)
+    )
     if errors:
         for error in errors:
             print(f"brep-audit CSV: {error}", file=sys.stderr)
         return 1
-    print("brep-audit CSVs OK: findings + twin fuzz")
+    print("brep-audit CSVs OK: findings + twin fuzz + fixes before/after")
     return 0
 
 
