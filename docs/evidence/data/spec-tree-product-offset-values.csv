@@ -1,0 +1,205 @@
+sha16,path,offset_name,name_offset,n_placement_distances,e6_value,e6_matches_distance,e6_rel_error,best_f64,best_distance,best_rel_error,best_offset,verdict
+0d60a2bcfc0d90b1,CATIA/CATIA_vol/Usinage/Moule coiffe SP02 test.CATProduct,Offset,47780,0,,,,,,,,no-distance-signal
+0eabad08fba13c82,CATIA/old_catia/CATIA1/SEPA/SEPA.CATProduct,Offset,42723,0,,,,,,,,no-distance-signal
+11ce599297d1e459,spidar300/robot/cad/Gimbal/gimbal.CATProduct,Offset.9,25120,0,,,,,,,,no-distance-signal
+11ce599297d1e459,spidar300/robot/cad/Gimbal/gimbal.CATProduct,Offset.19,26953,0,,,,,,,,no-distance-signal
+11ce599297d1e459,spidar300/robot/cad/Gimbal/gimbal.CATProduct,Offset.31,29698,0,,,,,,,,no-distance-signal
+11ce599297d1e459,spidar300/robot/cad/Gimbal/gimbal.CATProduct,Offset,42272,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.103,180187,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.104,180375,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.105,180543,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.107,180709,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.108,180879,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.109,181047,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.110,181058,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.111,181069,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.112,181080,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.113,181248,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.114,181416,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.115,181586,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.130,183732,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.131,183970,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.132,184206,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.133,184374,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.140,185934,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.141,186104,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.142,186272,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.143,186440,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.147,186789,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.149,187112,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.150,187278,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.156,187878,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.158,188205,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.159,188375,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.171,189623,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.172,189793,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.173,189961,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.174,190129,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.177,190156,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.181,190592,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.184,191066,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.187,191417,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.192,191665,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.193,191817,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.196,192315,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.199,192650,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.202,193124,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.215,194928,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.216,194939,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.231,197624,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.237,198343,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.243,200056,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.244,200318,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.245,200594,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.246,201037,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset.249,201730,0,,,,,,,,no-distance-signal
+126c9fda3c4218c3,diseño_3d/lengua/lengua_v2/lengua.CATProduct,Offset,265311,0,,,,,,,,no-distance-signal
+1a259ff84af74cf1,CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA.CATProduct,Offset,60184,0,,,,,,,,no-distance-signal
+1b8c4500de1982a4,CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_AILERONS.CATProduct,Offset,24518,0,,,,,,,,no-distance-signal
+2107dc0a37e4ab44,diseño_3d/lengua/tensor/tensor.CATProduct,Offset.12,27210,0,,,,,,,,no-distance-signal
+2107dc0a37e4ab44,diseño_3d/lengua/tensor/tensor.CATProduct,Offset.15,27862,0,,,,,,,,no-distance-signal
+2107dc0a37e4ab44,diseño_3d/lengua/tensor/tensor.CATProduct,Offset.16,27872,0,,,,,,,,no-distance-signal
+2107dc0a37e4ab44,diseño_3d/lengua/tensor/tensor.CATProduct,Offset,45351,0,,,,,,,,no-distance-signal
+2b6c0970df9fa5c7,spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,Offset.16,44252,0,,,,,,,,no-distance-signal
+2b6c0970df9fa5c7,spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,Offset.17,44344,0,,,,,,,,no-distance-signal
+2b6c0970df9fa5c7,spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,Offset.18,44354,0,,,,,,,,no-distance-signal
+2b6c0970df9fa5c7,spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,Offset.19,44364,0,,,,,,,,no-distance-signal
+2b6c0970df9fa5c7,spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,Offset.25,46607,0,,,,,,,,no-distance-signal
+2b6c0970df9fa5c7,spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,Offset.27,47914,0,,,,,,,,no-distance-signal
+2b6c0970df9fa5c7,spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,Offset,62269,0,,,,,,,,no-distance-signal
+2b6c0970df9fa5c7,spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,Offset,85037,0,,,,,,,,no-distance-signal
+2cc002da01f40f11,diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Offset.17,19593,0,,,,,,,,no-distance-signal
+2cc002da01f40f11,diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Offset.19,19618,0,,,,,,,,no-distance-signal
+2cc002da01f40f11,diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Offset.21,19643,0,,,,,,,,no-distance-signal
+2cc002da01f40f11,diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Offset.23,19668,0,,,,,,,,no-distance-signal
+2cc002da01f40f11,diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Offset,39672,0,,,,,,,,no-distance-signal
+2dbaed6c320c8a88,CATIA/catia_lucas/Usinage/Moule coiffe SP02 test.CATProduct,Offset,38835,0,,,,,,,,no-distance-signal
+322c8e13ce1ce381,CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA_BLOC_PROPU.CATProduct,Offset,41086,0,,,,,,,,no-distance-signal
+394b8f3e8d14c79c,CATIA/new_catia/SP02_BETA/SP02_BETA.CATProduct,Offset,41548,0,,,,,,,,no-distance-signal
+4227852e7ed49bd7,CATIA/CATIA_vol/Usinage/Fabrication_retrein.CATProduct,Offset,11324,0,,,,,,,,no-distance-signal
+423778ea942078e3,CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_PARACHUTE.CATProduct,Offset,62629,0,,,,,,,,no-distance-signal
+43eb7345c6a8e809,CATIA/old_catia/CATIA1/SEPA/LOQUET/LOQUET.CATProduct,Offset,12814,0,,,,,,,,no-distance-signal
+45b8a5cd972c34d2,sample/CAAElecHarnessItf.edu/CNext/resources/graphic/Ehi_SupportFrame.CATProduct,Offset,22198,0,30,,,,,,,no-distance-signal
+46f43bc6f02fa546,CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,Offset,73995,0,,,,,,,,no-distance-signal
+46f43bc6f02fa546,CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,Offset,107537,0,,,,,,,,no-distance-signal
+5235101bb7b3b696,spidar300/robot/cad/Electronica/Arduino Mega 2560/Arduino.CATProduct,Offset.1,13964,0,,,,,,,,no-distance-signal
+5235101bb7b3b696,spidar300/robot/cad/Electronica/Arduino Mega 2560/Arduino.CATProduct,Offset.2,14208,0,,,,,,,,no-distance-signal
+5235101bb7b3b696,spidar300/robot/cad/Electronica/Arduino Mega 2560/Arduino.CATProduct,Offset.3,14370,0,,,,,,,,no-distance-signal
+5235101bb7b3b696,spidar300/robot/cad/Electronica/Arduino Mega 2560/Arduino.CATProduct,Offset,17475,0,,,,,,,,no-distance-signal
+54ec8ca3620bdd08,CATIA/new_catia/SP02_ALPHA/SP02_ALPHA.CATProduct,Offset,60832,0,,,,,,,,no-distance-signal
+590430c6978b13e4,CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_PROPU.CATProduct,Offset,56311,0,,,,,,,,no-distance-signal
+590430c6978b13e4,CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_PROPU.CATProduct,Offset,354209,0,,,,,,,,no-distance-signal
+5b9022d042ebba98,CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,Offset,59296,0,,,,,,,,no-distance-signal
+5bb2bd97e204f7f9,CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_10-05-26.CATProduct,Offset,134915,0,,,,,,,,no-distance-signal
+5bb2bd97e204f7f9,CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_10-05-26.CATProduct,Offset,165641,0,,,,,,,,no-distance-signal
+5d2cf490aa507fc5,online/CAAScdAniUseCases/samples/basic_assembly.CATProduct,Offset,14401,0,30,,,,,,,no-distance-signal
+5d2cf490aa507fc5,online/CAAScdAniUseCases/samples/basic_assembly.CATProduct,Offset.1,14507,0,,,,,,,,no-distance-signal
+66a2bbc670e39cd3,CATIA/CATIA_vol/Usinage/Usinage_ailerons.CATProduct,Offset,36442,0,,,,,,,,no-distance-signal
+66a2bbc670e39cd3,CATIA/CATIA_vol/Usinage/Usinage_ailerons.CATProduct,Offset,51537,0,,,,,,,,no-distance-signal
+688fa042838a318a,diseño_3d/mecanismos/movimiento_mandibula/ejercicio1.CATProduct,Offset.2,11485,0,,,,,,,,no-distance-signal
+688fa042838a318a,diseño_3d/mecanismos/movimiento_mandibula/ejercicio1.CATProduct,Offset.4,11961,0,,,,,,,,no-distance-signal
+688fa042838a318a,diseño_3d/mecanismos/movimiento_mandibula/ejercicio1.CATProduct,Offset,24039,0,,,,,,,,no-distance-signal
+6bd7832dc910b235,CATIA/old_catia/CATIA1/BI.CATProduct,Offset,20634,0,,,,,,,,no-distance-signal
+6c3d29f005aba755,CATIA/catia_lucas/SP02.CATProduct,Offset,105536,0,,,,,,,,no-distance-signal
+6f6a74166975b24a,CATIA/new_catia/SP02.CATProduct,Offset,180826,0,,,,,,,,no-distance-signal
+70d08d596a1cdd7e,CATIA/new_catia/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,Offset,80391,0,,,,,,,,no-distance-signal
+7276bee109497b28,CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_ELEC.CATProduct,Offset,93883,0,,,,,,,,no-distance-signal
+7494a234fdf6f4bc,CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_ELEC.CATProduct,Offset,90345,0,,,,,,,,no-distance-signal
+7494a234fdf6f4bc,CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_ELEC.CATProduct,Offset,136602,0,,,,,,,,no-distance-signal
+815ff2cf8a2347a5,CATIA/catia_lucas/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,Offset,22924,0,,,,,,,,no-distance-signal
+89b20a364c1cbe24,CATIA/CATIA_vol/SP02_ALPHA5_SEPA2_.CATProduct,Offset,43791,0,,,,,,,,no-distance-signal
+89e430b61efe05bb,CATIA/CATIA_vol/SP02.CATProduct,Offset,174485,0,,,,,,,,no-distance-signal
+89e430b61efe05bb,CATIA/CATIA_vol/SP02.CATProduct,Offset,202235,0,,,,,,,,no-distance-signal
+89e430b61efe05bb,CATIA/CATIA_vol/SP02.CATProduct,Offset,340072,0,,,,,,,,no-distance-signal
+8d34055eba29ca47,sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EhiSample.CATProduct,Offset,70569,0,30,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.39,94644,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.40,94654,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.41,94803,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.42,94813,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.76,101020,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.77,101030,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.78,101040,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.89,101785,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.108,102580,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset.109,102591,0,,,,,,,,no-distance-signal
+90cac80cff9d6e7a,diseño_3d/cachete/mecanismo_cachetes.CATProduct,Offset,146459,0,,,,,,,,no-distance-signal
+91fe0d674f7c30db,diseño_3d/lengua/lengua_v2/servo_STS3215_03a v1.CATProduct,Offset.1,7686,1,,,,,,,,no-match
+91fe0d674f7c30db,diseño_3d/lengua/lengua_v2/servo_STS3215_03a v1.CATProduct,Offset,9994,1,,,,,,,,no-match
+974ef60f7bd9e1da,CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA_BLOC_PARACHUTE.CATProduct,Offset,21229,0,,,,,,,,no-distance-signal
+9a9d8a85ae5e59b6,diseño_3d/cabeza_con_mecanismos/head.CATProduct,Offset.42,189490,0,,,,,,,,no-distance-signal
+9a9d8a85ae5e59b6,diseño_3d/cabeza_con_mecanismos/head.CATProduct,Offset.43,189842,0,,,,,,,,no-distance-signal
+9a9d8a85ae5e59b6,diseño_3d/cabeza_con_mecanismos/head.CATProduct,Offset.44,190334,0,,,,,,,,no-distance-signal
+9a9d8a85ae5e59b6,diseño_3d/cabeza_con_mecanismos/head.CATProduct,Offset.120,197355,0,,,,,,,,no-distance-signal
+9a9d8a85ae5e59b6,diseño_3d/cabeza_con_mecanismos/head.CATProduct,Offset.128,198517,0,,,,,,,,no-distance-signal
+9a9d8a85ae5e59b6,diseño_3d/cabeza_con_mecanismos/head.CATProduct,Offset.129,198528,0,,,,,,,,no-distance-signal
+9a9d8a85ae5e59b6,diseño_3d/cabeza_con_mecanismos/head.CATProduct,Offset.143,202329,0,,,,,,,,no-distance-signal
+9a9d8a85ae5e59b6,diseño_3d/cabeza_con_mecanismos/head.CATProduct,Offset,218523,0,,,,,,,,no-distance-signal
+a05154a8dc1a6937,CATIA/old_catia/CATIA6/ALPHA/SP02_ALPHA_SEPA/SP02_ALPHA_SEPA.CATProduct,Offset,85175,0,,,,,,,,no-distance-signal
+a1c2956cfa093b90,diseño_3d/labios/movimiento_labios.CATProduct,Offset.38,21720,0,,,,,,,,no-distance-signal
+a1c2956cfa093b90,diseño_3d/labios/movimiento_labios.CATProduct,Offset.41,21871,0,,,,,,,,no-distance-signal
+a1c2956cfa093b90,diseño_3d/labios/movimiento_labios.CATProduct,Offset,30841,0,,,,,,,,no-distance-signal
+a337d5782bb9eb86,online/CAAScdDmuUseCases/samples/integrator_level.CATProduct,Offset,9048,0,,,,,,,,no-distance-signal
+a5d51be537dc3d85,spidar300/robot/cad/Pata/Symmetry of Pata.CATProduct,Offset.17,137286,0,,,,,,,,no-distance-signal
+a5d51be537dc3d85,spidar300/robot/cad/Pata/Symmetry of Pata.CATProduct,Offset.18,137296,0,,,,,,,,no-distance-signal
+a5d51be537dc3d85,spidar300/robot/cad/Pata/Symmetry of Pata.CATProduct,Offset.33,138468,0,,,,,,,,no-distance-signal
+a5d51be537dc3d85,spidar300/robot/cad/Pata/Symmetry of Pata.CATProduct,Offset,178285,0,,,,,,,,no-distance-signal
+a79eacd51c6ef49d,online/CAAScdDmuUseCases/samples/Gardena.CATProduct,Offset,20575,0,,,,,,,,no-distance-signal
+afe3eab220f16ed6,CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_COIFFE.CATProduct,Offset,33942,0,,,,,,,,no-distance-signal
+afe3eab220f16ed6,CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_COIFFE.CATProduct,Offset,99729,0,,,,,,,,no-distance-signal
+b55d7cbd9119dfbf,online/CAAScdDmuUseCases/samples/integrator_level_with_dressup.CATProduct,Offset,6540,0,,,,,,,,no-distance-signal
+b95f535fde09f5d4,spidar300/robot/cad/cuerpo/Cuerpo.CATProduct,Offset.18,74442,0,,,,,,,,no-distance-signal
+b95f535fde09f5d4,spidar300/robot/cad/cuerpo/Cuerpo.CATProduct,Offset,110388,0,,,,,,,,no-distance-signal
+b96ef5f9f315088b,CATIA/catia_lucas/SP02_BETA/SP02_BETA_BLOC_AILERONS.CATProduct,Offset,24477,0,,,,,,,,no-distance-signal
+ba44b467542e5171,spidar300/robot/cad/Electronica/Raspberry pi - model B/Raspberry_B1.CATProduct,Offset.1,29164,0,,,,,,,,no-distance-signal
+ba44b467542e5171,spidar300/robot/cad/Electronica/Raspberry pi - model B/Raspberry_B1.CATProduct,Offset,33461,0,,,,,,,,no-distance-signal
+bfb6ca7e4bfdd611,CATIA/preparation_commande_sepa/Product1.CATProduct,Offset,40037,0,,,,,,,,no-distance-signal
+c79c3cdb05736cc4,spidar300/robot/cad/Pinza/PINZA.CATProduct,Offset.49,66510,0,,,,,,,,no-distance-signal
+c79c3cdb05736cc4,spidar300/robot/cad/Pinza/PINZA.CATProduct,Offset.67,73625,0,,,,,,,,no-distance-signal
+c79c3cdb05736cc4,spidar300/robot/cad/Pinza/PINZA.CATProduct,Offset.69,73853,0,,,,,,,,no-distance-signal
+c79c3cdb05736cc4,spidar300/robot/cad/Pinza/PINZA.CATProduct,Offset.76,75831,0,,,,,,,,no-distance-signal
+c79c3cdb05736cc4,spidar300/robot/cad/Pinza/PINZA.CATProduct,Offset.78,76007,0,,,,,,,,no-distance-signal
+c79c3cdb05736cc4,spidar300/robot/cad/Pinza/PINZA.CATProduct,Offset.80,77125,0,,,,,,,,no-distance-signal
+c79c3cdb05736cc4,spidar300/robot/cad/Pinza/PINZA.CATProduct,Offset,98746,0,,,,,,,,no-distance-signal
+c79c3cdb05736cc4,spidar300/robot/cad/Pinza/PINZA.CATProduct,Offset,137008,0,,,,,,,,no-distance-signal
+cc8fe13b716f6b54,online/CAAScdDmuUseCases/samples/architect_level.CATProduct,Offset,49475,0,,,,,,,,no-distance-signal
+d8520ba8c9a220d3,CATIA/catia_lucas/SP02_BETA/SP02_BETA.CATProduct,Offset,39518,0,,,,,,,,no-distance-signal
+d8a3e505473ba1f4,sample/CAASchPlatformModeler.edu/CNext/resources/graphic/CAASchEduIn2.CATProduct,Offset,80337,0,45,,,,,,,no-distance-signal
+d8a3e505473ba1f4,sample/CAASchPlatformModeler.edu/CNext/resources/graphic/CAASchEduIn2.CATProduct,Offset,126194,0,45,,,,,,,no-distance-signal
+d8a3e505473ba1f4,sample/CAASchPlatformModeler.edu/CNext/resources/graphic/CAASchEduIn2.CATProduct,Offset,138482,0,45,,,,,,,no-distance-signal
+da7d6badc6f5b1ac,sample/CAAAssemblyUI.edu/CNext/resources/graphic/SetDeContraintes.CATProduct,Offset,94349,0,,,,,,,,no-distance-signal
+da7d6badc6f5b1ac,sample/CAAAssemblyUI.edu/CNext/resources/graphic/SetDeContraintes.CATProduct,Offset.4,94356,0,,,,,,,,no-distance-signal
+dda3227b8c536dab,spidar300/robot/cad/Antdroid.CATProduct,Offset.92,966999,0,,,,,,,,no-distance-signal
+dda3227b8c536dab,spidar300/robot/cad/Antdroid.CATProduct,Offset.97,967024,0,,,,,,,,no-distance-signal
+dda3227b8c536dab,spidar300/robot/cad/Antdroid.CATProduct,Offset.17,967446,0,,,,,,,,no-distance-signal
+dda3227b8c536dab,spidar300/robot/cad/Antdroid.CATProduct,Offset.18,967456,0,,,,,,,,no-distance-signal
+dda3227b8c536dab,spidar300/robot/cad/Antdroid.CATProduct,Offset.117,967826,0,,,,,,,,no-distance-signal
+dda3227b8c536dab,spidar300/robot/cad/Antdroid.CATProduct,Offset.33,967951,0,,,,,,,,no-distance-signal
+dda3227b8c536dab,spidar300/robot/cad/Antdroid.CATProduct,Offset.88,980152,0,,,,,,,,no-distance-signal
+dda3227b8c536dab,spidar300/robot/cad/Antdroid.CATProduct,Offset,1260122,0,,,,,,,,no-distance-signal
+e0318e8bea3cb023,CATIA/CATIA_vol/Composants_Generiques/Test_supports_fusee.CATProduct,Offset,14883,0,,,,,,,,no-distance-signal
+e9eb2193b0f17d52,CATIA/CATIA_vol/SP02_ALPHA/SP02_SEPARATION_V2.CATProduct,Offset,42407,0,,,,,,,,no-distance-signal
+eaa770e0a1656cc9,CATIA/CATIA_vol/SP02_BETA/SP02_BETA.CATProduct,Offset,98884,0,,,,,,,,no-distance-signal
+ebff04b0a9dc4799,CATIA/CATIA_vol/Usinage/Produit22.CATProduct,Offset,20383,0,,,,,,,,no-distance-signal
+ee906155d350da6b,CATIA/new_catia/SP02_ALPHA/SP02_ALPHA_RETREINT/SP02_ALPHA_RETREINT.CATProduct,Offset,16603,0,,,,,,,,no-distance-signal
+f1004833bb5fed20,CATIA/catia_lucas/SP02_BETA/SP02_BETA_BLOC_COIFFE.CATProduct,Offset,20525,0,,,,,,,,no-distance-signal
+f1494d97371e2bab,02_MakingRessources/_CAO/TOP_PLATFORM/Hitbox_TopPlatform.CATProduct,Offset,292148,0,,,,,,,,no-distance-signal
+f4bfd20cb40d0a33,sample/CAASchPlatformModeler.edu/CNext/resources/graphic/CAASchEduIn.CATProduct,Offset,103043,0,45,,,,,,,no-distance-signal
+f549702688f86b7e,sample/CAAAssemblyUI.edu/CNext/resources/graphic/Root_RefreshCst.CATProduct,Offset.2,5418,0,,,,,,,,no-distance-signal
+f549702688f86b7e,sample/CAAAssemblyUI.edu/CNext/resources/graphic/Root_RefreshCst.CATProduct,Offset,11704,0,,,,,,,,no-distance-signal
+f9d368a3777686f3,CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,Offset,60882,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.26,52413,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.28,53188,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.31,53377,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.33,53754,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.37,54239,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.39,54421,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.41,54601,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.43,54783,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.45,54965,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.47,55147,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.49,55329,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.51,55354,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.53,55534,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.55,55559,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset.56,55897,0,,,,,,,,no-distance-signal
+ff4a50eb5792a4ea,diseño_3d/lengua/lengua_v1/lengua.CATProduct,Offset,77525,0,,,,,,,,no-distance-signal
