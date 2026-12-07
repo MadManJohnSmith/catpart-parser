@@ -1,0 +1,7 @@
+step,class,handled_classes,parts_covered,newly_covered,faces_covered,newly_faces,parts_strict_covered,newly_strict
+1,b_sliver,b_sliver,59,59,2991,2991,7,7
+2,unexplained,b_sliver;unexplained,142,83,7282,4291,27,20
+3,c_fillet_blend,b_sliver;c_fillet_blend;unexplained,196,54,7711,429,30,3
+4,d_freeform,b_sliver;c_fillet_blend;d_freeform;unexplained,247,51,8297,586,30,0
+5,f_fit_failure,b_sliver;c_fillet_blend;d_freeform;f_fit_failure;unexplained,252,5,8303,6,30,0
+6,a_over_merged,a_over_merged;b_sliver;c_fillet_blend;d_freeform;f_fit_failure;unexplained,254,2,8305,2,30,0
