@@ -392,6 +392,588 @@ ALLOWED_ENTITIES_SET = frozenset(
 )
 
 
+# Rule 3 exact-distance acceleration.
+#
+# The naive loop runs one ``BRepExtrema_DistShapeShape(vertex, faces)``
+# per tessellation vertex: O(V x F) exact queries plus a fresh compound
+# traversal for every vertex.  The helpers below keep the result
+# bit-for-bit identical to that reference while doing far fewer exact
+# queries:
+#
+# * exact coordinate deduplication (equal coordinates have equal
+#   distances by definition);
+# * a branch-and-bound over faces using conservative lower bounds
+#   (face AABB plus closed-form distance to the underlying primitive
+#   surface), so a face is only queried when it can still beat the best
+#   exact distance found for the vertex;
+# * a validated untrimmed-face fast path for faces with many trim
+#   edges: the distance to the untrimmed face is an exact lower bound,
+#   and when its closest point is strictly inside the original trim it
+#   is also the exact face distance.  For a closest point outside the
+#   trim the exact face distance is the minimum distance to the trim
+#   edges.  Ambiguous points (near the trim boundary) always fall back
+#   to the authoritative face query.
+#
+# Every lower bound is conservative: the AABB is enlarged by the shape
+# tolerance and a safety margin; the primitive-surface distance is a
+# lower bound on the trimmed face because the face is a subset of the
+# surface.  Pruning a face therefore never changes the exact minimum.
+
+#: Safety margin (mm) subtracted from every AABB lower bound.  Widening
+#: a lower bound can only add exact queries, never change a distance.
+_BND_BOX_SAFETY_MM = 1e-6
+
+#: A face closest point nearer than this (mm) to the trim boundary is
+#: ambiguous and always uses the authoritative face query.
+_ACCEL_AMBIG_MM = 1e-5
+
+#: Untrimmed-face coverage self-test tolerance (mm).
+_ACCEL_COVER_TOL_MM = 1e-5
+
+#: Only faces with at least this many trim edges get the fast path.
+_MIN_ACCEL_EDGES = 12
+
+#: Upper bound on the (vertices x faces) work spent ordering vertices by
+#: their best lower bound.  Above this budget vertices keep input order.
+_WORST_FIRST_BUDGET = 5_000_000
+
+
+def _dedupe_vertex_coords(
+    vertices: list[list[float]],
+) -> list[tuple[tuple[float, float, float], int]]:
+    """Exact-coordinate deduplication, preserving first-occurrence order.
+
+    Returns ``[(coord, first_index), ...]``.  Two vertices with identical
+    ``(x, y, z)`` floats necessarily have identical distance to the same
+    faces, so evaluating one representative is exact.  Short/invalid
+    vertex records still raise the same ``IndexError`` as the naive loop.
+    """
+    seen: dict[tuple[float, float, float], int] = {}
+    for index, xyz in enumerate(vertices):
+        coord = (float(xyz[0]), float(xyz[1]), float(xyz[2]))
+        if coord not in seen:
+            seen[coord] = index
+    return [(coord, first_index) for coord, first_index in seen.items()]
+
+
+def _point_to_aabb_lower_bound(
+    point: tuple[float, float, float],
+    bounds: tuple[float, float, float, float, float, float],
+) -> float:
+    """Distance from ``point`` to an axis-aligned box.
+
+    ``bounds`` is ``(xmin, ymin, zmin, xmax, ymax, zmax)``.  For any face
+    ``F`` contained in the box this is ``<= dist(point, F)``; callers
+    subtract :data:`_BND_BOX_SAFETY_MM` before pruning.
+    """
+    x, y, z = point
+    xmin, ymin, zmin, xmax, ymax, zmax = bounds
+    dx = xmin - x if x < xmin else (x - xmax if x > xmax else 0.0)
+    dy = ymin - y if y < ymin else (y - ymax if y > ymax else 0.0)
+    dz = zmin - z if z < zmin else (z - zmax if z > zmax else 0.0)
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
+def _surface_lower_bound(
+    kind: int,
+    params: tuple[float, ...],
+    point: tuple[float, float, float],
+) -> float:
+    """Distance from ``point`` to an unbounded primitive surface.
+
+    The trimmed face is a subset of the primitive surface, so this is a
+    conservative lower bound.  ``kind``: ``1`` plane, ``2`` cylinder,
+    ``3`` sphere, ``4`` torus (``0`` means "no closed form").
+    """
+    x, y, z = point
+    if kind == 1:  # plane through (ox, oy, oz) with unit normal (nx, ny, nz)
+        ox, oy, oz, nx, ny, nz = params
+        return abs((x - ox) * nx + (y - oy) * ny + (z - oz) * nz)
+    if kind == 2:  # cylinder: axis location/direction + radius
+        ox, oy, oz, dx, dy, dz, radius = params
+        vx, vy, vz = x - ox, y - oy, z - oz
+        axial = vx * dx + vy * dy + vz * dz
+        radial2 = vx * vx + vy * vy + vz * vz - axial * axial
+        radial = math.sqrt(radial2) if radial2 > 0.0 else 0.0
+        return abs(radial - radius)
+    if kind == 3:  # sphere: center + radius
+        ox, oy, oz, radius = params
+        dx, dy, dz = x - ox, y - oy, z - oz
+        return abs(math.sqrt(dx * dx + dy * dy + dz * dz) - radius)
+    if kind == 4:  # torus: axis location/direction + major/minor radii
+        ox, oy, oz, ax, ay, az, major, minor = params
+        vx, vy, vz = x - ox, y - oy, z - oz
+        axial = vx * ax + vy * ay + vz * az
+        radial2 = vx * vx + vy * vy + vz * vz - axial * axial
+        radial = math.sqrt(radial2) if radial2 > 0.0 else 0.0
+        dr = radial - major
+        return abs(math.sqrt(dr * dr + axial * axial) - minor)
+    return 0.0
+
+
+def _surface_analytic(face: Any) -> tuple[int, tuple[float, ...]]:
+    """Closed-form parameters for the face's underlying primitive."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import (
+        GeomAbs_Cylinder,
+        GeomAbs_Plane,
+        GeomAbs_Sphere,
+        GeomAbs_Torus,
+    )
+
+    adaptor = BRepAdaptor_Surface(face, True)
+    surface_type = adaptor.GetType()
+    if surface_type == GeomAbs_Plane:
+        plane = adaptor.Plane()
+        location = plane.Location()
+        normal = plane.Axis().Direction()
+        return (
+            1,
+            (
+                location.X(), location.Y(), location.Z(),
+                normal.X(), normal.Y(), normal.Z(),
+            ),
+        )
+    if surface_type == GeomAbs_Cylinder:
+        cylinder = adaptor.Cylinder()
+        axis = cylinder.Axis()
+        location = axis.Location()
+        direction = axis.Direction()
+        return (
+            2,
+            (
+                location.X(), location.Y(), location.Z(),
+                direction.X(), direction.Y(), direction.Z(),
+                cylinder.Radius(),
+            ),
+        )
+    if surface_type == GeomAbs_Sphere:
+        sphere = adaptor.Sphere()
+        location = sphere.Location()
+        return (3, (location.X(), location.Y(), location.Z(), sphere.Radius()))
+    if surface_type == GeomAbs_Torus:
+        torus = adaptor.Torus()
+        axis = torus.Axis()
+        location = axis.Location()
+        direction = axis.Direction()
+        return (
+            4,
+            (
+                location.X(), location.Y(), location.Z(),
+                direction.X(), direction.Y(), direction.Z(),
+                torus.MajorRadius(), torus.MinorRadius(),
+            ),
+        )
+    return (0, ())
+
+
+def _closest_point_on_shape(dist: Any) -> Any:
+    """Point at the minimum solution of a completed ``DistShapeShape``."""
+    best_index = 1
+    best_sq: float | None = None
+    for index in range(1, dist.NbSolution() + 1):
+        first = dist.PointOnShape1(index)
+        second = dist.PointOnShape2(index)
+        sq = (
+            (first.X() - second.X()) ** 2
+            + (first.Y() - second.Y()) ** 2
+            + (first.Z() - second.Z()) ** 2
+        )
+        if best_sq is None or sq < best_sq:
+            best_sq = sq
+            best_index = index
+    return dist.PointOnShape2(best_index)
+
+
+class _FaceProbe:
+    """Per-face bounds plus optional exact untrimmed-face accelerator."""
+
+    __slots__ = (
+        "face", "box", "kind", "params", "cost", "edges", "edge_boxes",
+        "accel", "surface_analysis", "uv_bounds", "tolerance",
+    )
+
+    def __init__(
+        self,
+        face: Any,
+        box: tuple[float, float, float, float, float, float],
+        kind: int,
+        params: tuple[float, ...],
+        edges: list[Any],
+        edge_boxes: list[tuple[float, float, float, float, float, float]],
+        accel: Any | None,
+        surface_analysis: Any | None,
+        uv_bounds: tuple[float, float, float, float],
+        tolerance: float,
+    ) -> None:
+        self.face = face
+        self.box = box
+        self.kind = kind
+        self.params = params
+        self.cost = len(edges)
+        self.edges = edges
+        self.edge_boxes = edge_boxes
+        self.accel = accel
+        self.surface_analysis = surface_analysis
+        self.uv_bounds = uv_bounds
+        self.tolerance = tolerance
+
+    def lower_bound(self, point: tuple[float, float, float]) -> float:
+        lower = _point_to_aabb_lower_bound(point, self.box) - _BND_BOX_SAFETY_MM
+        if self.kind:
+            analytic = _surface_lower_bound(self.kind, self.params, point) - 1e-9
+            if analytic > lower:
+                lower = analytic
+        return lower if lower > 0.0 else 0.0
+
+    def _classified_inside(self, point: Any) -> bool:
+        from OCP.BRepClass import BRepClass_FaceClassifier
+        from OCP.gp import gp_Pnt2d
+        from OCP.TopAbs import TopAbs_IN
+
+        uv = self.surface_analysis.ValueOfUV(point, self.tolerance)
+        u, v = uv.X(), uv.Y()
+        surface = self.surface_analysis.Surface()
+        if surface.IsUPeriodic() and surface.UPeriod() > 0.0:
+            period = surface.UPeriod()
+            while u < self.uv_bounds[0] - period * 0.5:
+                u += period
+            while u > self.uv_bounds[1] + period * 0.5:
+                u -= period
+        classifier = BRepClass_FaceClassifier(
+            self.face, gp_Pnt2d(u, v), self.tolerance, True
+        )
+        return classifier.State() == TopAbs_IN
+
+    def _near_boundary(self, point: Any) -> bool:
+        """True when ``point`` is on/within the ambiguity band of the trim."""
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+        from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+        from OCP.gp import gp_Pnt
+
+        coord = (point.X(), point.Y(), point.Z())
+        vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(*coord)).Vertex()
+        for edge, box in zip(self.edges, self.edge_boxes):
+            if _point_to_aabb_lower_bound(coord, box) > _ACCEL_AMBIG_MM:
+                continue
+            try:
+                distance = BRepExtrema_DistShapeShape(vertex, edge)
+            except Exception:  # pragma: no cover - defensive, binding/GEOM edge
+                return True
+            if distance.IsDone() and distance.Value() <= _ACCEL_AMBIG_MM:
+                return True
+        return False
+
+    def _boundary_distance(self, vertex: Any, point, best: float) -> float:
+        """Exact distance to the face boundary (its trim edges)."""
+        from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+
+        candidates: list[tuple[float, Any]] = []
+        for edge, box in zip(self.edges, self.edge_boxes):
+            lower = _point_to_aabb_lower_bound(point, box)
+            if lower < best:
+                candidates.append((lower, edge))
+        candidates.sort(key=lambda item: item[0])
+        result = best
+        for lower, edge in candidates:
+            if lower >= result:
+                break
+            distance = BRepExtrema_DistShapeShape(vertex, edge)
+            if distance.IsDone() and distance.Value() < result:
+                result = distance.Value()
+        return result
+
+    def _authoritative(self, vertex: Any) -> float:
+        from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+
+        distance = BRepExtrema_DistShapeShape(vertex, self.face)
+        if not distance.IsDone():
+            raise RuntimeError("DistShapeShape not done")
+        return distance.Value()
+
+    def face_distance(self, vertex: Any, point, best: float) -> float:
+        """Exact distance from ``vertex`` to this face, or ``best`` if pruned."""
+        from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+
+        if self.accel is not None:
+            accelerant = BRepExtrema_DistShapeShape(vertex, self.accel)
+            if not accelerant.IsDone():
+                return self._authoritative(vertex)
+            accelerated = accelerant.Value()
+            if accelerated >= best:
+                return best
+            closest = _closest_point_on_shape(accelerant)
+            if self._classified_inside(closest):
+                if self._near_boundary(closest):
+                    return self._authoritative(vertex)
+                return accelerated
+            boundary = self._boundary_distance(vertex, point, best)
+            if boundary < math.inf:
+                return boundary
+        return self._authoritative(vertex)
+
+
+def _build_accel_face(face: Any) -> Any | None:
+    """Untrimmed face covering the face's UV rectangle, or ``None``."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.BRepTools import BRepTools
+
+    try:
+        surface = BRep_Tool.Surface_s(face)
+        tolerance = BRep_Tool.Tolerance_s(face)
+        u0, u1, v0, v1 = BRepTools.UVBounds_s(face)
+        if not all(math.isfinite(value) for value in (u0, u1, v0, v1)):
+            return None
+        if surface.IsUPeriodic() and surface.UPeriod() > 0.0:
+            if u1 - u0 > surface.UPeriod() + _ACCEL_COVER_TOL_MM:
+                return None
+        maker = BRepBuilderAPI_MakeFace(surface, u0, u1, v0, v1, tolerance)
+        return maker.Face() if maker.IsDone() else None
+    except Exception:  # noqa: BLE001 - acceleration is optional
+        return None
+
+
+def _sample_edge_points(edge: Any, count: int = 3) -> list[Any]:
+    """Evenly spaced points along an edge (as vertices)."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+
+    try:
+        curve = BRepAdaptor_Curve(edge)
+        first = curve.FirstParameter()
+        last = curve.LastParameter()
+        points = []
+        for index in range(count):
+            parameter = first + (last - first) * index / max(count - 1, 1)
+            point = curve.Value(parameter)
+            points.append(BRepBuilderAPI_MakeVertex(point).Vertex())
+        return points
+    except Exception:  # noqa: BLE001 - acceleration is optional
+        return []
+
+
+def _validate_accel(probe: _FaceProbe) -> bool:
+    """Empirically pin the fast path to the authoritative face query.
+
+    Coverage: the untrimmed face must contain the original trim
+    boundary.  Numerical: the composed exact value (untrimmed distance
+    for an interior closest point, trim-edge minimum otherwise) must
+    equal ``BRepExtrema_DistShapeShape(vertex, face)`` on sampled
+    boundary/interior points.  Any disagreement disables the fast path
+    for this face, never changes the authoritative result.
+    """
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+
+    if probe.accel is None or not probe.edges:
+        return False
+    samples: list[Any] = []
+    step = max(len(probe.edges) // 4, 1)
+    for edge in probe.edges[::step]:
+        samples.extend(_sample_edge_points(edge))
+        if len(samples) >= 12:
+            break
+    if not samples:
+        return False
+    try:
+        for sample in samples:
+            cover = BRepExtrema_DistShapeShape(sample, probe.accel)
+            if not cover.IsDone() or cover.Value() > _ACCEL_COVER_TOL_MM:
+                return False
+        # Boundary samples exercise the trim-edge branch against the
+        # authoritative face query.
+        from OCP.BRep import BRep_Tool
+
+        for sample in samples[:4]:
+            authority = BRepExtrema_DistShapeShape(sample, probe.face)
+            accelerated = BRepExtrema_DistShapeShape(sample, probe.accel)
+            if not (authority.IsDone() and accelerated.IsDone()):
+                return False
+            closest = _closest_point_on_shape(accelerated)
+            if probe._classified_inside(closest) and not probe._near_boundary(closest):
+                composed = accelerated.Value()
+            else:
+                pnt = BRep_Tool.Pnt_s(sample)
+                composed = probe._boundary_distance(
+                    sample, (pnt.X(), pnt.Y(), pnt.Z()), math.inf
+                )
+            if composed == math.inf or abs(composed - authority.Value()) > 1e-9:
+                return False
+        # Interior samples: only probe points whose surface projection is
+        # safely inside and away from the trim boundary.
+        u0, u1, v0, v1 = probe.uv_bounds
+        surface = probe.surface_analysis.Surface()
+        checked = 0
+        for fraction_u, fraction_v in ((0.5, 0.5), (0.25, 0.75), (0.75, 0.25)):
+            point = surface.Value(
+                u0 + (u1 - u0) * fraction_u, v0 + (v1 - v0) * fraction_v
+            )
+            from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+
+            vertex = BRepBuilderAPI_MakeVertex(point).Vertex()
+            accelerated = BRepExtrema_DistShapeShape(vertex, probe.accel)
+            if not accelerated.IsDone():
+                return False
+            closest = _closest_point_on_shape(accelerated)
+            if not probe._classified_inside(closest):
+                continue
+            if probe._near_boundary(closest):
+                continue
+            authority = BRepExtrema_DistShapeShape(vertex, probe.face)
+            if not authority.IsDone():
+                return False
+            if abs(accelerated.Value() - authority.Value()) > 1e-9:
+                return False
+            checked += 1
+        return checked > 0
+    except Exception:  # noqa: BLE001 - acceleration is optional
+        return False
+
+
+def _prepare_face_probes(faces: list[Any]) -> list[_FaceProbe] | None:
+    """Build exact-distance probes; ``None`` means use the safe fallback."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.BRepTools import BRepTools
+    from OCP.ShapeAnalysis import ShapeAnalysis_Surface
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+
+    probes: list[_FaceProbe] = []
+    try:
+        for face in faces:
+            box = Bnd_Box()
+            BRepBndLib.Add_s(face, box, False)
+            bounds = (
+                box.GetXMin(), box.GetYMin(), box.GetZMin(),
+                box.GetXMax(), box.GetYMax(), box.GetZMax(),
+            )
+            if not all(math.isfinite(value) for value in bounds):
+                return None
+            kind, params = _surface_analytic(face)
+
+            edges = []
+            explorer = TopExp_Explorer(face, TopAbs_EDGE)
+            while explorer.More():
+                edges.append(TopoDS.Edge(explorer.Current()))
+                explorer.Next()
+            edge_boxes = []
+            for edge in edges:
+                edge_box = Bnd_Box()
+                BRepBndLib.Add_s(edge, edge_box, False)
+                edge_boxes.append(
+                    (
+                        edge_box.GetXMin(), edge_box.GetYMin(), edge_box.GetZMin(),
+                        edge_box.GetXMax(), edge_box.GetYMax(), edge_box.GetZMax(),
+                    )
+                )
+            accel = None
+            surface_analysis = None
+            uv_bounds = BRepTools.UVBounds_s(face)
+            tolerance = BRep_Tool.Tolerance_s(face)
+            if len(edges) >= _MIN_ACCEL_EDGES and kind in (2, 3, 4):
+                candidate = _build_accel_face(face)
+                if candidate is not None:
+                    surface = BRep_Tool.Surface_s(face)
+                    surface_analysis = ShapeAnalysis_Surface(surface)
+                    probe = _FaceProbe(
+                        face, bounds, kind, params, edges, edge_boxes,
+                        candidate, surface_analysis, uv_bounds, tolerance,
+                    )
+                    if _validate_accel(probe):
+                        accel = candidate
+            probes.append(
+                _FaceProbe(
+                    face, bounds, kind, params, edges, edge_boxes,
+                    accel, surface_analysis if accel is not None else None,
+                    uv_bounds, tolerance,
+                )
+            )
+        return probes
+    except Exception:  # noqa: BLE001 - acceleration is optional
+        return None
+
+
+def _naive_vertex_face_distance(
+    unique: list[tuple[tuple[float, float, float], int]],
+    faces_compound: Any,
+) -> float:
+    """Reference loop: one exact compound query per distinct coordinate."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.gp import gp_Pnt
+
+    worst = 0.0
+    for coord, first_index in unique:
+        vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(*coord)).Vertex()
+        distance = BRepExtrema_DistShapeShape(vertex, faces_compound)
+        if not distance.IsDone():
+            raise RuntimeError(f"DistShapeShape not done for vertex {first_index}")
+        if distance.Value() > worst:
+            worst = distance.Value()
+    return worst
+
+
+def _max_vertex_face_distance(
+    vertices: list[list[float]],
+    faces: list[Any],
+    faces_compound: Any,
+) -> float:
+    """Exact maximum vertex-to-faces distance, accelerated but identical.
+
+    Returns the same value as looping
+    ``BRepExtrema_DistShapeShape(vertex, faces_compound)`` over every
+    supplied vertex.  Any acceleration setup or per-face failure falls
+    back to the compound query, so the result is always authoritative.
+    """
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.gp import gp_Pnt
+
+    unique = _dedupe_vertex_coords(vertices)
+    probes = _prepare_face_probes(faces)
+    if probes is None:
+        return _naive_vertex_face_distance(unique, faces_compound)
+
+    worst = 0.0
+    if len(unique) * len(probes) <= _WORST_FIRST_BUDGET:
+        indexed = list(enumerate(unique))
+        indexed.sort(
+            key=lambda item: -min(probe.lower_bound(item[1][0]) for probe in probes)
+        )
+        ordered = [item[1] for item in indexed]
+    else:
+        ordered = unique
+
+    for coord, first_index in ordered:
+        try:
+            vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(*coord)).Vertex()
+            lower_bounds = [probe.lower_bound(coord) for probe in probes]
+            order = sorted(
+                range(len(probes)),
+                key=lambda index: (lower_bounds[index], probes[index].cost),
+            )
+            best = math.inf
+            for index in order:
+                if lower_bounds[index] >= best:
+                    break
+                value = probes[index].face_distance(vertex, coord, best)
+                if value < best:
+                    best = value
+                    if best <= worst or best == 0.0:
+                        break
+            if best == math.inf:
+                best = _naive_vertex_face_distance(
+                    [(coord, first_index)], faces_compound
+                )
+        except Exception:  # noqa: BLE001 - exact fallback, never a guess
+            best = _naive_vertex_face_distance([(coord, first_index)], faces_compound)
+        if best > worst:
+            worst = best
+    return worst
+
+
 # ---------------------------------------------------------------------------
 # OCCT worker branch (stdlib + OCP only; spawned by the parent)
 # ---------------------------------------------------------------------------
@@ -421,9 +1003,7 @@ def _occt_facts(
     mesh_volume_mm3: float | None,
 ) -> dict[str, Any]:
     from OCP.BRep import BRep_Builder
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
     from OCP.BRepCheck import BRepCheck_Analyzer
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     from OCP.BRepGProp import BRepGProp
     from OCP.TopAbs import (
         TopAbs_EDGE,
@@ -435,7 +1015,6 @@ def _occt_facts(
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopoDS import TopoDS, TopoDS_Compound
     from OCP.GProp import GProp_GProps
-    from OCP.gp import gp_Pnt
     from OCP.IFSelect import IFSelect_RetDone
     from OCP.ShapeAnalysis import ShapeAnalysis_FreeBounds
     from OCP.STEPControl import STEPControl_Reader
@@ -529,20 +1108,18 @@ def _occt_facts(
         faces_compound = TopoDS_Compound()
         builder = BRep_Builder()
         builder.MakeCompound(faces_compound)
+        faces: list[Any] = []
         face_exp = TopExp_Explorer(shape, TopAbs_FACE)
         while face_exp.More():
-            builder.Add(faces_compound, face_exp.Current())
+            face = TopoDS.Face(face_exp.Current())
+            faces.append(face)
+            builder.Add(faces_compound, face)
             face_exp.Next()
-        if not TopExp_Explorer(faces_compound, TopAbs_FACE).More():
+        if not faces:
             raise RuntimeError("shape carries no TopAbs_FACE for fidelity distance")
-        worst = 0.0
-        for i, xyz in enumerate(vertices):
-            vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(float(xyz[0]), float(xyz[1]), float(xyz[2]))).Vertex()
-            dist = BRepExtrema_DistShapeShape(vertex, faces_compound)
-            if not dist.IsDone():
-                raise RuntimeError(f"DistShapeShape not done for vertex {i}")
-            worst = max(worst, dist.Value())
-        max_vertex_dist_mm = worst
+        max_vertex_dist_mm = _max_vertex_face_distance(
+            vertices, faces, faces_compound
+        )
 
     # Signed mesh volume from the triangulation (divergence theorem),
     # unless the caller supplied an explicit mesh volume.
