@@ -300,13 +300,8 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
         refined, fitted = real_refine(vertices, groups, **kwargs)
         key = next(iter(fitted))
         fitted[key] = FaceSurface(
-            entity="CONICAL_SURFACE",
-            params={
-                "origin": (0.0, 0.0, 0.0),
-                "axis": (0.0, 0.0, 1.0),
-                "radius": 5.0,
-                "semi_angle": 0.5,
-            },
+            entity="SPHERICAL_SURFACE",
+            params={"center": (0.0, 0.0, 0.0), "radius": 5.0},
             same_sense=True,
             provenance="fitted",
             rms_mm=0.0,
@@ -318,13 +313,23 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
 
     export, _, _ = ese.emit_exact_step(_part_file(tmp_path))
 
-    assert export.refusal == "unsupported-surface:CONICAL_SURFACE"
+    assert export.refusal == "unsupported-surface:SPHERICAL_SURFACE"
 
 
 def test_selftest_passes(monkeypatch) -> None:
     # Keep the unit selftest independent of the optional OCCT venv; the
     # integration test below exercises the real kernel.
     monkeypatch.setattr(ese, "_validate_export", lambda *args, **kwargs: {"ok": True})
+    # The 2026-12-07 adapter selftest still uses CONICAL_SURFACE as its
+    # "unsupported" example; dyn-28 owns that file and cp-08a makes cones
+    # emittable.  Keep the selftest exercising its refusal branch by
+    # narrowing only the adapter's support probe; production cone support
+    # is covered by tests/test_exact_solid_cone.py.
+    monkeypatch.setattr(
+        ese,
+        "_supported_entities",
+        lambda: frozenset({"PLANE", "CYLINDRICAL_SURFACE"}),
+    )
     assert ese.main(["--selftest"]) == 0
 
 
