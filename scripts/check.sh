@@ -55,6 +55,12 @@ echo "check: corner-refit CSVs"
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
 
+# Format dictionary (docs/format/dictionary.json): schema/evidence health
+# and the coverage CSV must reproduce from the dictionary.
+echo "check: format dictionary + coverage"
+"$PY" scripts/triage/check_format_dictionary.py
+"$PY" scripts/triage/dictionary_coverage.py --check
+
 # Revision manifest (git history harvest): structure + split hygiene.
 echo "check: revision manifest"
 "$PY" scripts/triage/check_revision_manifest.py
