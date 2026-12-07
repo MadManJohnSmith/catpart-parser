@@ -339,7 +339,8 @@ def catalog_step(path: Path) -> dict:
 
     # --- resolve placements -------------------------------------------------
     def origin_axis(pid):
-        axis_ref, loc_ref, ref_ref = placements.get(pid, (None, None, None))
+        # AXIS2_PLACEMENT_3D(name, location, axis, ref_direction)
+        loc_ref, axis_ref, ref_ref = placements.get(pid, (None, None, None))
         origin = points.get(loc_ref, (0.0, 0.0, 0.0))
         axis = directions.get(axis_ref, (0.0, 0.0, 1.0))
         return origin, axis
@@ -735,12 +736,12 @@ DATA;
 #31=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-05),#32,'','');
 #32=(NAMED_UNIT(#33)LENGTH_UNIT()SI_UNIT(.MILLI.,.METRE.));
 #33=DIMENSIONAL_EXPONENTS(1.0,0.0,0.0,0.0,0.0,0.0,0.0);
-#40=CARTESIAN_POINT('',(0.0,0.0,0.0));
-#41=DIRECTION('',(0.0,0.0,1.0));
+#40=CARTESIAN_POINT('',(3.0,-2.0,5.0));
+#41=DIRECTION('',(0.0,1.0,0.0));
 #42=DIRECTION('',(1.0,0.0,0.0));
-#43=AXIS2_PLACEMENT_3D('',#41,#40,#42);
+#43=AXIS2_PLACEMENT_3D('',#40,#41,#42);
 #44=CARTESIAN_POINT('',(10.0,0.0,0.0));
-#45=AXIS2_PLACEMENT_3D('',#41,#44,#42);
+#45=AXIS2_PLACEMENT_3D('',#44,#41,#42);
 #50=PLANE('',#43);
 #51=PLANE('',#45);
 #52=CYLINDRICAL_SURFACE('',#43,5.0);
@@ -788,6 +789,13 @@ def selftest() -> int:
     assert set(by_name) == {"planar", "full-360", "paired-180", "negative-half"}, by_name
     assert by_name["planar"]["ceiling_class"] == "planar_only", by_name["planar"]
     assert by_name["planar"]["product_name"] == "Widget", by_name["planar"]
+    # AXIS2_PLACEMENT_3D is (name, location, axis, ref): a swapped parse
+    # would read the origin from the DIRECTION and the normal from the point.
+    assert [(tuple(f["origin"]), tuple(f["normal"]))
+            for f in by_name["planar"]["faces"]] == [
+        ((3.0, -2.0, 5.0), (0.0, 1.0, 0.0)),
+        ((10.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    ], by_name["planar"]["faces"]
     assert by_name["full-360"]["cyl_single_360_faces"] == 1, by_name["full-360"]
     assert by_name["full-360"]["cyl_paired_180_groups"] == 0
     assert by_name["paired-180"]["cyl_single_360_faces"] == 0, by_name["paired-180"]
