@@ -921,6 +921,29 @@ def _surface_distance(point: Point, surface: FaceSurface) -> float:
     return abs(value)
 
 
+def _spline_surface_tolerance(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    endpoints: Sequence[Point],
+) -> float:
+    """The surface distance the projected spline can actually reach.
+
+    Every ``EDGE_CURVE`` is anchored to its two ``VERTEX_POINT``s, and
+    the dyn-18 corner policy accepts a decoded seed inside the incident
+    faces' declared fit envelope.  A spline through such a vertex cannot
+    be closer to the fitted surfaces than the vertex itself; grading it
+    against the fixed ``5e-5`` mm bound asks the edge to beat the
+    surface-fit accuracy that produced the vertex.  The bound is the
+    measured endpoint residual, floored by the pre-registered tolerance
+    (never a flat relaxation).
+    """
+    measured = 0.0
+    for point in endpoints:
+        for surface in (surface_a, surface_b):
+            measured = max(measured, _surface_distance(point, surface))
+    return max(SPLINE_SURFACE_TOLERANCE_MM, measured)
+
+
 def _interpolating_curve(
     surface_a: FaceSurface,
     surface_b: FaceSurface,
@@ -951,7 +974,9 @@ def _interpolating_curve(
             _scale(_add(left, right), 0.5), surface_a, surface_b
         )
         cleaned.insert(1, middle)
-    tolerance = SPLINE_SURFACE_TOLERANCE_MM
+    tolerance = _spline_surface_tolerance(
+        surface_a, surface_b, (v_start, v_end)
+    )
     control: tuple[Point, ...] = ()
     knots: tuple[float, ...] = ()
     parameters: list[float] = []
@@ -1038,10 +1063,67 @@ def _angular_parameter(
     center: Sequence[float],
     axis: Sequence[float],
     reference: Sequence[float],
+    semi_axis_1: float | None = None,
+    semi_axis_2: float | None = None,
 ) -> float:
+    """The conic parameter of ``point`` (circle angle or ellipse anomaly).
+
+    An ellipse point is ``center + a cos(t) reference + b sin(t) second``;
+    ``atan2(v, u)`` is the parametric angle only when ``a == b``.  For an
+    ellipse the major axis of a near-tangent plane/cylinder can be
+    ``10^5`` times the minor axis, so using the raw angle collapses the
+    short arc and the whole long way round the ellipse; the eccentric
+    anomaly ``atan2(v / b, u / a)`` is the actual curve parameter.
+    """
     planar = _sub(point, center)
     second = _cross(axis, reference)
-    return math.atan2(_dot(planar, second), _dot(planar, reference))
+    u = _dot(planar, reference)
+    v = _dot(planar, second)
+    if (
+        semi_axis_1 is not None
+        and semi_axis_2 is not None
+        and semi_axis_1 > 0.0
+        and semi_axis_2 > 0.0
+    ):
+        return math.atan2(v / semi_axis_2, u / semi_axis_1)
+    return math.atan2(v, u)
+
+
+def _unwrapped_angles(angles: Sequence[float]) -> list[float]:
+    """Unwrap a conic-parameter sequence across the ``+/- pi`` branch cut.
+
+    Consecutive differences are taken in ``(-pi, pi]``, so a chain that
+    crosses the curve's reference direction keeps its true short span
+    instead of wrapping to ``~2 pi`` (which made the emitter take the
+    long arc of a near-degenerate ellipse).
+    """
+    if not angles:
+        return []
+    unwrapped = [float(angles[0])]
+    for angle in angles[1:]:
+        delta = math.remainder(float(angle) - unwrapped[-1], 2.0 * math.pi)
+        unwrapped.append(unwrapped[-1] + delta)
+    return unwrapped
+
+
+def _arc_sense_and_cover(angles: Sequence[float]) -> bool | None:
+    """Return the arc sense covering an open chain, or ``None``.
+
+    ``True`` means increasing conic parameter runs from the first to the
+    last point, ``False`` decreasing.  ``None`` means the chain exceeds a
+    full turn or its interior leaves the endpoint span: no single conic
+    arc represents it, so the caller falls back to the projected spline.
+    """
+    if len(angles) < 2:
+        return True
+    unwrapped = _unwrapped_angles(angles)
+    span = unwrapped[-1] - unwrapped[0]
+    if abs(span) <= 2.0 * math.pi + 1e-6:
+        lower = min(0.0, span) - 1e-6
+        upper = max(0.0, span) + 1e-6
+        if all(lower <= value - unwrapped[0] <= upper for value in unwrapped[1:-1]):
+            return span >= 0.0
+    return None
 
 
 def _wrap_angle(value: float) -> float:
@@ -1096,6 +1178,44 @@ def _arc_covers(
     return True
 
 
+#: A plane/cylinder ellipse wider than this many millimetres is a
+#: near-tangent fit artifact, not a usable conic: its centre is far
+#: outside the part and a chain vertex can sit millimetres past its
+#: tip while remaining inside both surface-fit envelopes.  Such an
+#: "ellipse" is the tangent line plus a hairpin of the order of the fit
+#: error; the line is the faithful edge.
+DEGENERATE_ELLIPSE_MIN_MM = 1.0e3
+
+#: ... and it must also be this much longer than its minor axis.
+DEGENERATE_ELLIPSE_RATIO = 1.0e3
+
+
+def _sampled_line_on_surfaces(
+    start: Point,
+    end: Point,
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    samples: int = 16,
+) -> float:
+    """The worst surface distance along the ``start -> end`` chord.
+
+    A curved intersection that is only sampled at two vertices (a
+    decoded edge chain) can be impossible to distinguish from a chord;
+    this measurement is what makes accepting the chord safe.  The
+    caller compares it with the declared fit envelope of the pair.
+    """
+    chord = _sub(end, start)
+    worst = 0.0
+    for step in range(samples + 1):
+        point = _add(start, _scale(chord, step / samples))
+        worst = max(
+            worst,
+            _surface_distance(point, surface_a),
+            _surface_distance(point, surface_b),
+        )
+    return worst
+
+
 def _conic_intersection(
     plane: FaceSurface, cylinder: FaceSurface
 ) -> tuple[str, Point, Point, Point, float, float]:
@@ -1118,6 +1238,78 @@ def _conic_intersection(
         )
     factor = abs(cosine)
     return "ELLIPSE", center, normal, major, radius / factor, radius
+
+
+def _parallel_cylinder_lines(
+    surface_a: FaceSurface, surface_b: FaceSurface
+) -> list[tuple[Point, Point]] | None:
+    """The exact ``S1 cap S2`` lines of two parallel cylinders.
+
+    Parallel cylinders are translation invariant along their common
+    axis, so their intersection is the intersection of two circles in
+    the perpendicular plane: zero, one (tangent) or two lines.  A
+    Gauss-Newton projection across a *tangent* pair is singular (the
+    two surface gradients coincide), which is why the generic spline
+    fallback stalls there; the lines are exact and cheap.
+
+    ``None`` means the pair is not parallel, is coaxial, or the circles
+    miss each other by more than the declared fit envelope.
+    """
+    origin_a, axis_a, radius_a = _cylinder_equation(surface_a)
+    origin_b, axis_b, radius_b = _cylinder_equation(surface_b)
+    if _dot(axis_a, axis_b) < 0.0:
+        axis_b = _scale(axis_b, -1.0)
+    axis = _unit(_add(axis_a, axis_b))
+    if axis is None:
+        return None
+    if _norm(_sub(axis_b, _scale(axis, _dot(axis, axis_b)))) > 1e-3:
+        return None
+    delta = _sub(origin_b, origin_a)
+    radial = _sub(delta, _scale(axis, _dot(delta, axis)))
+    distance = _norm(radial)
+    if not math.isfinite(distance) or distance <= 1e-12:
+        return None
+    normal = _scale(radial, 1.0 / distance)
+    second = _cross(axis, normal)
+    offset = (
+        radius_a * radius_a - radius_b * radius_b + distance * distance
+    ) / (2.0 * distance)
+    squared = radius_a * radius_a - offset * offset
+    allowance = 2.0 * max(surface_a.max_mm, surface_b.max_mm) + 1e-6
+    base = _add(origin_a, _scale(normal, offset))
+    if squared < 0.0:
+        # The fitted cylinders miss each other by ``miss``: the tangent
+        # line still lies within that miss of both surfaces.  ``height``
+        # itself is ``sqrt(2 R miss)`` (millimetres for a micron miss),
+        # so the gap, not the height, decides whether this is a fit
+        # artifact of a CAD tangency.
+        miss = min(
+            abs(distance - (radius_a + radius_b)),
+            abs(distance - abs(radius_a - radius_b)),
+        )
+        if miss > allowance:
+            return None
+        # The contact point is on the near side for external tangency
+        # and on the far side when the other cylinder is the larger
+        # (internally tangent) one; pick it by the measured residual to
+        # the second surface instead of assuming a side.
+        contact = min(
+            (
+                _add(origin_a, _scale(normal, sign * radius_a))
+                for sign in (1.0, -1.0)
+            ),
+            key=lambda point: abs(
+                _norm(_radial_vector(point, origin_b, axis_b)) - radius_b
+            ),
+        )
+        return [(contact, axis)]
+    height = math.sqrt(squared)
+    if height <= 1e-12:
+        return [(base, axis)]
+    return [
+        (_add(base, _scale(second, height)), axis),
+        (_sub(base, _scale(second, height)), axis),
+    ]
 
 
 def _verify_conic(
@@ -1187,22 +1379,53 @@ def _build_edge_curve(
             ANALYTIC_EDGE_TOLERANCE_MM,
             plane.max_mm + cylinder.max_mm + EDGE_REFIT_TOLERANCE_MM,
         )
+        if (
+            kind == "ELLIPSE"
+            and not closed
+            and semi_1 >= DEGENERATE_ELLIPSE_MIN_MM
+            and semi_1 >= DEGENERATE_ELLIPSE_RATIO * semi_2
+        ):
+            direction = _unit(_sub(v_end, v_start))
+            if direction is not None:
+                worst = _sampled_line_on_surfaces(
+                    v_start, v_end, surface_a, surface_b
+                )
+                limit = max(
+                    SPLINE_SURFACE_TOLERANCE_MM,
+                    plane.max_mm,
+                    cylinder.max_mm,
+                )
+                if worst <= limit:
+                    return EdgeCurveGeometry(
+                        kind="LINE",
+                        start=v_start,
+                        end=v_end,
+                        closed=False,
+                        direction=direction,
+                    )
         if kind == "LINE":
             direction = _unit(_sub(v_end, v_start)) if not closed else None
             if direction is None:
                 direction = axis
-            if all(
-                _norm(
-                    _sub(
-                        _sub(point, v_start),
-                        _scale(
-                            direction,
-                            _dot(_sub(point, v_start), direction),
-                        ),
-                    )
+
+            def on_emitted_line(point: Point) -> bool:
+                offset = _sub(point, v_start)
+                perpendicular = _sub(
+                    offset, _scale(direction, _dot(offset, direction))
                 )
-                <= tolerance
-                for point in points
+                return _norm(perpendicular) <= tolerance
+
+            # Only the two EDGE_CURVE endpoints become VERTEX_POINTs,
+            # but the face trim still carries every chain vertex through
+            # rule 3.  A near-tangent plane/cylinder chain that alternates
+            # between the two intersection branches cannot be represented
+            # by one line without losing those vertices (the measured
+            # failures are 0.004-1.2 mm, above the 1e-3 mm fidelity
+            # bound); such a chain falls through to the projected spline
+            # and the emitter keeps refusing instead of emitting a solid
+            # the metric cannot accept.
+            if on_emitted_line(v_start) and on_emitted_line(v_end) and all(
+                on_emitted_line(point) for point in points[1:-1]
             ):
                 return EdgeCurveGeometry(
                     kind="LINE",
@@ -1221,20 +1444,26 @@ def _build_edge_curve(
             semi_2,
             tolerance,
         ):
+            ellipse = kind == "ELLIPSE"
             angles = [
-                _angular_parameter(point, center, axis, reference) for point in points
+                _angular_parameter(
+                    point,
+                    center,
+                    axis,
+                    reference,
+                    semi_1 if ellipse else None,
+                    semi_2 if ellipse else None,
+                )
+                for point in points
             ]
             same_sense = True
             if not closed:
-                same_sense = _choose_arc_sense(
-                    angles[0], angles[-1], angles[1:-1]
-                )
-                if not _arc_covers(
-                    angles[0], angles[-1], angles[1:-1], same_sense
-                ):
+                covered = _arc_sense_and_cover(angles)
+                if covered is None:
                     return _interpolating_curve(
                         surface_a, surface_b, points, v_start, v_end
                     )
+                same_sense = covered
             return EdgeCurveGeometry(
                 kind=kind,
                 start=v_start,
@@ -1247,6 +1476,58 @@ def _build_edge_curve(
                 semi_axis_1=semi_1,
                 semi_axis_2=semi_2,
             )
+    if entities == {"CYLINDRICAL_SURFACE"}:
+        # Parallel cylinders (including the internally/externally
+        # tangent pairs whose Gauss-Newton projection is singular)
+        # intersect in exact lines; only the non-parallel quartic pairs
+        # need the projected spline.
+        candidate_lines = _parallel_cylinder_lines(surface_a, surface_b)
+        direction = _unit(_sub(v_end, v_start))
+        if candidate_lines and direction is not None and not closed:
+            tolerance = max(
+                ANALYTIC_EDGE_TOLERANCE_MM,
+                surface_a.max_mm + surface_b.max_mm + EDGE_REFIT_TOLERANCE_MM,
+            )
+
+            def distance_to_line(
+                line: tuple[Point, Point], point: Point
+            ) -> float:
+                offset = _sub(point, line[0])
+                return _norm(
+                    _sub(offset, _scale(line[1], _dot(offset, line[1])))
+                )
+
+            for line in candidate_lines:
+                if abs(_dot(line[1], direction)) < 1.0 - 1e-6:
+                    continue
+                if (
+                    distance_to_line(line, v_start) > tolerance
+                    or distance_to_line(line, v_end) > tolerance
+                ):
+                    continue
+                # A near-tangent parallel pair has two exact lines that
+                # almost coincide; an interior sample may sit on the
+                # other one.  Accept it only when the sample is itself on
+                # both fitted surfaces (it is then a sample of the same
+                # intersection set).  The measured rule-3 fidelity of
+                # those parts stays inside the 1e-3 mm bound; the same
+                # escape is deliberately not offered to the plane/
+                # cylinder pair, whose branches are 0.004-1.2 mm apart.
+                if all(
+                    distance_to_line(line, point) <= tolerance
+                    or (
+                        _surface_distance(point, surface_a) <= tolerance
+                        and _surface_distance(point, surface_b) <= tolerance
+                    )
+                    for point in points[1:-1]
+                ):
+                    return EdgeCurveGeometry(
+                        kind="LINE",
+                        start=v_start,
+                        end=v_end,
+                        closed=False,
+                        direction=direction,
+                    )
     if entities == {"PLANE"}:
         direction = _unit(_sub(v_end, v_start))
         if direction is None and not closed:
@@ -2701,11 +2982,39 @@ def _emit_direction(writer: _Writer, vector: Point) -> str:
 
 
 def _emit_placement(
-    writer: _Writer, origin: Point, axis: Point
+    writer: _Writer,
+    origin: Point,
+    axis: Point,
+    reference: Point | None = None,
 ) -> str:
+    """Emit an ``AXIS2_PLACEMENT_3D``.
+
+    The reference direction is free for a PLANE or CYLINDRICAL_SURFACE,
+    but an ``ELLIPSE`` is parameterized from its placement's X axis: its
+    major axis.  Passing the conic reference here is what keeps the
+    emitted ellipse the one the chain vertices lie on (a near-tangent
+    plane/cylinder can have a ``10^5``-mm major axis, so an arbitrary
+    reference frame put every vertex far off the emitted ellipse and
+    inflated whole solids).
+    """
     point_ref = _emit_point(writer, origin)
     axis_ref = _emit_direction(writer, axis)
-    reference_ref = _emit_direction(writer, _ref_direction(axis))
+    if reference is None:
+        reference_unit = _ref_direction(axis)
+    else:
+        axis_unit = _unit(axis)
+        if axis_unit is None:
+            raise ExactSolidError(
+                "corner-refit-exceeded", "zero-length placement axis"
+            )
+        reference_unit = _unit(
+            _sub(reference, _scale(axis_unit, _dot(axis_unit, reference)))
+        )
+        if reference_unit is None:
+            raise ExactSolidError(
+                "corner-refit-exceeded", "zero-length conic reference direction"
+            )
+    reference_ref = _emit_direction(writer, reference_unit)
     return writer.add(
         "AXIS2_PLACEMENT_3D",
         f"AXIS2_PLACEMENT_3D('',{point_ref},{axis_ref},{reference_ref})",
@@ -2767,7 +3076,11 @@ def _emit_curve_geometry(
             raise ExactSolidError(
                 "corner-refit-exceeded", f"{curve.kind} edge is incomplete"
             )
-        placement = _emit_placement(writer, curve.center, curve.axis)
+        # An ELLIPSE is parameterized from the placement's X axis; use
+        # its major direction so the emitted conic is the chain's one.
+        placement = _emit_placement(
+            writer, curve.center, curve.axis, curve.reference
+        )
         if curve.kind == "CIRCLE":
             return writer.add(
                 "CIRCLE",

@@ -50,6 +50,9 @@ echo "check: w20 CSV quoting"
 # dyn-18 corner-refit evidence family: diag + before/after CSVs.
 echo "check: corner-refit CSVs"
 "$PY" scripts/triage/check_corner_refit_csvs.py
+# dyn-23 edge-spline / rule-2 evidence family: diagnosis + before/after.
+echo "check: edge/rule-2 CSVs"
+"$PY" scripts/triage/check_edge_rule2_csvs.py
 
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
