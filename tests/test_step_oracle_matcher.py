@@ -109,6 +109,23 @@ def test_band_distance_boundaries(band):
     assert not sof._within(sof.compare_surfaces(base, outside), band)
 
 
+def test_coaxial_disjoint_patches_do_not_match():
+    a = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0, axial=(0.0, 10.0))
+    disjoint = sof.cylinder((0.0, 0.0, 20.0), (0.0, 0.0, 1.0), 5.0,
+                            axial=(0.0, 10.0))
+    overlapping = sof.cylinder((0.0, 0.0, 5.0), (0.0, 0.0, 1.0), 5.0,
+                               axial=(0.0, 30.0))
+    assert not sof._within(sof.compare_surfaces(a, disjoint), sof.STANDARD)
+    assert sof._within(sof.compare_surfaces(a, overlapping), sof.STANDARD)
+    # reversed axis direction is still the same absolute interval
+    reversed_axis = sof.cylinder((0.0, 0.0, 10.0), (0.0, 0.0, -1.0), 5.0,
+                                 axial=(0.0, 10.0))
+    assert sof._within(sof.compare_surfaces(a, reversed_axis), sof.STANDARD)
+    # no extent evidence on one side keeps the old (optimistic) behaviour
+    no_extent = sof.cylinder((0.0, 0.0, 20.0), (0.0, 0.0, 1.0), 5.0)
+    assert sof._within(sof.compare_surfaces(a, no_extent), sof.STANDARD)
+
+
 def test_tight_is_stricter_than_standard_in_angle():
     # 5e-6 rad: inside standard (1e-4) but outside tight (1e-6).
     diff = sof.compare_surfaces(_plane_at_angle(5e-6),
@@ -161,9 +178,12 @@ def test_pair_solids_assigns_distinct_solids():
 # ---------------------------------------------------------------------------
 
 def test_half_cylinder_equivalence_side_by_side_no_double_count():
-    full = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0, full_360=True)
-    half_a = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0)
-    half_b = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0)
+    full = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0, full_360=True,
+                        axial=(0.0, 10.0))
+    half_a = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0,
+                          axial=(0.0, 10.0), angular=(0.0, 180.0))
+    half_b = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0,
+                          axial=(0.0, 10.0), angular=(180.0, 180.0))
     fm = sof.match_faces([full], [half_a, half_b], sof.STANDARD, halfcyl=True)
     assert fm.strict == 1
     assert fm.equiv == 2
@@ -174,15 +194,20 @@ def test_half_cylinder_equivalence_side_by_side_no_double_count():
 
 
 def test_half_cylinder_needs_a_pair_and_a_full_360_source():
-    full = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0, full_360=True)
-    half = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0)
+    full = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0, full_360=True,
+                        axial=(0.0, 10.0))
+    half = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0,
+                        axial=(0.0, 10.0), angular=(0.0, 180.0))
     # a lone 180 face is not a pair: no extra credit
     fm = sof.match_faces([full], [half], sof.STANDARD, halfcyl=True)
     assert fm.strict == fm.equiv == 1
     assert fm.halfcyl_extra == []
     # a non-360 source earns no equivalence credit even against two halves
-    not_full = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0)
-    fm2 = sof.match_faces([not_full], [half, half], sof.STANDARD,
+    not_full = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0,
+                            axial=(0.0, 10.0), angular=(0.0, 180.0))
+    other = sof.cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0,
+                         axial=(0.0, 10.0), angular=(180.0, 180.0))
+    fm2 = sof.match_faces([not_full], [half, other], sof.STANDARD,
                           halfcyl=True)
     assert fm2.strict == 1
     assert fm2.equiv == 1
@@ -195,8 +220,8 @@ def test_half_cylinder_needs_a_pair_and_a_full_360_source():
 def test_local_frame_is_labelled_and_not_transformed(monkeypatch):
     monkeypatch.setitem(sof.p32.JOIN_SCALES, "LOCAL-step", None)
     transform = sof.step_transform("LOCAL-step")
-    assert transform.label == "local_frame"
-    assert transform.scale == 1.0
+    assert transform.label == "local_frame_unit_undeclared"
+    assert transform.scale == 1.0  # no declared unit -> no unit guess
     assert transform.rotation == sof._IDENTITY3
     assert transform.translation == (0.0, 0.0, 0.0)
     # no global-frame transform is silently applied
@@ -207,8 +232,8 @@ def test_local_frame_is_labelled_and_not_transformed(monkeypatch):
                       [sof.plane((0.0, 0.0, 0.0), (0.0, 0.0, 1.0))])]
     result, unmatched = sof.evaluate_step("LOCAL-step", oracle, mine,
                                           transform)
-    assert result.frame == "local_frame"
-    assert result.join_scale == "None"
+    assert result.frame == "local_frame_unit_undeclared"
+    assert result.join_scale == "1"
     assert result.matched_strict_1to1 == 1
     assert unmatched == []
 
@@ -298,12 +323,12 @@ def _cli_fixture(tmp_path: Path) -> tuple[Path, Path]:
             "occt_volume": "", "n_faces": 2,
             "surface_counts": {"plane": 2}, "ceiling_class": "planar_only",
             "cyl_single_360_faces": 0, "cyl_paired_180_groups": 0,
-            # same frame as the exported STEP: the matcher compares in the
-            # export frame, the JOIN_SCALES 1000 only labels the row
+            # raw export units (metres): JOIN_SCALES 1000 brings them to
+            # the exported STEP's millimetres.
             "faces": [
-                {"entity": "PLANE", "origin": [3.0, -2.0, 5.0],
+                {"entity": "PLANE", "origin": [0.003, -0.002, 0.005],
                  "normal": [0.0, 1.0, 0.0]},
-                {"entity": "PLANE", "origin": [10.0, 0.0, 0.0],
+                {"entity": "PLANE", "origin": [0.01, 0.0, 0.0],
                  "normal": [0.0, 1.0, 0.0]},
             ],
         },
@@ -318,7 +343,7 @@ def _cli_fixture(tmp_path: Path) -> tuple[Path, Path]:
             "cyl_single_360_faces": 0, "cyl_paired_180_groups": 0,
             "faces": [
                 {"entity": "SPHERICAL_SURFACE", "center": [0.0, 0.0, 0.0],
-                 "radius": 1.0},
+                 "radius": 0.001},
             ],
         },
     ]
