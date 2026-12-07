@@ -46,6 +46,7 @@ ALLOWED_ENTITIES: frozenset[str] = frozenset(
         "CONICAL_SURFACE",
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
+        "SURFACE_OF_REVOLUTION",
         "B_SPLINE_SURFACE_WITH_KNOTS",
     }
 )
@@ -132,6 +133,7 @@ def _validate_b_spline_params(params: dict[str, Any]) -> None:
         "u_closed",
         "v_closed",
         "surface_form",
+        "frame",
     }
     if unknown:
         raise ValueError(f"B_SPLINE_SURFACE_WITH_KNOTS: unknown params keys {sorted(unknown)}")
@@ -197,6 +199,113 @@ def _validate_b_spline_params(params: dict[str, Any]) -> None:
     if form is not None and not isinstance(form, str):
         raise ValueError(f"surface_form: expected str, got {form!r}")
 
+    frame = params.get("frame")
+    if frame is not None:
+        if not isinstance(frame, dict):
+            raise ValueError("frame: expected a dict")
+        required = {
+            "origin",
+            "normal",
+            "u_dir",
+            "v_dir",
+            "u_min",
+            "v_min",
+            "u_span",
+            "v_span",
+        }
+        if set(frame) != required:
+            raise ValueError(
+                "frame: expected exactly "
+                f"{sorted(required)}, got {sorted(frame)}"
+            )
+        _vec3(frame["origin"], "frame.origin")
+        normal = _unit_vec3(frame["normal"], "frame.normal")
+        u_dir = _unit_vec3(frame["u_dir"], "frame.u_dir")
+        v_dir = _unit_vec3(frame["v_dir"], "frame.v_dir")
+        if abs(sum(a * b for a, b in zip(u_dir, v_dir))) > _UNIT_TOL:
+            raise ValueError("frame.u_dir/frame.v_dir must be orthogonal")
+        for label, direction in (("u_dir", u_dir), ("v_dir", v_dir)):
+            if abs(sum(a * b for a, b in zip(direction, normal))) > _UNIT_TOL:
+                raise ValueError(f"frame.{label} must be perpendicular to normal")
+        for key in ("u_span", "v_span"):
+            if _positive(frame[key], f"frame.{key}") <= 0.0:
+                raise ValueError(f"frame.{key}: expected > 0")
+        _num(frame["u_min"], "frame.u_min")
+        _num(frame["v_min"], "frame.v_min")
+
+
+def _validate_profile(profile: Any) -> None:
+    if not isinstance(profile, dict):
+        raise ValueError("profile: expected a dict")
+    kind = profile.get("kind")
+    if kind == "line":
+        if set(profile) != {"kind", "origin", "direction"}:
+            raise ValueError("profile(line): expected kind/origin/direction")
+        origin = _vec2(profile["origin"], "profile.origin")
+        direction = _vec2(profile["direction"], "profile.direction")
+        if abs(direction[0]) + abs(direction[1]) <= _UNIT_TOL:
+            raise ValueError("profile.direction: expected a non-zero 2D vector")
+        del origin
+        return
+    if kind == "circle":
+        if set(profile) != {"kind", "center", "radius"}:
+            raise ValueError("profile(circle): expected kind/center/radius")
+        center = _vec2(profile["center"], "profile.center")
+        del center
+        radius = _positive(profile["radius"], "profile.radius")
+        del radius
+        return
+    if kind == "bspline":
+        if set(profile) != {
+            "kind",
+            "degree",
+            "control_points",
+            "knots",
+            "multiplicities",
+        }:
+            raise ValueError(
+                "profile(bspline): expected kind/degree/control_points/"
+                "knots/multiplicities"
+            )
+        degree = _integer(profile["degree"], "profile.degree", minimum=1)
+        control = profile["control_points"]
+        if not isinstance(control, (tuple, list)) or not control:
+            raise ValueError("profile.control_points: expected a non-empty sequence")
+        if len(control) < degree + 1:
+            raise ValueError("profile.control_points: too few points for the degree")
+        for index, point in enumerate(control):
+            _vec2(point, f"profile.control_points[{index}]")
+        knots = profile["knots"]
+        mults = profile["multiplicities"]
+        if not isinstance(knots, (tuple, list)) or not isinstance(
+            mults, (tuple, list)
+        ):
+            raise ValueError("profile: knots/multiplicities must be sequences")
+        if len(knots) != len(mults):
+            raise ValueError("profile: knots and multiplicities must match")
+        values = [
+            _num(value, f"profile.knots[{index}]")
+            for index, value in enumerate(knots)
+        ]
+        if any(b <= a for a, b in zip(values, values[1:])):
+            raise ValueError("profile.knots: must be strictly increasing")
+        total = sum(
+            _integer(mult, f"profile.multiplicities[{index}]", minimum=1)
+            for index, mult in enumerate(mults)
+        )
+        if total != len(control) + degree + 1:
+            raise ValueError(
+                "profile: sum(multiplicities) must equal controls + degree + 1"
+            )
+        return
+    raise ValueError(f"profile.kind: expected line/circle/bspline, got {kind!r}")
+
+
+def _vec2(value: Any, label: str) -> tuple[float, float]:
+    if not isinstance(value, (tuple, list)) or len(value) != 2:
+        raise ValueError(f"{label}: expected a 2-tuple, got {value!r}")
+    return (_num(value[0], f"{label}[0]"), _num(value[1], f"{label}[1]"))
+
 
 def _enumerate_row(row: Any, u: int):
     if not isinstance(row, (tuple, list)):
@@ -234,6 +343,8 @@ def validate_surface_params(entity: str, params: dict[str, Any]) -> None:
         required = {"center", "radius"}
     elif entity == "TOROIDAL_SURFACE":
         required = {"origin", "axis", "major_radius", "minor_radius"}
+    elif entity == "SURFACE_OF_REVOLUTION":
+        required = {"origin", "axis", "profile"}
     else:
         raise ValueError(f"entity {entity!r} is not in ALLOWED_ENTITIES")
     unknown = known - required - optional_keys
@@ -265,6 +376,10 @@ def validate_surface_params(entity: str, params: dict[str, Any]) -> None:
         _unit_vec3(require("axis"), "axis")
         _positive(require("major_radius"), "major_radius")
         _positive(require("minor_radius"), "minor_radius")
+    elif entity == "SURFACE_OF_REVOLUTION":
+        _vec3(require("origin"), "origin")
+        _unit_vec3(require("axis"), "axis")
+        _validate_profile(require("profile"))
 
     ref_dir = params.get("ref_dir")
     if ref_dir is not None:

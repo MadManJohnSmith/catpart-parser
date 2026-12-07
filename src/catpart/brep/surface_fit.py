@@ -65,6 +65,20 @@ import dataclasses
 import math
 
 from catpart.geometry.surface import evaluate as _evaluate_surface
+from catpart.brep.revolution import (
+    meridian_coordinates,
+    profile_nearest,
+    surface_signed_distance_gradient,
+)
+from catpart.brep.spline_geometry import (
+    basis_row,
+    curve_derivative_2d,
+    curve_evaluate_2d,
+    greville_abscissae,
+    open_uniform_knots,
+    surface_derivatives,
+    surface_evaluate,
+)
 
 try:  # cp-00 owns exact_types.py; worktrees may merge in either order.
     from .exact_types import (
@@ -82,6 +96,7 @@ except ImportError:  # pragma: no cover - exercised until cp-00 lands.
         "CONICAL_SURFACE",
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
+        "SURFACE_OF_REVOLUTION",
         "B_SPLINE_SURFACE_WITH_KNOTS",
     )
     FACE_GROUP_PROVENANCES = frozenset(
@@ -103,6 +118,7 @@ except ImportError:  # pragma: no cover - exercised until cp-00 lands.
             "u_closed",
             "v_closed",
             "surface_form",
+            "frame",
         }
     )
 
@@ -296,7 +312,9 @@ __all__ = [
     "fit_all_faces",
     "fit_cone_group",
     "fit_cylinder_group",
+    "fit_bspline_surface_group",
     "fit_plane_group",
+    "fit_revolution_group",
     "fit_sphere_group",
     "fit_torus_group",
     "match_decoded_bspline_group",
@@ -355,6 +373,10 @@ EARLY_EXIT_MM = 1e-6
 CYL_MIN_AZIMUTH_DIRECTIONS = 3
 #: Two azimuth directions closer than this are one generator line.
 AZIMUTH_DEDUPE_RAD = 1e-3
+
+#: Staged rollout switch: the generic B-spline ladder is measured after
+#: the surface-of-revolution step.  Production sets it true.
+GENERIC_BSPLINE_FIT = True
 
 #: Sentinel distinguishing "not precomputed" from a precomputed ``None``.
 _UNSET = object()
@@ -3014,6 +3036,1134 @@ def fit_torus_group(
 
 
 # --------------------------------------------------------------------------
+# Surface of revolution (cp-08c)
+# --------------------------------------------------------------------------
+
+#: A revolution fit needs enough independent meridian rings: an n-point
+#: set can always be interpolated by a curve, so demand over-determination.
+REVOLUTION_MIN_POINTS = 12
+#: A fitted meridian curve above this many poles is overfitting the mesh.
+REVOLUTION_MAX_PROFILE_CONTROLS = 24
+#: Polyline fallback (piecewise-linear profiles) has its own, wider cap.
+REVOLUTION_MAX_POLYLINE_POINTS = 64
+#: Axis seeds tried with the polynomial meridian model before the final fit.
+REVOLUTION_MAX_AXIS_SEEDS = 6
+#: The final profile must reproduce the face within this factor of tol.
+REVOLUTION_PROFILE_RMS_RATIO = 1.0
+#: Target a fraction of the acceptance tolerance, leaving budget for the
+#: corner refit and the projected edge curves.
+REVOLUTION_PROFILE_TARGET_RATIO = 0.5
+#: A revolution profile whose radius goes this far below zero crosses the
+#: axis inside the face: the revolved sheet self-intersects, fail closed.
+REVOLUTION_AXIS_CROSS_TOL = 1e-6
+
+
+def _polyfit_1d(
+    xs: list[float], ys: list[float], degree: int
+) -> tuple[list[float], float, float] | None:
+    """Least-squares polynomial in a centered/scaled abscissa."""
+
+    if len(xs) < degree + 1:
+        return None
+    shift = sum(xs) / len(xs)
+    span = max((abs(x - shift) for x in xs), default=0.0)
+    if span <= 0.0:
+        return None
+    columns = [
+        [((x - shift) / span) ** power for x in xs]
+        for power in range(degree + 1)
+    ]
+    size = degree + 1
+    normal = [[0.0] * size for _ in range(size)]
+    rhs = [0.0] * size
+    for column in range(size):
+        values = columns[column]
+        for row in range(size):
+            normal[row][column] = sum(
+                values[index] * columns[row][index]
+                for index in range(len(xs))
+            )
+        rhs[column] = sum(
+            values[index] * ys[index] for index in range(len(xs))
+        )
+    scale = max(
+        (abs(normal[i][j]) for i in range(size) for j in range(size)),
+        default=0.0,
+    )
+    if scale <= 0.0:
+        return None
+    for index in range(size):
+        normal[index][index] += 1e-12 * scale
+    solution = _solve_symmetric(normal, rhs)
+    if solution is None:
+        return None
+    return solution, shift, span
+
+
+def _polyval(coefficients: list[float], value: float) -> float:
+    total = 0.0
+    for coefficient in reversed(coefficients):
+        total = total * value + coefficient
+    return total
+
+
+def _polyder(coefficients: list[float]) -> list[float]:
+    return [
+        power * coefficient
+        for power, coefficient in enumerate(coefficients)
+    ][1:]
+
+
+def _axis_geometry(
+    seed: Point3, base_origin: Point3, params: list[float]
+) -> tuple[Point3, Point3] | None:
+    frame = _perp_basis(seed)
+    if frame is None:
+        return None
+    e1, e2 = frame
+    axis = _unit(
+        _add(seed, _add(_scale(e1, params[0]), _scale(e2, params[1])))
+    )
+    if axis is None:
+        return None
+    origin = _add(
+        base_origin, _add(_scale(e1, params[2]), _scale(e2, params[3]))
+    )
+    return axis, origin
+
+
+def _axis_polyline_residuals(
+    points: list[Point3],
+    seed: Point3,
+    base_origin: Point3,
+    params: list[float],
+    degree: int,
+) -> list[float] | None:
+    geometry = _axis_geometry(seed, base_origin, params)
+    if geometry is None:
+        return None
+    axis, origin = geometry
+    heights: list[float] = []
+    radii: list[float] = []
+    for point in points:
+        height, radius, _unit_radial = meridian_coordinates(point, origin, axis)
+        heights.append(height)
+        radii.append(radius)
+    if max(heights) - min(heights) <= 1e-9:
+        return None
+    fitted = _polyfit_1d(heights, radii, degree)
+    if fitted is None:
+        return None
+    coefficients, shift, span = fitted
+    derivative = _polyder(coefficients)
+    residuals: list[float] = []
+    for height, radius in zip(heights, radii):
+        normalized = (height - shift) / span
+        value = _polyval(coefficients, normalized)
+        slope = _polyval(derivative, normalized) / span
+        residuals.append((radius - value) / math.sqrt(1.0 + slope * slope))
+    return residuals
+
+
+def _revolution_axis_seeds(
+    points: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    neighbor_axes: object,
+) -> list[Point3]:
+    """Deterministic axis-direction seeds from covariance and normals."""
+
+    candidates: list[Point3] = []
+
+    centroid = _centroid(points)
+    covariance = [[0.0] * 3 for _ in range(3)]
+    for point in points:
+        delta = _sub(point, centroid)
+        for i in range(3):
+            for j in range(i, 3):
+                covariance[i][j] += delta[i] * delta[j]
+    for i in range(3):
+        for j in range(i):
+            covariance[i][j] = covariance[j][i]
+    for _value, vector in _jacobi_eigen(covariance):
+        candidates.append(vector)
+
+    normals = [normal for normal in _triangle_normals(triangles) if normal]
+    if normals:
+        mean_normal = (
+            sum(normal[0] for normal in normals) / len(normals),
+            sum(normal[1] for normal in normals) / len(normals),
+            sum(normal[2] for normal in normals) / len(normals),
+        )
+        normal_covariance = [[0.0] * 3 for _ in range(3)]
+        for normal in normals:
+            delta = _sub(normal, mean_normal)
+            for i in range(3):
+                for j in range(i, 3):
+                    normal_covariance[i][j] += delta[i] * delta[j]
+        for i in range(3):
+            for j in range(i):
+                normal_covariance[i][j] = normal_covariance[j][i]
+        for _value, vector in _jacobi_eigen(normal_covariance):
+            candidates.append(vector)
+
+        stride = max(1, len(normals) // 10)
+        selected = normals[::stride][:10]
+        for left in range(len(selected)):
+            for right in range(left + 1, len(selected)):
+                cross = _unit(_cross(selected[left], selected[right]))
+                if cross is not None:
+                    candidates.append(cross)
+
+    for vector in (
+        (1.0, 0.0, 0.0),
+        (0.0, 1.0, 0.0),
+        (0.0, 0.0, 1.0),
+    ):
+        candidates.append(vector)
+    for axis in neighbor_axes if isinstance(neighbor_axes, (list, tuple)) else ():
+        unit_axis = _unit(_point(axis))
+        if unit_axis is not None:
+            candidates.append(unit_axis)
+
+    unique: list[Point3] = []
+    for candidate in candidates:
+        unit_candidate = _unit(candidate)
+        if unit_candidate is None:
+            continue
+        if any(
+            abs(_dot(unit_candidate, kept)) > math.cos(math.radians(2.0))
+            for kept in unique
+        ):
+            continue
+        unique.append(unit_candidate)
+        if len(unique) >= REVOLUTION_MAX_AXIS_SEEDS:
+            break
+    return unique
+
+
+def _meridian_profile_values(
+    points: list[Point3], origin: Point3, axis: Point3
+) -> tuple[list[float], list[float]]:
+    heights: list[float] = []
+    radii: list[float] = []
+    for point in points:
+        height, radius, _unit_radial = meridian_coordinates(point, origin, axis)
+        heights.append(height)
+        radii.append(radius)
+    return heights, radii
+
+
+def _profile_parameter_values(
+    profile: dict, heights: list[float]
+) -> list[float]:
+    """Map axial heights to the profile curve's own parameter."""
+    kind = profile["kind"]
+    if kind == "line":
+        direction = profile["direction"]
+        origin = profile["origin"]
+        if abs(float(direction[0])) <= 1e-12:
+            return [0.0 for _ in heights]
+        return [
+            (height - float(origin[0])) / float(direction[0])
+            for height in heights
+        ]
+    if kind == "circle":
+        center = profile["center"]
+        radius = float(profile["radius"])
+        values: list[float] = []
+        for height in heights:
+            ratio = max(-1.0, min(1.0, (height - float(center[0])) / radius))
+            values.append(math.asin(ratio))
+        return values
+    control = profile["control_points"]
+    low = float(control[0][0])
+    high = float(control[-1][0])
+    span = high - low if high > low else 1.0
+    return [
+        min(1.0, max(0.0, (height - low) / span)) for height in heights
+    ]
+
+
+def _profile_curve_params(profile: dict) -> dict:
+    return {
+        "degree": int(profile["degree"]),
+        "control_points": [
+            (float(point[0]), float(point[1]))
+            for point in profile["control_points"]
+        ],
+        "knots": [float(value) for value in profile["knots"]],
+        "multiplicities": [int(value) for value in profile["multiplicities"]],
+    }
+
+
+def _profile_residuals(
+    profile: dict, heights: list[float], radii: list[float]
+) -> list[float]:
+    if profile["kind"] == "bspline":
+        control = profile["control_points"]
+        low = float(control[0][0])
+        high = float(control[-1][0])
+        span = high - low if high > low else 1.0
+        parameters = _profile_curve_params(profile)
+        residuals: list[float] = []
+        for height, radius in zip(heights, radii):
+            parameter = min(1.0, max(0.0, (height - low) / span))
+            point = curve_evaluate_2d(parameters, parameter)
+            vector = curve_derivative_2d(parameters, parameter)
+            slope = vector[1] / vector[0] if abs(vector[0]) > 1e-15 else 0.0
+            residuals.append(
+                (radius - point[1]) / math.sqrt(1.0 + slope * slope)
+            )
+        return residuals
+    residuals = []
+    for height, radius in zip(heights, radii):
+        _parameter, _q, _tangent, distance = profile_nearest(
+            profile, height, radius
+        )
+        residuals.append(distance)
+    return residuals
+
+
+def _profile_min_radius(profile: dict) -> float:
+    kind = profile["kind"]
+    if kind == "line":
+        return -math.inf
+    if kind == "circle":
+        return float(profile["center"][1]) - float(profile["radius"])
+    parameters = _profile_curve_params(profile)
+    values = [
+        float(curve_evaluate_2d(parameters, index / 48.0)[1])
+        for index in range(49)
+    ]
+    return min(values)
+
+
+def _fit_profile_line(
+    heights: list[float], radii: list[float], tol_mm: float
+) -> tuple[dict, float, float] | None:
+    if len(heights) < 2:
+        return None
+    center_h = sum(heights) / len(heights)
+    center_r = sum(radii) / len(radii)
+    a = sum((height - center_h) ** 2 for height in heights)
+    b = sum(
+        (height - center_h) * (radius - center_r)
+        for height, radius in zip(heights, radii)
+    )
+    c = sum((radius - center_r) ** 2 for radius in radii)
+    if a + c <= 0.0:
+        return None
+    angle = 0.5 * math.atan2(2.0 * b, a - c)
+    direction = (math.cos(angle), math.sin(angle))
+    normal = (-direction[1], direction[0])
+    residuals = [
+        (height - center_h) * normal[0] + (radius - center_r) * normal[1]
+        for height, radius in zip(heights, radii)
+    ]
+    maximum = _max_abs(residuals)
+    if maximum > tol_mm:
+        return None
+    if direction[1] < 0.0:
+        direction = (-direction[0], -direction[1])
+    profile = {
+        "kind": "line",
+        "origin": [center_h, center_r],
+        "direction": [direction[0], direction[1]],
+    }
+    return profile, maximum, _rms(residuals)
+
+
+def _fit_profile_circle(
+    heights: list[float], radii: list[float], tol_mm: float
+) -> tuple[dict, float, float] | None:
+    circle = _kasa_circle_2d(list(zip(heights, radii)))
+    if circle is None:
+        return None
+    center_h, center_r, radius = circle
+    if radius <= 1e-6:
+        return None
+    residuals = [
+        math.hypot(height - center_h, radial - center_r) - radius
+        for height, radial in zip(heights, radii)
+    ]
+    maximum = _max_abs(residuals)
+    if maximum > tol_mm:
+        return None
+    if center_r - radius < -REVOLUTION_AXIS_CROSS_TOL:
+        return None
+    profile = {
+        "kind": "circle",
+        "center": [center_h, center_r],
+        "radius": radius,
+    }
+    return profile, maximum, _rms(residuals)
+
+
+def _solve_scalar_spline(
+    heights: list[float],
+    radii: list[float],
+    degree: int,
+    control_count: int,
+) -> dict | None:
+    if control_count < degree + 1 or len(heights) < control_count:
+        return None
+    low = min(heights)
+    high = max(heights)
+    span = high - low
+    if span <= 0.0:
+        return None
+    knots, multiplicities = open_uniform_knots(control_count, degree)
+    greville = greville_abscissae(knots, multiplicities, degree)
+    control_h = [low + value * span for value in greville]
+    normal = [[0.0] * control_count for _ in range(control_count)]
+    rhs = [0.0] * control_count
+    for height, radius in zip(heights, radii):
+        parameter = (height - low) / span
+        start, values, _clamped = basis_row(
+            knots, multiplicities, degree, parameter
+        )
+        for left, left_value in enumerate(values):
+            if left_value == 0.0:
+                continue
+            rhs[start + left] += left_value * radius
+            for right, right_value in enumerate(values):
+                if right_value == 0.0:
+                    continue
+                normal[start + left][start + right] += (
+                    left_value * right_value
+                )
+    scale = max(
+        (
+            abs(normal[i][j])
+            for i in range(control_count)
+            for j in range(control_count)
+        ),
+        default=0.0,
+    )
+    if scale <= 0.0:
+        return None
+    for index in range(control_count):
+        normal[index][index] += 1e-10 * scale
+    solution = _solve_linear(normal, rhs)
+    if solution is None:
+        return None
+    return {
+        "kind": "bspline",
+        "degree": degree,
+        "control_points": [
+            [control_h[index], solution[index]]
+            for index in range(control_count)
+        ],
+        "knots": list(knots),
+        "multiplicities": list(multiplicities),
+    }
+
+
+def _fit_profile_polyline(
+    heights: list[float], radii: list[float], tol_mm: float
+) -> tuple[dict, float, float] | None:
+    ordered = sorted(zip(heights, radii))
+    span = ordered[-1][0] - ordered[0][0]
+    if span <= 0.0:
+        return None
+    grouping = max(1e-9, 1e-6 * span)
+    nodes: list[list[float]] = []
+    for height, radius in ordered:
+        if nodes and height - nodes[-1][0] <= grouping:
+            nodes[-1][1] += radius
+            nodes[-1][2] += 1.0
+        else:
+            nodes.append([height, radius, 1.0])
+    points = [(node[0], node[1] / node[2]) for node in nodes]
+    if len(points) > REVOLUTION_MAX_POLYLINE_POINTS:
+        low = points[0][0]
+        high = points[-1][0]
+        buckets: dict[int, list[float]] = {}
+        for height, radius in zip(heights, radii):
+            index = min(
+                REVOLUTION_MAX_POLYLINE_POINTS - 1,
+                int((height - low) / (high - low) * REVOLUTION_MAX_POLYLINE_POINTS),
+            )
+            buckets.setdefault(index, []).append(radius)
+        points = [
+            (
+                low + (high - low) * (index + 0.5) / REVOLUTION_MAX_POLYLINE_POINTS,
+                sum(values) / len(values),
+            )
+            for index, values in sorted(buckets.items())
+        ]
+    if len(points) < 2:
+        return None
+    distinct: list[tuple[float, float]] = []
+    for point in points:
+        if distinct and point[0] <= distinct[-1][0]:
+            continue
+        distinct.append(point)
+    if len(distinct) < 2:
+        return None
+    knots = [point[0] for point in distinct]
+    multiplicities = [2] + [1] * (len(distinct) - 2) + [2]
+    profile = {
+        "kind": "bspline",
+        "degree": 1,
+        "control_points": [[point[0], point[1]] for point in distinct],
+        "knots": knots,
+        "multiplicities": multiplicities,
+    }
+    residuals = _profile_residuals(profile, heights, radii)
+    maximum = _max_abs(residuals)
+    if maximum > tol_mm:
+        return None
+    if _profile_min_radius(profile) < -REVOLUTION_AXIS_CROSS_TOL:
+        return None
+    return profile, maximum, _rms(residuals)
+
+
+def _profile_sample(
+    heights: list[float], radii: list[float], limit: int = 192
+) -> tuple[list[float], list[float]]:
+    if len(heights) <= limit:
+        return heights, radii
+    stride = math.ceil(len(heights) / limit)
+    return heights[::stride], radii[::stride]
+
+
+def _fit_meridian_profile(
+    heights: list[float], radii: list[float], tol_mm: float
+) -> tuple[dict, float, float] | None:
+    line = _fit_profile_line(heights, radii, tol_mm)
+    if line is not None:
+        return line
+    circle = _fit_profile_circle(heights, radii, tol_mm)
+    if circle is not None:
+        return circle
+    sample_h, sample_r = _profile_sample(heights, radii)
+    max_controls = min(
+        REVOLUTION_MAX_PROFILE_CONTROLS,
+        max(4, len(sample_h) // 2),
+    )
+    target = tol_mm * REVOLUTION_PROFILE_TARGET_RATIO
+    fallback: tuple[dict, float, float] | None = None
+    for control_count in range(4, max_controls + 1):
+        profile = _solve_scalar_spline(sample_h, sample_r, 3, control_count)
+        if profile is None:
+            continue
+        sample_residuals = _profile_residuals(profile, sample_h, sample_r)
+        if _max_abs(sample_residuals) > tol_mm:
+            continue
+        residuals = _profile_residuals(profile, heights, radii)
+        maximum = _max_abs(residuals)
+        if maximum > tol_mm:
+            continue
+        if _profile_min_radius(profile) < -REVOLUTION_AXIS_CROSS_TOL:
+            continue
+        candidate = (profile, maximum, _rms(residuals))
+        if maximum <= target:
+            return candidate
+        if fallback is None:
+            fallback = candidate
+    if fallback is not None:
+        return fallback
+    return _fit_profile_polyline(heights, radii, tol_mm)
+
+
+def _axis_spline_residuals(
+    points: list[Point3],
+    seed: Point3,
+    base_origin: Point3,
+    params: list[float],
+) -> list[float] | None:
+    geometry = _axis_geometry(seed, base_origin, params)
+    if geometry is None:
+        return None
+    axis, origin = geometry
+    heights, radii = _meridian_profile_values(points, origin, axis)
+    if max(heights) - min(heights) <= 1e-9:
+        return None
+    control_count = min(
+        REVOLUTION_MAX_PROFILE_CONTROLS,
+        max(6, len(heights) // 6),
+    )
+    profile = _solve_scalar_spline(heights, radii, 3, control_count)
+    if profile is None:
+        return None
+    control = profile["control_points"]
+    profile_low = float(control[0][0])
+    profile_span = float(control[-1][0]) - profile_low
+    if profile_span <= 0.0:
+        return None
+    parameters = _profile_curve_params(profile)
+    residuals: list[float] = []
+    for height, radius in zip(heights, radii):
+        parameter = min(1.0, max(0.0, (height - profile_low) / profile_span))
+        point = curve_evaluate_2d(parameters, parameter)
+        vector = curve_derivative_2d(parameters, parameter)
+        slope = vector[1] / vector[0] if abs(vector[0]) > 1e-15 else 0.0
+        residuals.append(
+            (radius - point[1]) / math.sqrt(1.0 + slope * slope)
+        )
+    return residuals
+
+
+def fit_revolution_group(
+    vertices: object,
+    group: FaceGroup,
+    *,
+    neighbor_axes: object = (),
+    tol_mm: float = TOL_MM,
+    _plane: object = _UNSET,
+    _cylinder: object = _UNSET,
+    _cone: object = _UNSET,
+    _sphere: object = _UNSET,
+    _torus: object = _UNSET,
+) -> FaceSurface | None:
+    """Fit one face group to a surface of revolution.
+
+    The axis is seeded from the point/normal covariance eigenvectors and
+    pairwise normal crosses, then refined by a four-parameter
+    Levenberg-Marquardt fit of the meridian profile.  The profile itself
+    is chosen in Occam order: exact line, exact circle, cubic B-spline,
+    then a piecewise-linear B-spline.  A fit that only exists after a
+    more complex profile than the tolerance justifies is refused rather
+    than overfitting the tessellation.
+    """
+
+    triangles, refs = _group_triangles(vertices, group)
+    points = _unique_points(triangles)
+    if len(points) < REVOLUTION_MIN_POINTS:
+        return None
+    if _group_component_count(refs) != 1:
+        return None
+
+    plane = (
+        fit_plane_group(vertices, group, tol_mm=tol_mm)
+        if _plane is _UNSET
+        else _plane
+    )
+    cylinder = (
+        fit_cylinder_group(
+            vertices,
+            group,
+            neighbor_axes=neighbor_axes,
+            tol_mm=tol_mm,
+            expand_neighbor_crosses=False,
+        )
+        if _cylinder is _UNSET
+        else _cylinder
+    )
+    cone = (
+        fit_cone_group(
+            vertices,
+            group,
+            neighbor_axes=neighbor_axes,
+            tol_mm=tol_mm,
+            expand_neighbor_crosses=False,
+            _cylinder=cylinder,
+        )
+        if _cone is _UNSET
+        else _cone
+    )
+    sphere = (
+        fit_sphere_group(
+            vertices, group, tol_mm=tol_mm, _cylinder=cylinder, _cone=cone
+        )
+        if _sphere is _UNSET
+        else _sphere
+    )
+    torus = (
+        fit_torus_group(
+            vertices,
+            group,
+            neighbor_axes=neighbor_axes,
+            tol_mm=tol_mm,
+            expand_neighbor_crosses=False,
+            _cylinder=cylinder,
+            _cone=cone,
+            _sphere=sphere,
+        )
+        if _torus is _UNSET
+        else _torus
+    )
+    for simpler in (plane, cylinder, cone, sphere, torus):
+        if (
+            simpler is not None
+            and getattr(simpler, "max_mm", math.inf) <= tol_mm
+        ):
+            return None
+
+    centroid = _centroid(points)
+    diagonal = _bbox_diagonal(points)
+    if diagonal <= 0.0:
+        return None
+    seeds = _revolution_axis_seeds(points, triangles, neighbor_axes)
+    if not seeds:
+        return None
+    sample = (
+        _representative_subset(points)
+        if len(points) > LARGE_GROUP_POINTS
+        else points
+    )
+    degree = min(6, max(1, len(sample) // 8))
+    steps = [1e-6, 1e-6, 1e-6 * diagonal, 1e-6 * diagonal]
+
+    ranked: list[tuple[float, Point3]] = []
+    for seed in seeds:
+        residuals = _axis_polyline_residuals(
+            sample, seed, centroid, [0.0, 0.0, 0.0, 0.0], degree
+        )
+        if residuals is None:
+            continue
+        ranked.append((_max_abs(residuals), seed))
+    ranked.sort(key=lambda item: item[0])
+    best: tuple[float, Point3, list[float], Point3, Point3] | None = None
+    for _score, seed in ranked[:3]:
+        refined = _levenberg_marquardt_generic(
+            lambda params, seed=seed: _axis_polyline_residuals(
+                sample, seed, centroid, params, degree
+            ),
+            [0.0, 0.0, 0.0, 0.0],
+            steps,
+            max_iterations=12,
+        )
+        if refined is None:
+            continue
+        params, residuals = refined
+        geometry = _axis_geometry(seed, centroid, params)
+        if geometry is None:
+            continue
+        axis, origin = geometry
+        score = _max_abs(residuals)
+        if best is None or score < best[0]:
+            best = (score, seed, list(params), axis, origin)
+    if best is None:
+        return None
+    _score, seed, axis_params, axis, origin = best
+
+    heights, radii = _meridian_profile_values(points, origin, axis)
+    candidate = _fit_meridian_profile(heights, radii, tol_mm)
+    if candidate is None or candidate[1] > tol_mm:
+        refined = _levenberg_marquardt_generic(
+            lambda params: _axis_spline_residuals(
+                sample, seed, centroid, params
+            ),
+            axis_params,
+            steps,
+            max_iterations=10,
+        )
+        if refined is not None:
+            refined_params, _residuals = refined
+            geometry = _axis_geometry(seed, centroid, refined_params)
+            if geometry is not None:
+                refined_axis, refined_origin = geometry
+                refined_heights, refined_radii = _meridian_profile_values(
+                    points, refined_origin, refined_axis
+                )
+                refined_candidate = _fit_meridian_profile(
+                    refined_heights, refined_radii, tol_mm
+                )
+                if (
+                    refined_candidate is not None
+                    and refined_candidate[1] <= tol_mm
+                    and (
+                        candidate is None
+                        or refined_candidate[1] < candidate[1]
+                    )
+                ):
+                    candidate = refined_candidate
+                    origin = refined_origin
+                    axis = refined_axis
+                    heights = refined_heights
+                    radii = refined_radii
+    if candidate is None or candidate[1] > tol_mm:
+        return None
+    profile, maximum, rms_mm = candidate
+
+    params: dict[str, object] = {
+        "origin": origin,
+        "axis": axis,
+        "profile": profile,
+    }
+
+    def outward(point: Point3) -> Point3 | None:
+        _value, gradient = surface_signed_distance_gradient(params, point)
+        return gradient
+
+    same_sense = _joint_axis_score(triangles, outward)
+    return _validated_surface(
+        "SURFACE_OF_REVOLUTION",
+        params,
+        same_sense=same_sense,
+        provenance="fitted",
+        rms_mm=rms_mm,
+        max_mm=maximum,
+    )
+
+
+# --------------------------------------------------------------------------
+# Generic bicubic B-spline patch (cp-08c)
+# --------------------------------------------------------------------------
+
+#: Enough over-determined data for a 4x4 bicubic net.
+BSPLINE_SURFACE_MIN_POINTS = 24
+#: Hard cap on the fitted control net (10x10 = 100 poles).
+BSPLINE_SURFACE_MAX_CONTROLS = 14
+#: Deterministic fit sample; every unique vertex still grades the result.
+BSPLINE_SURFACE_FIT_SAMPLE = 1200
+#: Target half the acceptance tolerance, leaving room for edges/corners.
+BSPLINE_SURFACE_TARGET_RATIO = 0.5
+#: A projected triangle winding this negative means the patch folds.
+BSPLINE_SURFACE_GRAPH_FLOOR = 1e-12
+
+
+def _group_component_count(refs: list[tuple[object, ...]]) -> int:
+    """Number of edge-connected triangle components in one face group."""
+    parent = list(range(len(refs)))
+
+    def find(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        root_left = find(left)
+        root_right = find(right)
+        if root_left != root_right:
+            parent[root_right] = root_left
+
+    owners: dict[tuple[object, object], int] = {}
+    for index, triangle_refs in enumerate(refs):
+        for edge in _triangle_edges(triangle_refs):
+            previous = owners.get(edge)
+            if previous is None:
+                owners[edge] = index
+            else:
+                union(previous, index)
+    return len({find(index) for index in range(len(refs))})
+
+
+def _bspline_patch_params(
+    points: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    tol_mm: float,
+) -> tuple[dict[str, object], float, float, bool] | None:
+    """Fit a single bicubic graph patch over a PCA plane.
+
+    Returns ``(params, max_mm, rms_mm, same_sense)`` or ``None`` when the
+    patch folds, has too little evidence, or cannot reach the tolerance
+    with the control-net cap.  Parameter coordinates are physical
+    Greville abscissae, so the emitted surface is an exact graph over the
+    frame plane and every later distance query is a closed-form map.
+    """
+
+    if len(points) < BSPLINE_SURFACE_MIN_POINTS:
+        return None
+    geometry = _plane_geometry(points, triangles)
+    if geometry is None:
+        return None
+    normal, origin, _rms, _maximum = geometry
+    frame = _perp_basis(normal)
+    if frame is None:
+        return None
+    u_dir, v_dir = frame
+    raw_u = [_dot(_sub(point, origin), u_dir) for point in points]
+    raw_v = [_dot(_sub(point, origin), v_dir) for point in points]
+    raw_z = [_dot(_sub(point, origin), normal) for point in points]
+
+    # The projected winding check works on positions, not indices.
+    for triangle in triangles:
+        a, b, c = triangle
+        ua = _dot(_sub(a, origin), u_dir)
+        ub = _dot(_sub(b, origin), u_dir)
+        uc = _dot(_sub(c, origin), u_dir)
+        va = _dot(_sub(a, origin), v_dir)
+        vb = _dot(_sub(b, origin), v_dir)
+        vc = _dot(_sub(c, origin), v_dir)
+        cross2 = (ub - ua) * (vc - va) - (uc - ua) * (vb - va)
+        if cross2 < -BSPLINE_SURFACE_GRAPH_FLOOR:
+            return None
+
+    u_min = min(raw_u)
+    v_min = min(raw_v)
+    u_span = max(raw_u) - u_min
+    v_span = max(raw_v) - v_min
+    if u_span <= 1e-9 or v_span <= 1e-9:
+        return None
+    parameters = [
+        (
+            (raw_u[index] - u_min) / u_span,
+            (raw_v[index] - v_min) / v_span,
+            raw_z[index],
+        )
+        for index in range(len(points))
+    ]
+
+    sample = parameters
+    if len(parameters) > BSPLINE_SURFACE_FIT_SAMPLE:
+        stride = math.ceil(len(parameters) / BSPLINE_SURFACE_FIT_SAMPLE)
+        sample = parameters[::stride]
+    target = tol_mm * BSPLINE_SURFACE_TARGET_RATIO
+    fallback: tuple[dict[str, object], float, float, bool] | None = None
+    control_counts = [4, 6, 8, 10, 12, 14]
+    for control_count in control_counts:
+        if control_count > BSPLINE_SURFACE_MAX_CONTROLS:
+            break
+        if control_count * control_count > len(parameters):
+            break
+        fitted = _fit_bspline_net(
+            sample,
+            parameters,
+            control_count,
+            origin,
+            u_dir,
+            v_dir,
+            normal,
+            u_min,
+            v_min,
+            u_span,
+            v_span,
+        )
+        if fitted is None:
+            continue
+        params, maximum, rms_mm = fitted
+        if maximum > tol_mm:
+            continue
+        same_sense = _bspline_same_sense(params, triangles)
+        candidate = (params, maximum, rms_mm, same_sense)
+        if maximum <= target:
+            return candidate
+        if fallback is None:
+            fallback = candidate
+    return fallback
+
+
+def _fit_bspline_net(
+    sample: list[tuple[float, float, float]],
+    all_parameters: list[tuple[float, float, float]],
+    control_count: int,
+    origin: Point3,
+    u_dir: Point3,
+    v_dir: Point3,
+    normal: Point3,
+    u_min: float,
+    v_min: float,
+    u_span: float,
+    v_span: float,
+) -> tuple[dict[str, object], float, float] | None:
+    if len(sample) < control_count * control_count:
+        return None
+    degree = 3
+    knots, multiplicities = open_uniform_knots(control_count, degree)
+    greville = greville_abscissae(knots, multiplicities, degree)
+    control_u = [u_min + value * u_span for value in greville]
+    control_v = [v_min + value * v_span for value in greville]
+    size = control_count * control_count
+    normal_matrix = [[0.0] * size for _ in range(size)]
+    rhs = [0.0] * size
+    z_shift = sum(value[2] for value in sample) / len(sample)
+    for u, v, z in sample:
+        u_start, u_values, _u = basis_row(
+            knots, multiplicities, degree, u
+        )
+        v_start, v_values, _v = basis_row(
+            knots, multiplicities, degree, v
+        )
+        entries: list[tuple[int, float]] = []
+        for i, u_value in enumerate(u_values):
+            if u_value == 0.0:
+                continue
+            for j, v_value in enumerate(v_values):
+                if v_value == 0.0:
+                    continue
+                entries.append(
+                    (
+                        (u_start + i) * control_count + (v_start + j),
+                        u_value * v_value,
+                    )
+                )
+        height = z - z_shift
+        for left, left_value in entries:
+            rhs[left] += left_value * height
+            for right, right_value in entries:
+                normal_matrix[left][right] += left_value * right_value
+    scale = max(
+        (
+            abs(normal_matrix[i][j])
+            for i in range(size)
+            for j in range(size)
+        ),
+        default=0.0,
+    )
+    if scale <= 0.0:
+        return None
+    for index in range(size):
+        normal_matrix[index][index] += 1e-10 * scale
+    solution = _solve_linear(normal_matrix, rhs)
+    if solution is None:
+        return None
+    control_points: list[list[Point3]] = []
+    for i in range(control_count):
+        row: list[Point3] = []
+        for j in range(control_count):
+            z = solution[i * control_count + j] + z_shift
+            row.append(
+                _add(
+                    _add(
+                        origin,
+                        _scale(u_dir, control_u[i]),
+                    ),
+                    _add(
+                        _scale(v_dir, control_v[j]),
+                        _scale(normal, z),
+                    ),
+                )
+            )
+        control_points.append(row)
+    params: dict[str, object] = {
+        "u_degree": degree,
+        "v_degree": degree,
+        "control_points": control_points,
+        "u_multiplicities": list(multiplicities),
+        "v_multiplicities": list(multiplicities),
+        "u_knots": list(knots),
+        "v_knots": list(knots),
+        "frame": {
+            "origin": origin,
+            "normal": normal,
+            "u_dir": u_dir,
+            "v_dir": v_dir,
+            "u_min": u_min,
+            "v_min": v_min,
+            "u_span": u_span,
+            "v_span": v_span,
+        },
+    }
+    residuals: list[float] = []
+    for u, v, z in all_parameters:
+        sample_point = surface_evaluate(params, u, v)
+        derivative_u, derivative_v = surface_derivatives(params, u, v)
+        unit_normal = _unit(_cross(derivative_u, derivative_v))
+        if unit_normal is None:
+            return None
+        point = (
+            origin[0]
+            + u_dir[0] * (u_min + u * u_span)
+            + v_dir[0] * (v_min + v * v_span)
+            + normal[0] * z,
+            origin[1]
+            + u_dir[1] * (u_min + u * u_span)
+            + v_dir[1] * (v_min + v * v_span)
+            + normal[1] * z,
+            origin[2]
+            + u_dir[2] * (u_min + u * u_span)
+            + v_dir[2] * (v_min + v * v_span)
+            + normal[2] * z,
+        )
+        residuals.append(
+            abs(_dot(_sub(point, sample_point), unit_normal))
+        )
+    maximum = _max_abs(residuals)
+    rms_mm = _rms(residuals)
+    return params, maximum, rms_mm
+
+
+def _bspline_same_sense(
+    params: dict[str, object],
+    triangles: list[tuple[Point3, Point3, Point3]],
+) -> bool:
+    frame = params["frame"]
+    if not isinstance(frame, dict):
+        return True
+    origin = _point(frame["origin"])
+    u_dir = _point(frame["u_dir"])
+    v_dir = _point(frame["v_dir"])
+    u_span = float(frame["u_span"])
+    v_span = float(frame["v_span"])
+    u_min = float(frame["u_min"])
+    v_min = float(frame["v_min"])
+
+    def surface_normal(point: Point3) -> Point3 | None:
+        u = (_dot(_sub(point, origin), u_dir) - u_min) / u_span
+        v = (_dot(_sub(point, origin), v_dir) - v_min) / v_span
+        derivative_u, derivative_v = surface_derivatives(params, u, v)
+        return _unit(_cross(derivative_u, derivative_v))
+
+    positive = 0.0
+    negative = 0.0
+    for triangle in triangles:
+        a, b, c = triangle
+        centroid = (
+            (a[0] + b[0] + c[0]) / 3.0,
+            (a[1] + b[1] + c[1]) / 3.0,
+            (a[2] + b[2] + c[2]) / 3.0,
+        )
+        outward = surface_normal(centroid)
+        if outward is None:
+            continue
+        cross = _cross(_sub(b, a), _sub(c, a))
+        area = 0.5 * _norm(cross)
+        if area == 0.0:
+            continue
+        sign = _dot(_scale(cross, 1.0 / (2.0 * area)), outward)
+        if sign >= 0.0:
+            positive += area
+        else:
+            negative += area
+    return positive >= negative
+
+
+def fit_bspline_surface_group(
+    vertices: object,
+    group: FaceGroup,
+    *,
+    tol_mm: float = TOL_MM,
+    _plane: object = _UNSET,
+    _revolution: object = _UNSET,
+) -> FaceSurface | None:
+    """Fit a smooth free-form face to ``B_SPLINE_SURFACE_WITH_KNOTS``.
+
+    The patch must project injectively onto its PCA plane: a folded or
+    multi-patch face is refused rather than approximated by a sheet that
+    misses the mesh.  A single clamped bicubic tensor patch is grown from
+    4x4 to :data:`BSPLINE_SURFACE_MAX_CONTROLS` poles until the maximum
+    perpendicular deviation reaches half the fit tolerance.
+    """
+
+    triangles, refs = _group_triangles(vertices, group)
+    points = _unique_points(triangles)
+    if len(points) < BSPLINE_SURFACE_MIN_POINTS:
+        return None
+    if _group_component_count(refs) != 1:
+        return None
+    plane = (
+        fit_plane_group(vertices, group, tol_mm=tol_mm)
+        if _plane is _UNSET
+        else _plane
+    )
+    if plane is not None and plane.max_mm <= tol_mm:
+        return None
+    revolution = (
+        fit_revolution_group(vertices, group, tol_mm=tol_mm)
+        if _revolution is _UNSET
+        else _revolution
+    )
+    if revolution is not None and revolution.max_mm <= tol_mm:
+        return None
+    fitted = _bspline_patch_params(points, triangles, tol_mm)
+    if fitted is None:
+        return None
+    params, maximum, rms_mm, same_sense = fitted
+    return _validated_surface(
+        "B_SPLINE_SURFACE_WITH_KNOTS",
+        params,
+        same_sense=same_sense,
+        provenance="fitted",
+        rms_mm=rms_mm,
+        max_mm=maximum,
+    )
+
+
+# --------------------------------------------------------------------------
 # Decoded B-spline match
 # --------------------------------------------------------------------------
 
@@ -3518,6 +4668,18 @@ def _refit_entity(
             tol_mm=tol_mm,
             expand_neighbor_crosses=expand_neighbor_crosses,
         )
+    if entity == "SURFACE_OF_REVOLUTION":
+        return fit_revolution_group(
+            vertices,
+            group,
+            neighbor_axes=neighbor_axes,
+            tol_mm=tol_mm,
+            _plane=None,
+            _cylinder=None,
+            _cone=None,
+            _sphere=None,
+            _torus=None,
+        )
     if entity == "B_SPLINE_SURFACE_WITH_KNOTS":
         return match_decoded_bspline_group(
             vertices, group, decoded_surfaces, tol_mm=tol_mm
@@ -3744,16 +4906,40 @@ def refine_face_groups(
         surfaces[index] = sphere
         if surfaces[index] is not None:
             continue
-        surfaces[index] = fit_torus_group(
+        torus = fit_torus_group(
             vertices,
             group,
             neighbor_axes=axes,
             tol_mm=tol_mm,
             expand_neighbor_crosses=False,
             _cylinder=None,
-            _cone=None,
-            _sphere=None,
+            _cone=cone,
+            _sphere=sphere,
         )
+        surfaces[index] = torus
+        if surfaces[index] is not None:
+            continue
+        surfaces[index] = fit_revolution_group(
+            vertices,
+            group,
+            neighbor_axes=axes,
+            tol_mm=tol_mm,
+            _plane=None,
+            _cylinder=None,
+            _cone=cone,
+            _sphere=sphere,
+            _torus=None,
+        )
+        if surfaces[index] is not None:
+            continue
+        if GENERIC_BSPLINE_FIT:
+            surfaces[index] = fit_bspline_surface_group(
+                vertices,
+                group,
+                tol_mm=tol_mm,
+                _plane=None,
+                _revolution=None,
+            )
 
     if merge_cosurface:
         progress = True
@@ -3832,8 +5018,28 @@ def _fit_all_faces_pass(
                 _sphere=sphere,
             )
         if surface is None:
+            surface = fit_revolution_group(
+                vertices,
+                group,
+                neighbor_axes=axes,
+                tol_mm=tol_mm,
+                _plane=None,
+                _cylinder=cylinder,
+                _cone=cone,
+                _sphere=sphere,
+                _torus=surface,
+            )
+        if surface is None:
             surface = match_decoded_bspline_group(
                 vertices, group, decoded_surfaces, tol_mm=tol_mm
+            )
+        if surface is None:
+            surface = fit_bspline_surface_group(
+                vertices,
+                group,
+                tol_mm=tol_mm,
+                _plane=None,
+                _revolution=None,
             )
         surfaces[index] = surface
     return surfaces, adjacency

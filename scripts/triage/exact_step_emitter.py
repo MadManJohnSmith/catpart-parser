@@ -42,7 +42,7 @@ import mmap
 import sys
 import tempfile
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any, Iterable, Sequence
 
 from catpart.brep import exact_solid
@@ -636,36 +636,19 @@ def _run_selftest(occ_python: str | None) -> int:
     if len(surfaces) != 12:
         failures.append(f"unique surfaces: got {len(surfaces)}, want 12")
 
-    # B_SPLINE_SURFACE_WITH_KNOTS is an allowed contract entity but no
-    # production B-spline emitter exists yet, so this exercises the same
-    # refusal branch the old TOROIDAL_SURFACE fixture did before cp-08b
-    # made ring tori emittable.
-    unsupported = FaceSurface(
-        entity="B_SPLINE_SURFACE_WITH_KNOTS",
-        params={
-            "u_degree": 1,
-            "v_degree": 1,
-            "control_points": [
-                [(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)],
-                [(1.0, 0.0, 0.0), (1.0, 1.0, 0.0)],
-            ],
-            "u_multiplicities": [2, 2],
-            "v_multiplicities": [2, 2],
-            "u_knots": [0.0, 1.0],
-            "v_knots": [0.0, 1.0],
-        },
-        same_sense=True,
-        provenance="fitted",
-        rms_mm=0.0,
-        max_mm=0.0,
-    )
+    # OFFSET_SURFACE is outside the cp-00 contract and has no emitter:
+    # this exercises the same refusal branch the old B-spline fixture did
+    # before cp-08c made fitted B-spline patches emittable.
+    unsupported = SimpleNamespace(entity="OFFSET_SURFACE")
     reason = _surface_refusal(unsupported)
-    if reason != "unsupported-surface:B_SPLINE_SURFACE_WITH_KNOTS":
+    if reason != "unsupported-surface:OFFSET_SURFACE":
         failures.append(f"unsupported surface not refused: {reason}")
     supported = _supported_entities()
     for entity in (
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
+        "SURFACE_OF_REVOLUTION",
+        "B_SPLINE_SURFACE_WITH_KNOTS",
     ):
         if entity not in supported:
             failures.append(f"support probe omits {entity}")
