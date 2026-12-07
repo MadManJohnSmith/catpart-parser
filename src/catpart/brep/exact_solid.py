@@ -40,10 +40,13 @@ The pipeline is:
     pre-registered metric.  Refusals are fail-closed and never produce
     partial STEP text.
 
-Only ``PLANE`` faces are emitted today; the surface/edge emitters are
-kept as separate functions so ``cp-07a`` (cylinders, circles, ellipses,
-B-splines) and ``cp-08`` (cones, spheres, tori, B-spline surfaces) add
-branches without touching the topology.
+``PLANE`` and ``CYLINDRICAL_SURFACE`` faces are emitted (``cp-07a``).
+Plane/plane edges are ``LINE``; plane/cylinder edges are the exact
+``CIRCLE``, generatrix ``LINE`` or oblique ``ELLIPSE``; every other
+supported pair projects a cubic clamped ``B_SPLINE_CURVE_WITH_KNOTS``
+onto ``S1 cap S2``.  The surface/edge emitters stay separate functions
+so ``cp-08`` (cones, spheres, tori, B-spline surfaces) adds branches
+without touching the topology.
 """
 
 from __future__ import annotations
@@ -128,9 +131,24 @@ CORNER_REFIT_TOLERANCE_MM = 2.0e-3
 #: corner refit; exact meshes are orders of magnitude below it).
 EDGE_REFIT_TOLERANCE_MM = 2.0e-3
 
+#: The analytic edge curve (``LINE``/``CIRCLE``/``ELLIPSE``) must stay
+#: this close to every chain vertex; otherwise the general projected
+#: B-spline fallback is used.
+ANALYTIC_EDGE_TOLERANCE_MM = 5.0e-5
+
+#: General ``S1 cap S2`` curves are accepted only when the emitted cubic
+#: B-spline stays this close to both analytic surfaces.
+SPLINE_SURFACE_TOLERANCE_MM = 5.0e-5
+
+#: Gauss-Newton corner refit convergence on the incident signed
+#: distances (the planar 3x3 refit is the linear special case).
+CORNER_GN_RESIDUAL_MM = 1.0e-11
+_CORNER_GN_MAX_ITERATIONS = 80
+_SPLINE_MAX_DATA_POINTS = 400
+
 _UNIT_MM = "MM"
 
-_SUPPORTED_ENTITIES = frozenset({"PLANE"})
+_SUPPORTED_ENTITIES = frozenset({"PLANE", "CYLINDRICAL_SURFACE"})
 
 _RAY_DIRECTIONS: tuple[Point, ...] = (
     (0.7351, 0.2137, 0.6413),
@@ -264,6 +282,858 @@ def _least_squares_planes(
             for j in range(3):
                 normal[i][j] += row[i] * row[j]
     return _solve_3x3(normal, target)
+
+
+def _add(a: Sequence[float], b: Sequence[float]) -> Point:
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def _solve_square(
+    matrix: Sequence[Sequence[float]], rhs: Sequence[float]
+) -> list[float] | None:
+    """Dense Gaussian elimination with partial pivoting (small systems)."""
+    size = len(rhs)
+    rows = [[float(value) for value in matrix[i]] + [float(rhs[i])] for i in range(size)]
+    scale = max((abs(value) for row in rows for value in row[:size]), default=0.0)
+    if scale == 0.0:
+        return None
+    tolerance = 1e-14 * scale
+    for column in range(size):
+        pivot = max(range(column, size), key=lambda row: abs(rows[row][column]))
+        if abs(rows[pivot][column]) <= tolerance:
+            return None
+        if pivot != column:
+            rows[column], rows[pivot] = rows[pivot], rows[column]
+        divisor = rows[column][column]
+        for row in range(column + 1, size):
+            factor = rows[row][column] / divisor
+            if factor == 0.0:
+                continue
+            for k in range(column, size + 1):
+                rows[row][k] -= factor * rows[column][k]
+    solution = [0.0] * size
+    for row in range(size - 1, -1, -1):
+        value = rows[row][size]
+        for column in range(row + 1, size):
+            value -= rows[row][column] * solution[column]
+        solution[row] = value / rows[row][row]
+    return solution
+
+
+def _solve_2x2(
+    rows: Sequence[Sequence[float]], rhs: Sequence[float], damping: float
+) -> tuple[float, float] | None:
+    """Solve a damped 2x2 system (the min-norm projection normal equations)."""
+    a = _dot(rows[0], rows[0]) + damping
+    b = _dot(rows[0], rows[1])
+    d = _dot(rows[1], rows[1]) + damping
+    determinant = a * d - b * b
+    scale = max(abs(a * d), abs(b * b), 1.0)
+    if determinant <= 1e-18 * scale:
+        return None
+    inverse = 1.0 / determinant
+    return (
+        (d * rhs[0] - b * rhs[1]) * inverse,
+        (a * rhs[1] - b * rhs[0]) * inverse,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Analytic surface geometry (planes and cylinders)
+# ---------------------------------------------------------------------------
+
+
+def _cylinder_equation(surface: FaceSurface) -> tuple[Point, Point, float]:
+    """Return ``(axis_origin, unit_axis, radius)`` for a cylinder surface."""
+    params = surface.params
+    axis_value = params.get("axis")
+    if axis_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no usable axis",
+        )
+    axis = _unit(tuple(float(component) for component in axis_value))
+    if axis is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has a zero-length axis",
+        )
+    origin_value = (
+        params.get("origin")
+        or params.get("axis_point")
+        or params.get("point")
+    )
+    if origin_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no axis origin",
+        )
+    origin = tuple(float(component) for component in origin_value)
+    radius_value = params.get("radius")
+    if radius_value is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has no radius",
+        )
+    radius = float(radius_value)
+    if not math.isfinite(radius) or radius <= 0.0:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face surface {surface.entity!r} has radius {radius!r}",
+        )
+    return origin, axis, radius
+
+
+def _radial_vector(
+    point: Sequence[float], origin: Sequence[float], axis: Sequence[float]
+) -> Point:
+    """The in-plane component of ``point - origin`` around ``axis``."""
+    direction = _sub(point, origin)
+    axial = _dot(direction, axis)
+    return _sub(direction, _scale(axis, axial))
+
+
+def _signed_distance_gradient(
+    surface: FaceSurface, point: Point
+) -> tuple[float, Point]:
+    """Signed distance to the surface and its unit gradient at ``point``."""
+    if surface.entity == "PLANE":
+        normal, offset = _plane_equation(surface)
+        return _dot(normal, point) - offset, normal
+    if surface.entity == "CYLINDRICAL_SURFACE":
+        origin, axis, radius = _cylinder_equation(surface)
+        radial = _radial_vector(point, origin, axis)
+        length = _norm(radial)
+        if length <= 1e-12:
+            raise ExactSolidError(
+                "corner-refit-exceeded",
+                "cylinder signed distance is undefined on the axis",
+            )
+        gradient = _scale(radial, 1.0 / length)
+        return length - radius, gradient
+    raise ExactSolidError(
+        "unsupported-surface",
+        f"{surface.entity!r}: cp-07a emits PLANE and CYLINDRICAL_SURFACE only",
+    )
+
+
+def _face_orientation(
+    surface: FaceSurface,
+    points: Sequence[Point],
+    triangles: Sequence[Triangle],
+) -> tuple[bool, Point]:
+    """Return ``(same_sense, mesh_normal_hint)`` for one face group.
+
+    Planar faces keep the cp-06 area-weighted normal.  A full cylindrical
+    face has area-weighted normals that cancel exactly, so orientation
+    is measured by the area-weighted radial component of every triangle
+    normal (positive on a boss, negative inside a hole).
+    """
+    if surface.entity == "PLANE":
+        mesh_normal = _mesh_normal(points, triangles)
+        normal, _ = _plane_equation(surface)
+        return _dot(normal, mesh_normal) >= 0.0, mesh_normal
+    origin, axis, _ = _cylinder_equation(surface)
+    total = 0.0
+    hint: Point | None = None
+    for triangle in triangles:
+        a, b, c = (points[triangle[0]], points[triangle[1]], points[triangle[2]])
+        cross = _cross(_sub(b, a), _sub(c, a))
+        area = 0.5 * _norm(cross)
+        if area == 0.0:
+            continue
+        centroid = (
+            (a[0] + b[0] + c[0]) / 3.0,
+            (a[1] + b[1] + c[1]) / 3.0,
+            (a[2] + b[2] + c[2]) / 3.0,
+        )
+        radial = _unit(_radial_vector(centroid, origin, axis))
+        if radial is None:
+            continue
+        normal = _unit(cross)
+        if normal is None:
+            continue
+        total += area * _dot(normal, radial)
+        if hint is None:
+            hint = radial
+    if hint is None or total == 0.0:
+        raise ExactSolidError(
+            "face-degenerate-triangle",
+            "cylindrical face has zero projected area about its axis",
+        )
+    return total > 0.0, hint
+
+
+# ---------------------------------------------------------------------------
+# Corner refit (Gauss-Newton on the incident signed distances)
+# ---------------------------------------------------------------------------
+
+
+def _refit_corner(
+    surfaces: Sequence[FaceSurface], seed: Point, corner: int
+) -> tuple[Point, float]:
+    """Project ``seed`` onto the intersection of the incident surfaces.
+
+    Damped normal equations keep tangency (G1) corners stable: for a
+    rank-deficient Jacobian the update stays in the row space instead of
+    blowing up along the null space.  Returns the refit point and its
+    largest residual.
+    """
+    point = seed
+    scale = max(1.0, _norm(point))
+    residual = math.inf
+    for _ in range(_CORNER_GN_MAX_ITERATIONS):
+        values: list[float] = []
+        rows: list[Point] = []
+        for surface in surfaces:
+            value, gradient = _signed_distance_gradient(surface, point)
+            values.append(value)
+            rows.append(gradient)
+        residual = max((abs(value) for value in values), default=0.0)
+        if residual < CORNER_GN_RESIDUAL_MM:
+            break
+        jjt = [
+            [_dot(rows[i], rows[j]) for j in range(len(rows))]
+            for i in range(len(rows))
+        ]
+        damping = 1e-12 * scale * scale
+        step: Point | None = None
+        for _attempt in range(10):
+            damped = [
+                [
+                    jjt[i][j] + (damping if i == j else 0.0)
+                    for j in range(len(rows))
+                ]
+                for i in range(len(rows))
+            ]
+            multiplier = _solve_square(damped, values)
+            if multiplier is not None:
+                step = (0.0, 0.0, 0.0)
+                for coefficient, row in zip(multiplier, rows):
+                    step = _sub(step, _scale(row, coefficient))
+                if all(math.isfinite(component) for component in step):
+                    break
+                step = None
+            damping = max(damping * 10.0, 1e-18)
+        if step is None:
+            raise ExactSolidError(
+                "corner-refit-exceeded",
+                f"vertex {corner}: incident surfaces are singular",
+            )
+        point = _add(point, step)
+        if not all(math.isfinite(component) for component in point):
+            raise ExactSolidError(
+                "corner-refit-exceeded",
+                f"vertex {corner}: refit is not finite",
+            )
+        if _norm(step) <= 1e-14:
+            break
+    residual = max(
+        (
+            abs(_signed_distance_gradient(surface, point)[0])
+            for surface in surfaces
+        ),
+        default=0.0,
+    )
+    if residual > 1e-9:
+        raise ExactSolidError(
+            "corner-refit-exceeded",
+            f"vertex {corner}: residual {residual:.6g} mm after refit",
+        )
+    return point, residual
+
+
+# ---------------------------------------------------------------------------
+# Edge curves: analytic conics and the projected S1 cap S2 B-spline fallback
+# ---------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class EdgeCurveGeometry:
+    """One ``EDGE_CURVE`` geometry in canonical start -> end direction."""
+
+    kind: str
+    start: Point
+    end: Point
+    closed: bool
+    same_sense: bool = True
+    direction: Point | None = None
+    center: Point | None = None
+    axis: Point | None = None
+    reference: Point | None = None
+    radius: float | None = None
+    semi_axis_1: float | None = None
+    semi_axis_2: float | None = None
+    control_points: tuple[Point, ...] = ()
+    degree: int = 3
+    knots: tuple[float, ...] = ()
+    multiplicities: tuple[int, ...] = ()
+    max_deviation_mm: float = 0.0
+
+
+def _project_to_intersection(
+    point: Sequence[float],
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+) -> Point:
+    """Project ``point`` onto ``S1 cap S2`` with min-norm Newton steps."""
+    current = _point(point)
+    for _ in range(80):
+        value_a, gradient_a = _signed_distance_gradient(surface_a, current)
+        value_b, gradient_b = _signed_distance_gradient(surface_b, current)
+        residual = max(abs(value_a), abs(value_b))
+        if residual <= 1e-13:
+            return current
+        values = [value_a, value_b]
+        rows = [gradient_a, gradient_b]
+        damping = 1e-15
+        multiplier: tuple[float, float] | None = None
+        for _attempt in range(12):
+            multiplier = _solve_2x2(rows, values, damping)
+            if multiplier is not None:
+                break
+            damping = max(damping * 100.0, 1e-30)
+        if multiplier is None:
+            break
+        step = (
+            -(gradient_a[0] * multiplier[0] + gradient_b[0] * multiplier[1]),
+            -(gradient_a[1] * multiplier[0] + gradient_b[1] * multiplier[1]),
+            -(gradient_a[2] * multiplier[0] + gradient_b[2] * multiplier[1]),
+        )
+        current = _add(current, step)
+        if not all(math.isfinite(component) for component in current):
+            break
+        if _norm(step) <= 1e-15:
+            break
+    value_a, _ = _signed_distance_gradient(surface_a, current)
+    value_b, _ = _signed_distance_gradient(surface_b, current)
+    if not (
+        all(math.isfinite(component) for component in current)
+        and math.isfinite(value_a)
+        and math.isfinite(value_b)
+    ):
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            "Newton projection to the surface intersection diverged",
+        )
+    if max(abs(value_a), abs(value_b)) > SPLINE_SURFACE_TOLERANCE_MM:
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            f"Newton projection to the surface intersection stalled at "
+            f"({value_a:.6g}, {value_b:.6g}) mm",
+        )
+    return current
+
+
+def _chord_parameters(points: Sequence[Point]) -> list[float]:
+    parameters = [0.0]
+    for previous, current in zip(points, points[1:]):
+        parameters.append(parameters[-1] + _norm(_sub(current, previous)))
+    total = parameters[-1]
+    if not math.isfinite(total) or total <= 0.0:
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            "edge chain has zero or non-finite chord length",
+        )
+    return [value / total for value in parameters]
+
+
+def _find_span(
+    control_count: int, degree: int, parameter: float, knots: Sequence[float]
+) -> int:
+    last = control_count - 1
+    if parameter >= knots[last + 1]:
+        return last
+    if parameter <= knots[degree]:
+        return degree
+    low = degree
+    high = last + 1
+    middle = (low + high) // 2
+    while parameter < knots[middle] or parameter >= knots[middle + 1]:
+        if parameter < knots[middle]:
+            high = middle
+        else:
+            low = middle
+        middle = (low + high) // 2
+    return middle
+
+
+def _basis_functions(
+    span: int, parameter: float, degree: int, knots: Sequence[float]
+) -> list[float]:
+    """The ``degree + 1`` nonzero B-spline basis values at ``parameter``."""
+    values = [0.0] * (degree + 1)
+    left = [0.0] * (degree + 1)
+    right = [0.0] * (degree + 1)
+    values[0] = 1.0
+    for order in range(1, degree + 1):
+        left[order] = parameter - knots[span + 1 - order]
+        right[order] = knots[span + order] - parameter
+        saved = 0.0
+        for index in range(order):
+            denominator = right[index + 1] + left[order - index]
+            if denominator == 0.0:
+                temporary = 0.0
+            else:
+                temporary = values[index] / denominator
+            values[index] = saved + right[index + 1] * temporary
+            saved = left[order - index] * temporary
+        values[order] = saved
+    return values
+
+
+def _spline_knots(parameters: Sequence[float], degree: int) -> list[float]:
+    """Clamped B-spline knot vector for interpolation at ``parameters``."""
+    count = len(parameters)
+    knots = [0.0] * (degree + 1)
+    for index in range(1, count - degree):
+        average = sum(parameters[index:index + degree]) / degree
+        knots.append(average)
+    knots.extend([1.0] * (degree + 1))
+    return knots
+
+
+def _solve_banded(
+    rows: Sequence[Mapping[int, float]],
+    rhs: Sequence[Sequence[float]],
+    bandwidth: int,
+) -> list[list[float]] | None:
+    """Solve a banded system with three right-hand sides (no pivoting)."""
+    size = len(rows)
+    matrix = [dict(row) for row in rows]
+    vectors = [
+        [float(rhs[component][index]) for component in range(3)]
+        for index in range(size)
+    ]
+    for column in range(size):
+        pivot = matrix[column].get(column, 0.0)
+        if abs(pivot) <= 1e-15:
+            return None
+        for row_index in range(column + 1, min(column + bandwidth + 1, size)):
+            factor = matrix[row_index].get(column, 0.0) / pivot
+            if factor == 0.0:
+                continue
+            del matrix[row_index][column]
+            for k in range(column + 1, min(column + bandwidth + 1, size)):
+                source = matrix[column].get(k, 0.0)
+                if source == 0.0:
+                    continue
+                matrix[row_index][k] = matrix[row_index].get(k, 0.0) - factor * source
+            for component in range(3):
+                vectors[row_index][component] -= factor * vectors[column][component]
+    solution = [[0.0, 0.0, 0.0] for _ in range(size)]
+    for row_index in range(size - 1, -1, -1):
+        diagonal = matrix[row_index].get(row_index, 0.0)
+        if abs(diagonal) <= 1e-15:
+            return None
+        total = list(vectors[row_index])
+        for k in range(row_index + 1, min(row_index + bandwidth + 1, size)):
+            coefficient = matrix[row_index].get(k, 0.0)
+            if coefficient == 0.0:
+                continue
+            for component in range(3):
+                total[component] -= coefficient * solution[k][component]
+        solution[row_index] = [value / diagonal for value in total]
+    return solution
+
+
+def _interpolate_spline(
+    points: Sequence[Point], degree: int
+) -> tuple[tuple[Point, ...], tuple[float, ...]]:
+    """Clamped cubic B-spline interpolating ``points`` by chord length."""
+    count = len(points)
+    parameters = _chord_parameters(points)
+    knots = _spline_knots(parameters, degree)
+    rows: list[dict[int, float]] = []
+    for index, parameter in enumerate(parameters):
+        span = _find_span(count, degree, parameter, knots)
+        basis = _basis_functions(span, parameter, degree, knots)
+        row: dict[int, float] = {}
+        for offset, value in enumerate(basis):
+            if value != 0.0:
+                row[span - degree + offset] = value
+        rows.append(row)
+    solution = _solve_banded(
+        rows,
+        [[point[0] for point in points],
+         [point[1] for point in points],
+         [point[2] for point in points]],
+        degree,
+    )
+    if solution is None:
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            "B-spline interpolation system is singular",
+        )
+    return tuple((row[0], row[1], row[2]) for row in solution), tuple(knots)
+
+
+def _evaluate_spline(
+    control_points: Sequence[Point],
+    degree: int,
+    knots: Sequence[float],
+    parameter: float,
+) -> Point:
+    span = _find_span(len(control_points), degree, parameter, knots)
+    basis = _basis_functions(span, parameter, degree, knots)
+    point = (0.0, 0.0, 0.0)
+    for offset, value in enumerate(basis):
+        if value == 0.0:
+            continue
+        control = control_points[span - degree + offset]
+        point = _add(point, _scale(control, value))
+    return point
+
+
+def _surface_distance(point: Point, surface: FaceSurface) -> float:
+    value, _ = _signed_distance_gradient(surface, point)
+    return abs(value)
+
+
+def _interpolating_curve(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    chain_points: Sequence[Point],
+    v_start: Point,
+    v_end: Point,
+) -> EdgeCurveGeometry:
+    """Cubic interpolating B-spline projected onto ``S1 cap S2``."""
+    closed = _norm(_sub(v_start, v_end)) <= 1e-9
+    projected: list[Point] = []
+    for position, point in enumerate(chain_points):
+        if position == 0:
+            projected.append(v_start)
+        elif position == len(chain_points) - 1:
+            projected.append(v_end)
+        else:
+            projected.append(_project_to_intersection(point, surface_a, surface_b))
+    # Collapse consecutive duplicates while preserving the exact endpoints.
+    cleaned: list[Point] = [projected[0]]
+    for point in projected[1:]:
+        if _norm(_sub(point, cleaned[-1])) > 1e-9:
+            cleaned.append(point)
+        elif point is projected[-1] and closed:
+            cleaned.append(point)
+    while len(cleaned) < 4:
+        left, right = cleaned[0], cleaned[1]
+        middle = _project_to_intersection(
+            _scale(_add(left, right), 0.5), surface_a, surface_b
+        )
+        cleaned.insert(1, middle)
+    tolerance = SPLINE_SURFACE_TOLERANCE_MM
+    control: tuple[Point, ...] = ()
+    knots: tuple[float, ...] = ()
+    parameters: list[float] = []
+    for _ in range(10):
+        parameters = _chord_parameters(cleaned)
+        control, knots = _interpolate_spline(cleaned, 3)
+        worst = 0.0
+        flagged: list[int] = []
+        for segment in range(len(cleaned) - 1):
+            segment_worst = 0.0
+            for fraction in (0.25, 0.5, 0.75):
+                parameter = parameters[segment] + fraction * (
+                    parameters[segment + 1] - parameters[segment]
+                )
+                sample = _evaluate_spline(control, 3, knots, parameter)
+                deviation = max(
+                    _surface_distance(sample, surface_a),
+                    _surface_distance(sample, surface_b),
+                )
+                segment_worst = max(segment_worst, deviation)
+            worst = max(worst, segment_worst)
+            if segment_worst > tolerance:
+                flagged.append(segment)
+        if worst <= tolerance:
+            break
+        if not flagged or len(cleaned) + len(flagged) > _SPLINE_MAX_DATA_POINTS:
+            raise ExactSolidError(
+                "edge-spline-exceeded",
+                f"projected B-spline cannot reach {tolerance:g} mm "
+                f"(worst {worst:.6g} mm)",
+            )
+        insertions: list[tuple[int, Point]] = []
+        for segment in flagged:
+            start = parameters[segment]
+            end = parameters[segment + 1]
+            raw = _evaluate_spline(control, 3, knots, 0.5 * (start + end))
+            refined = _project_to_intersection(raw, surface_a, surface_b)
+            if _norm(_sub(refined, cleaned[segment])) <= 1e-12 or _norm(
+                _sub(refined, cleaned[segment + 1])
+            ) <= 1e-12:
+                continue
+            insertions.append((segment + 1, refined))
+        if not insertions:
+            raise ExactSolidError(
+                "edge-spline-exceeded",
+                "projected B-spline refinement stagnated",
+            )
+        for position, point in reversed(insertions):
+            cleaned.insert(position, point)
+    else:
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            "projected B-spline refinement did not converge",
+        )
+    if not control:
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            "no projected B-spline control points",
+        )
+    multiplicities: list[int] = []
+    distinct: list[float] = []
+    for value in knots:
+        if distinct and abs(value - distinct[-1]) <= 1e-12:
+            multiplicities[-1] += 1
+        else:
+            distinct.append(value)
+            multiplicities.append(1)
+    return EdgeCurveGeometry(
+        kind="B_SPLINE",
+        start=v_start,
+        end=v_end,
+        closed=closed,
+        same_sense=True,
+        control_points=control,
+        degree=3,
+        knots=tuple(distinct),
+        multiplicities=tuple(multiplicities),
+        max_deviation_mm=worst,
+    )
+
+
+def _angular_parameter(
+    point: Sequence[float],
+    center: Sequence[float],
+    axis: Sequence[float],
+    reference: Sequence[float],
+) -> float:
+    planar = _sub(point, center)
+    second = _cross(axis, reference)
+    return math.atan2(_dot(planar, second), _dot(planar, reference))
+
+
+def _wrap_angle(value: float) -> float:
+    wrapped = math.fmod(value, 2.0 * math.pi)
+    if wrapped < 0.0:
+        wrapped += 2.0 * math.pi
+    return wrapped
+
+
+def _choose_arc_sense(
+    start_angle: float,
+    end_angle: float,
+    interior: Sequence[float],
+) -> bool:
+    """True when increasing conic parameter covers the chain interior."""
+    span = _wrap_angle(end_angle - start_angle)
+    if span <= 1e-12:
+        return True
+    tolerance = 1e-9
+    forward = 0
+    backward = 0
+    for angle in interior:
+        offset = _wrap_angle(angle - start_angle)
+        if offset <= span + tolerance:
+            forward += 1
+        else:
+            backward += 1
+    return forward >= backward
+
+
+def _arc_covers(
+    start_angle: float,
+    end_angle: float,
+    interior: Sequence[float],
+    same_sense: bool,
+) -> bool:
+    """Every interior chain point must fall on the selected conic arc."""
+    span = (
+        _wrap_angle(end_angle - start_angle)
+        if same_sense
+        else _wrap_angle(start_angle - end_angle)
+    )
+    tolerance = 1e-6
+    for angle in interior:
+        offset = (
+            _wrap_angle(angle - start_angle)
+            if same_sense
+            else _wrap_angle(start_angle - angle)
+        )
+        if offset > span + tolerance:
+            return False
+    return True
+
+
+def _conic_intersection(
+    plane: FaceSurface, cylinder: FaceSurface
+) -> tuple[str, Point, Point, Point, float, float]:
+    """Return ``(kind, center, axis, reference, semi_1, semi_2)``."""
+    normal, offset = _plane_equation(plane)
+    origin, axis, radius = _cylinder_equation(cylinder)
+    cosine = _dot(normal, axis)
+    if abs(cosine) < 1e-6:
+        return "LINE", origin, axis, _ref_direction(axis), 0.0, 0.0
+    denominator = cosine
+    distance = (offset - _dot(normal, origin)) / denominator
+    center = _add(origin, _scale(axis, distance))
+    if abs(cosine) >= 1.0 - 1e-6:
+        return "CIRCLE", center, axis, _ref_direction(axis), radius, radius
+    major = _unit(_sub(axis, _scale(normal, cosine)))
+    if major is None:
+        raise ExactSolidError(
+            "unsupported-surface",
+            "oblique plane/cylinder intersection has no major axis",
+        )
+    factor = abs(cosine)
+    return "ELLIPSE", center, normal, major, radius / factor, radius
+
+
+def _verify_conic(
+    points: Sequence[Point],
+    kind: str,
+    center: Point,
+    axis: Point,
+    reference: Point,
+    semi_1: float,
+    semi_2: float,
+    tolerance: float,
+) -> bool:
+    second = _cross(axis, reference)
+    for point in points:
+        planar = _sub(point, center)
+        axial = _dot(planar, axis)
+        if abs(axial) > tolerance:
+            return False
+        u = _dot(planar, reference)
+        v = _dot(planar, second)
+        if kind == "CIRCLE":
+            if abs(math.hypot(u, v) - semi_1) > tolerance:
+                return False
+        else:
+            value = (u / semi_1) ** 2 + (v / semi_2) ** 2
+            if abs(value - 1.0) > max(1e-9, tolerance / min(semi_1, semi_2)):
+                return False
+    return True
+
+
+def _build_edge_curve(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    chain_points: Sequence[Point],
+    v_start: Point,
+    v_end: Point,
+) -> EdgeCurveGeometry:
+    """Build the analytic (or projected B-spline) geometry of one edge.
+
+    Supported closed forms: ``PLANE cap PLANE`` (line),
+    ``PLANE cap CYLINDRICAL_SURFACE`` (circle, generatrix line or exact
+    ellipse) and the general ``S1 cap S2`` cubic B-spline fallback.
+    """
+    points = tuple(_point(point) for point in chain_points)
+    if len(points) < 2:
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            "edge chain has fewer than two points",
+        )
+    closed = _norm(_sub(v_start, v_end)) <= 1e-9
+    if closed and len(points) < 3:
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            "closed edge chain has fewer than three points",
+        )
+    entities = {surface_a.entity, surface_b.entity}
+    if entities == {"PLANE", "CYLINDRICAL_SURFACE"}:
+        plane, cylinder = (
+            (surface_a, surface_b)
+            if surface_a.entity == "PLANE"
+            else (surface_b, surface_a)
+        )
+        kind, center, axis, reference, semi_1, semi_2 = _conic_intersection(
+            plane, cylinder
+        )
+        tolerance = max(
+            ANALYTIC_EDGE_TOLERANCE_MM,
+            plane.max_mm + cylinder.max_mm + EDGE_REFIT_TOLERANCE_MM,
+        )
+        if kind == "LINE":
+            direction = _unit(_sub(v_end, v_start)) if not closed else None
+            if direction is None:
+                direction = axis
+            if all(
+                _norm(
+                    _sub(
+                        _sub(point, v_start),
+                        _scale(
+                            direction,
+                            _dot(_sub(point, v_start), direction),
+                        ),
+                    )
+                )
+                <= tolerance
+                for point in points
+            ):
+                return EdgeCurveGeometry(
+                    kind="LINE",
+                    start=v_start,
+                    end=v_end,
+                    closed=False,
+                    direction=direction,
+                )
+        elif _verify_conic(
+            points,
+            kind,
+            center,
+            axis,
+            reference,
+            semi_1,
+            semi_2,
+            tolerance,
+        ):
+            angles = [
+                _angular_parameter(point, center, axis, reference) for point in points
+            ]
+            same_sense = True
+            if not closed:
+                same_sense = _choose_arc_sense(
+                    angles[0], angles[-1], angles[1:-1]
+                )
+                if not _arc_covers(
+                    angles[0], angles[-1], angles[1:-1], same_sense
+                ):
+                    return _interpolating_curve(
+                        surface_a, surface_b, points, v_start, v_end
+                    )
+            return EdgeCurveGeometry(
+                kind=kind,
+                start=v_start,
+                end=v_end,
+                closed=closed,
+                same_sense=same_sense,
+                center=center,
+                axis=axis,
+                reference=reference,
+                semi_axis_1=semi_1,
+                semi_axis_2=semi_2,
+            )
+    if entities == {"PLANE"}:
+        direction = _unit(_sub(v_end, v_start))
+        if direction is None and not closed:
+            raise ExactSolidError(
+                "corner-refit-exceeded",
+                "plane/plane edge collapsed after refit",
+            )
+        if direction is not None:
+            return EdgeCurveGeometry(
+                kind="LINE",
+                start=v_start,
+                end=v_end,
+                closed=False,
+                direction=direction,
+            )
+    return _interpolating_curve(
+        surface_a, surface_b, points, v_start, v_end
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -860,8 +1730,9 @@ class LoopTopology:
 
 @dataclasses.dataclass(frozen=True)
 class FaceTopology:
-    """One planar face with its classified loops and emitted sense."""
+    """One analytic face with its classified loops and emitted sense."""
 
+    index: int
     group: int
     face_id: int
     surface: FaceSurface
@@ -1023,6 +1894,150 @@ def _projected_area(
     return area / 2.0
 
 
+def _canonical_chain(chain: Sequence[int]) -> tuple[int, ...]:
+    """Orient one chain deterministically from both adjacent face uses."""
+    canonical = tuple(int(vertex) for vertex in chain)
+    reversed_chain = tuple(reversed(canonical))
+    if canonical[0] == canonical[-1]:
+        return min(canonical, reversed_chain)
+    return canonical if canonical[0] <= canonical[-1] else reversed_chain
+
+
+def _split_closed_chain(chain: Sequence[int]) -> list[tuple[int, ...]]:
+    """Split a closed non-conic chain into two open arcs at shared cuts.
+
+    A clamped cubic through a closed loop with coincident endpoints has a
+    tangent kink at the seam; splitting the loop at two deterministic
+    vertices (identical in both adjacent faces) keeps the interpolants
+    open and well conditioned while remaining a valid B-Rep edge split.
+    """
+    sequence = [int(vertex) for vertex in chain[:-1]]
+    count = len(sequence)
+    if count < 4 or len(set(sequence)) != count:
+        return [tuple(chain)]
+    base = min(range(count), key=lambda position: sequence[position])
+    rotated = sequence[base:] + sequence[:base]
+    reversed_rotation = list(reversed(rotated))
+    canonical = (
+        rotated if tuple(rotated) <= tuple(reversed_rotation) else reversed_rotation
+    )
+    cuts = {canonical[0], canonical[count // 2]}
+    if len(cuts) != 2:
+        return [tuple(chain)]
+    positions = [
+        position for position, vertex in enumerate(sequence) if vertex in cuts
+    ]
+    if len(positions) != 2:
+        return [tuple(chain)]
+    first, second = sorted(positions)
+    return [
+        tuple(sequence[first:second + 1]),
+        tuple(sequence[second:] + sequence[: first + 1]),
+    ]
+
+
+def _cylinder_loops(
+    points: Mapping[int, Point], loop: Sequence[int], surface: FaceSurface
+) -> tuple[float, float]:
+    """Return ``(winding, unwrapped_theta_h_area)`` for one cylinder loop."""
+    origin, axis, _ = _cylinder_equation(surface)
+    reference = _ref_direction(axis)
+    second = _cross(axis, reference)
+    angles: list[float] = []
+    heights: list[float] = []
+    for vertex in loop:
+        planar = _sub(points[vertex], origin)
+        angles.append(math.atan2(_dot(planar, second), _dot(planar, reference)))
+        heights.append(_dot(planar, axis))
+    unwrapped = [angles[0]]
+    for angle in angles[1:]:
+        delta = angle - (unwrapped[-1] % (2.0 * math.pi))
+        while delta > math.pi:
+            delta -= 2.0 * math.pi
+        while delta < -math.pi:
+            delta += 2.0 * math.pi
+        unwrapped.append(unwrapped[-1] + delta)
+    closing = angles[0] - (unwrapped[-1] % (2.0 * math.pi))
+    while closing > math.pi:
+        closing -= 2.0 * math.pi
+    while closing < -math.pi:
+        closing += 2.0 * math.pi
+    winding = unwrapped[-1] + closing - unwrapped[0]
+    area = 0.0
+    count = len(loop)
+    for position in range(count):
+        next_position = (position + 1) % count
+        theta_a = unwrapped[position]
+        theta_b = (
+            unwrapped[next_position]
+            if next_position != 0
+            else unwrapped[-1] + closing
+        )
+        area += theta_a * heights[next_position] - theta_b * heights[position]
+    return winding, area / 2.0
+
+
+def _classify_cylinder_loops(
+    loops: Sequence[LoopTopology],
+    points: Mapping[int, Point],
+    surface: FaceSurface,
+    face_id: int,
+) -> list[LoopTopology]:
+    """Classify the bounds of a cylindrical face.
+
+    A 360-degree periodic face (two full rings, optionally with local
+    lateral-hole rims) has no outer bound: every wire is a ``FACE_BOUND``
+    and OpenCASCADE accepts it.  A single-loop cylinder patch (fillets,
+    partial faces) keeps the outer-bound role.  Anything else falls back
+    to the unwrapped ``(theta, h)`` signed area, which is the cylinder
+    analogue of the planar loop frame.
+    """
+    if len(loops) == 1:
+        return [dataclasses.replace(loops[0], is_outer=True)]
+    classified: list[LoopTopology] = []
+    full_rings = 0
+    areas: list[float] = []
+    for loop in loops:
+        winding, area = _cylinder_loops(points, loop.vertices, surface)
+        if abs(abs(winding) - 2.0 * math.pi) <= 0.5:
+            full_rings += 1
+        areas.append(area)
+        classified.append(
+            dataclasses.replace(
+                loop,
+                signed_area=winding if abs(winding) > 1e-9 else area,
+            )
+        )
+    if full_rings:
+        ordered = sorted(classified, key=lambda loop: -abs(loop.signed_area))
+        return [dataclasses.replace(loop, is_outer=False) for loop in ordered]
+    outer_position = max(
+        range(len(areas)),
+        key=lambda position: abs(areas[position]),
+    )
+    signs = {
+        position: (1 if areas[position] > 0.0 else -1 if areas[position] < 0.0 else 0)
+        for position in range(len(areas))
+    }
+    outer_sign = signs[outer_position]
+    for position, sign in signs.items():
+        if position != outer_position and sign == outer_sign:
+            raise ExactSolidError(
+                "loop-role-undecided",
+                f"face[{face_id}] has two loops with the same "
+                "unwrapped cylinder orientation",
+            )
+    ordered = sorted(
+        classified,
+        key=lambda loop: (not loop.is_outer, -abs(loop.signed_area)),
+    )
+    result: list[LoopTopology] = []
+    for loop in ordered:
+        outer = loop is classified[outer_position]
+        result.append(dataclasses.replace(loop, is_outer=outer))
+    return result
+
+
 def build_shell_topology(
     vertices: Sequence[Sequence[float]],
     shell_groups: Any,
@@ -1092,9 +2107,12 @@ def build_shell_topology(
         vertex_faces[start].update(pair)
         vertex_faces[end].update(pair)
 
-    # Merge collinear consecutive mesh edges of a face loop between
-    # vertices where exactly the same two faces meet.  A direction change
-    # or a third face is a corner and ends the chain.
+    # Merge consecutive mesh edges of a face loop between vertices where
+    # exactly the same two faces meet.  A third face is a corner and ends
+    # the chain.  Plane/plane edges merge only when collinear (cp-06);
+    # an edge with a curved surface merges along its whole analytic
+    # intersection, including a closed 360-degree ring or a lateral-hole
+    # rim that has no third-face corner anywhere.
     chain_uses: dict[tuple[tuple[int, ...], tuple[int, int]], int] = {}
     loop_chains: list[list[list[tuple[int, ...]]]] = []
     for face_index, loops in enumerate(face_loops):
@@ -1119,43 +2137,72 @@ def build_shell_topology(
                     previous_faces == following_faces
                     and vertex_faces[current] == set(previous_faces)
                 )
+                curved_pair = any(
+                    faces[face].surface.entity != "PLANE"
+                    for face in previous_faces
+                )
                 collinear = False
-                if same_faces:
+                if same_faces and not curved_pair:
                     direction_a = _sub(points[current], points[previous])
                     direction_b = _sub(points[following], points[current])
                     cross = _cross(direction_a, direction_b)
                     collinear = _norm(cross) <= 1e-9 * max(
                         1.0, _norm(direction_a) * _norm(direction_b)
                     )
-                merge.append(same_faces and collinear)
-            if all(merge):
-                raise ExactSolidError(
-                    "loop-role-undecided",
-                    f"face[{faces[face_index].face_id}] boundary has no corner",
-                )
-            start_position = next(
-                position for position in range(count) if not merge[position]
-            )
+                merge.append(same_faces and (curved_pair or collinear))
             chains: list[tuple[int, ...]] = []
-            positions = [
-                loop[(start_position + offset) % count] for offset in range(count + 1)
-            ]
-            chain = [positions[0]]
-            for position in range(1, count + 1):
-                vertex = positions[position]
-                chain.append(vertex)
-                merge_at = merge[(start_position + position) % count]
-                if not merge_at:
-                    chains.append(tuple(chain))
-                    chain = [vertex]
-            face_chains.append(chains)
-            face_index_for_chain = face_index
+            if all(merge):
+                break_position = min(
+                    range(count), key=lambda position: (loop[position], position)
+                )
+                closed_loop = [
+                    loop[(break_position + offset) % count] for offset in range(count)
+                ]
+                closed_loop.append(closed_loop[0])
+                chains.append(tuple(closed_loop))
+            else:
+                start_position = next(
+                    position for position in range(count) if not merge[position]
+                )
+                positions = [
+                    loop[(start_position + offset) % count]
+                    for offset in range(count + 1)
+                ]
+                chain = [positions[0]]
+                for position in range(1, count + 1):
+                    vertex = positions[position]
+                    chain.append(vertex)
+                    merge_at = merge[(start_position + position) % count]
+                    if not merge_at:
+                        chains.append(tuple(chain))
+                        chain = [vertex]
+            # A closed non-conic chain (lateral-hole rim, seam-crossing
+            # window) is split at two deterministic vertices shared with
+            # the adjacent face, so the cubic interpolants stay open.
+            processed: list[tuple[int, ...]] = []
             for chain_vertices in chains:
-                if chain_vertices[0] == chain_vertices[-1]:
-                    raise ExactSolidError(
-                        "loop-role-undecided",
-                        f"face[{faces[face_index].face_id}] has a closed edge chain",
-                    )
+                if chain_vertices[0] != chain_vertices[-1]:
+                    processed.append(chain_vertices)
+                    continue
+                first_key = (
+                    min(chain_vertices[0], chain_vertices[1]),
+                    max(chain_vertices[0], chain_vertices[1]),
+                )
+                neighbor = edge_faces[first_key]
+                other = (
+                    neighbor[0] if neighbor[0] != face_index else neighbor[1]
+                )
+                entities = {
+                    faces[face_index].surface.entity,
+                    faces[other].surface.entity,
+                }
+                if entities == {"PLANE", "CYLINDRICAL_SURFACE"}:
+                    processed.append(chain_vertices)
+                else:
+                    processed.extend(_split_closed_chain(chain_vertices))
+            chains = processed
+            face_chains.append(chains)
+            for chain_vertices in chains:
                 first_key = (
                     min(chain_vertices[0], chain_vertices[1]),
                     max(chain_vertices[0], chain_vertices[1]),
@@ -1164,18 +2211,12 @@ def build_shell_topology(
                 pair = tuple(
                     sorted(
                         (
-                            face_index_for_chain,
-                            neighbor[0]
-                            if neighbor[0] != face_index_for_chain
-                            else neighbor[1],
+                            face_index,
+                            neighbor[0] if neighbor[0] != face_index else neighbor[1],
                         )
                     )
                 )
-                canonical = (
-                    tuple(chain_vertices)
-                    if chain_vertices[0] <= chain_vertices[-1]
-                    else tuple(reversed(chain_vertices))
-                )
+                canonical = _canonical_chain(chain_vertices)
                 key = (canonical, pair)
                 chain_uses[key] = chain_uses.get(key, 0) + 1
         loop_chains.append(face_chains)
@@ -1208,7 +2249,10 @@ def build_shell_topology(
         for endpoint in (chain[0], chain[-1]):
             incident[endpoint].update(pair)
 
-    # Refit corners to the analytic intersection of their incident planes.
+    # Refit corners to the analytic intersection of their incident
+    # surfaces.  Planes reproduce the cp-06 3x3 solve exactly; cylinders
+    # (and tangent G1 plane/cylinder seams whose Jacobian is rank
+    # deficient) go through the damped Gauss-Newton in `_refit_corner`.
     positions: dict[int, Point] = {
         index: point for index, point in enumerate(points)
     }
@@ -1218,29 +2262,36 @@ def build_shell_topology(
         face_indices = sorted(incident[corner])
         if len(face_indices) < 3:
             continue
-        rows: list[Point] = []
-        rhs: list[float] = []
-        for face_index in face_indices:
-            surface = faces[face_index].surface
+        surfaces = [faces[face_index].surface for face_index in face_indices]
+        for face_index, surface in zip(face_indices, surfaces):
             if surface.entity not in _SUPPORTED_ENTITIES:
                 raise ExactSolidError(
                     "unsupported-surface",
                     f"face[{faces[face_index].face_id}] is {surface.entity!r}; "
-                    "cp-06 emits PLANE only",
+                    "cp-07a emits PLANE and CYLINDRICAL_SURFACE only",
                 )
-            normal, offset = _plane_equation(surface)
-            if any(abs(_dot(normal, row) - 1.0) < 1e-12 for row in rows):
+        if all(surface.entity == "PLANE" for surface in surfaces):
+            # cp-06's exact linear 3x3 path stays byte-compatible: the
+            # oblique-cube precision test observes its non-zero ulp
+            # refit, while Gauss-Newton would stop at the seed.
+            rows: list[Point] = []
+            rhs: list[float] = []
+            for surface in surfaces:
+                normal, offset = _plane_equation(surface)
+                if any(abs(_dot(normal, row) - 1.0) < 1e-12 for row in rows):
+                    continue
+                rows.append(normal)
+                rhs.append(offset)
+            if len(rows) < 3:
                 continue
-            rows.append(normal)
-            rhs.append(offset)
-        if len(rows) < 3:
-            continue
-        solution = _least_squares_planes(rows, rhs)
-        if solution is None:
-            raise ExactSolidError(
-                "corner-refit-exceeded",
-                f"vertex {corner}: incident planes are singular",
-            )
+            solution = _least_squares_planes(rows, rhs)
+            if solution is None:
+                raise ExactSolidError(
+                    "corner-refit-exceeded",
+                    f"vertex {corner}: incident planes are singular",
+                )
+        else:
+            solution, _residual = _refit_corner(surfaces, points[corner], corner)
         displacement = _norm(_sub(solution, points[corner]))
         if not math.isfinite(displacement):
             raise ExactSolidError(
@@ -1256,6 +2307,33 @@ def build_shell_topology(
         positions[corner] = solution
         max_refit = max(max_refit, displacement)
 
+    # Analytic-curve endpoints that are not three-face corners (a full
+    # circle's single break vertex, a split B-spline rim cut) are
+    # projected onto their two incident surfaces too, so the emitted
+    # EDGE_CURVE / B-spline endpoints are exactly on S1 cap S2.
+    for edge in edges:
+        endpoints = (edge.start,) if edge.start == edge.end else (edge.start, edge.end)
+        surface_a = faces[edge.faces[0]].surface
+        surface_b = faces[edge.faces[1]].surface
+        if surface_a.entity == "PLANE" and surface_b.entity == "PLANE":
+            continue
+        for endpoint in endpoints:
+            if len(incident[endpoint]) != 2:
+                continue
+            projected = _project_to_intersection(
+                positions[endpoint], surface_a, surface_b
+            )
+            displacement = _norm(_sub(projected, positions[endpoint]))
+            if displacement > CORNER_REFIT_TOLERANCE_MM:
+                raise ExactSolidError(
+                    "corner-refit-exceeded",
+                    f"edge anchor {endpoint}: projection moved "
+                    f"{displacement:.6g} mm (limit "
+                    f"{CORNER_REFIT_TOLERANCE_MM:g} mm)",
+                )
+            positions[endpoint] = projected
+            max_refit = max(max_refit, displacement)
+
     max_edge_deviation = 0.0
     refit_edges: list[EdgeTopology] = []
     for edge in edges:
@@ -1263,23 +2341,28 @@ def build_shell_topology(
         line_end = positions[edge.end]
         direction = _sub(line_end, line_start)
         length = _norm(direction)
-        if length == 0.0:
+        closed = edge.start == edge.end
+        planar_pair = all(
+            faces[face_index].surface.entity == "PLANE" for face_index in edge.faces
+        )
+        if not closed and length == 0.0:
             raise ExactSolidError(
                 "corner-refit-exceeded",
                 f"edge {edge.index} collapsed to zero length after refit",
             )
-        for vertex in edge.vertices[1:-1]:
-            point = positions[vertex]
-            offset = _sub(point, line_start)
-            parallel = _scale(direction, _dot(offset, direction) / (length * length))
-            deviation = _norm(_sub(offset, parallel))
-            max_edge_deviation = max(max_edge_deviation, deviation)
-            if deviation > EDGE_REFIT_TOLERANCE_MM:
-                raise ExactSolidError(
-                    "corner-refit-exceeded",
-                    f"edge {edge.index} vertex {vertex} is {deviation:.6g} mm "
-                    f"off the refit line (limit {EDGE_REFIT_TOLERANCE_MM:g} mm)",
-                )
+        if planar_pair and not closed:
+            for vertex in edge.vertices[1:-1]:
+                point = positions[vertex]
+                offset = _sub(point, line_start)
+                parallel = _scale(direction, _dot(offset, direction) / (length * length))
+                deviation = _norm(_sub(offset, parallel))
+                max_edge_deviation = max(max_edge_deviation, deviation)
+                if deviation > EDGE_REFIT_TOLERANCE_MM:
+                    raise ExactSolidError(
+                        "corner-refit-exceeded",
+                        f"edge {edge.index} vertex {vertex} is {deviation:.6g} mm "
+                        f"off the refit line (limit {EDGE_REFIT_TOLERANCE_MM:g} mm)",
+                    )
         refit_edges.append(
             dataclasses.replace(
                 edge,
@@ -1289,22 +2372,16 @@ def build_shell_topology(
         )
 
     # Loop classification.  The mesh winding is the solid's outward
-    # orientation; the face frame is built with u x v = that normal, so
-    # the outer boundary has positive signed area and holes negative.
+    # orientation; the planar face frame is built with u x v = that
+    # normal, so the outer boundary has positive signed area and holes
+    # negative.  A cylindrical face has no planar outer loop; its full
+    # periodic rings, lateral-hole rims and partial patches are handled
+    # by `_classify_cylinder_loops`.
     built_faces: list[FaceTopology] = []
     for face_index, face in enumerate(faces):
-        mesh_normal = _mesh_normal(points, face.triangles)
-        surface_normal = _unit(
-            tuple(
-                float(component)
-                for component in (
-                    face.surface.params.get("normal")
-                    or face.surface.params.get("axis")
-                    or (0.0, 0.0, 1.0)
-                )
-            )
+        same_sense, mesh_normal = _face_orientation(
+            face.surface, points, face.triangles
         )
-        same_sense = surface_normal is not None and _dot(surface_normal, mesh_normal) >= 0.0
         loop_topologies: list[LoopTopology] = []
         for chain_list in loop_chains[face_index]:
             first_chain = chain_list[0]
@@ -1329,11 +2406,7 @@ def build_shell_topology(
                         )
                     )
                 )
-                canonical = (
-                    tuple(chain_vertices)
-                    if chain_vertices[0] <= chain_vertices[-1]
-                    else tuple(reversed(chain_vertices))
-                )
+                canonical = _canonical_chain(chain_vertices)
                 key = (canonical, pair)
                 edge_uses.append(
                     (edge_index[key], tuple(chain_vertices) == canonical)
@@ -1351,35 +2424,41 @@ def build_shell_topology(
                 "loop-role-undecided",
                 f"face[{face.face_id}] has no loop",
             )
-        positive = [loop for loop in loop_topologies if loop.signed_area > 0.0]
-        if not positive:
-            raise ExactSolidError(
-                "loop-role-undecided",
-                f"face[{face.face_id}] has no positively oriented outer loop",
+        if face.surface.entity == "CYLINDRICAL_SURFACE":
+            classified = _classify_cylinder_loops(
+                loop_topologies, points, face.surface, face.face_id
             )
-        outer = max(positive, key=lambda loop: loop.signed_area)
-        if len(positive) > 1:
-            # Coplanar islands inside a hole need a second FACE_OUTER_BOUND
-            # on the same face; the planar writer refuses rather than
-            # emitting an invalid face.
-            raise ExactSolidError(
-                "loop-role-undecided",
-                f"face[{face.face_id}] has {len(positive)} positive loops",
-            )
-        classified: list[LoopTopology] = []
-        for loop in loop_topologies:
-            if loop is outer:
-                classified.append(dataclasses.replace(loop, is_outer=True))
-            elif loop.signed_area < 0.0:
-                classified.append(loop)
-            else:
+        else:
+            positive = [loop for loop in loop_topologies if loop.signed_area > 0.0]
+            if not positive:
                 raise ExactSolidError(
                     "loop-role-undecided",
-                    f"face[{face.face_id}] has a non-negative inner loop",
+                    f"face[{face.face_id}] has no positively oriented outer loop",
                 )
+            outer = max(positive, key=lambda loop: loop.signed_area)
+            if len(positive) > 1:
+                # Coplanar islands inside a hole need a second
+                # FACE_OUTER_BOUND on the same face; the writer refuses
+                # rather than emitting an invalid face.
+                raise ExactSolidError(
+                    "loop-role-undecided",
+                    f"face[{face.face_id}] has {len(positive)} positive loops",
+                )
+            classified = []
+            for loop in loop_topologies:
+                if loop is outer:
+                    classified.append(dataclasses.replace(loop, is_outer=True))
+                elif loop.signed_area < 0.0:
+                    classified.append(loop)
+                else:
+                    raise ExactSolidError(
+                        "loop-role-undecided",
+                        f"face[{face.face_id}] has a non-negative inner loop",
+                    )
         classified.sort(key=lambda loop: (not loop.is_outer, -abs(loop.signed_area)))
         built_faces.append(
             FaceTopology(
+                index=face_index,
                 group=face.group,
                 face_id=face.face_id,
                 surface=face.surface,
@@ -1452,11 +2531,7 @@ def _emit_placement(
 
 
 def _emit_surface(writer: _Writer, surface: FaceSurface) -> str:
-    """Emit the surface of one ``ADVANCED_FACE``.
-
-    Extension point for ``cp-07a``/``cp-08``: add each entity branch here
-    and keep the placement helpers shared.
-    """
+    """Emit the surface of one ``ADVANCED_FACE``."""
     if surface.entity == "PLANE":
         normal, offset = _plane_equation(surface)
         # STEP's PLANE passes through the AXIS2_PLACEMENT_3D location;
@@ -1466,31 +2541,99 @@ def _emit_surface(writer: _Writer, surface: FaceSurface) -> str:
         origin = _scale(normal, offset)
         placement = _emit_placement(writer, origin, normal)
         return writer.add("PLANE", f"PLANE('',{placement})")
+    if surface.entity == "CYLINDRICAL_SURFACE":
+        origin, axis, radius = _cylinder_equation(surface)
+        placement = _emit_placement(writer, origin, axis)
+        return writer.add(
+            "CYLINDRICAL_SURFACE",
+            f"CYLINDRICAL_SURFACE('',{placement},{_real(radius)})",
+        )
     raise ExactSolidError(
         "unsupported-surface",
-        f"{surface.entity!r}: cp-06 emits PLANE only",
+        f"{surface.entity!r}: cp-07a emits PLANE and "
+        "CYLINDRICAL_SURFACE only",
+    )
+
+
+def _emit_curve_geometry(
+    writer: _Writer, curve: EdgeCurveGeometry
+) -> str:
+    """Emit the 3D curve of an ``EDGE_CURVE`` (no pcurves)."""
+    if curve.kind == "LINE":
+        if curve.direction is None:
+            raise ExactSolidError(
+                "corner-refit-exceeded", "line edge has no direction"
+            )
+        length = _norm(_sub(curve.end, curve.start))
+        if length <= 0.0:
+            raise ExactSolidError(
+                "corner-refit-exceeded", "line edge has zero length"
+            )
+        direction_ref = _emit_direction(writer, curve.direction)
+        vector_ref = writer.add(
+            "VECTOR", f"VECTOR('',{direction_ref},{_real(length)})"
+        )
+        point_ref = _emit_point(writer, curve.start)
+        return writer.add("LINE", f"LINE('',{point_ref},{vector_ref})")
+    if curve.kind in {"CIRCLE", "ELLIPSE"}:
+        if (
+            curve.center is None
+            or curve.axis is None
+            or curve.reference is None
+            or curve.semi_axis_1 is None
+        ):
+            raise ExactSolidError(
+                "corner-refit-exceeded", f"{curve.kind} edge is incomplete"
+            )
+        placement = _emit_placement(writer, curve.center, curve.axis)
+        if curve.kind == "CIRCLE":
+            return writer.add(
+                "CIRCLE",
+                f"CIRCLE('',{placement},{_real(curve.semi_axis_1)})",
+            )
+        if curve.semi_axis_2 is None:
+            raise ExactSolidError(
+                "corner-refit-exceeded", "ELLIPSE edge has no minor axis"
+            )
+        return writer.add(
+            "ELLIPSE",
+            f"ELLIPSE('',{placement},{_real(curve.semi_axis_1)},"
+            f"{_real(curve.semi_axis_2)})",
+        )
+    if curve.kind == "B_SPLINE":
+        point_refs = [
+            _emit_point(writer, point) for point in curve.control_points
+        ]
+        multiplicities = ",".join(
+            str(int(value)) for value in curve.multiplicities
+        )
+        knots = ",".join(_real(value) for value in curve.knots)
+        return writer.add(
+            "B_SPLINE_CURVE_WITH_KNOTS",
+            f"B_SPLINE_CURVE_WITH_KNOTS('',{curve.degree},"
+            f"({','.join(point_refs)}),.UNSPECIFIED.,.F.,.F.,"
+            f"({multiplicities}),({knots}),.UNSPECIFIED.)",
+        )
+    raise ExactSolidError(
+        "edge-spline-exceeded",
+        f"{curve.kind}: no edge curve emitter",
     )
 
 
 def _emit_edge_curve(
     writer: _Writer,
     edge: EdgeTopology,
+    curve: EdgeCurveGeometry,
     vertex_refs: Mapping[int, str],
     point_refs: Mapping[int, str],
 ) -> str:
-    direction = _sub(edge.line_end, edge.line_start)
-    length = _norm(direction)
-    direction_ref = _emit_direction(writer, direction)
-    vector_ref = writer.add(
-        "VECTOR", f"VECTOR('',{direction_ref},{_real(length)})"
-    )
-    line_ref = writer.add(
-        "LINE", f"LINE('',{point_refs[edge.start]},{vector_ref})"
-    )
+    del point_refs  # line geometry now carries its own CARTESIAN_POINT
+    geometry_ref = _emit_curve_geometry(writer, curve)
+    sense = ".T." if curve.same_sense else ".F."
     return writer.add(
         "EDGE_CURVE",
         f"EDGE_CURVE('',{vertex_refs[edge.start]},{vertex_refs[edge.end]},"
-        f"{line_ref},.T.)",
+        f"{geometry_ref},{sense})",
     )
 
 
@@ -1498,6 +2641,21 @@ def _emit_shell(
     writer: _Writer,
     topology: ShellTopology,
 ) -> str:
+    face_by_index = {face.index: face for face in topology.faces}
+    curves: list[EdgeCurveGeometry] = []
+    for edge in topology.edges:
+        surfaces = [face_by_index[index].surface for index in edge.faces]
+        chain_points = [topology.positions[vertex] for vertex in edge.vertices]
+        curves.append(
+            _build_edge_curve(
+                surfaces[0],
+                surfaces[1],
+                chain_points,
+                topology.positions[edge.start],
+                topology.positions[edge.end],
+            )
+        )
+
     vertex_refs: dict[int, str] = {}
     point_refs: dict[int, str] = {}
     for corner in sorted(topology.positions):
@@ -1509,8 +2667,10 @@ def _emit_shell(
             "VERTEX_POINT", f"VERTEX_POINT('',{point_ref})"
         )
     edge_refs: list[str] = []
-    for edge in topology.edges:
-        edge_refs.append(_emit_edge_curve(writer, edge, vertex_refs, point_refs))
+    for edge, curve in zip(topology.edges, curves):
+        edge_refs.append(
+            _emit_edge_curve(writer, edge, curve, vertex_refs, point_refs)
+        )
 
     face_refs: list[str] = []
     for face in topology.faces:
@@ -1562,12 +2722,13 @@ def _make_export(
     refusal: str | None,
     faces: Sequence[FaceSurface] = (),
     shell_count: int = 0,
+    chord_vol_tol_rel: float = 1e-6,
 ) -> ExactStepExport:
     return ExactStepExport(
         step_text=text,
         faces=() if refusal is not None else tuple(faces),
         shell_count=0 if refusal is not None else shell_count,
-        chord_vol_tol_rel=1e-6,
+        chord_vol_tol_rel=chord_vol_tol_rel,
         refusal=refusal,
         metadata={
             "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
@@ -1590,6 +2751,106 @@ def _refused(
     )
 
 
+def _validate_cylinder_fit(
+    points: Sequence[Point],
+    face: ShellFaceGroup,
+    surface: FaceSurface,
+) -> None:
+    """Refuse a cylindrical surface that does not contain its triangles.
+
+    A decoded/fitted cylinder legitimately deviates from the mesh by
+    ``max_mm``; a surface carrying the wrong radius or axis (the
+    ``unsupported-surface`` negative case) deviates by millimetres.
+    """
+    origin, axis, radius = _cylinder_equation(surface)
+    tolerance = EDGE_REFIT_TOLERANCE_MM + 2.0 * max(0.0, surface.max_mm)
+    worst = 0.0
+    for triangle in face.triangles:
+        for vertex in triangle:
+            planar = _sub(points[vertex], origin)
+            radial = _norm(_sub(planar, _scale(axis, _dot(planar, axis))))
+            worst = max(worst, abs(radial - radius))
+    if worst > tolerance:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face[{face.face_id}] CYLINDRICAL_SURFACE does not contain "
+            f"its decoded vertices (max residual {worst:.6g} mm, "
+            f"tolerance {tolerance:.6g} mm)",
+        )
+
+
+def _chord_volume_tolerance(
+    solids: Sequence[SolidComponent],
+    points: Sequence[Point],
+    surface_map: Mapping[int, FaceSurface],
+) -> float:
+    """Honest relative volume bound for the faceted-vs-exact cylinders.
+
+    The bound sums ``area * (chord sagitta + vertex residual)`` over the
+    lateral triangles, doubled for safety, and never drops below the
+    ``1e-4`` chord floor the validator expects on curved solids.
+    """
+    bound = 0.0
+    mesh_volume = 0.0
+    has_cylinder = False
+    for solid in solids:
+        shells = (solid.outer, *solid.voids)
+        mesh_volume += sum(shell.signed_volume for shell in shells)
+        for shell in shells:
+            for face in shell.faces:
+                surface = surface_map.get(int(face.face_id))
+                if surface is None or surface.entity != "CYLINDRICAL_SURFACE":
+                    continue
+                has_cylinder = True
+                origin, axis, radius = _cylinder_equation(surface)
+                residual = 0.0
+                for triangle in face.triangles:
+                    for vertex in triangle:
+                        planar = _sub(points[vertex], origin)
+                        radial = _norm(
+                            _sub(planar, _scale(axis, _dot(planar, axis)))
+                        )
+                        residual = max(residual, abs(radial - radius))
+                reference = _ref_direction(axis)
+                second = _cross(axis, reference)
+                for triangle in face.triangles:
+                    a, b, c = (
+                        points[triangle[0]],
+                        points[triangle[1]],
+                        points[triangle[2]],
+                    )
+                    area = 0.5 * _norm(_cross(_sub(b, a), _sub(c, a)))
+                    if area == 0.0:
+                        continue
+                    angles = []
+                    for point in (a, b, c):
+                        planar = _radial_vector(point, origin, axis)
+                        angles.append(
+                            math.atan2(
+                                _dot(planar, second),
+                                _dot(planar, reference),
+                            )
+                        )
+                    angular_span = 0.0
+                    for left in range(3):
+                        for right in range(left + 1, 3):
+                            difference = abs(
+                                _wrap_angle(angles[left] - angles[right])
+                            )
+                            angular_span = max(
+                                angular_span, min(difference, 2.0 * math.pi - difference)
+                            )
+                    sagitta = radius * (
+                        1.0 - math.cos(0.5 * min(angular_span, math.pi))
+                    )
+                    bound += area * (sagitta + 2.0 * residual)
+    if not has_cylinder:
+        return 1e-6
+    if mesh_volume <= 0.0:
+        return max(1e-4, bound)
+    return max(1e-4, 2.0 * bound / mesh_volume)
+
+
 def _render_data(
     solids: Sequence[SolidComponent],
     vertices: Sequence[Sequence[float]],
@@ -1602,6 +2863,14 @@ def _render_data(
 ) -> ExactStepExport:
     points = tuple(_point(vertex) for vertex in vertices)
     surface_map = _surface_lookup(surfaces)
+    for solid in solids:
+        for shell in (solid.outer, *solid.voids):
+            for face in shell.faces:
+                surface = surface_map.get(int(face.face_id))
+                if surface is not None and surface.entity == "CYLINDRICAL_SURFACE":
+                    _validate_cylinder_fit(points, face, surface)
+    chord_tol = _chord_volume_tolerance(solids, points, surface_map)
+    has_cylinders = chord_tol > 1e-6
     writer = _Writer()
     annotations: list[str] = [
         f"units: caller-supplied {length_unit} (U2 0/108)",
@@ -1610,6 +2879,10 @@ def _render_data(
         "topology: canonical shared edges; fan-walk boundary loops; "
         f"corner refit tolerance {CORNER_REFIT_TOLERANCE_MM:g} {length_unit}",
     ]
+    if has_cylinders:
+        annotations.append(
+            f"cylinder chord volume bound: {chord_tol:.6g} (relative)"
+        )
 
     # Product structure, always emitted even for the fallback contract.
     application_context = writer.add(
@@ -1727,10 +3000,16 @@ def _render_data(
         f"SHAPE_DEFINITION_REPRESENTATION({definition_shape},{representation})",
     )
 
-    description = (
-        f"catpart exact solid; length_unit={length_unit} is caller-supplied "
-        "(U2 0/108); PLANE-only B-Rep emitted by cp-06"
-    )
+    if has_cylinders:
+        description = (
+            f"catpart exact solid; length_unit={length_unit} is caller-supplied "
+            "(U2 0/108); PLANE+CYLINDRICAL_SURFACE B-Rep emitted by cp-07a"
+        )
+    else:
+        description = (
+            f"catpart exact solid; length_unit={length_unit} is caller-supplied "
+            "(U2 0/108); PLANE-only B-Rep emitted by cp-06"
+        )
     lines = [
         "ISO-10303-21;",
         "HEADER;",
@@ -1757,6 +3036,7 @@ def _render_data(
         refusal=None,
         faces=tuple(emitted_faces),
         shell_count=shell_count,
+        chord_vol_tol_rel=chord_tol,
     )
 
 
@@ -1772,10 +3052,12 @@ def render_exact_solid_step(
     """Render the closed components as one AP214 STEP text.
 
     Fail-closed: ``length_unit=None`` refuses ``unit-undetermined``; a
-    non-MM unit is not converted; any non-PLANE surface refuses
+    non-MM unit is not converted; a surface outside the pinned
+    ``PLANE``/``CYLINDRICAL_SURFACE`` subset refuses
     ``unsupported-surface``; a mesh with no closed manifold component
-    refuses ``no-closed-shell``; topology/refit failures refuse with
-    their specific class.  A refused call never returns partial STEP.
+    refuses ``no-closed-shell``; topology/refit/edge-curve failures
+    refuse with their specific class.  A refused call never returns
+    partial STEP.
     """
     if length_unit is None:
         return _refused(
@@ -1823,7 +3105,7 @@ def render_exact_solid_step(
                     return _refused(
                         "unsupported-surface",
                         f"face[{face.face_id}] is {surface.entity!r}; "
-                        "cp-06 emits PLANE only",
+                        "cp-07a emits PLANE and CYLINDRICAL_SURFACE only",
                     )
     try:
         return _render_data(
@@ -1841,8 +3123,10 @@ def render_exact_solid_step(
 
 __all__ = [
     "ALLOWED_ENTITIES",
+    "ANALYTIC_EDGE_TOLERANCE_MM",
     "CORNER_REFIT_TOLERANCE_MM",
     "ComponentExtraction",
+    "EdgeCurveGeometry",
     "EdgeTopology",
     "ExactSolidError",
     "ExactStepExport",
@@ -1853,6 +3137,7 @@ __all__ = [
     "LoopTopology",
     "ShellComponent",
     "ShellFaceGroup",
+    "SPLINE_SURFACE_TOLERANCE_MM",
     "ShellTopology",
     "SolidComponent",
     "TriangleUse",
