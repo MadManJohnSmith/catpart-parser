@@ -198,6 +198,13 @@ class FaceGpScan:
     dedup_dropped: int  # unordered duplicate triangles dropped
     sub_records_counter: int = 0  # the 0x50 counter-table sub-records
     sub_records_counter_gated: int = 0  # their strict-gate passes
+    #: Per-triangle face id: the gated sub-record that survived the
+    #: assembly's dedup and guard (empty for callers that predate the
+    #: side channel; the scan always fills it on the shipped path).
+    tri_face_ids: tuple[int, ...] = ()
+    #: ``face_id -> {"source_marker", "source_offset", "rgb"}`` for every
+    #: sub-record that contributed at least one surviving triangle.
+    face_meta: dict[int, dict] = dataclasses.field(default_factory=dict)
 
 
 def _class_record_spans(data) -> list[tuple[int, int, str]]:
@@ -575,7 +582,15 @@ def _gate_sub_record(sub: SubRecord, n_declared: int) -> bool:
     return mesh.EdgeGuard().admit(sub.triangles)
 
 
-def _assemble(members) -> tuple[list, int, int]:
+@dataclasses.dataclass
+class _FaceTrack:
+    """The face side channel of one assembly, parallel to its triangles."""
+
+    tri_face_ids: list[int] = dataclasses.field(default_factory=list)
+    face_meta: dict[int, dict] = dataclasses.field(default_factory=dict)
+
+
+def _assemble(members, track: _FaceTrack | None = None) -> tuple[list, int, int]:
     """Fold the gated sub-records in order: unordered dedup + guard.
 
     Returns ``(folded, dedup_dropped, guard_refused)``.  The dedup keys
@@ -583,13 +598,25 @@ def _assemble(members) -> tuple[list, int, int]:
     leaves no trace (fail-closed, deterministic in sub-record order).
     The guard is the composite lever's ONE topology lever
     (:meth:`catpart.geometry.mesh.EdgeGuard.admit`).
+
+    With ``track`` the members are ``(triangles, sub_id, flag, sub_start,
+    rgb)`` tuples and the surviving triangles are recorded in the track:
+    ``tri_face_ids`` stays parallel to ``folded`` and ``face_meta``
+    carries only the sub-records that contributed at least one
+    surviving triangle (a fully deduplicated or guard-refused member
+    leaves no entry).  Without it the members are plain triangle
+    sequences and the behavior is unchanged.
     """
     folded: list[tuple[int, int, int]] = []
     seen: set[tuple[int, int, int]] = set()
     guard = mesh.EdgeGuard()
     dedup_dropped = 0
     guard_refused = 0
-    for tris in members:
+    for member in members:
+        if track is None:
+            tris = member
+        else:
+            tris, sub_id, flag, sub_start, rgb = member
         fresh = []
         for tri in tris:
             key = tuple(sorted(tri))
@@ -602,6 +629,13 @@ def _assemble(members) -> tuple[list, int, int]:
             continue
         seen.update(tuple(sorted(tri)) for tri in fresh)
         folded.extend(fresh)
+        if track is not None and fresh:
+            track.tri_face_ids.extend([sub_id] * len(fresh))
+            track.face_meta[sub_id] = {
+                "source_marker": f"0x{flag:02x}",
+                "source_offset": sub_start,
+                "rgb": rgb,
+            }
     return folded, dedup_dropped, guard_refused
 
 
@@ -630,6 +664,9 @@ def scan_part(data) -> FaceGpScan | None:
     dedup_dropped = 0
     counter_records = 0
     counter_gated = 0
+    tri_face_ids: list[int] = []
+    face_meta: dict[int, dict] = {}
+    next_fid = 0
     for start, end, name in _class_record_spans(data):
         if name != "CATSurfacicRep":
             continue
@@ -657,10 +694,19 @@ def scan_part(data) -> FaceGpScan | None:
                 gated += 1
                 if sub.flag == FLAG_COUNTER_TABLE:
                     counter_gated += 1
-                members.append(sub.triangles)
+                rgb = (
+                    data[sub_start + 7],
+                    data[sub_start + 6],
+                    data[sub_start + 5],
+                )
+                members.append(
+                    (sub.triangles, next_fid, sub.flag, sub_start, rgb)
+                )
+                next_fid += 1
         if not members:
             continue
-        folded, dropped, refused = _assemble(members)
+        track = _FaceTrack()
+        folded, dropped, refused = _assemble(members, track)
         dedup_dropped += dropped
         guard_refused += refused
         if not folded:
@@ -671,6 +717,8 @@ def scan_part(data) -> FaceGpScan | None:
         triangles.extend(
             (a + offset, b + offset, c + offset) for a, b, c in folded
         )
+        tri_face_ids.extend(track.tri_face_ids)
+        face_meta.update(track.face_meta)
     if not triangles:
         return None
     return FaceGpScan(
@@ -683,6 +731,8 @@ def scan_part(data) -> FaceGpScan | None:
         dedup_dropped=dedup_dropped,
         sub_records_counter=counter_records,
         sub_records_counter_gated=counter_gated,
+        tri_face_ids=tuple(tri_face_ids),
+        face_meta=face_meta,
     )
 
 

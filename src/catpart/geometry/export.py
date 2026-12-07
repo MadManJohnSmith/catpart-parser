@@ -924,9 +924,12 @@ def _face_gp_fallback(
         },
     }
     _self_check(summary)
-    return _tracked(
-        (summary, vertices, triangles), _segmented_track(triangles), track_faces
+    track = (
+        _FaceTrack(list(scan.tri_face_ids), dict(scan.face_meta))
+        if len(scan.tri_face_ids) == len(triangles)
+        else _segmented_track(triangles)
     )
+    return _tracked((summary, vertices, triangles), track, track_faces)
 
 
 def _seebody_fallback(

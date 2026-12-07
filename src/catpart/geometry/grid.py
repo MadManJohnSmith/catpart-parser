@@ -255,10 +255,23 @@ def _records(data, lo: int, hi: int) -> list[tuple[int, int, int, int]]:
     records and closes on its own end (the committed record law); the
     byte scan resumes after an admitted run, so markers inside payloads
     are never visited as record starts.
+
+    The marker scan uses the buffer's own ``find`` when it has one
+    (``bytes``/``bytearray``): every position between two markers fails
+    ``_parse_record``, so jumping to the next marker is exactly the
+    one-byte walk.  A ``memoryview`` has no ``find`` and falls back to
+    that walk.
     """
     out: list[tuple[int, int, int, int]] = []
     pos = lo
-    while pos < hi - E5_HEADER_BYTES:
+    finder = getattr(data, "find", None)
+    stop = hi - E5_HEADER_BYTES
+    while pos < stop:
+        if finder is not None:
+            hit = finder(E5_MARKER, pos, hi)
+            if hit < 0 or hit >= stop:
+                break
+            pos = hit
         first = _parse_record(data, pos, hi)
         if first is None:
             pos += 1

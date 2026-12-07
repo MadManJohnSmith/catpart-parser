@@ -1,0 +1,6 @@
+step,capability,families_covered,supported_capabilities,parts_surface_unlocked,newly_unlocked,gain_upper_bound,upper_bound_exact_valid,pct_of_closed_shell_992,pct_of_all_dev_1381
+0,baseline,plane;cylinder,,41,0,0,409,41.2298,29.6162
+1,cone,plane;cylinder;cone,cone,95,54,54,463,46.6734,33.5264
+2,torus,plane;cylinder;cone;torus,cone;torus,139,44,98,507,51.1089,36.7125
+3,bspline,plane;cylinder;cone;torus;revolution;bspline,cone;torus;bspline,201,62,160,569,57.3589,41.2020
+4,sphere,plane;cylinder;cone;sphere;torus;revolution;bspline,cone;torus;bspline;sphere,261,60,220,629,63.4073,45.5467

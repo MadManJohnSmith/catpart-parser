@@ -31,7 +31,10 @@ census is in ``docs/evidence/2026-11-24-seebody-compact-face-gp.md``):
 4. Reference width is 1 (u8) when ``n_verts <= 255``, 2 (u16be)
    otherwise.  A reference to a written element resolves directly; a
    reference to a missing element resolves to the immediately preceding
-   written element (the LCP keep-slot convention).
+   written element (the LCP keep-slot convention); a keep run that
+   reaches the first slot resolves to the LCP initial state, the origin
+   ``(0, 0, 0)`` (P1i), which is added to the node's point list only when
+   a record references it.
 
 Record variants (W28, measured on the 143 closure refusals of
 ``docs/evidence/2026-11-29-facegp-extra-variant.md``; the census walked
@@ -127,59 +130,99 @@ def _find_cgr_nodes(data: bytes):
         npos = data.find(b"\x04\x04\xfd\xff", pos)
         if npos < 0:
             break
-        tok = data.find(b"\xff\xff\x02\x00", npos + 4, min(n, npos + 64))
-        if tok >= 0 and tok + 5 <= n:
-            try:
-                n_floats, p2 = _read_p1g(data, tok + 4)
-            except (IndexError, struct.error):
-                pos = npos + 4
-                continue
-            if n_floats > 0 and n_floats % 3 == 0 and n_floats // 3 <= MAX_VERTS:
-                n_verts = n_floats // 3
-                sig = data.find(b"\xa5\xd4\x68\x53", p2, min(n, p2 + 32))
-                if sig >= 0:
-                    tab_start = sig + 5
-                    tab_len = (n_verts + 3) // 4
-                    wc_pos = tab_start + tab_len
-                    if wc_pos + 4 <= n:
-                        wc = int.from_bytes(data[wc_pos : wc_pos + 4], "little")
-                        slots = []
-                        for i in range(tab_start, tab_start + tab_len):
-                            b = data[i]
-                            slots += [
-                                (b >> 0) & 3,
-                                (b >> 2) & 3,
-                                (b >> 4) & 3,
-                                (b >> 6) & 3,
-                            ]
-                        slots = slots[:n_verts]
-                        if wc == sum(SHAPES[v] for v in slots) and wc_pos + 4 + 4 * wc <= n:
-                            fp = wc_pos + 4
-                            x = y = z = 0.0
-                            elems = []
-                            ok = True
-                            for v in slots:
-                                sh = SHAPES[v]
-                                if sh == 0:
-                                    elems.append((v, None))
-                                    continue
-                                if sh == 3:
-                                    x, y, z = struct.unpack_from("<fff", data, fp)
-                                    fp += 12
-                                elif sh == 2:
-                                    y, z = struct.unpack_from("<ff", data, fp)
-                                    fp += 8
-                                else:
-                                    (z,) = struct.unpack_from("<f", data, fp)
-                                    fp += 4
-                                if not (composite._nice(x) and composite._nice(y) and composite._nice(z)):
-                                    ok = False
-                                    break
-                                elems.append((v, (x, y, z)))
-                            if ok:
-                                nodes.append((npos, n_verts, fp, elems))
+        node = _node_at(data, npos, n)
+        if node is not None:
+            nodes.append(node)
         pos = npos + 4
     return nodes
+
+
+#: The shipped token form: ``ff ff 02 00`` + P1g float count.
+CGR_TOKEN = b"\xff\xff\x02\x00"
+#: The count-first token form (dyn-30, candidate): ``ff ff 00 ff`` +
+#: u32le float count.  Measured on the see-body-empty population: the
+#: only exact-walk node form of 9/25 parts (the shipped form finds no
+#: token at all in them).
+CGR_COUNT_FIRST_TOKEN = b"\xff\xff\x00\xff"
+#: The vertex-region header signature (sag=0.2f, angle=pi/4 before it).
+CGR_HEADER_SIG = b"\xa5\xd4\x68\x53"
+
+
+def _node_at(data: bytes, npos: int, n: int):
+    """One ``04 04 fd ff`` node under the declared vertex-region law.
+
+    Tries the shipped token form first, then the count-first form; the
+    first walk-exact declaration wins (one node per magic, the shipped
+    priority kept).  Every gate below is the committed one: the 2-bit
+    LCP table walk must consume exactly the declared u32le write count,
+    every coordinate must be plausible, and the region must fit.
+    """
+    limit = min(n, npos + 64)
+    tok = data.find(CGR_TOKEN, npos + 4, limit)
+    if tok >= 0 and tok + 5 <= n:
+        try:
+            n_floats, after = _read_p1g(data, tok + 4)
+        except (IndexError, struct.error):
+            n_floats = None
+        if n_floats is not None:
+            node = _walk_vertex_region(data, npos, n_floats, after)
+            if node is not None:
+                return node
+    tok = data.find(CGR_COUNT_FIRST_TOKEN, npos + 4, limit)
+    if tok >= 0 and tok + 8 <= n:
+        n_floats = int.from_bytes(data[tok + 4 : tok + 8], "little")
+        return _walk_vertex_region(data, npos, n_floats, tok + 8)
+    return None
+
+
+def _walk_vertex_region(data: bytes, npos: int, n_floats: int, count_end: int):
+    """The walk-exact gate of one declared vertex region (see _node_at)."""
+    if not (n_floats > 0 and n_floats % 3 == 0 and n_floats // 3 <= MAX_VERTS):
+        return None
+    n_verts = n_floats // 3
+    n = len(data)
+    sig = data.find(CGR_HEADER_SIG, count_end, min(n, count_end + 32))
+    if sig < 0:
+        return None
+    tab_start = sig + 5
+    tab_len = (n_verts + 3) // 4
+    wc_pos = tab_start + tab_len
+    if wc_pos + 4 > n:
+        return None
+    wc = int.from_bytes(data[wc_pos : wc_pos + 4], "little")
+    slots = []
+    for i in range(tab_start, tab_start + tab_len):
+        b = data[i]
+        slots += [
+            (b >> 0) & 3,
+            (b >> 2) & 3,
+            (b >> 4) & 3,
+            (b >> 6) & 3,
+        ]
+    slots = slots[:n_verts]
+    if wc != sum(SHAPES[v] for v in slots) or wc_pos + 4 + 4 * wc > n:
+        return None
+    fp = wc_pos + 4
+    x = y = z = 0.0
+    elems = []
+    for v in slots:
+        sh = SHAPES[v]
+        if sh == 0:
+            elems.append((v, None))
+            continue
+        if sh == 3:
+            x, y, z = struct.unpack_from("<fff", data, fp)
+            fp += 12
+        elif sh == 2:
+            y, z = struct.unpack_from("<ff", data, fp)
+            fp += 8
+        else:
+            (z,) = struct.unpack_from("<f", data, fp)
+            fp += 4
+        if not (composite._nice(x) and composite._nice(y) and composite._nice(z)):
+            return None
+        elems.append((v, (x, y, z)))
+    return (npos, n_verts, fp, elems)
 
 
 def _scan(data: bytes) -> SeeBodyScan | None:
@@ -254,8 +297,15 @@ def _scan(data: bytes) -> SeeBodyScan | None:
             if pt is not None:
                 written_rank[i] = len(points)
                 points.append(pt)
+        # The LCP initial state is the origin (P1i).  A keep run that
+        # reaches the first slot therefore resolves to (0, 0, 0): the
+        # origin point is appended lazily, only when a record actually
+        # references it, so a node whose records never use it keeps its
+        # exact point list.
+        origin_rank: int | None = None
 
         def _resolve(r: int) -> int | None:
+            nonlocal origin_rank
             if r >= n_verts:
                 return None
             if elems[r][1] is not None:
@@ -263,7 +313,12 @@ def _scan(data: bytes) -> SeeBodyScan | None:
             j = r - 1
             while j >= 0 and elems[j][1] is None:
                 j -= 1
-            return written_rank[j] if j >= 0 else None
+            if j >= 0:
+                return written_rank[j]
+            if origin_rank is None:
+                origin_rank = len(points)
+                points.append((0.0, 0.0, 0.0))
+            return origin_rank
 
         def _read_ref(p: int) -> tuple[int, int]:
             if width == 1:

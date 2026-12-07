@@ -1,0 +1,565 @@
+{
+  "schema_version": 1,
+  "generator": "scripts/triage/gen_spec_tree_parity_fixtures.py",
+  "decoder": "catpart.parametric.scan_spec_tree",
+  "note": "Synthetic byte fixtures shared by the Python pin test and the Rust parity test of the spec-tree twin. Regenerate, never hand-edit.",
+  "fixtures": [
+    {
+      "name": "feature_sketch",
+      "note": "00 then a framed Sketch: feature, confirmed, offset 2",
+      "hex": "0007536b65746368",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Sketch",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "confirmed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "feature_instance_suffix",
+      "note": "Sketch.1 matches the feature vocabulary with an instance suffix",
+      "hex": "09536b657463682e31",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Sketch.1",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "confirmed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown_name",
+      "note": "a framed non-vocabulary name: unknown, candidate, null value",
+      "hex": "0947656f6d65747279",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Geometry",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "attribute_name",
+      "note": "a leading-underscore name is an attribute family: unknown",
+      "hex": "0f5f526570726573656e7465644279",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "_RepresentedBy",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "class_name",
+      "note": "a capitalized alphanumeric name is a class family: unknown",
+      "hex": "0843415450617274",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "CATPart",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "parameter_edge_fillet_radius",
+      "note": "fe-marked name + skeleton + e6 f64le: parameter, value 2.5",
+      "hex": "fe124564676546696c6c65745f52616469757380000000e8c00701e60000000000000440",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "EdgeFillet_Radius",
+            "kind": "parameter",
+            "tag": "e6",
+            "value": 2.5,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "parameter_second_skeleton_family",
+      "note": "the 81 e9 <u16> <u16> 04 01 family also carries an e6 value",
+      "hex": "fe0b486f6c655f446570746881e9010002000401e60000000000001c40",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "parameter",
+            "tag": "e6",
+            "value": 7.0,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "implausible_values_keep_names",
+      "note": "0.0, 1e30 and -1e-12 are outside the envelope: names kept, no value",
+      "hex": "fe0b486f6c655f446570746880000000e8c00701e60000000000000000fe0b486f6c655f446570746880000000e8c00701e6ea8ca039593e2946fe0b486f6c655f446570746880000000e8c00701e611ea2d81999771bd",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "candidate"
+          },
+          {
+            "name": "Hole_Depth",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 31,
+            "confidence": "candidate"
+          },
+          {
+            "name": "Hole_Depth",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 60,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "big_endian_value_rejected",
+      "note": "2.5 big-endian reads as a denormal little-endian: no value",
+      "hex": "fe0b486f6c655f446570746880000000e8c00701e64004000000000000",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "value_must_precede_next_name",
+      "note": "the e6 sits after the next framed name: the value is not taken",
+      "hex": "fe0b486f6c655f44657074680947656f6d65747279e60000000000000840",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "candidate"
+          },
+          {
+            "name": "Geometry",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 13,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "value_window_bounded",
+      "note": "an e6 32 bytes after the name is outside the window",
+      "hex": "fe0b486f6c655f44657074680000000000000000000000000000000000000000000000000000000000000000e60000000000000840",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no_fe_marker_not_parameter",
+      "note": "a plausible e6 value without the fe marker stays unknown",
+      "hex": "0b486f6c655f446570746880000000e8c00701e60000000000000840",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "second_e6_tag_wins",
+      "note": "the first e6 payload is implausible, the second is 3.0",
+      "hex": "fe0b486f6c655f4465707468e60000000000000000e60000000000000840",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "parameter",
+            "tag": "e6",
+            "value": 3.0,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "truncated_value_payload",
+      "note": "an e6 with fewer than 8 payload bytes is skipped, never a panic",
+      "hex": "fe0b486f6c655f4465707468e6010203",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "fe_marked_short_name",
+      "note": "an fe-marked name shorter than 4 bytes is not a parameter",
+      "hex": "fe0441623180000000e8c00701e60000000000000840",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Ab1",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "robust_mixed",
+      "note": "the Python robustness fixture: feature + 2 parameters + unknown",
+      "hex": "0007536b65746368fe124564676546696c6c65745f52616469757380000000e8c00701e600000000000004400947656f6d65747279fe0e486f6c655f4469616d6574657280000000e8c00701e60000000000001440",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Sketch",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "confirmed"
+          },
+          {
+            "name": "EdgeFillet_Radius",
+            "kind": "parameter",
+            "tag": "e6",
+            "value": 2.5,
+            "offset": 10,
+            "confidence": "candidate"
+          },
+          {
+            "name": "Geometry",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 45,
+            "confidence": "candidate"
+          },
+          {
+            "name": "Hole_Diameter",
+            "kind": "parameter",
+            "tag": "e6",
+            "value": 5.0,
+            "offset": 55,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dictionary_layout_names",
+      "note": "names packed adjacently (the table layout classifier's anchor)",
+      "hex": "07536b65746368065061642e3109536b657463682e310b4564676546696c6c6574",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Sketch",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "confirmed"
+          },
+          {
+            "name": "Pad.1",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 8,
+            "confidence": "confirmed"
+          },
+          {
+            "name": "Sketch.1",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 14,
+            "confidence": "confirmed"
+          },
+          {
+            "name": "EdgeFillet",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 23,
+            "confidence": "confirmed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "interleaved_layout_names",
+      "note": "names separated by 40 non-name bytes (the interleaved anchor)",
+      "hex": "07536b6574636800000000000000000000000000000000000000000000000000000000000000000000000000000000065061642e31",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Sketch",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "confirmed"
+          },
+          {
+            "name": "Pad.1",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 48,
+            "confidence": "confirmed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dictionary_reference_32_u32",
+      "note": "32 <u32le> name-dictionary references between names: names frame",
+      "hex": "07536b657463683205000000065061642e313263000000",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    },
+    {
+      "name": "e8_e9_id_tokens",
+      "note": "80 <u16> <u16>, e8 <u16> 01 and e9 <u16> 04 01 id tokens: no names",
+      "hex": "8034300000e8e0070180d14a837c81e9010002000401",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    },
+    {
+      "name": "parameter_with_e8_id",
+      "note": "parameter value behind an e8 class-id record",
+      "hex": "fe0b486f6c655f44657074688034300000e8e00701e60000000000001040",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "parameter",
+            "tag": "e6",
+            "value": 4.0,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "parameter_with_e9_id",
+      "note": "parameter value behind an e9 family record",
+      "hex": "fe0b486f6c655f446570746881e9010002000401e60000000000001040",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole_Depth",
+            "kind": "parameter",
+            "tag": "e6",
+            "value": 4.0,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "name_charset_boundaries",
+      "note": "dots, dashes, underscores and digits are all name bytes",
+      "hex": "0b506172742d312e325f41",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Part-1.2_A",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "max_length_name",
+      "note": "a 39-byte name (length byte 40) is accepted",
+      "hex": "28414141414141414141414141414141414141414141414141414141414141414141414141414141",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "too_short_run",
+      "note": "a 2-byte run promises length 3 (< 4): rejected",
+      "hex": "034142",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    },
+    {
+      "name": "long_run_chunked",
+      "note": "a 70-byte run with a 71 promise: the regex chunks, nothing frames",
+      "hex": "4741414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    },
+    {
+      "name": "run_at_buffer_start",
+      "note": "a run at offset 0 has no room for its length byte: rejected",
+      "hex": "536b65746368",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    },
+    {
+      "name": "truncated_prefix",
+      "note": "the robustness fixture cut mid-parameter: fewer items, no panic",
+      "hex": "0007536b65746368fe12",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Sketch",
+            "kind": "feature",
+            "tag": null,
+            "value": null,
+            "offset": 2,
+            "confidence": "confirmed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "garbage_bytes",
+      "note": "deterministic pseudo-random bytes: fail-closed, order preserved",
+      "hex": "c2e6276f7f6937a667657cdf8ed633bcb4c4f2025361981868e5f53d012a388c8b071cb1d96cd269f442adbba5008ff8c30d17733dd98801e6b9782f03863d4696f5170069b51d07d94be93168ad037d00a00ecd08d1b46128b65317dd226465bcabaf1285bc31b7ef78c8f92d55a48344756ec60cc3357007d21dade576c620d31e7da087f825b30dc2e4cb4e718d426585d017a22723665a086fa975f87bb1b5481962c6e113310b21d35f2379d4f23dc7cc782074967bf94de1c3e3229b4e39211b109bf0116b",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    },
+    {
+      "name": "empty_input",
+      "note": "no bytes: an empty tree",
+      "hex": "",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    }
+  ]
+}

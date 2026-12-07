@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MadManJohnSmith/catpart-parser/main/docs/format/dictionary.schema.json",
+  "title": "CATIA V5 format dictionary",
+  "description": "Machine-readable map of the CATIA V5 .CATPart/.CATProduct byte format. One entry per known structure or field; every entry traces to a committed evidence note, format document or decoder, and known gaps are explicit entries with confidence negative or unknown.",
+  "type": "object",
+  "required": ["version", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "Dictionary format version. Bumped only by a breaking shape change."
+    },
+    "description": {
+      "type": "string",
+      "description": "Free-form description of the dictionary."
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "id",
+        "file_kind",
+        "parent",
+        "locator",
+        "layout",
+        "meaning",
+        "semantic_layer",
+        "confidence",
+        "coverage",
+        "evidence",
+        "decoder",
+        "versions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+([._][a-z0-9_]+)*$",
+          "description": "Stable slug, unique within the dictionary."
+        },
+        "file_kind": {
+          "enum": ["part", "product", "both"],
+          "description": "Which document kind the structure appears in."
+        },
+        "parent": {
+          "type": ["string", "null"],
+          "description": "Id of the enclosing structure, or null for a top-level structure."
+        },
+        "locator": { "$ref": "#/$defs/locator" },
+        "layout": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/field" }
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain-language semantics: what a designer or an AI would care about."
+        },
+        "semantic_layer": {
+          "enum": [
+            "container",
+            "metadata",
+            "assembly-structure",
+            "feature-history/spec-tree",
+            "parameters",
+            "exact-geometry",
+            "tessellation",
+            "display/attributes",
+            "unknown"
+          ]
+        },
+        "confidence": {
+          "enum": ["confirmed", "candidate", "inference", "negative", "unknown"],
+          "description": "confirmed = established in the evidence notes; candidate = measured below the bar; inference = reasoned, not byte-proven; negative = measured absent/unreachable; unknown = open."
+        },
+        "coverage": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/coverage" }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "description": "Repository-relative path to an evidence note or format document."
+          }
+        },
+        "decoder": {
+          "oneOf": [
+            { "$ref": "#/$defs/decoder" },
+            { "type": "null" }
+          ]
+        },
+        "versions": {
+          "type": "string",
+          "description": "CATIA release scope as stated in the evidence, or 'all observed' when unscoped."
+        }
+      }
+    },
+    "locator": {
+      "type": "object",
+      "required": ["kind", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "fixed_offset",
+            "relative_to_marker",
+            "container_table",
+            "framing_rule",
+            "tail_catalog",
+            "region_rule",
+            "scan",
+            "unknown",
+            "ui"
+          ]
+        },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["name", "type", "size"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "size": { "type": "string", "minLength": 1 },
+        "endianness": { "enum": ["big", "little", "n/a", "mixed"] },
+        "offset": { "type": "string" },
+        "meaning": { "type": "string" }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": ["claim", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Corpus count or rate exactly as the source states it."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Repository-relative path to the committed file that states the claim."
+        }
+      }
+    },
+    "decoder": {
+      "type": "object",
+      "required": ["python"],
+      "additionalProperties": false,
+      "properties": {
+        "python": {
+          "type": ["string", "null"],
+          "description": "module:function of the reference decoder, or null when none exists."
+        },
+        "rust": {
+          "type": ["string", "null"],
+          "description": "Rust twin as path or path:symbol, or null when there is none."
+        }
+      }
+    }
+  }
+}

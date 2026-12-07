@@ -1,0 +1,10 @@
+assembly,frame,scale,graph_ok,graph_nodes,graph_edges,graph_leaves,leaves_with_pose,leaves_with_bbox,paired,within_1mm,within_5mm,pct_1mm,pct_5mm,pct_paired_1mm,pct_paired_5mm,oracle_solids,runtime_s,note
+BW-Flooding-compartment-sup,local_frame_unit_milli,1,1,55,54,44,33,33,5,0,0,0.000,0.000,0.000,0.000,276,14.114,
+BW-section-bow,local_frame_unit_milli_mixed,1,1,86,85,66,66,66,66,3,4,4.545,6.061,4.545,6.061,580,30.943,
+MD-Compart-02A-mtu,w9_scale_1,1,1,14,13,10,10,10,10,0,4,0.000,40.000,0.000,40.000,3828,430.451,
+MD-Control-power-room,w9_scale_1,1,1,196,195,151,50,50,50,3,5,1.987,3.311,6.000,10.000,2857,50.270,
+MD-MTU-16V-652-MB81,w9_scale_1000,1000,1,202,201,180,0,0,0,0,0,0.000,0.000,0.000,0.000,1093,50.259,
+MD-Medio-Stern,w9_scale_1,1,1,275,274,209,101,101,101,8,19,3.828,9.091,7.921,18.812,10995,694.638,
+MD-swbd-panel-0A1w,w9_scale_1000,1000,1,44,43,33,0,0,0,0,0,0.000,0.000,0.000,0.000,647,13.166,
+VM-vela-Mast,w9_scale_1,1,1,46,45,38,38,38,30,0,0,0.000,0.000,0.000,0.000,263,12.716,
+submarine-Tr-1700-S42-vela-Mast,local_frame_unit_metre,1000,1,46,45,38,38,38,27,0,0,0.000,0.000,0.000,0.000,155,0.021,

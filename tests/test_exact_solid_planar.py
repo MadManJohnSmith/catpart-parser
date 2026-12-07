@@ -799,7 +799,7 @@ def test_negative_corner_moved_0_01_mm() -> None:
     mesh = _cube()
     mesh.vertices[0] = (mesh.vertices[0][0] + 0.01, mesh.vertices[0][1], mesh.vertices[0][2])
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
-    assert export.refusal == "corner-refit-exceeded"
+    assert export.refusal == "corner-refit-shift-exceeded"
     assert export.step_text == ""
 
 
