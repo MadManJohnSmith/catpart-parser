@@ -490,7 +490,8 @@ def _plane_params(**overrides):
 def test_allowed_and_provenance_constants() -> None:
     assert ALLOWED_ENTITIES == frozenset({
         "PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE",
-        "TOROIDAL_SURFACE", "B_SPLINE_SURFACE_WITH_KNOTS",
+        "TOROIDAL_SURFACE", "SURFACE_OF_REVOLUTION",
+        "B_SPLINE_SURFACE_WITH_KNOTS",
     })
     assert FaceGroup(
         face_id=0, component_id=1, triangles=((0, 1, 2),), provenance="record-merged"
