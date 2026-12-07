@@ -193,6 +193,37 @@ def test_planar_box_emits_exact_step(tmp_path: Path, monkeypatch) -> None:
     assert rule1.by_surface == {"PLANE": 6}
 
 
+def test_shell_closure_rescues_flipped_face(tmp_path: Path, monkeypatch) -> None:
+    vertices, triangles, groups = _box()
+    broken_groups = list(groups)
+    first, second = broken_groups[5].triangles
+    broken_groups[5] = FaceGroup(
+        face_id=5,
+        component_id=0,
+        triangles=((first[0], first[2], first[1]), second),
+        provenance="record",
+    )
+    broken_triangles = [
+        triangle for group in broken_groups for triangle in group.triangles
+    ]
+    _patch_geometry(monkeypatch, vertices, broken_triangles, broken_groups)
+
+    before, _, _ = ese.emit_exact_step(
+        _part_file(tmp_path), shell_closure=False
+    )
+    assert before.refusal == "no-closed-shell"
+
+    after, out_vertices, out_triangles = ese.emit_exact_step(
+        _part_file(tmp_path), shell_closure=True
+    )
+    assert after.refusal is None, after.metadata
+    assert after.metadata["shell_closure_steps"] == ["orient"]
+    assert after.metadata["shell_closure_closed_after"] == 1
+    assert len(out_vertices) == len(vertices)
+    assert len(out_triangles) == len(broken_triangles)
+    assert esv.analyze_rule1(after.step_text).ok
+
+
 def test_multicomponent_face_id_collision_is_reindexed(
     tmp_path: Path, monkeypatch
 ) -> None:
