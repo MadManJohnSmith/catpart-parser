@@ -48,9 +48,9 @@ bytes; **negative** = measured absence.
 One sentence: **the product graph reads cleanly and deterministically on
 every dev product and every TR-1700 root, but the composed W9 poses land on
 the CATIA reference solid centroids for only 1.821% of the leaves at 1 mm
-(4.161% at 5 mm) because most instances decode identity or undecodable, and
-file resolution is stem-exact so renamed CATParts stay explicit
-`missing-file` records.**
+(4.161% at 5 mm) because 433 of the 769 leaves have no composed pose at all
+(an undecodable placement on the path), and file resolution is stem-exact
+so renamed CATParts stay explicit `missing-file` records.**
 
 ---
 
@@ -166,9 +166,9 @@ Readings:
   `MD-Medio-Stern` (19/209 at 5 mm, 8 at 1 mm); `VM-vela-Mast` and its
   second export have 30/27 paired leaves and none within 5 mm.
 - **Negative**: the composed W9 poses do not reproduce the CATIA reference
-  solid centroids. This is consistent with the W9 walk evidence: most
-  instances decode identity because the transform records are shared
-  connector frames or cannot be attributed.
+  solid centroids. This is consistent with the W9 walk evidence
+  (`docs/evidence/2026-11-22-w9-step-assemblies.md`): many transform
+  records are shared connector frames or cannot be attributed to a child.
 - **Caveat (inference)**: the reference "centroid" is the centre of the
   matcher's conservative face-parameter bbox -- a plane contributes only
   its origin, a cylinder its origin ± radius -- so it is a pairing key, not
@@ -247,8 +247,9 @@ instance and one changed `Offset` parameter.
 2. **Instance placement binding** (5,216 dev records): the committed walk
    leaves many `_Position` records unattributed, so edges keep a null
    transform and the world bbox is unknown for those leaves.
-3. **Composed pose vs the CATIA reference** (1.821% at 1 mm): most walked
-   instances decode identity while the reference geometry is placed. The
+3. **Composed pose vs the CATIA reference** (1.821% at 1 mm): the walk
+   leaves 433 of the 769 leaves without a composed pose and no paired leaf
+   of the vela exports lands within 5 mm. The
    reference "centroid" is the centre of the matcher's conservative
    face-parameter bbox (`_face_bbox` treats a plane as its origin), so the
    fraction is a lower bound on pose error, not a pure pose verdict.
