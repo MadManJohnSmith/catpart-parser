@@ -596,12 +596,12 @@ def _run_selftest(occ_python: str | None) -> int:
         failures.append(f"unique surfaces: got {len(surfaces)}, want 12")
 
     unsupported = FaceSurface(
-        entity="CONICAL_SURFACE",
+        entity="TOROIDAL_SURFACE",
         params={
             "origin": (0.0, 0.0, 0.0),
             "axis": (0.0, 0.0, 1.0),
-            "radius": 5.0,
-            "semi_angle": 0.5,
+            "major_radius": 10.0,
+            "minor_radius": 2.0,
         },
         same_sense=True,
         provenance="fitted",
