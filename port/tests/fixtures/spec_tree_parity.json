@@ -560,6 +560,296 @@
         "schema_version": 1,
         "items": []
       }
+    },
+    {
+      "name": "widened_space_name",
+      "note": "a space name in a name-table chain frames: Shape 1",
+      "hex": "0853686170652031065f4e616d65",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Shape 1",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          },
+          {
+            "name": "_Name",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 9,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_non_ascii_name",
+      "note": "a UTF-8 name (Pi\u00e8ce1) frames beside its table neighbour",
+      "hex": "085069c3a86365310b5f56696577734c697374",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Pi\u00e8ce1",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          },
+          {
+            "name": "_ViewsList",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 9,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_parenthesised_name",
+      "note": "a parenthesised name (Face_generated(BCP1)) frames",
+      "hex": "15466163655f67656e657261746564284243503129085f536861706573",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Face_generated(BCP1)",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          },
+          {
+            "name": "_Shapes",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 22,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_mixed_charset",
+      "note": "space + parentheses + digits in one name: SP02_BETA_TUBE (1)",
+      "hex": "13535030325f424554415f54554245202831290c5f436f6e6e6563746f7273",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "SP02_BETA_TUBE (1)",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          },
+          {
+            "name": "_Connectors",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 20,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_constraint_name",
+      "note": "an assembly constraint name with a space: Surface contact.1",
+      "hex": "125375726661636520636f6e746163742e310d5f546f436f6e6e6563746f72",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Surface contact.1",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          },
+          {
+            "name": "_ToConnector",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 19,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_parameter_with_space",
+      "note": "an fe-marked space name + skeleton + e6 f64le: parameter 2.5",
+      "hex": "fe0c486f6c652044657074683180000000e8c00701e60000000000000440",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "Hole Depth1",
+            "kind": "parameter",
+            "tag": "e6",
+            "value": 2.5,
+            "offset": 2,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_rejected_no_neighbour",
+      "note": "the length law holds but the run has no name-table neighbour",
+      "hex": "0853686170652031",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    },
+    {
+      "name": "widened_rejected_invalid_utf8",
+      "note": "a high-byte run that is not UTF-8 is never a name",
+      "hex": "0841ffff4231065f4e616d65",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "_Name",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 7,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_rejected_short_core",
+      "note": "fewer than four identifier bytes: binary float payload, not a name",
+      "hex": "0741c3a9c3a942065f4e616d65",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "_Name",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 8,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_rejected_leading_space",
+      "note": "a name never starts with a space",
+      "hex": "092053686170652031065f4e616d65",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "_Name",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 10,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_rejected_overlap",
+      "note": "an identifier frame keeps its exact item: the widened run is skipped",
+      "hex": "22412042424242424242424242424242424242424242424242424242424242424242065f4e616d65",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 3,
+            "confidence": "candidate"
+          },
+          {
+            "name": "_Name",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 35,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_rejected_identifier_continuation",
+      "note": "a name prefix inside a longer identifier run is never framed",
+      "hex": "085368617065203143434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343",
+      "expected": {
+        "schema_version": 1,
+        "items": []
+      }
+    },
+    {
+      "name": "widened_rejected_unbalanced_paren",
+      "note": "a bracketed name must balance: an unclosed ( is not a name",
+      "hex": "14466163655f67656e6572617465642842435031085f536861706573",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "_Shapes",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 21,
+            "confidence": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widened_nested_balanced_paren",
+      "note": "balanced nesting is a name: A(B(C)D)E",
+      "hex": "0a412842284329442945065f4e616d65",
+      "expected": {
+        "schema_version": 1,
+        "items": [
+          {
+            "name": "A(B(C)D)E",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 1,
+            "confidence": "candidate"
+          },
+          {
+            "name": "_Name",
+            "kind": "unknown",
+            "tag": null,
+            "value": null,
+            "offset": 11,
+            "confidence": "candidate"
+          }
+        ]
+      }
     }
   ]
 }
