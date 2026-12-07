@@ -1,0 +1,42 @@
+bucket,metric,value,unit,definition
+all,n_parts,110,parts,selected residue parts
+weldable-crack,n_parts,50,parts,parts in the bucket
+weldable-crack,n_weld_closable_1e-4,3,parts,T-junction closure at the default 1e-4 mm closes a shell
+weldable-crack,n_snap_candidates_1e-3,50,parts,parts with a geometric snap candidate at 1e-3 mm
+weldable-crack,n_snap_candidates_1e-2,50,parts,parts with a geometric snap candidate at 1e-2 mm
+weldable-crack,n_with_gap,50,parts,parts with a measured boundary gap
+weldable-crack,min_gap_mm_min,0.000000,mm,smallest per-part minimum gap
+weldable-crack,min_gap_mm_p50,0.000000,mm,median per-part minimum gap
+weldable-crack,min_gap_mm_max,0.000000,mm,largest per-part minimum gap
+weldable-crack,max_gap_mm_min,0.000000,mm,smallest per-part worst gap
+weldable-crack,max_gap_mm_p50,0.531044,mm,median per-part worst gap
+weldable-crack,max_gap_mm_max,401.604097,mm,largest per-part worst gap
+weldable-crack,n_max_gap_le_1e-3,22,parts,parts whose worst boundary gap is <= 1e-3 mm
+weldable-crack,n_max_gap_le_1e-2,22,parts,parts whose worst boundary gap is <= 1e-2 mm
+weldable-crack,blocker_missing-face,15,parts,parts by blocker class
+weldable-crack,blocker_open-tessellation,13,parts,parts by blocker class
+weldable-crack,blocker_small-gap-snap-1e-3,19,parts,parts by blocker class
+weldable-crack,blocker_weld-closes-1e-4,3,parts,parts by blocker class
+newly-exposed-unfitted,n_parts,31,parts,parts in the bucket
+newly-exposed-unfitted,n_with_none_face,22,parts,parts with at least one unclassified (none) rejected group
+newly-exposed-unfitted,n_rejected_closed_faces,362,face groups,rejected closed-shell groups classified
+newly-exposed-unfitted,rejected_area_mm2,9844870.591393,mm2,rejected closed-shell area
+newly-exposed-unfitted,family_bspline_faces,68,face groups,rejected groups by dyn-27 family
+newly-exposed-unfitted,family_bspline_parts,10,parts,parts carrying that family
+newly-exposed-unfitted,family_cone_faces,1,face groups,rejected groups by dyn-27 family
+newly-exposed-unfitted,family_cone_parts,1,parts,parts carrying that family
+newly-exposed-unfitted,family_none_faces,258,face groups,rejected groups by dyn-27 family
+newly-exposed-unfitted,family_none_parts,22,parts,parts carrying that family
+newly-exposed-unfitted,family_revolution_faces,7,face groups,rejected groups by dyn-27 family
+newly-exposed-unfitted,family_revolution_parts,3,parts,parts carrying that family
+newly-exposed-unfitted,family_torus_faces,28,face groups,rejected groups by dyn-27 family
+newly-exposed-unfitted,family_torus_parts,6,parts,parts carrying that family
+export-failed,n_parts,29,parts,parts in the bucket
+export-failed,container_kind_part,25,parts,container-table kind
+export-failed,container_kind_unknown,4,parts,container-table kind
+export-failed,stdcont_store_located,9,parts,parts with a validated store in stdcont blocks
+export-failed,xdoclink_store_located,0,parts,parts with a validated store in xdoclink blocks
+export-failed,seebody_store_located,0,parts,parts with a validated store in seebody blocks
+export-failed,other_store_located,1,parts,parts with a validated store in other blocks
+export-failed,n_missing_geometry_store,19,parts,wave-5 refusal is missing-geometry-store
+export-failed,n_empty_geometry_store,10,parts,wave-5 refusal is empty-geometry-store
