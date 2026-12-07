@@ -85,7 +85,7 @@ the residual gate for 163 parts and the displacement gate for 22.
 | `other` | 0 | — |
 
 The corner-level classes over all 5,164 rows are
-`degenerate-tangent` 5,013, `real-geometry-mismatch` 92,
+`degenerate-tangent` 5,088, `real-geometry-mismatch` 17,
 `precision-floor` 54, `bad-seed` 5. Every first failure is therefore
 one of the three mechanisms above; the corner-level rows show that a
 part can contain several.
@@ -111,11 +111,47 @@ The decoded tessellation is float32. At `|X| ~ 1e4 mm` one
 representable step is `9.77e-4 mm`, and the pilot slides above the fixed
 2e-3 mm gate on 1,245 corners of 117 parts. 58 of those corners, over 13
 parts, need only 2.23–4.70 float32 ULPs (magnitudes 5,269–10,466 mm).
-A scale-aware allowance `max(2e-3, 8 × float32 ULP)` was implemented
-and A/B-tested over all 185 failures: it changed **zero part outcomes**.
-The reason is that those corners' seeds are inside their fit envelopes
-and are already kept by the fallback described below. The scale-aware
-branch was reverted; the pre-registered 2e-3 mm threshold is untouched.
+A scale-aware *displacement* allowance `max(2e-3, 8 × float32 ULP)`
+was implemented and A/B-tested over all 185 failures: it changed
+**zero part outcomes**. The reason is that those corners' seeds are
+inside their fit envelopes and are already kept by the fallback
+described below. That branch was reverted; the pre-registered 2e-3 mm
+displacement threshold is untouched. The float32 floor that *is*
+adopted applies to the residual gate (one ULP), not to displacement.
+
+### Reconciliation with cp-07d
+
+The parallel forensic ticket
+([cp-07d](2026-12-07-exact-step-wave3-forensics.md), branch
+`origin/fleet/cp-07d-wave3-forensics`) re-ran the 185 failures on a
+later checkout and split them 157 residual / 27 displacement / 1 now
+passing. This diagnosis, pinned to the pilot solver, splits the *first*
+failure 163 residual / 22 shift. The two agree on the mechanism:
+
+* my independent residual/ULP arithmetic over the diag CSV gives
+  143/163 first failures within one float32 ULP, median 0.072 ULP;
+  cp-07d reports 142/157 within one ULP, median 0.036 ULP;
+* every shift failure is far above representation noise (cp-07d:
+  65–37,522 ULP; my all-corner measurement: 2.23–5.95e7 ULP, with only
+  58 corners in the 2.2–4.7 ULP float32 band);
+* the 12 parts that still refuse with `corner-refit-shift-exceeded` are
+  real displacement mismatches, not precision: they are the connector /
+  HDR / bracket family, not the sub-ULP tangent family.
+
+The split difference is a base-commit and counting difference, not a
+disagreement: cp-07d's checkout already makes 12 edge and 1 corner
+pilot rows exact (their Finding 5), and it counts all failing corners
+while this CSV reports the first failure per part. The before/after CSV
+is branch-local to the pilot commit; it does not inherit cp-07d's 13
+already-fixed rows, so its before column remains the committed pilot
+state.
+
+cp-07d's gate-level rescue upper bound (142 at k=1, up to 148 at k=8)
+is not an exact-valid gain. Applying the k=1 ULP residual floor here
+turns the 11 remaining residual refusals into 3 exact, 7
+`edge-spline-exceeded` and 1 rule-2 failure: **+3 exact-valid**, not
++142. Downstream edge curves and OCCT rules absorb the rest. That is
+the measured reconciliation.
 
 ### Honest negatives
 
@@ -138,10 +174,14 @@ branch was reverted; the pre-registered 2e-3 mm threshold is untouched.
    tangent mode is discarded rather than divided by, so the candidate
    no longer takes the `sqrt(2 R delta)` slide. The all-planar 3x3 path
    is unchanged for cp-06 byte compatibility.
-2. **Fit-aware residual limit.** A candidate is validated against
-   `max(1e-8 mm, 32 · eps · |p|, max incident FaceSurface.max_mm)` — the
-   declared surface-fit envelope plus the float64 arithmetic floor at
-   the vertex magnitude — not against a fixed 1e-9 mm idealization.
+2. **Input-precision and fit-aware residual limit.** A candidate is
+   validated against
+   `max(1e-8 mm, 32 · eps · |p|, 1 · float32 ULP(|p|), max incident FaceSurface.max_mm)`
+   — the declared surface-fit envelope, the float64 arithmetic floor at
+   the vertex magnitude, and one float32 ULP of the decoded input. The
+   1e-9 mm absolute gate is replaced by measured precision; the ULP
+   term is the cp-07d-evidenced floor (143/163 first failures are
+   sub-ULP in this branch's own CSV).
 3. **Fit-consistent seed fallback.** If the candidate misses either the
    fixed 2e-3 mm shift budget or the residual envelope, but the decoded
    seed already sits inside the incident faces' fit envelope, the seed
@@ -151,8 +191,15 @@ branch was reverted; the pre-registered 2e-3 mm threshold is untouched.
    `corner-refit-shift-exceeded`, `corner-refit-residual-exceeded`,
    `corner-refit-degenerate` or `corner-refit-non-finite` (all sharing
    the `corner-refit-` prefix, so the taxonomy stays groupable). A
-   corner outside both budgets still refuses: the 0.01 mm planar and
-   tangent negative tests keep passing.
+   corner outside both budgets still refuses: the cp-06 planar 0.01 mm
+   negative still raises `corner-refit-shift-exceeded`, and a tangent
+   corner whose residual exceeds measured precision still raises
+   `corner-refit-residual-exceeded`. One old negative was re-scoped:
+   moving a G1 tangent vertex 0.01 mm *along the flat direction* changes
+   the surface residual by only ~5e-6 mm (about one float32 ULP at
+   40 mm), so no surface-only refit can call it a displacement; the
+   rank-truncated solver follows the decoded mesh and the test now pins
+   that (the cp-06 *normal* displacement negative is unchanged).
 5. **Regression tests.**
    [`tests/test_exact_solid_corner_refit.py`](../../tests/test_exact_solid_corner_refit.py)
    pins the three root causes with CI-safe synthetic corners: a
@@ -161,36 +208,44 @@ branch was reverted; the pre-registered 2e-3 mm threshold is untouched.
    rank-stable, and displaced/out-of-envelope corners still refuse. The
    two existing negative tests were updated to the specific labels.
 
-No threshold, metric rule, validator or taxonomy vocabulary was
-changed.
+The 2e-3 mm displacement budget, the three metric rules and the
+validator are unchanged. The only tolerance change is the corner
+residual floor (1e-9 mm absolute to the measured input/fit precision),
+and the taxonomy gains the specific `corner-refit-*` sub-labels without
+changing any existing class.
 
 ## Result
 
 | population | before exact-valid | after exact-valid | recovered | regressions |
 |---|---:|---:|---:|---:|
-| all 477 pilot parts | 266 (55.77%) | **360 (75.47%)** | 94 | 0 |
-| the 185 `corner-refit-exceeded` parts | 0 | 94 | 94 | — |
+| all 477 pilot parts | 266 (55.77%) | **363 (76.10%)** | 97 | 0 |
+| the 185 `corner-refit-exceeded` parts | 0 | 97 | 97 | — |
 
-All 266 previously exact parts are still exact (`recovered` is 94, not
-360 − 266 alone; the before/after CSV shows every previous `exact_ok`
-row still `exact_ok`). The 94 recoveries are exactly the pilot
-`corner-refit-exceeded` cohort; no other cohort changed status.
+All 266 previously exact parts are still exact (`recovered` is 97; the
+before/after CSV shows every previous `exact_ok` row still `exact_ok`).
+The 97 recoveries are exactly the pilot `corner-refit-exceeded` cohort;
+no other cohort changed status. 94 of them are recovered by the
+truncated solver plus the fit-consistent seed fallback; the k=1 ULP
+residual floor adds the last 3 (`8062a36e50…`, `97b7bc248e…`,
+`8eb6ba9a99…`). The ULP floor also moves 7 formerly residual-refused
+parts to `edge-spline-exceeded` and 1 (`a2028ca990…`) to OCCT rule 2;
+that is the honest cost of the tolerance, and those parts were
+failures before and after.
 
 ### Remaining failures over the 477 parts (after-cause counts)
 
 | after cause | count | note |
 |---|---:|---|
-| `edge-spline-exceeded` | 49 | 17 pre-existing + 32 exposed by the corner fix; the next bottleneck |
-| `BRepCheck_CheckFail` | 25 | OCCT rule 2 |
+| `edge-spline-exceeded` | 56 | 17 pre-existing + 39 exposed by the corner fix; the next bottleneck |
+| `BRepCheck_CheckFail` | 26 | OCCT rule 2 |
 | `BRepCheck_UnorientableShape` | 5 | OCCT rule 2 |
-| `corner-refit-shift-exceeded` | 12 | including the 2 planar-only real mismatches |
-| `corner-refit-residual-exceeded` | 11 | fit-inconsistent corners outside the envelope |
+| `corner-refit-shift-exceeded` | 12 | real displacement, ≥65 ULP; includes the 2 planar-only mismatches |
 | `rule3` | 10 | 6 pre-existing + 4 exposed |
-| `shell-non-manifold` | 2 | pre-existing |
 | `BRepCheck_FreeEdge` | 1 | OCCT rule 2 |
+| `shell-non-manifold` | 2 | pre-existing |
 | `worker` | 2 | 1 pre-existing + 1 timeout |
 
-The 31 OCCT rule-2 failures are all in the formerly corner-refused
+The 32 OCCT rule-2 failures are all in the formerly corner-refused
 cohort, i.e. the corner fix exposes downstream topology defects; they
 do not reduce the exact-valid count because those parts were already
 failures. They are not counted as recoveries. Two families are
@@ -208,7 +263,7 @@ distinct:
   `BRepCheck_UnorientableShape`: an orientation/loop defect, also
   independent of the corner positions.
 
-The 32 cohort parts that now fail `edge-spline-exceeded` are the
+The 39 cohort parts that now fail `edge-spline-exceeded` are the
 clearest next ticket: the corner bottleneck has moved to the S1∩S2
 B-spline edge fit, exactly as the pilot note predicted for the 17
 pre-existing rows.
@@ -233,7 +288,9 @@ Corner refit now distinguishes three measured failure mechanisms,
 keeps the decoded corner when it is already inside the declared surface
 fit envelope, and refuses specific, groupable labels otherwise. The
 pre-registered exact-valid count on the 477-part `dev` ceiling slice is
-**360/477 (75.47%)**, up from 266/477 (55.77%), with 94 recoveries and
+**363/477 (76.10%)**, up from 266/477 (55.77%), with 97 recoveries and
 zero regressions. The dominant remaining causes are `edge-spline-exceeded`
-(49) and OCCT rule-2 topology defects exposed by the newly reachable
-emission (31), not corner refit.
+(56) and OCCT rule-2 topology defects exposed by the newly reachable
+emission (32), not corner refit. The 12 remaining corner refits are real
+displacement mismatches (≥65 ULP), consistent with cp-07d's 27-corner
+gate-level count; no scale-aware displacement tolerance was adopted.

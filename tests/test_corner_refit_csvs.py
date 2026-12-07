@@ -70,6 +70,6 @@ def test_before_after_joins_all_pilot_parts() -> None:
     assert failures == []
     assert summary["rows"] == 477
     assert summary["before_exact"] == 266
-    assert summary["after_exact"] == 360
-    assert summary["recovered"] == 94
+    assert summary["after_exact"] == 363
+    assert summary["recovered"] == 97
     assert summary["cohorts"]["corner-refit-exceeded"] == 185

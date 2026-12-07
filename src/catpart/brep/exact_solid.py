@@ -495,6 +495,21 @@ CORNER_REFIT_RESIDUAL_FLOOR_MM = 1e-8
 #: coordinate involved (covers the radial-distance cancellation).
 _CORNER_ARITHMETIC_ULPS = 32.0
 
+#: One float32 ULP of the largest coordinate.  The decoded tessellation
+#: is float32, so a sub-ULP residual is not a geometric error; cp-07d
+#: measured 142/157 residual rejects within one ULP (median 0.036 ULP),
+#: independently of this branch's 163/22 split.  k=1 is the measured,
+#: minimal rescue.
+CORNER_REFIT_RESIDUAL_ULPS = 1.0
+
+
+def _float32_ulp(magnitude: float) -> float:
+    """The float32 spacing at ``|magnitude|`` (subnormal-safe)."""
+    magnitude = abs(magnitude)
+    if magnitude == 0.0:
+        return 2.0**-149
+    return math.ldexp(1.0, math.frexp(magnitude)[1] - 24)
+
 
 def _corner_shift_limit(seed: Point) -> float:
     """The pre-registered cp-06 displacement allowance for one corner.
@@ -523,8 +538,11 @@ def _corner_residual_limit(
     """
     magnitude = max(1.0, *(abs(component) for component in seed))
     arithmetic = _CORNER_ARITHMETIC_ULPS * math.ulp(1.0) * magnitude
+    input_precision = CORNER_REFIT_RESIDUAL_ULPS * _float32_ulp(magnitude)
     fit = max((surface.max_mm for surface in surfaces), default=0.0)
-    return max(CORNER_REFIT_RESIDUAL_FLOOR_MM, arithmetic, fit)
+    return max(
+        CORNER_REFIT_RESIDUAL_FLOOR_MM, arithmetic, input_precision, fit
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3290,6 +3308,7 @@ __all__ = [
     "ANALYTIC_EDGE_TOLERANCE_MM",
     "CORNER_REFIT_RANK_TOL",
     "CORNER_REFIT_RESIDUAL_FLOOR_MM",
+    "CORNER_REFIT_RESIDUAL_ULPS",
     "CORNER_REFIT_TOLERANCE_MM",
     "ComponentExtraction",
     "EdgeCurveGeometry",

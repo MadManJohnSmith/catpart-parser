@@ -29,6 +29,7 @@ from catpart.brep.exact_solid import (
     FaceSurface,
     _CornerSolve,
     _accept_corner_refit,
+    _corner_residual_limit,
     _corner_shift_limit,
     _refit_corner,
     _solve_corner,
@@ -150,6 +151,45 @@ def test_rank_deficient_duplicate_plane_corner_is_stable() -> None:
     assert refusal is None
     assert action == "candidate"
     assert _distance(point, seed) <= 1e-12
+
+
+def test_float32_residual_floor_covers_sub_ulp_fit_error() -> None:
+    """A sub-ULP residual is input precision, not a refit failure."""
+    seed = (10_000.0, 0.0, 0.0)
+    surfaces = [
+        _plane((1.0, 0.0, 0.0), (10_000.0, 0.0, 0.0)),
+        _plane((0.0, 1.0, 0.0), (0.0, 0.0, 0.0)),
+        _cylinder((10_000.0, -10.0, 0.0), (0.0, 0.0, 1.0), 10.0),
+    ]
+    limit = _corner_residual_limit(surfaces, seed)
+    # One float32 ULP at 1e4 mm is 9.77e-4 mm and dominates the floor.
+    assert limit == pytest.approx(2.0**-10)
+    solved = _CornerSolve(
+        point=(10_000.0, 5e-4, 0.0),
+        residual_mm=5e-4,
+        seed_residual_mm=5e-4,
+        shift_mm=5e-4,
+        rank=3,
+    )
+    point, refusal, action = _accept_corner_refit(
+        solved, seed, _corner_shift_limit(seed), limit
+    )
+    assert refusal is None
+    assert action == "candidate"
+    assert point == solved.point
+
+    outside = _CornerSolve(
+        point=(10_000.0, 2e-3, 0.0),
+        residual_mm=2e-3,
+        seed_residual_mm=2e-3,
+        shift_mm=2e-3,
+        rank=3,
+    )
+    _point, refusal, action = _accept_corner_refit(
+        outside, seed, _corner_shift_limit(seed), limit
+    )
+    assert refusal == "corner-refit-residual-exceeded"
+    assert action == "refused"
 
 
 def test_tangent_fit_slide_falls_back_to_the_decoded_seed() -> None:

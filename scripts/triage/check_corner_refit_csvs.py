@@ -387,6 +387,7 @@ def _print_summary(diag: dict[str, Any], before_after: dict[str, Any]) -> None:
         print(f"  {key:24s} {value}")
 
 
+
 def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--diag", type=Path, default=DIAG)
