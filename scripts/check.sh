@@ -60,6 +60,9 @@ echo "check: edge/rule-2 CSVs"
 # dyn-28 no-closed-shell evidence family: diag + classes + before/after.
 echo "check: no-closed-shell CSVs"
 "$PY" scripts/triage/check_no_closed_shell_csvs.py
+# dyn-30 mesh-gap evidence family: 32-part gap fix + regression sample.
+echo "check: mesh-gap CSVs"
+"$PY" scripts/triage/check_mesh_gap_csvs.py
 
 # cp-08a cone-support evidence family: per-part before/after + failure classes.
 echo "check: cone CSVs"
