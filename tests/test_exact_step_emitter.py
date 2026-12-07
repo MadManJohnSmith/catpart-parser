@@ -272,15 +272,16 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
     _patch_geometry(monkeypatch, vertices, triangles, groups)
     real_refine = ese.refine_face_groups
 
-    def curved(vertices, groups, **kwargs):
+    def unsupported(vertices, groups, **kwargs):
         refined, fitted = real_refine(vertices, groups, **kwargs)
         key = next(iter(fitted))
         fitted[key] = FaceSurface(
-            entity="CYLINDRICAL_SURFACE",
+            entity="CONICAL_SURFACE",
             params={
                 "origin": (0.0, 0.0, 0.0),
                 "axis": (0.0, 0.0, 1.0),
                 "radius": 5.0,
+                "semi_angle": 0.5,
             },
             same_sense=True,
             provenance="fitted",
@@ -289,11 +290,11 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
         )
         return refined, fitted
 
-    monkeypatch.setattr(ese, "refine_face_groups", curved)
+    monkeypatch.setattr(ese, "refine_face_groups", unsupported)
 
     export, _, _ = ese.emit_exact_step(_part_file(tmp_path))
 
-    assert export.refusal == "unsupported-surface:CYLINDRICAL_SURFACE"
+    assert export.refusal == "unsupported-surface:CONICAL_SURFACE"
 
 
 def test_selftest_passes(monkeypatch) -> None:
