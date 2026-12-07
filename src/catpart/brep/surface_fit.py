@@ -376,7 +376,7 @@ AZIMUTH_DEDUPE_RAD = 1e-3
 
 #: Staged rollout switch: the generic B-spline ladder is measured after
 #: the surface-of-revolution step.  Production sets it true.
-GENERIC_BSPLINE_FIT = False
+GENERIC_BSPLINE_FIT = True
 
 #: Sentinel distinguishing "not precomputed" from a precomputed ``None``.
 _UNSET = object()

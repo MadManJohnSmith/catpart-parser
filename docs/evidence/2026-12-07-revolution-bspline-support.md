@@ -147,8 +147,46 @@ graph evaluation fixed them and the twelve affected parts were re-run
 projected-edge stage and one remains a rule-2 check failure; none became
 exact.  The one timeout is a 300 s emitter cap, not a metric loss.
 
-The generic B-spline stage is measured next; its union run supersedes
-the revolution rows in the final CSVs.
+### B-spline stage and union
+
+The generic B-spline ladder was then enabled and the union of the
+revolution- and B-spline-touching populations was measured in one run,
+followed by the same 80-part previously-exact sample:
+
+| subset | parts | wave-5 exact before | exact after | regressions |
+|---|---:|---:|---:|---:|
+| revolution-touching | 116 | 0 | 2 | 0 |
+| B-spline-touching | 177 | 0 | 2 | 0 |
+| union | 222 | 0 | 3 | 0 |
+| regression sample | 80 | 80 | 80 | 0 |
+
+(From the final `revolution-bspline-before-after.csv` and
+`revolution-bspline-regression-sample.csv`; a part counts in both
+touching rows when dyn-27 lists both families.  The three union gains
+are one revolution-only part, one part carrying both families and one
+B-spline-only part.)
+
+The union after-failure classes are:
+
+| failure class | parts |
+|---|---:|
+| `unfitted-faces` | 189 |
+| `edge-spline-exceeded` | 14 |
+| `corner-refit-degenerate` | 12 |
+| `rule3` | 1 |
+| `shell-non-manifold` | 1 |
+| `BRepCheck_CheckFail` | 1 |
+| `timeout` | 1 |
+| exact (`(none)`) | 3 |
+
+The B-spline ladder is doing real work (189 remaining `unfitted-faces`
+is below the 222-row population and the emitted surface mix includes
+B-spline faces), but the corpus parts are dominated by additional
+`none`-class, multi-patch or trimmed faces.  Fourteen parts now fail at
+the projected-edge stage and twelve at the corner refit, which is the
+next lever; one part misses rule 3 by `1.386e-3 mm` against the
+`1e-3 mm` bound.  The 80-part regression sample stayed **80/80 exact**,
+so the new ladder did not change any previously exact classification.
 
 ## Honest negatives
 

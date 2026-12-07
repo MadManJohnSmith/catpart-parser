@@ -1,10 +1,10 @@
 """Revolution and B-spline exact solids (cp-08c).
 
 The revolution fixture is a vase: a smooth meridian profile revolved
-around +Z with planar caps.  Structural assertions run everywhere; the
+around +Z with planar caps.  The B-spline fixture is a saddle patch
+closing a box-like solid.  Structural assertions run everywhere; the
 pre-registered rules 1-3 are applied when the dedicated OCCT interpreter
-exists.  Generic B-spline patches are covered by the follow-up
-bspline-surface commit.
+exists.
 """
 
 from __future__ import annotations
@@ -237,3 +237,178 @@ def test_line_profile_revolution_emits_as_axis1_placement():
     result = _validate(export, vertices, groups)
     assert result.ok, result.refusal
 
+
+def _saddle_solid() -> tuple[list[Point], list[FaceGroup]]:
+    """A closed box whose top is a single B-spline saddle graph."""
+    nx, ny = 16, 12
+    width, depth = 10.0, 8.0
+    base, amplitude = 5.0, 0.8
+
+    def top_height(x: float, y: float) -> float:
+        return base + amplitude * math.sin(math.pi * x / width) * math.sin(
+            math.pi * y / depth
+        )
+
+    vertices: list[Point] = []
+    top: dict[tuple[int, int], int] = {}
+    for j in range(ny + 1):
+        y = depth * j / ny
+        for i in range(nx + 1):
+            x = width * i / nx
+            top[(i, j)] = len(vertices)
+            vertices.append((x, y, top_height(x, y)))
+    bottom: dict[tuple[int, int], int] = {}
+    for j in range(ny + 1):
+        y = depth * j / ny
+        for i in range(nx + 1):
+            if i in (0, nx) or j in (0, ny):
+                x = width * i / nx
+                bottom[(i, j)] = len(vertices)
+                vertices.append((x, y, 0.0))
+
+    def quad(indices: list[int], normal: Point) -> list[Triangle]:
+        points = [vertices[index] for index in indices]
+        first = tuple(points[1][k] - points[0][k] for k in range(3))
+        second = tuple(points[2][k] - points[0][k] for k in range(3))
+        cross = (
+            first[1] * second[2] - first[2] * second[1],
+            first[2] * second[0] - first[0] * second[2],
+            first[0] * second[1] - first[1] * second[0],
+        )
+        if sum(cross[k] * normal[k] for k in range(3)) < 0.0:
+            indices = [indices[0], indices[3], indices[2], indices[1]]
+        return [
+            (indices[0], indices[1], indices[2]),
+            (indices[0], indices[2], indices[3]),
+        ]
+
+    top_triangles: list[Triangle] = []
+    for j in range(ny):
+        for i in range(nx):
+            top_triangles += quad(
+                [
+                    top[(i, j)],
+                    top[(i + 1, j)],
+                    top[(i + 1, j + 1)],
+                    top[(i, j + 1)],
+                ],
+                (0.0, 0.0, 1.0),
+            )
+    groups = [FaceGroup(0, 0, tuple(top_triangles), "record")]
+
+    center = len(vertices)
+    vertices.append((width / 2.0, depth / 2.0, 0.0))
+    bottom_triangles: list[Triangle] = []
+    for i in range(nx):
+        bottom_triangles.append((center, bottom[(i + 1, 0)], bottom[(i, 0)]))
+        bottom_triangles.append(
+            (center, bottom[(i, ny)], bottom[(i + 1, ny)])
+        )
+    for j in range(ny):
+        bottom_triangles.append((center, bottom[(0, j)], bottom[(0, j + 1)]))
+        bottom_triangles.append(
+            (center, bottom[(nx, j + 1)], bottom[(nx, j)])
+        )
+    groups.append(FaceGroup(1, 0, tuple(bottom_triangles), "record"))
+
+    front: list[Triangle] = []
+    right: list[Triangle] = []
+    back: list[Triangle] = []
+    left: list[Triangle] = []
+    for i in range(nx):
+        front += quad(
+            [
+                bottom[(i, 0)],
+                bottom[(i + 1, 0)],
+                top[(i + 1, 0)],
+                top[(i, 0)],
+            ],
+            (0.0, -1.0, 0.0),
+        )
+        back += quad(
+            [
+                bottom[(i + 1, ny)],
+                bottom[(i, ny)],
+                top[(i, ny)],
+                top[(i + 1, ny)],
+            ],
+            (0.0, 1.0, 0.0),
+        )
+    for j in range(ny):
+        right += quad(
+            [
+                bottom[(nx, j)],
+                bottom[(nx, j + 1)],
+                top[(nx, j + 1)],
+                top[(nx, j)],
+            ],
+            (1.0, 0.0, 0.0),
+        )
+        left += quad(
+            [
+                bottom[(0, j + 1)],
+                bottom[(0, j)],
+                top[(0, j)],
+                top[(0, j + 1)],
+            ],
+            (-1.0, 0.0, 0.0),
+        )
+    for face_id, wall in ((2, front), (3, right), (4, back), (5, left)):
+        groups.append(FaceGroup(face_id, 0, tuple(wall), "record"))
+    return vertices, groups
+
+
+def test_saddle_emits_one_bspline_surface_with_scanning_trim_loops():
+    vertices, groups = _saddle_solid()
+    refined, fitted = refine_face_groups(vertices, groups)
+    surfaces = _int_keyed(refined, fitted)
+    assert surfaces[0].entity == "B_SPLINE_SURFACE_WITH_KNOTS"
+    export = render_exact_solid_step(
+        vertices, refined, surfaces, part_name="cp08c_saddle"
+    )
+    assert export.refusal is None, export.metadata
+    counts = export.metadata["entity_counts"]
+    assert counts["B_SPLINE_SURFACE_WITH_KNOTS"] == 1
+    assert counts["ADVANCED_FACE"] == 6
+    assert export.chord_vol_tol_rel < 0.1
+
+
+@requires_occ
+def test_saddle_passes_the_pre_registered_metric():
+    vertices, groups = _saddle_solid()
+    refined, fitted = refine_face_groups(vertices, groups)
+    export = render_exact_solid_step(
+        vertices, refined, _int_keyed(refined, fitted), part_name="cp08c_saddle"
+    )
+    assert export.refusal is None, export.metadata
+    result = _validate(export, vertices, refined)
+    assert result.ok, result.refusal
+    assert result.rule1_ok and result.rule2_ok and result.rule3_ok
+    assert result.by_surface["B_SPLINE_SURFACE_WITH_KNOTS"] == 1
+
+
+@requires_occ
+def test_rational_weights_emit_the_complex_b_spline_entity():
+    """Weights=1 is the rational encoding of the same saddle patch."""
+    import dataclasses
+
+    from catpart.brep.surface_fit import fit_bspline_surface_group
+
+    vertices, groups = _saddle_solid()
+    refined, fitted = refine_face_groups(vertices, groups)
+    fitted[(0, 0)] = fit_bspline_surface_group(vertices, groups[0])
+    surfaces = _int_keyed(refined, fitted)
+    base = surfaces[0]
+    weights = [
+        [1.0 for _point in row] for row in base.params["control_points"]
+    ]
+    surfaces[0] = dataclasses.replace(
+        base, params={**base.params, "weights": weights}
+    )
+    export = render_exact_solid_step(
+        vertices, refined, surfaces, part_name="cp08c_saddle_rational"
+    )
+    assert export.refusal is None, export.metadata
+    assert "RATIONAL_B_SPLINE_SURFACE" in export.step_text
+    result = _validate(export, vertices, refined)
+    assert result.ok, result.refusal
