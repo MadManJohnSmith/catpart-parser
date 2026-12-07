@@ -140,7 +140,19 @@ def _scripted_emitter(refuse_on=None, fail_on=None, tuple_form=True):
         vertices = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
         triangles = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
         export = _FakeExport(
-            step_text=f"stub {_marker_for(stem)}\nISO-10303-21;\n",
+            step_text=(
+                f"ISO-10303-21;\n/* {_marker_for(stem)} */\nHEADER;\nENDSEC;\nDATA;\n"
+                "#1 = ADVANCED_FACE('face[0] fitted rms=0 max=0',(#10),#20,.T.);\n"
+                "#2 = ADVANCED_FACE('face[1] fitted rms=0 max=0',(#10),#20,.T.);\n"
+                "#10 = FACE_OUTER_BOUND('',#30,.T.);\n"
+                "#20 = PLANE('',#40);\n"
+                "#30 = EDGE_LOOP('',());\n"
+                "#40 = AXIS2_PLACEMENT_3D('',#41,#42,#43);\n"
+                "#41 = CARTESIAN_POINT('',(0.,0.,0.));\n"
+                "#42 = DIRECTION('',(0.,0.,1.));\n"
+                "#43 = DIRECTION('',(1.,0.,0.));\n"
+                "ENDSEC;\nEND-ISO-10303-21;\n"
+            ),
             faces=tuple(_FakeFace() for _ in range(2)),
         )
         if tuple_form:
