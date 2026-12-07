@@ -83,6 +83,10 @@ echo "check: exact-step wave-5 CSVs"
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
 
+# dyn-36 assembly-graph evidence family: products, TR-1700 poses, summary.
+echo "check: assembly-graph CSVs"
+"$PY" scripts/triage/check_assembly_graph_csvs.py
+
 # dyn-26 Issue #83 verdict CSVs: per-step arithmetic and taxonomy.
 echo "check: issue83 verdict CSVs"
 "$PY" scripts/triage/check_issue83_verdict_csvs.py
