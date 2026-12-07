@@ -29,6 +29,7 @@ emission time (:func:`catpart.geometry.composite._e0b_dup_pin`).
 from __future__ import annotations
 
 import dataclasses
+import mmap
 import struct
 
 #: Plane tolerance of the committed loop battery (stage 3b): the
@@ -51,7 +52,8 @@ def loop_plane_status(loop, normal, elements):
     stored normal (the stage-3b battery criterion; ported from the
     stage-4b width re-test, ``not_manifold_audit.py``).  Returns
     ``("coplanar", 0.0)`` or ``("nonplanar", max_distance)``."""
-    nn = (normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2) ** 0.5
+    nx, ny, nz = normal[0], normal[1], normal[2]
+    nn = (nx**2 + ny**2 + nz**2) ** 0.5
     if nn == 0:
         return "nonplanar", 0.0
     pts = [elements[r][1] for r in loop]
@@ -59,14 +61,15 @@ def loop_plane_status(loop, normal, elements):
     worst = 0.0
     for p in pts[1:]:
         d = (
-            (p[0] - p0[0]) * normal[0]
-            + (p[1] - p0[1]) * normal[1]
-            + (p[2] - p0[2]) * normal[2]
+            (p[0] - p0[0]) * nx
+            + (p[1] - p0[1]) * ny
+            + (p[2] - p0[2]) * nz
         ) / nn
-        if abs(d) > worst:
-            worst = abs(d)
-        if abs(d) > PLANE_TOL:
-            return "nonplanar", abs(d)
+        ad = abs(d)
+        if ad > worst:
+            worst = ad
+        if ad > PLANE_TOL:
+            return "nonplanar", ad
     return "coplanar", worst
 
 
@@ -97,6 +100,53 @@ def dup_pin_map(elements, loop):
 def read_refs(data, start: int, n: int, width: int, little: bool):
     """``n`` refs of ``width`` bytes each at ``start`` (u8, u16be,
     u24be — or u16le for the relaxed primitive's ``little`` arm)."""
+    # Fast paths for the three byte carriers the decoder actually hands
+    # us (bytes/bytearray/memoryview; mmap on the CLI export path).  Each
+    # one is taken ONLY when the whole span is in bounds and at a
+    # non-negative offset: the original slice/index expressions below
+    # have sharp edge semantics (a short u16/u24 slice still yields a
+    # partial int; a u8 read past the end raises IndexError), so the
+    # fallback keeps every out-of-range case bit-identical.
+    if n > 0 and start >= 0:
+        if isinstance(data, memoryview):
+            if width == 1:
+                if start + n <= len(data):
+                    return list(data[start : start + n])
+            elif data.itemsize == 1:
+                try:
+                    mv = data if data.format == "B" else data.cast("B")
+                except (TypeError, ValueError):
+                    mv = None
+                if mv is not None and start + width * n <= len(mv):
+                    if width == 2:
+                        fmt = "<%dH" % n if little else ">%dH" % n
+                        return list(struct.unpack_from(fmt, mv, start))
+                    if width == 3:
+                        out = [0] * n
+                        off = start
+                        for j in range(n):
+                            out[j] = (
+                                (mv[off] << 16) | (mv[off + 1] << 8) | mv[off + 2]
+                            )
+                            off += 3
+                        return out
+        elif isinstance(data, (bytes, bytearray, mmap.mmap)):
+            size = len(data)
+            if start + width * n <= size:
+                if width == 1:
+                    return list(data[start : start + n])
+                if width == 2:
+                    fmt = "<%dH" % n if little else ">%dH" % n
+                    return list(struct.unpack_from(fmt, data, start))
+                if width == 3:
+                    out = [0] * n
+                    off = start
+                    for j in range(n):
+                        out[j] = (
+                            (data[off] << 16) | (data[off + 1] << 8) | data[off + 2]
+                        )
+                        off += 3
+                    return out
     if width == 1:
         return [data[start + j] for j in range(n)]
     if width == 2 and little:
@@ -115,13 +165,48 @@ def groups_repeat(refs, tri_count: int, counts):
     refs in 3-groups) or within a counts-delimited loop — the misread
     detector.  A legitimate record never repeats; the escaped-form
     family's strip joins are the #64 exception (repeats RANKED)."""
+    n_refs = len(refs)
     for start in range(0, 3 * tri_count, 3):
-        if len(set(refs[start : start + 3])) < 3:
+        if start + 3 > n_refs:
+            # The original 3-slice is short, so its set can never hold 3.
+            return True
+        a, b, c = refs[start], refs[start + 1], refs[start + 2]
+        if a == b or b == c or a == c:
             return True
     off = 3 * tri_count
     for c in counts:
-        if c > 0 and len(set(refs[off : off + c])) < c:
-            return True
+        if c > 0:
+            if off < 0:
+                # Negative offsets make Python slice bounds wrap; keep
+                # the reference slice+set reading for that (non-domain)
+                # input instead of reasoning about it.
+                if len(set(refs[off : off + c])) < c:
+                    return True
+                off += c
+                continue
+            if off + c > n_refs:
+                # Short slice: its set has fewer than ``c`` members.
+                return True
+            if c == 2:
+                if refs[off] == refs[off + 1]:
+                    return True
+            elif c == 3:
+                a, b, d = refs[off], refs[off + 1], refs[off + 2]
+                if a == b or b == d or a == d:
+                    return True
+            elif c == 4:
+                a, b, d, e = refs[off], refs[off + 1], refs[off + 2], refs[off + 3]
+                if (
+                    a == b
+                    or a == d
+                    or a == e
+                    or b == d
+                    or b == e
+                    or d == e
+                ):
+                    return True
+            elif len(set(refs[off : off + c])) < c:
+                return True
         off += c
     return False
 
@@ -129,7 +214,12 @@ def groups_repeat(refs, tri_count: int, counts):
 def refs_oob(refs, element_count) -> bool:
     """Any reference beyond the element space (the candidate's OOB
     rank slot; the #66 post-vote gate declines an OOB winner)."""
-    return element_count is not None and any(r >= element_count for r in refs)
+    if element_count is None:
+        return False
+    for r in refs:
+        if r >= element_count:
+            return True
+    return False
 
 
 def loop_plane_penalty(refs, tri_count: int, counts, normal, elements, skips):
@@ -146,14 +236,23 @@ def loop_plane_penalty(refs, tri_count: int, counts, normal, elements, skips):
     if normal is None or elements is None:
         return 0
     off = 3 * tri_count
+    elem_count = len(elements)
     for c in counts:
         loop = refs[off : off + c]
         off += c
         if not loop:
             continue
-        if any(r >= len(elements) for r in loop):
+        oob = False
+        has_skip = False
+        for r in loop:
+            if r >= elem_count:
+                oob = True
+                break
+            if r in skips:
+                has_skip = True
+        if oob:
             continue
-        if any(r in skips for r in loop):
+        if has_skip:
             pin = dup_pin_map(elements, loop)
             if pin is None:
                 continue  # untestable: no battery
@@ -247,19 +346,34 @@ def vote_ref_width(
     )
     best = None
     best_key = None
+    best_prefix = None
     for cand in candidates:
         refs = read_refs(data, cand.counts_end, n, cand.width, cand.little)
         repeats = groups_repeat(refs, cand.tri_count, cand.counts)
         if repeats and not repeats_ranked:
             continue
         oob = refs_oob(refs, element_count)
-        nonplanar = loop_plane_penalty(
-            refs, cand.tri_count, cand.counts, normal, elements, skips
+        prefix = (
+            0 if cand.exact else 1,
+            1 if oob else 0,
+            1 if repeats else 0,
         )
+        if best_prefix is not None and prefix > best_prefix:
+            # ``nonplanar`` is rank slot 3, behind exact/oob/repeats:
+            # a candidate already losing that prefix can never win, so
+            # skip the (expensive) loop-plane battery entirely.
+            continue
+        if normal is None or elements is None:
+            nonplanar = 0
+        else:
+            nonplanar = loop_plane_penalty(
+                refs, cand.tri_count, cand.counts, normal, elements, skips
+            )
         key = _rank_key(cand, oob, repeats, nonplanar)
         if best is None or key < best_key:
             best = (tuple(refs), cand.counts, cand.width, cand.end)
             best_key = key
+            best_prefix = prefix
     if best is None:
         return None
     refs = best[0]
