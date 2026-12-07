@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MadManJohnSmith/catpart-parser/main/src/catpart/schema/spec-tree-v1.json",
+  "title": "catpart parametric spec-tree scan, schema v1",
+  "description": "Output of catpart.parametric.scan_spec_tree: the ordered specification-tree items decoded from the measured framed-name records (docs/format/parametric-records.md; evidence docs/evidence/2026-12-06-spec-tree-forensics.md). Items are in byte order by offset. A parameter item carries the e6 value tag and the little-endian float64 value; every other item keeps its name with a null value and tag. No unit and no parent/child link is part of this schema: both are documented negatives (V-06, L-02).",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Version of this schema. Bumped only by a breaking output change."
+    },
+    "items": {
+      "type": "array",
+      "description": "The framed names of one part, in byte order.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 39,
+            "description": "The framed name (length byte L = len(name) + 1, charset [A-Za-z0-9_.-])."
+          },
+          "kind": {
+            "enum": ["feature", "parameter", "unknown"],
+            "description": "feature = measured feature vocabulary; parameter = fe-marked name with a decoded e6 value; unknown = any other framed name (attribute and class names included)."
+          },
+          "tag": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{2}$",
+            "description": "The value tag that carried `value` ('e6'), or null when no value was decoded."
+          },
+          "value": {
+            "type": ["number", "null"],
+            "description": "The little-endian float64 value of a parameter item, or null. No unit is attached: the unit is carried by the parameter name (documented negative V-06)."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Offset of the first name byte in the part (the length byte sits at offset - 1)."
+          },
+          "confidence": {
+            "enum": ["confirmed", "candidate"],
+            "description": "The dyn-14 label: confirmed = a byte-measured law at >= 0.98 or a hard invariant; candidate = measured below the bar or a plausible decode."
+          }
+        },
+        "required": ["name", "kind", "tag", "value", "offset", "confidence"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema_version", "items"],
+  "additionalProperties": false
+}
