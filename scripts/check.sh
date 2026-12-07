@@ -54,6 +54,10 @@ echo "check: corner-refit CSVs"
 echo "check: edge/rule-2 CSVs"
 "$PY" scripts/triage/check_edge_rule2_csvs.py
 
+# cp-08a cone-support evidence family: per-part before/after + failure classes.
+echo "check: cone CSVs"
+"$PY" scripts/triage/check_cone_csvs.py
+
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py

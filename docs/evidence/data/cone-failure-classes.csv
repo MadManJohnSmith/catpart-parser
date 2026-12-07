@@ -1,0 +1,7 @@
+failure_class,parts,cone_only_parts,note
+unfitted-faces,202,8,at least one face group still has no supported analytic surface
+exact_ok,41,33,emitted by the production adapter; metric rules 1/2/3 clean
+edge,14,6,edge-spline-exceeded: the fit-aware projected B-spline did not converge
+rule2,4,3,the OCCT kernel rejected the emitted solid (BRepCheck)
+cone-apex,3,3,interior cone apex with no seam edge; refused cone-apex-degenerate
+shell-non-manifold,1,1,the decoded triangle component is not a two-manifold shell
