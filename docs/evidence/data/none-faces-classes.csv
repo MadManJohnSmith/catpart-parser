@@ -1,0 +1,8 @@
+class,description,n_faces,n_parts,area_mm2,area_share_pct,parts_none_only,parts_unblocked_strict
+a_over_merged,two or more sub-regions of the group each fit an analytic surface within 1e-3 mm (refine_face_groups failed to split),2,2,4438.910603,0.000043,1,0
+b_sliver,"below the size/degeneracy floor: few points, thin bbox or poor triangle quality (mesh noise, not a surface)",2991,133,23234378.278820,0.225489,59,7
+c_fillet_blend,developable with one curvature ~0 and the other non-zero and non-constant: variable-radius blend/fillet signature,429,91,5383552665.179245,52.247204,12,3
+d_freeform,"smooth single-region patch with no analytic fit: a bicubic graph within 1e-3 mm, or a generic graph fit within 1e-4 of the face diagonal (free-form B-spline candidate)",586,54,4894365583.375528,47.499659,3,0
+e_tessellation,"mesh defect: degenerate/flipped/inconsistently wound triangles, non-manifold edges or duplicated vertices",0,0,0.000000,0.000000,0,0
+f_fit_failure,"an existing analytic fit succeeds under a different deterministic seed, or a trimmed robust re-fit leaves <=10% outliers",6,5,801.894869,0.000008,0,0
+unexplained,none of the above,4291,165,2843672.426623,0.027598,47,20
