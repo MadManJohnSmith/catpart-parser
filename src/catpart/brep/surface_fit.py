@@ -1,9 +1,17 @@
-"""Exact plane / cylinder fitting over decoded face-group tessellations (cp-04).
+"""Exact surface fitting over decoded face-group tessellations (cp-04/cp-05).
 
 The fitter turns triangle soups carried by :class:`FaceGroup` records into
-the analytic ``PLANE`` / ``CYLINDRICAL_SURFACE`` parameters that the exact
-STEP writer (``exact_solid.py``) emits.  The unit of work is one face group:
-the vertices of its triangles, with duplicated positions collapsed.
+the analytic parameters that the exact STEP writer (``exact_solid.py``)
+emits.  The unit of work is one face group: the vertices of its triangles,
+with duplicated positions collapsed.
+
+cp-04 shipped the plane and cylinder primitives.  cp-05 extends the Occam
+ladder with the cone, sphere, torus and decoded B-spline matchers and adds
+``fit_all_faces``, the full two-pass entry point:
+planes first, then ``CYLINDRICAL_SURFACE`` -> ``CONICAL_SURFACE`` ->
+``SPHERICAL_SURFACE`` -> ``TOROIDAL_SURFACE`` -> the decoded
+``B_SPLINE_SURFACE_WITH_KNOTS``.  ``refine_face_groups`` keeps its cp-04
+contract (planes + cylinders) unchanged.
 
 Numerical design (the corpus reaches ``|X| ~ 5000 mm`` where a naive
 ``x**2`` normal-equation cancellation destroys the last five digits):
@@ -18,29 +26,38 @@ Numerical design (the corpus reaches ``|X| ~ 5000 mm`` where a naive
   decoded ``33 37`` circle records; each seed is refined by a
   five-parameter Levenberg-Marquardt fit ``(dtheta1, dtheta2, du1, du2, R)``
   with a numerically differentiated Jacobian and per-parameter damping;
-- the linear stages use the compact ``_jacobi_eigen`` / ``_solve_linear``
-  helpers below (stdlib only, see ``tests/test_import_hygiene.py``).
+- a cone seed comes from the area-weighted scatter of the triangle normals
+  about their mean (its smallest eigenvector is the axis) plus neighbour
+  axes; ``rho = r0 + tan(alpha) h`` is a linear regression and the six
+  parameter LM minimises the exact perpendicular residual
+  ``(rho - r0) cos(alpha) - h sin(alpha)``;
+- a sphere starts from the exactly centered algebraic Kasa system (4x4)
+  and refines ``(dx, dy, dz, dR)`` on ``||p - c|| - R``;
+- a torus projects the points to ``(h, rho)``, fits a Kasa circle there
+  for ``(h0, R, r)`` and refines seven parameters on
+  ``sqrt((rho - R)^2 + (h - h0)^2) - r``; its axis seeds are the
+  neighbour axes, their crosses, the smallest point-covariance eigenvector
+  and both extreme normal-covariance eigenvectors (the normal-line
+  estimator of a surface of revolution);
+- a decoded B-spline is matched by an 8x8 domain scan followed by twelve
+  damped Gauss-Newton ``(u, v)`` steps on ``S(u, v)`` and finite-difference
+  partials; ``same_sense`` compares ``S_u x S_v`` with the winding.
 
-Anti-false-positive guards are explicit: a cylinder must fit inside
-``tol_mm``, have ``1e-4 < R <= 50 * bbox_diag``, subtend a non-zero angle,
-and strictly beat the best plane unless the plane misses ``tol_mm``.  A
-decoded ``33 37`` circle can promote a matching cylinder from ``fitted`` to
-``decoded`` (``curve_confirmed=True``) only when the circle parameters still
-reproduce every vertex inside ``tol_mm``.
+A new surface is only claimed when it reproduces every unique vertex
+inside ``tol_mm``, passes its closed-key ``exact_types`` contract, and
+strictly beats the simpler entities it could masquerade as (a cylinder is
+never a cone, a sphere is never a torus, a plane is never a quadric).
 
-``refine_face_groups`` wraps the two primitives: a plane pass, a cylinder
-pass with neighbour seeds, a record-local sub-split only on groups that fit
-neither and contain a dihedral edge above ``split_angle_deg``, and an
-optional co-surface merge of adjacent groups whose refit still meets
-``tol_mm``.  The module is deliberately shaped for cp-05's quadric
-extensions: a new entity only needs another ``fit_*_group`` and one more
-branch in the per-group pass.
+The linear stages use the compact ``_jacobi_eigen`` / ``_solve_linear``
+helpers below (stdlib only, see ``tests/test_import_hygiene.py``).
 """
 
 from __future__ import annotations
 
 import dataclasses
 import math
+
+from catpart.geometry.surface import evaluate as _evaluate_surface
 
 try:  # cp-00 owns exact_types.py; worktrees may merge in either order.
     from .exact_types import (
@@ -49,6 +66,7 @@ try:  # cp-00 owns exact_types.py; worktrees may merge in either order.
         SURFACE_PROVENANCES,
         FaceGroup,
         FaceSurface,
+        validate_surface_params,
     )
 except ImportError:  # pragma: no cover - exercised until cp-00 lands.
     ALLOWED_ENTITIES = (
@@ -63,6 +81,178 @@ except ImportError:  # pragma: no cover - exercised until cp-00 lands.
         {"record", "record-merged", "record-subsplit", "segmented"}
     )
     SURFACE_PROVENANCES = frozenset({"decoded", "fitted"})
+
+    _UNIT_TOL = 1e-6
+    _B_SPLINE_KEYS = frozenset(
+        {
+            "u_degree",
+            "v_degree",
+            "control_points",
+            "u_multiplicities",
+            "v_multiplicities",
+            "u_knots",
+            "v_knots",
+            "weights",
+            "u_closed",
+            "v_closed",
+            "surface_form",
+        }
+    )
+
+    def _num(value: object, label: str) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{label}: expected a number, got {value!r}")
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError(f"{label}: expected a finite number, got {value!r}")
+        return number
+
+    def _integer(value: object, label: str, *, minimum: int | None = None) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{label}: expected an int, got {value!r}")
+        if minimum is not None and value < minimum:
+            raise ValueError(f"{label}: expected >= {minimum}, got {value!r}")
+        return value
+
+    def _vec3(value: object, label: str) -> tuple[float, float, float]:
+        if not isinstance(value, (tuple, list)) or len(value) != 3:
+            raise ValueError(f"{label}: expected a 3-tuple, got {value!r}")
+        return (
+            _num(value[0], f"{label}[0]"),
+            _num(value[1], f"{label}[1]"),
+            _num(value[2], f"{label}[2]"),
+        )
+
+    def _unit_vec3(value: object, label: str) -> tuple[float, float, float]:
+        vector = _vec3(value, label)
+        norm = math.sqrt(sum(component * component for component in vector))
+        if abs(norm - 1.0) > _UNIT_TOL:
+            raise ValueError(f"{label}: expected a unit vector, got {value!r}")
+        return vector
+
+    def _positive(value: object, label: str) -> float:
+        number = _num(value, label)
+        if number <= 0.0:
+            raise ValueError(f"{label}: expected > 0, got {value!r}")
+        return number
+
+    def _nonnegative(value: object, label: str) -> float:
+        number = _num(value, label)
+        if number < 0.0:
+            raise ValueError(f"{label}: expected >= 0, got {value!r}")
+        return number
+
+    def _validate_b_spline_params(params: dict[str, object]) -> None:
+        unknown = set(params) - _B_SPLINE_KEYS
+        if unknown:
+            raise ValueError(f"B_SPLINE...: unknown params keys {sorted(unknown)}")
+        u_degree = _integer(params.get("u_degree"), "u_degree", minimum=1)
+        v_degree = _integer(params.get("v_degree"), "v_degree", minimum=1)
+        control_points = params.get("control_points")
+        if not isinstance(control_points, (tuple, list)) or not control_points:
+            raise ValueError("control_points: expected a non-empty sequence of rows")
+        n_u = len(control_points)
+        widths = set()
+        for u, row in enumerate(control_points):
+            if not isinstance(row, (tuple, list)):
+                raise ValueError(f"control_points[{u}]: expected a row sequence")
+            widths.add(len(row))
+            for v, point in enumerate(row):
+                _vec3(point, f"control_points[{u}][{v}]")
+        if len(widths) != 1:
+            raise ValueError("control_points: rows must share one common width")
+        n_v = widths.pop()
+        if n_u < u_degree + 1 or n_v < v_degree + 1:
+            raise ValueError("control_points: too few points for the degree")
+        for axis, knots_key, mults_key, count, degree in (
+            ("u", "u_knots", "u_multiplicities", n_u, u_degree),
+            ("v", "v_knots", "v_multiplicities", n_v, v_degree),
+        ):
+            knots = params.get(knots_key)
+            mults = params.get(mults_key)
+            if not isinstance(knots, (tuple, list)) or not isinstance(
+                mults, (tuple, list)
+            ):
+                raise ValueError(f"{knots_key}/{mults_key}: expected sequences")
+            if len(knots) != len(mults):
+                raise ValueError(
+                    f"{axis}: {len(knots)} knots vs {len(mults)} multiplicities"
+                )
+            values = [_num(knot, f"{knots_key}[{i}]") for i, knot in enumerate(knots)]
+            if any(b <= a for a, b in zip(values, values[1:])):
+                raise ValueError(f"{knots_key}: knots must be strictly increasing")
+            total = sum(
+                _integer(mult, f"{mults_key}[{i}]", minimum=1)
+                for i, mult in enumerate(mults)
+            )
+            if total != count + degree + 1:
+                raise ValueError(f"{axis}: sum(multiplicities) != points + degree + 1")
+        weights = params.get("weights")
+        if weights is not None:
+            if not isinstance(weights, (tuple, list)) or len(weights) != n_u:
+                raise ValueError("weights: expected one row per control-point row")
+            for u, row in enumerate(weights):
+                if not isinstance(row, (tuple, list)) or len(row) != n_v:
+                    raise ValueError(f"weights[{u}]: expected {n_v} entries")
+                for v, weight in enumerate(row):
+                    if _num(weight, f"weights[{u}][{v}]") <= 0.0:
+                        raise ValueError(f"weights[{u}][{v}]: weights must be > 0")
+        for key in ("u_closed", "v_closed"):
+            if params.get(key) is not None and not isinstance(params[key], bool):
+                raise ValueError(f"{key}: expected bool")
+        if params.get("surface_form") is not None and not isinstance(
+            params["surface_form"], str
+        ):
+            raise ValueError("surface_form: expected str")
+
+    def validate_surface_params(entity: str, params: dict[str, object]) -> None:
+        """Mirror of ``exact_types.validate_surface_params`` until cp-00 lands."""
+
+        if not isinstance(params, dict):
+            raise ValueError(f"{entity}: params must be a dict")
+        if entity == "B_SPLINE_SURFACE_WITH_KNOTS":
+            _validate_b_spline_params(params)
+            return
+        if entity == "PLANE":
+            required = {"origin", "normal"}
+        elif entity == "CYLINDRICAL_SURFACE":
+            required = {"origin", "axis", "radius"}
+        elif entity == "CONICAL_SURFACE":
+            required = {"origin", "axis", "radius", "semi_angle"}
+        elif entity == "SPHERICAL_SURFACE":
+            required = {"center", "radius"}
+        elif entity == "TOROIDAL_SURFACE":
+            required = {"origin", "axis", "major_radius", "minor_radius"}
+        else:
+            raise ValueError(f"entity {entity!r} is not in ALLOWED_ENTITIES")
+        missing = required - set(params)
+        if missing:
+            raise ValueError(f"{entity}: missing required params keys {sorted(missing)}")
+        unknown = set(params) - required
+        if unknown:
+            raise ValueError(f"{entity}: unknown params keys {sorted(unknown)}")
+        if entity == "PLANE":
+            _vec3(params["origin"], "origin")
+            _unit_vec3(params["normal"], "normal")
+        elif entity == "CYLINDRICAL_SURFACE":
+            _vec3(params["origin"], "origin")
+            _unit_vec3(params["axis"], "axis")
+            _positive(params["radius"], "radius")
+        elif entity == "CONICAL_SURFACE":
+            _vec3(params["origin"], "origin")
+            _unit_vec3(params["axis"], "axis")
+            _nonnegative(params["radius"], "radius")
+            angle = _num(params["semi_angle"], "semi_angle")
+            if not 0.0 < angle < math.pi / 2.0:
+                raise ValueError(f"semi_angle: expected 0 < angle < pi/2, got {angle}")
+        elif entity == "SPHERICAL_SURFACE":
+            _vec3(params["center"], "center")
+            _positive(params["radius"], "radius")
+        elif entity == "TOROIDAL_SURFACE":
+            _vec3(params["origin"], "origin")
+            _unit_vec3(params["axis"], "axis")
+            _positive(params["major_radius"], "major_radius")
+            _positive(params["minor_radius"], "minor_radius")
 
     @dataclasses.dataclass(frozen=True)
     class FaceGroup:
@@ -96,9 +286,15 @@ __all__ = [
     "SURFACE_PROVENANCES",
     "FaceGroup",
     "FaceSurface",
-    "fit_plane_group",
+    "fit_all_faces",
+    "fit_cone_group",
     "fit_cylinder_group",
+    "fit_plane_group",
+    "fit_sphere_group",
+    "fit_torus_group",
+    "match_decoded_bspline_group",
     "refine_face_groups",
+    "validate_surface_params",
 ]
 
 Point3 = tuple[float, float, float]
@@ -128,6 +324,36 @@ LM_MAX_RETRIES = 12
 LM_INITIAL_DAMPING = 1e-3
 LM_MAX_DAMPING = 1e12
 LM_MIN_DAMPING = 1e-12
+
+#: A quadric must halve the RMS of any simpler entity that fits the group.
+QUADRIC_RMS_RATIO = 0.5
+#: Cone apex-half-angle guard: below this a cylinder is the honest answer.
+CONE_MIN_SEMI_ANGLE = 0.005
+#: LM keeps the angle strictly inside the STEP domain while it searches.
+CONE_LM_ANGLE_MIN = 1e-6
+CONE_LM_ANGLE_MAX = math.pi / 2.0 - 1e-6
+CONE_MIN_SPAN_RAD = 1e-3
+CONE_MAX_RADIUS_FACTOR = 50.0
+#: Sparse groups cannot determine a quadric (an n-point set always admits a
+#: (n-1)-parameter solution): demand over-determined evidence before claiming.
+CONE_MIN_POINTS = 8
+
+SPHERE_MIN_RADIUS = 1e-4
+SPHERE_MAX_RADIUS_FACTOR = 20.0
+#: Two independent angular spreads are required (a circle is not a sphere).
+SPHERE_MIN_ANGULAR_SPREAD = 0.1
+SPHERE_MIN_SPREAD_AXES = 2
+SPHERE_MIN_POINTS = 8
+
+TORUS_MIN_RADIUS = 1e-4
+TORUS_MAX_RADIUS_FACTOR = 50.0
+TORUS_MIN_POINTS = 12
+
+BSPLINE_BBOX_SLACK = 5.0
+BSPLINE_COARSE_GRID = 8
+BSPLINE_MAX_ITERATIONS = 12
+BSPLINE_DAMPING = 1e-8
+BSPLINE_GRADIENT_STEP = 1e-6
 
 
 # --------------------------------------------------------------------------
@@ -358,6 +584,148 @@ def _solve_linear(matrix: list[list[float]], rhs: list[float]) -> list[float] | 
             for j in range(column, n + 1):
                 augmented[row][j] -= factor * augmented[column][j]
     return [augmented[i][n] for i in range(n)]
+
+
+def _numeric_jacobian_generic(
+    residual_fn,
+    params: list[float],
+    steps: list[float],
+) -> tuple[list[list[float]], list[float]] | None:
+    """Central-difference Jacobian of a scalar residual vector."""
+
+    base = residual_fn(params)
+    if base is None:
+        return None
+    rows = len(base)
+    jacobian = [[0.0] * len(params) for _ in range(rows)]
+    for column, step in enumerate(steps):
+        high = list(params)
+        low = list(params)
+        high[column] += step
+        low[column] -= step
+        high_block = residual_fn(high)
+        low_block = residual_fn(low)
+        if high_block is None or low_block is None or len(high_block) != rows:
+            return None
+        inverse = 1.0 / (2.0 * step)
+        for row in range(rows):
+            jacobian[row][column] = (high_block[row] - low_block[row]) * inverse
+    return jacobian, base
+
+
+def _levenberg_marquardt_generic(
+    residual_fn,
+    initial: list[float],
+    steps: list[float],
+    *,
+    max_iterations: int = LM_MAX_ITERATIONS,
+) -> tuple[list[float], list[float]] | None:
+    """Damped Gauss-Newton / LM on an arbitrary residual vector.
+
+    ``residual_fn`` returns ``None`` for a parameter vector outside the
+    entity's domain; such a trial is treated as non-improving and the
+    damping escalates exactly as a worse cost would.
+    """
+
+    block = _numeric_jacobian_generic(residual_fn, initial, steps)
+    if block is None:
+        return None
+    jacobian, residuals = block
+    cost = sum(value * value for value in residuals)
+    params = list(initial)
+    damping = LM_INITIAL_DAMPING
+    n = len(params)
+    for _ in range(max_iterations):
+        normal = [[0.0] * n for _ in range(n)]
+        gradient = [0.0] * n
+        for row, residual in enumerate(residuals):
+            values = jacobian[row]
+            for i in range(n):
+                gradient[i] += values[i] * residual
+                for j in range(i, n):
+                    normal[i][j] += values[i] * values[j]
+        for i in range(n):
+            for j in range(i):
+                normal[i][j] = normal[j][i]
+        if max((abs(value) for value in gradient), default=0.0) <= 1e-15 * max(
+            cost, 1.0
+        ):
+            break
+        accepted = False
+        for _attempt in range(LM_MAX_RETRIES):
+            damped = [list(row) for row in normal]
+            for i in range(n):
+                damped[i][i] += damping * (normal[i][i] + 1e-15)
+            delta = _solve_linear(damped, [-value for value in gradient])
+            if delta is None:
+                damping = min(LM_MAX_DAMPING, damping * 10.0)
+                continue
+            trial = [params[i] + delta[i] for i in range(n)]
+            trial_residuals = residual_fn(trial)
+            if trial_residuals is None or len(trial_residuals) != len(residuals):
+                damping = min(LM_MAX_DAMPING, damping * 10.0)
+                continue
+            trial_cost = sum(value * value for value in trial_residuals)
+            if trial_cost < cost:
+                params = trial
+                residuals = trial_residuals
+                cost = trial_cost
+                damping = max(LM_MIN_DAMPING, damping * 0.1)
+                accepted = True
+                break
+            damping = min(LM_MAX_DAMPING, damping * 10.0)
+        if not accepted:
+            break
+        next_block = _numeric_jacobian_generic(residual_fn, params, steps)
+        if next_block is None:
+            break
+        jacobian, residuals = next_block
+    return params, residuals
+
+
+def _validated_surface(
+    entity: str,
+    params: dict[str, object],
+    *,
+    same_sense: bool,
+    provenance: str,
+    rms_mm: float,
+    max_mm: float,
+    curve_confirmed: bool = False,
+) -> FaceSurface | None:
+    """Construct a surface only when its closed-key contract still holds."""
+
+    try:
+        validate_surface_params(entity, params)
+        return FaceSurface(
+            entity=entity,
+            params=params,
+            same_sense=bool(same_sense),
+            provenance=provenance,
+            rms_mm=float(rms_mm),
+            max_mm=float(max_mm),
+            curve_confirmed=bool(curve_confirmed),
+        )
+    except (TypeError, ValueError):
+        return None
+
+
+def _joint_axis_score(
+    triangles: list[tuple[Point3, Point3, Point3]],
+    normal_at,
+) -> bool:
+    """Compare every triangle cross with a surface normal evaluated per point."""
+
+    score = 0.0
+    for triangle in triangles:
+        cross = _triangle_cross(triangle)
+        if _norm(cross) <= 0.0:
+            continue
+        outward = normal_at(_scale(_add(_add(triangle[0], triangle[1]), triangle[2]), 1.0 / 3.0))
+        if outward is None:
+            continue
+        score += _dot(cross, outward)
+    return score >= 0.0
 
 
 # --------------------------------------------------------------------------
@@ -985,6 +1353,1084 @@ def fit_cylinder_group(
 
 
 # --------------------------------------------------------------------------
+# Cone fit
+# --------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class _ConeFit:
+    axis: Point3
+    center: Point3
+    origin: Point3
+    radius: float
+    semi_angle: float
+    rms_mm: float
+    max_mm: float
+    span_rad: float
+    same_sense: bool
+
+
+def _normal_scatter_axes(
+    triangles: list[tuple[Point3, Point3, Point3]],
+) -> list[Point3]:
+    """Extreme eigenvectors of the area-weighted normal scatter.
+
+    A cone's normals sit on a small circle around the axis, so their
+    centered scatter has the axis as its smallest eigenvector.  The
+    largest one is added as a fallback for one-sided patches, where the
+    centering can rotate the basis.
+    """
+
+    weighted: list[tuple[float, Point3]] = []
+    total = 0.0
+    mean = [0.0, 0.0, 0.0]
+    for triangle in triangles:
+        cross = _triangle_cross(triangle)
+        area = 0.5 * _norm(cross)
+        if area <= 0.0:
+            continue
+        normal = _unit(cross)
+        if normal is None:
+            continue
+        weighted.append((area, normal))
+        total += area
+        for i in range(3):
+            mean[i] += area * normal[i]
+    if total <= 0.0:
+        return []
+    mean = (mean[0] / total, mean[1] / total, mean[2] / total)
+    scatter = [[0.0, 0.0, 0.0] for _ in range(3)]
+    for weight, normal in weighted:
+        delta = _sub(normal, mean)
+        for i in range(3):
+            for j in range(i, 3):
+                scatter[i][j] += weight * delta[i] * delta[j]
+    for i in range(3):
+        for j in range(i):
+            scatter[i][j] = scatter[j][i]
+    eigenpairs = _jacobi_eigen(scatter)
+    axes: list[Point3] = []
+    for _value, vector in (eigenpairs[0], eigenpairs[-1]):
+        axis = _unit(vector)
+        if axis is None:
+            continue
+        if any(abs(_dot(axis, existing)) >= 1.0 - 1e-12 for existing in axes):
+            continue
+        axes.append(axis)
+    return axes
+
+
+def _append_axis(axes: list[Point3], candidate: object) -> None:
+    axis = _coerce_axis(candidate)
+    if axis is None:
+        return
+    if any(abs(_dot(axis, existing)) >= 1.0 - 1e-12 for existing in axes):
+        return
+    axes.append(axis)
+
+
+def _cone_geometry(
+    base_axis: Point3,
+    e1: Point3,
+    e2: Point3,
+    params: list[float],
+) -> tuple[Point3, Point3, float, float] | None:
+    theta1, theta2, u1, u2, radius, semi_angle = params
+    if not CONE_LM_ANGLE_MIN < semi_angle < CONE_LM_ANGLE_MAX:
+        return None
+    axis = _unit(
+        (
+            base_axis[0] + theta1 * e1[0] + theta2 * e2[0],
+            base_axis[1] + theta1 * e1[1] + theta2 * e2[1],
+            base_axis[2] + theta1 * e1[2] + theta2 * e2[2],
+        )
+    )
+    if axis is None:
+        return None
+    center = (
+        u1 * e1[0] + u2 * e2[0],
+        u1 * e1[1] + u2 * e2[1],
+        u1 * e1[2] + u2 * e2[2],
+    )
+    return axis, center, radius, semi_angle
+
+
+def _cone_residuals(
+    centered: list[Point3],
+    base_axis: Point3,
+    e1: Point3,
+    e2: Point3,
+    params: list[float],
+) -> list[float] | None:
+    """Perpendicular cone residual ``(rho - r0) cos(a) - h sin(a)``."""
+
+    geometry = _cone_geometry(base_axis, e1, e2, params)
+    if geometry is None:
+        return None
+    axis, center, radius, semi_angle = geometry
+    cosine = math.cos(semi_angle)
+    sine = math.sin(semi_angle)
+    residuals: list[float] = []
+    for point in centered:
+        delta = _sub(point, center)
+        axial = _dot(delta, axis)
+        radial = _sub(delta, _scale(axis, axial))
+        residuals.append((_norm(radial) - radius) * cosine - axial * sine)
+    return residuals
+
+
+def _cone_candidate(
+    centered: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    seed_axis: Point3,
+    centroid: Point3,
+) -> _ConeFit | None:
+    axis_seed = _unit(seed_axis)
+    if axis_seed is None:
+        return None
+    heights = [_dot(point, axis_seed) for point in centered]
+    radii = [
+        _norm(_sub(point, _scale(axis_seed, height)))
+        for point, height in zip(centered, heights)
+    ]
+    mean_h = sum(heights) / len(heights)
+    mean_rho = sum(radii) / len(radii)
+    variance = sum((value - mean_h) ** 2 for value in heights)
+    if variance <= 1e-18:
+        return None
+    covariance = sum(
+        (height - mean_h) * (radius - mean_rho)
+        for height, radius in zip(heights, radii)
+    )
+    slope = covariance / variance
+    if not math.isfinite(slope):
+        return None
+    if slope < 0.0:
+        # Normalize the axis toward increasing radius: the seed eigenvector
+        # (and every neighbour axis) is only defined up to sign.
+        axis_seed = _scale(axis_seed, -1.0)
+        heights = [-height for height in heights]
+        mean_h = -mean_h
+        slope = -slope
+    if slope <= 1e-6:
+        return None
+    frame = _perp_basis(axis_seed)
+    if frame is None:
+        return None
+    e1, e2 = frame
+    semi_angle = math.atan(slope)
+    if not CONE_LM_ANGLE_MIN < semi_angle < CONE_LM_ANGLE_MAX:
+        return None
+    radius = mean_rho - slope * mean_h
+    length_scale = max(
+        1.0,
+        max(radii, default=0.0),
+        max((abs(height) for height in heights), default=0.0),
+    )
+    steps = [1e-7, 1e-7, 1e-7 * length_scale, 1e-7 * length_scale, length_scale, 1e-7]
+    refined = _levenberg_marquardt_generic(
+        lambda params: _cone_residuals(centered, axis_seed, e1, e2, params),
+        [0.0, 0.0, 0.0, 0.0, radius, semi_angle],
+        steps,
+    )
+    if refined is None:
+        return None
+    params, residuals = refined
+    geometry = _cone_geometry(axis_seed, e1, e2, params)
+    if geometry is None:
+        return None
+    axis, center, fitted_radius, fitted_angle = geometry
+    if not math.isfinite(fitted_radius):
+        return None
+    max_mm = _max_abs(residuals)
+    rms_mm = _rms(residuals)
+    span = _angular_span(centered, axis, center)
+    cosine = math.cos(fitted_angle)
+    sine = math.sin(fitted_angle)
+    center_global = _add(centroid, center)
+
+    def outward(point: Point3) -> Point3 | None:
+        delta = _sub(point, center_global)
+        axial = _dot(delta, axis)
+        radial = _unit(_sub(delta, _scale(axis, axial)))
+        if radial is None:
+            return None
+        return _unit(_add(_scale(radial, cosine), _scale(axis, -sine)))
+
+    shift = 0.0
+    radius_out = fitted_radius
+    if radius_out < 0.0:
+        # The centroid plane fell behind the apex: move the origin to the
+        # apex so the emitted radius is exactly the non-negative endpoint.
+        tangent = math.tan(fitted_angle)
+        if tangent <= 0.0:
+            return None
+        shift = -radius_out / tangent
+        radius_out = 0.0
+    return _ConeFit(
+        axis=axis,
+        center=center,
+        origin=_add(center, _scale(axis, shift)),
+        radius=radius_out,
+        semi_angle=fitted_angle,
+        rms_mm=rms_mm,
+        max_mm=max_mm,
+        span_rad=span,
+        same_sense=_joint_axis_score(triangles, outward),
+    )
+
+
+def fit_cone_group(
+    vertices: object,
+    group: FaceGroup,
+    *,
+    neighbor_axes: object = (),
+    tol_mm: float = TOL_MM,
+) -> FaceSurface | None:
+    """Fit one face group to a cone, oriented toward increasing radius.
+
+    The axis seeds are the area-weighted normal scatter's extreme
+    eigenvectors plus ``neighbor_axes``; each seed is refined by a
+    six-parameter LM on the exact perpendicular distance.  The group is
+    only claimed as a cone when the semi-angle clears the anti-cylinder
+    floor, every vertex is inside ``tol_mm``, and the RMS strictly beats
+    any plane or cylinder that also fits (Occam's ladder).
+    """
+
+    triangles, _refs = _group_triangles(vertices, group)
+    points = _unique_points(triangles)
+    if len(points) < CONE_MIN_POINTS:
+        return None
+    centroid = _centroid(points)
+    centered = [_sub(point, centroid) for point in points]
+    diagonal = _bbox_diagonal(points)
+    if diagonal <= 0.0:
+        return None
+
+    seeds = _normal_scatter_axes(triangles)
+    neighbor_normals: list[Point3] = []
+    for entry in neighbor_axes:  # type: ignore[union-attr]
+        axis = _coerce_axis(entry)
+        if axis is None:
+            continue
+        _append_axis(seeds, axis)
+        neighbor_normals.append(axis)
+    for i in range(len(neighbor_normals)):
+        for j in range(i + 1, len(neighbor_normals)):
+            cross = _unit(_cross(neighbor_normals[i], neighbor_normals[j]), eps=1e-12)
+            if cross is not None:
+                _append_axis(seeds, cross)
+
+    plane_geometry = _plane_geometry(points, triangles)
+    plane_fits = plane_geometry is not None and plane_geometry[3] <= tol_mm
+    plane_rms = plane_geometry[2] if plane_geometry is not None else math.inf
+    cylinder = fit_cylinder_group(
+        vertices, group, neighbor_axes=neighbor_axes, tol_mm=tol_mm
+    )
+
+    candidates: list[_ConeFit] = []
+    for seed in seeds:
+        candidate = _cone_candidate(centered, triangles, seed, centroid)
+        if candidate is None:
+            continue
+        if not CONE_MIN_SEMI_ANGLE < candidate.semi_angle < math.pi / 2.0 - CONE_MIN_SEMI_ANGLE:
+            continue
+        if not math.isfinite(candidate.radius) or candidate.radius < 0.0:
+            continue
+        if candidate.radius > CONE_MAX_RADIUS_FACTOR * diagonal:
+            continue
+        if candidate.max_mm > tol_mm:
+            continue
+        if candidate.span_rad <= CONE_MIN_SPAN_RAD:
+            continue
+        apex = _sub(
+            _add(centroid, candidate.origin),
+            _scale(
+                candidate.axis,
+                candidate.radius / math.tan(candidate.semi_angle),
+            ),
+        )
+        if any(
+            _dot(_sub(point, apex), candidate.axis) < -tol_mm
+            for point in points
+        ):
+            # Every vertex must lie on the same (positive) cone nappe.
+            continue
+        if plane_fits and candidate.rms_mm >= QUADRIC_RMS_RATIO * plane_rms:
+            continue
+        if (
+            cylinder is not None
+            and cylinder.max_mm <= tol_mm
+            and candidate.rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm
+        ):
+            continue
+        candidates.append(candidate)
+    if not candidates:
+        return None
+    winner = min(candidates, key=lambda item: (item.rms_mm, item.max_mm))
+    return _validated_surface(
+        "CONICAL_SURFACE",
+        {
+            "origin": _add(centroid, winner.origin),
+            "axis": winner.axis,
+            "radius": winner.radius,
+            "semi_angle": winner.semi_angle,
+        },
+        same_sense=winner.same_sense,
+        provenance="fitted",
+        rms_mm=winner.rms_mm,
+        max_mm=winner.max_mm,
+    )
+
+
+# --------------------------------------------------------------------------
+# Sphere fit
+# --------------------------------------------------------------------------
+
+
+def _kasa_sphere(points: list[Point3]) -> tuple[Point3, float] | None:
+    """Algebraic sphere through the centered points (4x4 Kasa system)."""
+
+    n = float(len(points))
+    if n < 4.0:
+        return None
+    sxx = sum(p[0] * p[0] for p in points)
+    syy = sum(p[1] * p[1] for p in points)
+    szz = sum(p[2] * p[2] for p in points)
+    sxy = sum(p[0] * p[1] for p in points)
+    sxz = sum(p[0] * p[2] for p in points)
+    syz = sum(p[1] * p[2] for p in points)
+    sx = sum(p[0] for p in points)
+    sy = sum(p[1] for p in points)
+    sz = sum(p[2] for p in points)
+    sxr = sum(p[0] * (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) for p in points)
+    syr = sum(p[1] * (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) for p in points)
+    szr = sum(p[2] * (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) for p in points)
+    sr = sum(p[0] * p[0] + p[1] * p[1] + p[2] * p[2] for p in points)
+    matrix = [
+        [sxx, sxy, sxz, sx],
+        [sxy, syy, syz, sy],
+        [sxz, syz, szz, sz],
+        [sx, sy, sz, n],
+    ]
+    solution = _solve_linear(matrix, [-sxr, -syr, -szr, -sr])
+    if solution is None:
+        return None
+    d, e, f, g = solution
+    center = (-0.5 * d, -0.5 * e, -0.5 * f)
+    radius_squared = (
+        center[0] * center[0] + center[1] * center[1] + center[2] * center[2] - g
+    )
+    if radius_squared <= 0.0:
+        return None
+    return center, math.sqrt(radius_squared)
+
+
+def _sphere_residuals(
+    centered: list[Point3], params: list[float]
+) -> list[float] | None:
+    dx, dy, dz, delta_radius = params
+    radius = delta_radius
+    if not math.isfinite(radius) or radius <= 0.0:
+        return None
+    residuals: list[float] = []
+    for point in centered:
+        residuals.append(
+            math.sqrt(
+                (point[0] - dx) * (point[0] - dx)
+                + (point[1] - dy) * (point[1] - dy)
+                + (point[2] - dz) * (point[2] - dz)
+            )
+            - radius
+        )
+    return residuals
+
+
+def _sphere_spread(points: list[Point3], center: Point3) -> tuple[int, float]:
+    """Angular eigenvalue count and second principal point spread."""
+
+    covariance = [[0.0, 0.0, 0.0] for _ in range(3)]
+    for point in points:
+        direction = _sub(point, center)
+        norm = _norm(direction)
+        if norm <= 0.0:
+            continue
+        unit = _scale(direction, 1.0 / norm)
+        for i in range(3):
+            for j in range(i, 3):
+                covariance[i][j] += unit[i] * unit[j]
+    scale = float(len(points))
+    for i in range(3):
+        for j in range(3):
+            covariance[i][j] /= scale
+    angular = [
+        math.sqrt(max(0.0, value))
+        for value, _vector in _jacobi_eigen(covariance)
+    ]
+    angular_axes = sum(
+        1 for value in angular if value >= SPHERE_MIN_ANGULAR_SPREAD
+    )
+    centered = _centroid(points)
+    point_covariance = [[0.0, 0.0, 0.0] for _ in range(3)]
+    for point in points:
+        delta = _sub(point, centered)
+        for i in range(3):
+            for j in range(i, 3):
+                point_covariance[i][j] += delta[i] * delta[j]
+    for i in range(3):
+        for j in range(i):
+            point_covariance[i][j] = point_covariance[j][i]
+    point_spread = sorted(
+        (math.sqrt(max(0.0, value)) for value, _vector in _jacobi_eigen(point_covariance)),
+        reverse=True,
+    )
+    second = point_spread[1] if len(point_spread) > 1 else 0.0
+    return angular_axes, second
+
+
+def fit_sphere_group(
+    vertices: object,
+    group: FaceGroup,
+    *,
+    tol_mm: float = TOL_MM,
+) -> FaceSurface | None:
+    """Fit one face group to a sphere (algebraic seed + 4-parameter LM)."""
+
+    triangles, _refs = _group_triangles(vertices, group)
+    points = _unique_points(triangles)
+    if len(points) < SPHERE_MIN_POINTS:
+        return None
+    centroid = _centroid(points)
+    centered = [_sub(point, centroid) for point in points]
+    diagonal = _bbox_diagonal(points)
+    if diagonal <= 0.0:
+        return None
+    kasa = _kasa_sphere(centered)
+    if kasa is None:
+        return None
+    center_seed, radius_seed = kasa
+    if not math.isfinite(radius_seed) or radius_seed <= SPHERE_MIN_RADIUS:
+        return None
+    steps = [
+        1e-7 * max(1.0, diagonal),
+        1e-7 * max(1.0, diagonal),
+        1e-7 * max(1.0, diagonal),
+        1e-7 * max(1.0, radius_seed),
+    ]
+
+    def residuals(params: list[float]) -> list[float] | None:
+        return _sphere_residuals(centered, params)
+
+    refined = _levenberg_marquardt_generic(
+        residuals,
+        [center_seed[0], center_seed[1], center_seed[2], radius_seed],
+        steps,
+    )
+    if refined is None:
+        return None
+    params, residuals_out = refined
+    center = (params[0], params[1], params[2])
+    radius = params[3]
+    if not math.isfinite(radius) or radius <= SPHERE_MIN_RADIUS:
+        return None
+    if radius > SPHERE_MAX_RADIUS_FACTOR * diagonal:
+        return None
+    max_mm = _max_abs(residuals_out)
+    if max_mm > tol_mm:
+        return None
+    rms_mm = _rms(residuals_out)
+    angular_axes, second_spread = _sphere_spread(points, center)
+    if angular_axes < SPHERE_MIN_SPREAD_AXES:
+        return None
+    if second_spread < 0.05 * diagonal:
+        return None
+
+    plane_geometry = _plane_geometry(points, triangles)
+    if plane_geometry is not None and plane_geometry[3] <= tol_mm:
+        if rms_mm >= QUADRIC_RMS_RATIO * plane_geometry[2]:
+            return None
+    cylinder = fit_cylinder_group(vertices, group, tol_mm=tol_mm)
+    if cylinder is not None and cylinder.max_mm <= tol_mm:
+        if rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm:
+            return None
+    cone = fit_cone_group(vertices, group, tol_mm=tol_mm)
+    if cone is not None and cone.max_mm <= tol_mm:
+        if rms_mm >= QUADRIC_RMS_RATIO * cone.rms_mm:
+            return None
+
+    center_global = _add(centroid, center)
+
+    def outward(point: Point3) -> Point3 | None:
+        return _unit(_sub(point, center_global), eps=1e-12)
+
+    return _validated_surface(
+        "SPHERICAL_SURFACE",
+        {"center": center_global, "radius": radius},
+        same_sense=_joint_axis_score(triangles, outward),
+        provenance="fitted",
+        rms_mm=rms_mm,
+        max_mm=max_mm,
+    )
+
+
+# --------------------------------------------------------------------------
+# Torus fit
+# --------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class _TorusFit:
+    axis: Point3
+    center: Point3
+    major_radius: float
+    minor_radius: float
+    rms_mm: float
+    max_mm: float
+    same_sense: bool
+
+
+def _torus_axis_seeds(
+    centered: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    neighbor_axes: object,
+) -> list[Point3]:
+    """Neighbour axes plus the normal-line / covariance axis estimators."""
+
+    seeds: list[Point3] = []
+    neighbor_normals: list[Point3] = []
+    for entry in neighbor_axes:  # type: ignore[union-attr]
+        axis = _coerce_axis(entry)
+        if axis is None:
+            continue
+        _append_axis(seeds, axis)
+        neighbor_normals.append(axis)
+    for i in range(len(neighbor_normals)):
+        for j in range(i + 1, len(neighbor_normals)):
+            cross = _unit(_cross(neighbor_normals[i], neighbor_normals[j]), eps=1e-12)
+            if cross is not None:
+                _append_axis(seeds, cross)
+
+    # Point covariance: for a torus the axis is the direction of least
+    # variance (the tube radius r against the major radius R).
+    point_covariance = [[0.0, 0.0, 0.0] for _ in range(3)]
+    for point in centered:
+        for i in range(3):
+            for j in range(i, 3):
+                point_covariance[i][j] += point[i] * point[j]
+    for i in range(3):
+        for j in range(i):
+            point_covariance[i][j] = point_covariance[j][i]
+    for _value, vector in _jacobi_eigen(point_covariance):
+        _append_axis(seeds, vector)
+
+    normals = [normal for normal in _triangle_normals(triangles) if normal is not None]
+    normal_covariance = [[0.0, 0.0, 0.0] for _ in range(3)]
+    for normal in normals:
+        for i in range(3):
+            for j in range(i, 3):
+                normal_covariance[i][j] += normal[i] * normal[j]
+    for i in range(3):
+        for j in range(i):
+            normal_covariance[i][j] = normal_covariance[j][i]
+    pairs = _jacobi_eigen(normal_covariance)
+    for _value, vector in (pairs[0], pairs[-1]):
+        _append_axis(seeds, vector)
+
+    # Normal-line (Plücker) estimator.  On a torus p_i - r n_i lies on the
+    # tube-centre circle in the major plane, so for the true minor radius
+    # the rows (a_i - r b_i) share one null direction: the axis.  Sweep a
+    # plausible radius band and keep the best-normalized null axes.
+    if normals and len(centered) >= 6:
+        mean_normal = _centroid(normals)
+        diagonal = _bbox_diagonal(centered)
+        if diagonal > 0.0:
+            scored: list[tuple[float, Point3]] = []
+            for step in range(24):
+                minor = diagonal * (0.02 + 0.48 * step / 23.0)
+                matrix = [[0.0, 0.0, 0.0] for _ in range(3)]
+                for point, normal in zip(centered, normals):
+                    delta = _sub(normal, mean_normal)
+                    row = (
+                        point[0] - minor * delta[0],
+                        point[1] - minor * delta[1],
+                        point[2] - minor * delta[2],
+                    )
+                    for i in range(3):
+                        for j in range(i, 3):
+                            matrix[i][j] += row[i] * row[j]
+                for i in range(3):
+                    for j in range(i):
+                        matrix[i][j] = matrix[j][i]
+                values = _jacobi_eigen(matrix)
+                score = values[0][0] / max(values[0][0] + values[1][0] + values[2][0], 1e-30)
+                axis = _unit(values[0][1])
+                if axis is not None:
+                    scored.append((score, axis))
+            scored.sort(key=lambda item: item[0])
+            for _score, axis in scored[:3]:
+                _append_axis(seeds, axis)
+
+    # Mean cross of separated normal pairs (the same-theta cross is axial).
+    if len(normals) >= 2:
+        accumulator = [0.0, 0.0, 0.0]
+        stride = max(1, len(normals) // 24)
+        count = 0
+        for i in range(0, len(normals), stride):
+            for j in range(i + 1, len(normals), stride):
+                cross = _cross(normals[i], normals[j])
+                if _norm(cross) <= 0.2:
+                    continue
+                accumulator[0] += cross[0]
+                accumulator[1] += cross[1]
+                accumulator[2] += cross[2]
+                count += 1
+        if count:
+            _append_axis(seeds, tuple(value / count for value in accumulator))
+    return seeds
+
+
+def _torus_geometry(
+    base_axis: Point3,
+    e1: Point3,
+    e2: Point3,
+    params: list[float],
+) -> tuple[Point3, Point3, float, float, float] | None:
+    theta1, theta2, u1, u2, h0, major, minor = params
+    if major <= 0.0 or minor <= 0.0:
+        return None
+    axis = _unit(
+        (
+            base_axis[0] + theta1 * e1[0] + theta2 * e2[0],
+            base_axis[1] + theta1 * e1[1] + theta2 * e2[1],
+            base_axis[2] + theta1 * e1[2] + theta2 * e2[2],
+        )
+    )
+    if axis is None:
+        return None
+    center = (
+        u1 * e1[0] + u2 * e2[0],
+        u1 * e1[1] + u2 * e2[1],
+        u1 * e1[2] + u2 * e2[2],
+    )
+    return axis, center, h0, major, minor
+
+
+def _torus_residuals(
+    centered: list[Point3],
+    base_axis: Point3,
+    e1: Point3,
+    e2: Point3,
+    params: list[float],
+) -> list[float] | None:
+    """Tube-distance residual ``sqrt((rho - R)^2 + (h - h0)^2) - r``."""
+
+    geometry = _torus_geometry(base_axis, e1, e2, params)
+    if geometry is None:
+        return None
+    axis, center, h0, major, minor = geometry
+    residuals: list[float] = []
+    for point in centered:
+        delta = _sub(point, center)
+        axial = _dot(delta, axis) - h0
+        radial = _norm(_sub(delta, _scale(axis, _dot(delta, axis)))) - major
+        residuals.append(
+            math.sqrt(radial * radial + axial * axial) - minor
+        )
+    return residuals
+
+
+def _torus_candidate(
+    centered: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    seed_axis: Point3,
+    centroid: Point3,
+) -> _TorusFit | None:
+    base_axis = _unit(seed_axis)
+    if base_axis is None:
+        return None
+    frame = _perp_basis(base_axis)
+    if frame is None:
+        return None
+    e1, e2 = frame
+    projected = [
+        (_dot(point, base_axis), _norm(_sub(point, _scale(base_axis, _dot(point, base_axis)))))
+        for point in centered
+    ]
+    kasa = _kasa_circle_2d(projected)
+    if kasa is None:
+        return None
+    h0, major, minor = kasa
+    if not math.isfinite(major) or not math.isfinite(minor):
+        return None
+    if major <= TORUS_MIN_RADIUS or minor <= TORUS_MIN_RADIUS:
+        return None
+    length_scale = max(1.0, abs(h0), major, minor)
+    steps = [
+        1e-7,
+        1e-7,
+        1e-7 * length_scale,
+        1e-7 * length_scale,
+        1e-7 * length_scale,
+        1e-7 * length_scale,
+        1e-7 * length_scale,
+    ]
+    refined = _levenberg_marquardt_generic(
+        lambda params: _torus_residuals(centered, base_axis, e1, e2, params),
+        [0.0, 0.0, 0.0, 0.0, h0, major, minor],
+        steps,
+    )
+    if refined is None:
+        return None
+    params, residuals = refined
+    geometry = _torus_geometry(base_axis, e1, e2, params)
+    if geometry is None:
+        return None
+    axis, center, fitted_h0, fitted_major, fitted_minor = geometry
+    max_mm = _max_abs(residuals)
+    rms_mm = _rms(residuals)
+    center_global = _add(centroid, center)
+
+    def outward(point: Point3) -> Point3 | None:
+        delta = _sub(point, center_global)
+        axial = _dot(delta, axis)
+        radial = _sub(delta, _scale(axis, axial))
+        radial_norm = _norm(radial)
+        if radial_norm <= 0.0:
+            return None
+        radial_unit = _scale(radial, 1.0 / radial_norm)
+        tube_center = _add(
+            _add(center_global, _scale(axis, fitted_h0)),
+            _scale(radial_unit, fitted_major),
+        )
+        return _unit(_sub(point, tube_center), eps=1e-12)
+
+    return _TorusFit(
+        axis=axis,
+        center=_add(center, _scale(axis, fitted_h0)),
+        major_radius=fitted_major,
+        minor_radius=fitted_minor,
+        rms_mm=rms_mm,
+        max_mm=max_mm,
+        same_sense=_joint_axis_score(triangles, outward),
+    )
+
+
+def fit_torus_group(
+    vertices: object,
+    group: FaceGroup,
+    *,
+    neighbor_axes: object = (),
+    tol_mm: float = TOL_MM,
+) -> FaceSurface | None:
+    """Fit one face group to a torus (Kasa circle seed + 7-parameter LM)."""
+
+    triangles, _refs = _group_triangles(vertices, group)
+    points = _unique_points(triangles)
+    if len(points) < TORUS_MIN_POINTS:
+        return None
+    centroid = _centroid(points)
+    centered = [_sub(point, centroid) for point in points]
+    diagonal = _bbox_diagonal(points)
+    if diagonal <= 0.0:
+        return None
+    seeds = _torus_axis_seeds(centered, triangles, neighbor_axes)
+    if not seeds:
+        return None
+
+    plane_geometry = _plane_geometry(points, triangles)
+    plane_fits = plane_geometry is not None and plane_geometry[3] <= tol_mm
+    plane_rms = plane_geometry[2] if plane_geometry is not None else math.inf
+    cylinder = fit_cylinder_group(
+        vertices, group, neighbor_axes=neighbor_axes, tol_mm=tol_mm
+    )
+    cone = fit_cone_group(vertices, group, neighbor_axes=neighbor_axes, tol_mm=tol_mm)
+    sphere = fit_sphere_group(vertices, group, tol_mm=tol_mm)
+
+    candidates: list[_TorusFit] = []
+    for seed in seeds:
+        candidate = _torus_candidate(centered, triangles, seed, centroid)
+        if candidate is None:
+            continue
+        if candidate.max_mm > tol_mm:
+            continue
+        if candidate.minor_radius <= TORUS_MIN_RADIUS:
+            continue
+        if candidate.major_radius <= TORUS_MIN_RADIUS:
+            continue
+        if candidate.major_radius > TORUS_MAX_RADIUS_FACTOR * diagonal:
+            continue
+        if candidate.minor_radius > TORUS_MAX_RADIUS_FACTOR * diagonal:
+            continue
+        if plane_fits and candidate.rms_mm >= QUADRIC_RMS_RATIO * plane_rms:
+            continue
+        if (
+            cylinder is not None
+            and cylinder.max_mm <= tol_mm
+            and candidate.rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm
+        ):
+            continue
+        if (
+            cone is not None
+            and cone.max_mm <= tol_mm
+            and candidate.rms_mm >= QUADRIC_RMS_RATIO * cone.rms_mm
+        ):
+            continue
+        if (
+            sphere is not None
+            and sphere.max_mm <= tol_mm
+            and candidate.rms_mm >= QUADRIC_RMS_RATIO * sphere.rms_mm
+        ):
+            continue
+        candidates.append(candidate)
+    if not candidates:
+        return None
+    winner = min(candidates, key=lambda item: (item.rms_mm, item.max_mm))
+    return _validated_surface(
+        "TOROIDAL_SURFACE",
+        {
+            "origin": _add(centroid, winner.center),
+            "axis": winner.axis,
+            "major_radius": winner.major_radius,
+            "minor_radius": winner.minor_radius,
+        },
+        same_sense=winner.same_sense,
+        provenance="fitted",
+        rms_mm=winner.rms_mm,
+        max_mm=winner.max_mm,
+    )
+
+
+# --------------------------------------------------------------------------
+# Decoded B-spline match
+# --------------------------------------------------------------------------
+
+
+def _decoded_evaluate(decoded, u: float, v: float) -> Point3:
+    return _evaluate_surface(
+        decoded.control_points,
+        decoded.u_knot_vector,
+        decoded.v_knot_vector,
+        u,
+        v,
+        decoded.u_degree,
+        decoded.v_degree,
+        decoded.weights,
+    )
+
+
+def _bspline_bbox_hit(points: list[Point3], bbox, tol_mm: float) -> bool:
+    slack = BSPLINE_BBOX_SLACK * tol_mm
+    low = (bbox[0] - slack, bbox[2] - slack, bbox[4] - slack)
+    high = (bbox[1] + slack, bbox[3] + slack, bbox[5] + slack)
+    for point in points:
+        for i in range(3):
+            if point[i] < low[i] or point[i] > high[i]:
+                return False
+    return True
+
+
+def _bspline_project(
+    decoded, point: Point3, u_domain: tuple[float, float], v_domain: tuple[float, float]
+) -> tuple[float, float, float]:
+    """Nearest ``(u, v)`` on one decoded surface for one vertex.
+
+    An 8x8 coarse domain scan seeds twelve damped Gauss-Newton steps on
+    the Euclidean point-to-surface distance; partials are central finite
+    differences in parameter space and every update is clamped to the
+    knot domain.
+    """
+
+    u0, u1 = u_domain
+    v0, v1 = v_domain
+    span_u = max(u1 - u0, 1e-30)
+    span_v = max(v1 - v0, 1e-30)
+
+    best_u = u0
+    best_v = v0
+    best = math.inf
+    for i in range(BSPLINE_COARSE_GRID):
+        u = u0 + span_u * i / (BSPLINE_COARSE_GRID - 1)
+        for j in range(BSPLINE_COARSE_GRID):
+            v = v0 + span_v * j / (BSPLINE_COARSE_GRID - 1)
+            distance = _norm(_sub(_decoded_evaluate(decoded, u, v), point))
+            if distance < best:
+                best = distance
+                best_u = u
+                best_v = v
+
+    step_u = BSPLINE_GRADIENT_STEP * span_u
+    step_v = BSPLINE_GRADIENT_STEP * span_v
+    damping = BSPLINE_DAMPING
+    for _ in range(BSPLINE_MAX_ITERATIONS):
+        surface = _decoded_evaluate(decoded, best_u, best_v)
+        residual = _sub(surface, point)
+        distance = _norm(residual)
+        if distance <= 1e-13:
+            break
+        u_high = min(u1, best_u + step_u)
+        u_low = max(u0, best_u - step_u)
+        v_high = min(v1, best_v + step_v)
+        v_low = max(v0, best_v - step_v)
+        du = u_high - u_low
+        dv = v_high - v_low
+        if du <= 0.0 or dv <= 0.0:
+            break
+        derivative_u = _scale(
+            _sub(
+                _decoded_evaluate(decoded, u_high, best_v),
+                _decoded_evaluate(decoded, u_low, best_v),
+            ),
+            1.0 / du,
+        )
+        derivative_v = _scale(
+            _sub(
+                _decoded_evaluate(decoded, best_u, v_high),
+                _decoded_evaluate(decoded, best_u, v_low),
+            ),
+            1.0 / dv,
+        )
+        a = _dot(derivative_u, derivative_u)
+        b = _dot(derivative_u, derivative_v)
+        c = _dot(derivative_v, derivative_v)
+        gu = _dot(derivative_u, residual)
+        gv = _dot(derivative_v, residual)
+        accepted = False
+        for _attempt in range(8):
+            system = [
+                [a + damping * (a + 1e-15), b],
+                [b, c + damping * (c + 1e-15)],
+            ]
+            delta = _solve_linear(system, [-gu, -gv])
+            if delta is None:
+                damping = min(LM_MAX_DAMPING, damping * 10.0)
+                continue
+            trial_u = min(u1, max(u0, best_u + delta[0]))
+            trial_v = min(v1, max(v0, best_v + delta[1]))
+            trial_distance = _norm(
+                _sub(_decoded_evaluate(decoded, trial_u, trial_v), point)
+            )
+            if trial_distance < distance:
+                best_u, best_v, best = trial_u, trial_v, trial_distance
+                damping = max(LM_MIN_DAMPING, damping * 0.1)
+                accepted = True
+                break
+            damping = min(LM_MAX_DAMPING, damping * 10.0)
+        if not accepted:
+            break
+    return best, best_u, best_v
+
+
+def _bspline_params(decoded) -> dict[str, object]:
+    control_points = tuple(
+        tuple((float(p[0]), float(p[1]), float(p[2])) for p in row)
+        for row in decoded.control_points
+    )
+    params: dict[str, object] = {
+        "u_degree": int(decoded.u_degree),
+        "v_degree": int(decoded.v_degree),
+        "control_points": control_points,
+        "u_multiplicities": tuple(int(v) for v in decoded.u_multiplicities),
+        "v_multiplicities": tuple(int(v) for v in decoded.v_multiplicities),
+        "u_knots": tuple(float(v) for v in decoded.u_knots),
+        "v_knots": tuple(float(v) for v in decoded.v_knots),
+    }
+    if decoded.weights is not None:
+        params["weights"] = tuple(
+            tuple(float(v) for v in row) for row in decoded.weights
+        )
+    return params
+
+
+def match_decoded_bspline_group(
+    vertices: object,
+    group: FaceGroup,
+    decoded_surfaces: object,
+    *,
+    tol_mm: float = TOL_MM,
+) -> FaceSurface | None:
+    """Match one face group against the decoded exact B-spline surfaces.
+
+    Surfaces whose control-point bbox does not contain every group vertex
+    (expanded by ``5 * tol_mm``) are skipped up front; each survivor is
+    projected vertex by vertex.  The best surface that reproduces every
+    unique vertex inside ``tol_mm`` is returned with
+    ``provenance="decoded"`` and ``same_sense`` from ``S_u x S_v`` against
+    the triangle winding.
+    """
+
+    triangles, _refs = _group_triangles(vertices, group)
+    points = _unique_points(triangles)
+    if len(points) < 4:
+        return None
+    best: tuple[float, float, object, dict[Point3, tuple[float, float]]] | None = None
+    for decoded in decoded_surfaces:  # type: ignore[union-attr]
+        bbox = getattr(decoded, "bbox", None)
+        if bbox is None or not _bspline_bbox_hit(points, bbox, tol_mm):
+            continue
+        try:
+            u_domain = decoded.u_domain
+            v_domain = decoded.v_domain
+        except (AttributeError, IndexError):
+            continue
+        distances: list[float] = []
+        positions: dict[Point3, tuple[float, float]] = {}
+        failed = False
+        for point in points:
+            distance, u, v = _bspline_project(decoded, point, u_domain, v_domain)
+            if not math.isfinite(distance):
+                failed = True
+                break
+            distances.append(distance)
+            positions[point] = (u, v)
+        if failed:
+            continue
+        max_mm = _max_abs(distances)
+        if max_mm > tol_mm:
+            continue
+        rms_mm = _rms(distances)
+        if best is None or max_mm < best[0]:
+            best = (max_mm, rms_mm, decoded, positions)
+    if best is None:
+        return None
+    max_mm, rms_mm, decoded, positions = best
+
+    score = 0.0
+    step_u = BSPLINE_GRADIENT_STEP * (decoded.u_domain[1] - decoded.u_domain[0])
+    step_v = BSPLINE_GRADIENT_STEP * (decoded.v_domain[1] - decoded.v_domain[0])
+    for triangle in triangles:
+        cross = _triangle_cross(triangle)
+        if _norm(cross) <= 0.0:
+            continue
+        uv = positions.get(triangle[0])
+        if uv is None:
+            continue
+        u, v = uv
+        if step_u <= 0.0 or step_v <= 0.0:
+            continue
+        su = _sub(
+            _decoded_evaluate(decoded, min(decoded.u_domain[1], u + step_u), v),
+            _decoded_evaluate(decoded, max(decoded.u_domain[0], u - step_u), v),
+        )
+        sv = _sub(
+            _decoded_evaluate(decoded, u, min(decoded.v_domain[1], v + step_v)),
+            _decoded_evaluate(decoded, u, max(decoded.v_domain[0], v - step_v)),
+        )
+        normal = _unit(_cross(su, sv))
+        if normal is None:
+            continue
+        score += _dot(cross, normal)
+    same_sense = score >= 0.0
+    return _validated_surface(
+        "B_SPLINE_SURFACE_WITH_KNOTS",
+        _bspline_params(decoded),
+        same_sense=same_sense,
+        provenance="decoded",
+        rms_mm=rms_mm,
+        max_mm=max_mm,
+    )
+
+
+# --------------------------------------------------------------------------
 # Group refinement: adjacency, sub-split, co-surface merge
 # --------------------------------------------------------------------------
 
@@ -1164,7 +2610,94 @@ def _merge_compatible(left: FaceSurface, right: FaceSurface) -> bool:
         delta = _sub(_point(right.params["origin"]), _point(left.params["origin"]))
         perpendicular = _sub(delta, _scale(left_axis, _dot(delta, left_axis)))
         return _norm(perpendicular) <= MERGE_OFFSET_MM
+    if left.entity == "CONICAL_SURFACE":
+        left_axis = _coerce_axis(left)
+        right_axis = _coerce_axis(right)
+        if left_axis is None or right_axis is None:
+            return False
+        if abs(_dot(left_axis, right_axis)) < math.cos(MERGE_ANGLE):
+            return False
+        left_angle = float(left.params["semi_angle"])  # type: ignore[arg-type]
+        right_angle = float(right.params["semi_angle"])  # type: ignore[arg-type]
+        if abs(left_angle - right_angle) > MERGE_ANGLE:
+            return False
+        left_apex = _cone_apex(left, left_axis)
+        right_apex = _cone_apex(right, left_axis)
+        return _norm(_sub(left_apex, right_apex)) <= MERGE_OFFSET_MM
+    if left.entity == "SPHERICAL_SURFACE":
+        left_center = _point(left.params["center"])
+        right_center = _point(right.params["center"])
+        if _norm(_sub(left_center, right_center)) > MERGE_OFFSET_MM:
+            return False
+        left_radius = float(left.params["radius"])  # type: ignore[arg-type]
+        right_radius = float(right.params["radius"])  # type: ignore[arg-type]
+        return abs(left_radius - right_radius) <= MERGE_OFFSET_MM
+    if left.entity == "TOROIDAL_SURFACE":
+        left_axis = _coerce_axis(left)
+        right_axis = _coerce_axis(right)
+        if left_axis is None or right_axis is None:
+            return False
+        if abs(_dot(left_axis, right_axis)) < math.cos(MERGE_ANGLE):
+            return False
+        if (
+            _norm(_sub(_point(left.params["origin"]), _point(right.params["origin"])))
+            > MERGE_OFFSET_MM
+        ):
+            return False
+        for key in ("major_radius", "minor_radius"):
+            left_radius = float(left.params[key])  # type: ignore[arg-type]
+            right_radius = float(right.params[key])  # type: ignore[arg-type]
+            if abs(left_radius - right_radius) > MERGE_OFFSET_MM:
+                return False
+        return True
     return False
+
+
+def _cone_apex(surface: FaceSurface, axis: Point3) -> Point3:
+    """The cone apex in world coordinates (``origin`` when radius is zero)."""
+
+    origin = _point(surface.params["origin"])
+    radius = float(surface.params["radius"])  # type: ignore[arg-type]
+    semi_angle = float(surface.params["semi_angle"])  # type: ignore[arg-type]
+    tangent = math.tan(semi_angle)
+    if tangent <= 0.0:
+        return origin
+    return _sub(origin, _scale(axis, radius / tangent))
+
+
+def _refit_entity(
+    vertices: object,
+    group: FaceGroup,
+    entity: str,
+    *,
+    neighbor_axes: object = (),
+    circles: object = (),
+    decoded_surfaces: object = (),
+    tol_mm: float = TOL_MM,
+) -> FaceSurface | None:
+    """Re-fit a merged group with the entity its parts already agreed on."""
+
+    if entity == "PLANE":
+        return fit_plane_group(vertices, group, tol_mm=tol_mm)
+    if entity == "CYLINDRICAL_SURFACE":
+        return fit_cylinder_group(
+            vertices,
+            group,
+            neighbor_axes=neighbor_axes,
+            circles=circles,
+            tol_mm=tol_mm,
+        )
+    if entity == "CONICAL_SURFACE":
+        return fit_cone_group(vertices, group, neighbor_axes=neighbor_axes, tol_mm=tol_mm)
+    if entity == "SPHERICAL_SURFACE":
+        return fit_sphere_group(vertices, group, tol_mm=tol_mm)
+    if entity == "TOROIDAL_SURFACE":
+        return fit_torus_group(vertices, group, neighbor_axes=neighbor_axes, tol_mm=tol_mm)
+    if entity == "B_SPLINE_SURFACE_WITH_KNOTS":
+        return match_decoded_bspline_group(
+            vertices, group, decoded_surfaces, tol_mm=tol_mm
+        )
+    return None
 
 
 def _merge_groups(
@@ -1174,6 +2707,7 @@ def _merge_groups(
     adjacency: dict[int, set[int]],
     circles: object,
     tol_mm: float,
+    decoded_surfaces: object = (),
 ) -> tuple[list[FaceGroup], list[FaceSurface | None], bool]:
     for left in range(len(groups)):
         left_surface = surfaces[left]
@@ -1209,16 +2743,15 @@ def _merge_groups(
                 normal = _coerce_axis(neighbor_surface)
                 if normal is not None:
                     union_axes.append(normal)
-            if left_surface.entity == "PLANE":
-                merged_surface = fit_plane_group(vertices, merged_group, tol_mm=tol_mm)
-            else:
-                merged_surface = fit_cylinder_group(
-                    vertices,
-                    merged_group,
-                    neighbor_axes=union_axes,
-                    circles=circles,
-                    tol_mm=tol_mm,
-                )
+            merged_surface = _refit_entity(
+                vertices,
+                merged_group,
+                left_surface.entity,
+                neighbor_axes=union_axes,
+                circles=circles,
+                decoded_surfaces=decoded_surfaces,
+                tol_mm=tol_mm,
+            )
             if merged_surface is None or merged_surface.max_mm > tol_mm:
                 continue
             groups = [
@@ -1311,6 +2844,141 @@ def refine_face_groups(
             adjacency = _group_adjacency(current)
             current, surfaces, progress = _merge_groups(
                 vertices, current, surfaces, adjacency, circles, tol_mm
+            )
+
+    result = tuple(current)
+    fitted: dict[tuple[object, object], FaceSurface | None] = {}
+    for index, group in enumerate(result):
+        fitted[(group.face_id, group.component_id)] = surfaces[index]
+    return result, fitted
+
+
+def _fit_all_faces_pass(
+    vertices: object,
+    groups: list[FaceGroup],
+    circles: object,
+    decoded_surfaces: object,
+    tol_mm: float,
+) -> tuple[list[FaceSurface | None], dict[int, set[int]]]:
+    """Plane pass, then the Occam ladder on every non-planar group."""
+
+    surfaces: list[FaceSurface | None] = [
+        fit_plane_group(vertices, group, tol_mm=tol_mm) for group in groups
+    ]
+    adjacency = _group_adjacency(groups)
+    for index, group in enumerate(groups):
+        if surfaces[index] is not None:
+            continue
+        axes = _neighbor_axes(adjacency[index], surfaces)
+        surface = fit_cylinder_group(
+            vertices, group, neighbor_axes=axes, circles=circles, tol_mm=tol_mm
+        )
+        if surface is None:
+            surface = fit_cone_group(vertices, group, neighbor_axes=axes, tol_mm=tol_mm)
+        if surface is None:
+            surface = fit_sphere_group(vertices, group, tol_mm=tol_mm)
+        if surface is None:
+            surface = fit_torus_group(vertices, group, neighbor_axes=axes, tol_mm=tol_mm)
+        if surface is None:
+            surface = match_decoded_bspline_group(
+                vertices, group, decoded_surfaces, tol_mm=tol_mm
+            )
+        surfaces[index] = surface
+    return surfaces, adjacency
+
+
+def fit_all_faces(
+    vertices: object,
+    groups: object,
+    *,
+    circles: object = (),
+    decoded_surfaces: object = (),
+    tol_mm: float = TOL_MM,
+    split_angle_deg: float = 15.0,
+    merge_cosurface: bool = True,
+) -> tuple[tuple[FaceGroup, ...], dict[tuple[object, object], FaceSurface | None]]:
+    """Fit every decoded face group along the full Occam ladder.
+
+    Pass 1 claims planes.  Pass 2 walks the remaining groups in order
+    ``CYLINDRICAL_SURFACE``, ``CONICAL_SURFACE``, ``SPHERICAL_SURFACE``,
+    ``TOROIDAL_SURFACE`` and finally the decoded
+    ``B_SPLINE_SURFACE_WITH_KNOTS`` records supplied by
+    :func:`catpart.geometry.surface.decode_exact_surfaces`; a group never
+    moves down the ladder once a simpler entity reproduces it.
+
+    A group that fits nothing and contains an internal dihedral above
+    ``split_angle_deg`` is partitioned along the sharp edges into
+    ``record-subsplit`` components and re-fitted.  With
+    ``merge_cosurface`` adjacent groups of the same entity (plane,
+    cylinder, cone, sphere or torus) whose union refit stays inside
+    ``tol_mm`` are folded into one ``record-merged`` group.  The return
+    shape matches :func:`refine_face_groups`.
+    """
+
+    current = list(groups)  # type: ignore[arg-type]
+    surfaces, _adjacency = _fit_all_faces_pass(
+        vertices, current, circles, decoded_surfaces, tol_mm
+    )
+
+    split_radians = math.radians(split_angle_deg)
+    integer_ids = [
+        group.component_id
+        for group in current
+        if isinstance(group.component_id, int)
+        and not isinstance(group.component_id, bool)
+    ]
+    counter = [max(integer_ids, default=-1) + 1]
+    split_groups: list[FaceGroup] = []
+    changed = False
+    for index, group in enumerate(current):
+        if surfaces[index] is not None:
+            split_groups.append(group)
+            continue
+        triangles, refs = _group_triangles(vertices, group)
+        components = _split_components(triangles, refs, split_radians)
+        if components is None:
+            split_groups.append(group)
+            continue
+        changed = True
+        valid_triangles = [
+            triangle for triangle in group.triangles if len(triangle) == 3
+        ]
+        for suffix, component in enumerate(components):
+            component_triangles = tuple(
+                valid_triangles[position] for position in component
+            )
+            split_groups.append(
+                FaceGroup(
+                    face_id=group.face_id,
+                    component_id=_next_component_id(
+                        group.component_id, suffix, counter
+                    ),
+                    triangles=component_triangles,
+                    provenance="record-subsplit",
+                    stored_normal=group.stored_normal,
+                    source_marker=group.source_marker,
+                    source_offset=group.source_offset,
+                    rgb=group.rgb,
+                )
+            )
+    if changed:
+        current = split_groups
+        surfaces, _adjacency = _fit_all_faces_pass(
+            vertices, current, circles, decoded_surfaces, tol_mm
+        )
+
+    if merge_cosurface:
+        progress = True
+        while progress and len(current) > 1:
+            adjacency = _group_adjacency(current)
+            current, surfaces, progress = _merge_groups(
+                vertices,
+                current,
+                surfaces,
+                adjacency,
+                circles,
+                tol_mm,
+                decoded_surfaces,
             )
 
     result = tuple(current)
