@@ -106,6 +106,10 @@ echo "check: version-diff CSVs"
 echo "check: describe CSVs"
 "$PY" scripts/triage/check_describe_csvs.py
 
+# dyn-43 parameter-coverage gap: per-part, classes and version matrix.
+echo "check: parameter-gap CSVs"
+"$PY" scripts/triage/check_parameter_gap_csvs.py
+
 # dyn-33 constraint-targets family: per-constraint, hypotheses, offset diagnosis.
 echo "check: constraint-targets CSVs"
 "$PY" scripts/triage/check_constraint_targets_csvs.py
