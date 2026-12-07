@@ -54,9 +54,17 @@ echo "check: corner-refit CSVs"
 echo "check: unfitted-face taxonomy CSVs"
 "$PY" scripts/triage/check_unfitted_faces_csvs.py
 
+# dyn-23 edge-spline / rule-2 evidence family: diagnosis + before/after.
+echo "check: edge/rule-2 CSVs"
+"$PY" scripts/triage/check_edge_rule2_csvs.py
+
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
+
+# dyn-26 Issue #83 verdict CSVs: per-step arithmetic and taxonomy.
+echo "check: issue83 verdict CSVs"
+"$PY" scripts/triage/check_issue83_verdict_csvs.py
 
 # Format dictionary (docs/format/dictionary.json): schema/evidence health
 # and the coverage CSV must reproduce from the dictionary.
