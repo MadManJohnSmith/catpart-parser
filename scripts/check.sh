@@ -50,6 +50,9 @@ echo "check: w20 CSV quoting"
 # dyn-18 corner-refit evidence family: diag + before/after CSVs.
 echo "check: corner-refit CSVs"
 "$PY" scripts/triage/check_corner_refit_csvs.py
+# dyn-27 unfitted-face taxonomy: per-part, family and greedy-curve CSVs.
+echo "check: unfitted-face taxonomy CSVs"
+"$PY" scripts/triage/check_unfitted_faces_csvs.py
 
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
