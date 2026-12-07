@@ -1,0 +1,1103 @@
+"""Fail-closed shell closure for decoded triangle soups (dyn-28).
+
+The Issue #83 / wave-4 evidence (docs/evidence/2026-12-07-no-closed-shell.md)
+showed that the largest structural refusal family is ``no-closed-shell``:
+the decoded mesh is *almost* a closed solid, but one or more seams keep
+``extract_closed_components`` from claiming a shell.  This module
+orchestrates the measured closure steps, in order, and reports exactly
+which step changed what:
+
+1. **orientation unification** - flip triangles inside each edge-connected
+   component so shared edges are traversed in opposite directions; flip a
+   closed component with a negative signed volume so it is outward-wound.
+   A flip changes no coordinate.
+2. **boundary weld** - the dyn-07 :func:`weld_open_boundaries` (bit-exact
+   then tolerance merges, manifold-validated, whole-cluster reverts).
+3. **T-junction resolution** - when a boundary vertex lies on the interior
+   of another boundary edge (distance ``<= tol_mm``), split that edge at
+   the existing vertex (two triangles replace one).  No position is
+   invented; the split preserves the surface.
+4. **planar caps** - an open component whose boundary loops are each a
+   single planar polyline is closed by adding a triangulated cap *using the
+   existing loop vertices only*.  Caps are opt-in and always reported
+   separately because they add surface that the decoded bytes did not
+   carry.  A cap set is accepted only when the component becomes a closed
+   manifold with non-zero signed volume; a flat zero-thickness sheet caps
+   to zero volume and is rejected.
+
+All steps are fail-closed: non-finite input, an internal error, a
+non-improving result, or an increase in non-manifold edges returns the
+input unchanged (``refused`` names the reason).  The vertex pool, group
+order and face ids are never renumbered; T-junction splits and caps only
+append triangles to the affected :class:`FaceGroup` (caps get fresh ids
+above the current maximum).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import math
+from collections import defaultdict
+from typing import Sequence
+
+from catpart.brep.boundary_weld import weld_open_boundaries
+from catpart.brep.exact_types import FaceGroup
+
+__all__ = [
+    "PlanarCap",
+    "ShellClosureResult",
+    "close_shells",
+]
+
+Point = tuple[float, float, float]
+Triangle = tuple[int, int, int]
+Edge = tuple[int, int]
+
+_EPS = 1e-12
+
+
+# ---------------------------------------------------------------------------
+# Small topology helpers (duplicated on purpose: boundary_weld's helpers are
+# private and its contract is the atom this module orchestrates)
+# ---------------------------------------------------------------------------
+
+
+def _edge(a: int, b: int) -> Edge:
+    return (a, b) if a <= b else (b, a)
+
+
+def _signed_volume(
+    vertices: Sequence[Point], triangles: Sequence[Triangle]
+) -> float:
+    total = 0.0
+    for a, b, c in triangles:
+        pa, pb, pc = vertices[a], vertices[b], vertices[c]
+        total += (
+            pa[0] * (pb[1] * pc[2] - pb[2] * pc[1])
+            + pa[1] * (pb[2] * pc[0] - pb[0] * pc[2])
+            + pa[2] * (pb[0] * pc[1] - pb[1] * pc[0])
+        )
+    return total / 6.0
+
+
+def _area(vertices: Sequence[Point], triangles: Sequence[Triangle]) -> float:
+    total = 0.0
+    for a, b, c in triangles:
+        pa, pb, pc = vertices[a], vertices[b], vertices[c]
+        u = (pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2])
+        v = (pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2])
+        cross = (
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        )
+        total += 0.5 * math.sqrt(
+            cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]
+        )
+    return total
+
+
+def _flat_triangles(groups: Sequence[FaceGroup]) -> list[tuple[int, Triangle]]:
+    flat: list[tuple[int, Triangle]] = []
+    for group_index, group in enumerate(groups):
+        for triangle in group.triangles:
+            flat.append(
+                (group_index, (int(triangle[0]), int(triangle[1]), int(triangle[2])))
+            )
+    return flat
+
+
+def _edge_uses(
+    flat: Sequence[tuple[int, Triangle]],
+) -> dict[Edge, list[tuple[int, int]]]:
+    uses: dict[Edge, list[tuple[int, int]]] = defaultdict(list)
+    for index, (_group, (a, b, c)) in enumerate(flat):
+        for start, end in ((a, b), (b, c), (c, a)):
+            uses[_edge(start, end)].append((index, 1 if start < end else -1))
+    return uses
+
+
+def _components(
+    flat: Sequence[tuple[int, Triangle]],
+) -> list[list[int]]:
+    """Edge-connected triangle components (triangle positions)."""
+    if not flat:
+        return []
+    parent = list(range(len(flat)))
+
+    def find(item: int) -> int:
+        while parent[item] != item:
+            parent[item] = parent[parent[item]]
+            item = parent[item]
+        return item
+
+    def union(left: int, right: int) -> None:
+        left_root, right_root = find(left), find(right)
+        if left_root != right_root:
+            parent[right_root] = left_root
+
+    owner: dict[Edge, int] = {}
+    for index, (_group, (a, b, c)) in enumerate(flat):
+        for edge in (_edge(a, b), _edge(b, c), _edge(c, a)):
+            first = owner.get(edge)
+            if first is None:
+                owner[edge] = index
+            else:
+                union(first, index)
+    members: dict[int, list[int]] = defaultdict(list)
+    for index in range(len(flat)):
+        members[find(index)].append(index)
+    return sorted(members.values(), key=lambda items: items[0])
+
+
+@dataclasses.dataclass(frozen=True)
+class _ComponentReport:
+    positions: tuple[int, ...]
+    boundary_edges: int
+    non_manifold_edges: int
+    oriented: bool
+    closed: bool
+    signed_volume: float
+    area: float
+
+
+def _component_reports(
+    vertices: Sequence[Point], flat: Sequence[tuple[int, Triangle]]
+) -> list[_ComponentReport]:
+    reports: list[_ComponentReport] = []
+    for positions in _components(flat):
+        edge_signs: dict[Edge, list[int]] = defaultdict(list)
+        for position in positions:
+            a, b, c = flat[position][1]
+            for start, end in ((a, b), (b, c), (c, a)):
+                edge_signs[_edge(start, end)].append(1 if start < end else -1)
+        boundary = sum(1 for signs in edge_signs.values() if len(signs) == 1)
+        non_manifold = sum(1 for signs in edge_signs.values() if len(signs) > 2)
+        oriented = all(
+            not (len(signs) == 2 and signs[0] == signs[1])
+            for signs in edge_signs.values()
+        )
+        triangles = [flat[position][1] for position in positions]
+        reports.append(
+            _ComponentReport(
+                positions=tuple(positions),
+                boundary_edges=boundary,
+                non_manifold_edges=non_manifold,
+                oriented=oriented,
+                closed=boundary == 0 and non_manifold == 0,
+                signed_volume=_signed_volume(vertices, triangles),
+                area=_area(vertices, triangles),
+            )
+        )
+    return reports
+
+
+def _stats(
+    vertices: Sequence[Point], flat: Sequence[tuple[int, Triangle]]
+) -> tuple[int, int, int, int]:
+    """``(boundary_edges, non_manifold_edges, closed_components, oriented)``.
+
+    ``oriented`` is global: every closed component must be consistently
+    wound.  Open components are ignored (a sheet's winding is not a
+    closure defect).
+    """
+    uses = _edge_uses(flat)
+    boundary = sum(1 for signs in uses.values() if len(signs) == 1)
+    non_manifold = sum(1 for signs in uses.values() if len(signs) > 2)
+    closed = 0
+    oriented = True
+    for report in _component_reports(vertices, flat):
+        if report.closed:
+            oriented = oriented and report.oriented
+            # Only an outward-wound closed shell is an emittable solid: a
+            # negative-volume shell alone is a void without an outer and
+            # ``extract_closed_components`` drops it.
+            if report.oriented and report.signed_volume > 0.0:
+                closed += 1
+    return boundary, non_manifold, closed, oriented
+
+
+def _rebuild_groups(
+    groups: Sequence[FaceGroup],
+    replacements: dict[int, list[Triangle]],
+) -> tuple[FaceGroup, ...]:
+    output: list[FaceGroup] = []
+    for group_index, group in enumerate(groups):
+        new = replacements.get(group_index)
+        if new is None:
+            output.append(group)
+        else:
+            output.append(dataclasses.replace(group, triangles=tuple(new)))
+    return tuple(output)
+
+
+# ---------------------------------------------------------------------------
+# Step 1: orientation unification
+# ---------------------------------------------------------------------------
+
+
+def _orient_groups(
+    vertices: Sequence[Point], groups: Sequence[FaceGroup]
+) -> tuple[tuple[FaceGroup, ...], int, int]:
+    """Return ``(groups, flipped_triangles, unorientable_patches)``.
+
+    Each patch connected through manifold (2-use) edges is oriented by
+    parity.  A patch with a parity conflict is left bit-identical.  After
+    per-patch orientation, every closed manifold component with a
+    negative signed volume is flipped whole so it becomes an outward
+    shell (the emitter drops negative-volume voids without an outer).
+    """
+    flat = _flat_triangles(groups)
+    if not flat:
+        return tuple(groups), 0, 0
+    uses = _edge_uses(flat)
+
+    adjacency: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    for signs in uses.values():
+        if len(signs) != 2:
+            continue
+        (left, left_sign), (right, right_sign) = signs
+        # Same direction on the shared edge means one of the two must flip.
+        need = 1 if left_sign == right_sign else 0
+        adjacency[left].append((right, need))
+        adjacency[right].append((left, need))
+
+    parity: list[int | None] = [None] * len(flat)
+    flips = [0] * len(flat)
+    unorientable = 0
+    for start in range(len(flat)):
+        if parity[start] is not None:
+            continue
+        parity[start] = 0
+        stack = [start]
+        patch: list[int] = []
+        conflict = False
+        while stack:
+            current = stack.pop()
+            patch.append(current)
+            for neighbour, need in adjacency.get(current, ()):
+                expected = parity[current] ^ need
+                if parity[neighbour] is None:
+                    parity[neighbour] = expected
+                    stack.append(neighbour)
+                elif parity[neighbour] != expected:
+                    conflict = True
+        if conflict:
+            unorientable += 1
+            continue
+        for position in patch:
+            flips[position] = parity[position] or 0
+
+    replacements: dict[int, list[Triangle]] = defaultdict(list)
+    for position, (group_index, triangle) in enumerate(flat):
+        a, b, c = triangle
+        if flips[position]:
+            a, b, c = a, c, b
+        replacements[group_index].append((a, b, c))
+    oriented = _rebuild_groups(groups, replacements)
+
+    # Outward winding for closed components (the second half of the step).
+    flat = _flat_triangles(oriented)
+    whole_flips: dict[int, bool] = {}
+    for report in _component_reports(vertices, flat):
+        if report.closed and report.signed_volume < 0.0:
+            for position in report.positions:
+                whole_flips[position] = True
+    if whole_flips:
+        replacements = defaultdict(list)
+        for position, (group_index, triangle) in enumerate(flat):
+            a, b, c = triangle
+            if position in whole_flips:
+                a, b, c = a, c, b
+                flips[position] = 1
+            replacements[group_index].append((a, b, c))
+        oriented = _rebuild_groups(oriented, replacements)
+
+    return oriented, sum(flips), unorientable
+
+
+# ---------------------------------------------------------------------------
+# Step 2: T-junction resolution
+# ---------------------------------------------------------------------------
+
+
+def _split_triangle(
+    triangle: Triangle, a: int, b: int, vertex: int
+) -> tuple[Triangle, Triangle] | None:
+    """Split ``triangle`` along its directed edge ``(a, b)`` at ``vertex``."""
+    x, y, z = triangle
+    for start, end, other in ((x, y, z), (y, z, x), (z, x, y)):
+        if start == a and end == b:
+            return (a, vertex, other), (vertex, b, other)
+        if start == b and end == a:
+            return (b, vertex, other), (vertex, a, other)
+    return None
+
+
+def _triangle_area2(vertices: Sequence[Point], triangle: Triangle) -> float:
+    a, b, c = triangle
+    pa, pb, pc = vertices[a], vertices[b], vertices[c]
+    u = (pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2])
+    v = (pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2])
+    cross = (
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    )
+    return 0.5 * math.sqrt(
+        cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]
+    )
+
+
+def _distance_point_segment(
+    point: Point, start: Point, end: Point
+) -> tuple[float, float]:
+    """Return ``(distance, parameter)`` of the closest point on the segment."""
+    direction = (end[0] - start[0], end[1] - start[1], end[2] - start[2])
+    length_sq = (
+        direction[0] * direction[0]
+        + direction[1] * direction[1]
+        + direction[2] * direction[2]
+    )
+    if length_sq <= _EPS:
+        return (
+            math.dist(point, start),
+            0.0,
+        )
+    offset = (point[0] - start[0], point[1] - start[1], point[2] - start[2])
+    parameter = (
+        offset[0] * direction[0]
+        + offset[1] * direction[1]
+        + offset[2] * direction[2]
+    ) / length_sq
+    parameter = min(1.0, max(0.0, parameter))
+    closest = (
+        start[0] + direction[0] * parameter,
+        start[1] + direction[1] * parameter,
+        start[2] + direction[2] * parameter,
+    )
+    return math.dist(point, closest), parameter
+
+
+def _resolve_t_junctions(
+    vertices: Sequence[Point],
+    groups: Sequence[FaceGroup],
+    tol_mm: float,
+    *,
+    max_splits: int = 64,
+) -> tuple[tuple[FaceGroup, ...], int]:
+    """Split boundary edges that carry another boundary vertex.
+
+    Only boundary edges are candidates and only existing boundary
+    vertices are used, so the repaired surface has exactly the input
+    geometry.  A spatial grid keeps the search linear in the boundary
+    size instead of quadratic; every split is validated (two
+    non-degenerate triangles) and a split that adds a non-manifold edge
+    or raises the boundary count is never applied.
+    """
+    if tol_mm <= 0.0:
+        return tuple(groups), 0
+    current = tuple(groups)
+    splits = 0
+    for _ in range(max_splits):
+        flat = _flat_triangles(current)
+        if not flat:
+            break
+        uses = _edge_uses(flat)
+        boundary_edges = [edge for edge, signs in uses.items() if len(signs) == 1]
+        boundary_vertices = sorted({corner for edge in boundary_edges for corner in edge})
+        if not boundary_edges or len(boundary_vertices) < 3:
+            break
+        indices = {corner for edge in boundary_edges for corner in edge}
+        xs = [vertices[index][0] for index in indices]
+        ys = [vertices[index][1] for index in indices]
+        zs = [vertices[index][2] for index in indices]
+        diagonal = math.dist(
+            (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+        )
+        cell = max(tol_mm * 4.0, diagonal / 512.0, 1e-9)
+        grid: dict[tuple[int, int, int], list[Edge]] = defaultdict(list)
+        for edge in boundary_edges:
+            start, end = vertices[edge[0]], vertices[edge[1]]
+            length = math.dist(start, end)
+            steps = max(1, int(math.ceil(length / cell)))
+            for step in range(steps + 1):
+                fraction = step / steps
+                sample = (
+                    start[0] + (end[0] - start[0]) * fraction,
+                    start[1] + (end[1] - start[1]) * fraction,
+                    start[2] + (end[2] - start[2]) * fraction,
+                )
+                key = (
+                    math.floor(sample[0] / cell),
+                    math.floor(sample[1] / cell),
+                    math.floor(sample[2] / cell),
+                )
+                grid[key].append(edge)
+        offsets = [
+            (dx, dy, dz)
+            for dx in (-1, 0, 1)
+            for dy in (-1, 0, 1)
+            for dz in (-1, 0, 1)
+        ]
+        best: tuple[float, int, Edge] | None = None
+        for vertex in boundary_vertices:
+            point = vertices[vertex]
+            key = (
+                math.floor(point[0] / cell),
+                math.floor(point[1] / cell),
+                math.floor(point[2] / cell),
+            )
+            seen: set[Edge] = set()
+            for dx, dy, dz in offsets:
+                for edge in grid.get((key[0] + dx, key[1] + dy, key[2] + dz), ()):
+                    if edge in seen or vertex in edge:
+                        continue
+                    seen.add(edge)
+                    start, end = vertices[edge[0]], vertices[edge[1]]
+                    distance, parameter = _distance_point_segment(point, start, end)
+                    if distance > tol_mm:
+                        continue
+                    edge_length = math.dist(start, end)
+                    if edge_length <= _EPS:
+                        continue
+                    margin = tol_mm / edge_length
+                    if parameter <= margin or parameter >= 1.0 - margin:
+                        continue
+                    candidate = (distance, vertex, edge)
+                    if best is None or candidate < best:
+                        best = candidate
+        if best is None:
+            break
+        _distance, vertex, edge = best
+        replacements: dict[int, list[Triangle]] = defaultdict(list)
+        used = False
+        for position, (group_index, triangle) in enumerate(flat):
+            if edge[0] not in triangle or edge[1] not in triangle:
+                replacements[group_index].append(triangle)
+                continue
+            split = _split_triangle(triangle, edge[0], edge[1], vertex)
+            if split is None:
+                replacements[group_index].append(triangle)
+                continue
+            first, second = split
+            if (
+                _triangle_area2(vertices, first) <= _EPS
+                or _triangle_area2(vertices, second) <= _EPS
+            ):
+                replacements[group_index].append(triangle)
+                continue
+            replacements[group_index].extend((first, second))
+            used = True
+        if not used:
+            break
+        candidate_groups = _rebuild_groups(current, replacements)
+        before_boundary, before_nonmanifold, _, _ = _stats(vertices, flat)
+        after_boundary, after_nonmanifold, _, _ = _stats(
+            vertices, _flat_triangles(candidate_groups)
+        )
+        if after_nonmanifold > before_nonmanifold:
+            break
+        if after_boundary > before_boundary:
+            break
+        current = candidate_groups
+        splits += 1
+    return current, splits
+
+
+# ---------------------------------------------------------------------------
+# Step 3: planar caps
+# ---------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class PlanarCap:
+    """One reported planar cap added by :func:`close_shells`.
+
+    ``loop_vertex_count`` is the polyline size, ``triangle_count`` the
+    triangulation size, ``area_mm2`` the cap area and ``volume_mm3`` the
+    signed volume of the component *after* capping (the honesty check:
+    a zero-thickness sheet caps to ``|volume| ~ 0`` and is rejected).
+    """
+
+    loop_vertex_count: int
+    triangle_count: int
+    area_mm2: float
+    volume_mm3: float
+    plane_normal: Point
+    plane_offset: float
+
+
+def _directed_boundary(
+    flat: Sequence[tuple[int, Triangle]],
+) -> list[tuple[int, int]] | None:
+    """Directed boundary half-edges, or ``None`` when the boundary is dirty.
+
+    A clean boundary has exactly one outgoing and one incoming half-edge
+    per vertex, i.e. it decomposes into simple loops.
+    """
+    uses = _edge_uses(flat)
+    directed: list[tuple[int, int]] = []
+    outgoing: dict[int, int] = defaultdict(int)
+    incoming: dict[int, int] = defaultdict(int)
+    for edge, signs in uses.items():
+        if len(signs) != 1:
+            continue
+        position, _sign = signs[0]
+        a, b, c = flat[position][1]
+        pairs = {
+            _edge(a, b): (a, b),
+            _edge(b, c): (b, c),
+            _edge(c, a): (c, a),
+        }
+        start, end = pairs[edge]
+        directed.append((start, end))
+        outgoing[start] += 1
+        incoming[end] += 1
+        if outgoing[start] > 1 or incoming[end] > 1:
+            return None
+    vertices = {corner for edge in directed for corner in edge}
+    if any(outgoing[v] != 1 or incoming[v] != 1 for v in vertices):
+        return None
+    return directed
+
+
+def _loops_from_directed(directed: Sequence[tuple[int, int]]) -> list[list[int]] | None:
+    successor = {start: end for start, end in directed}
+    if len(successor) != len(directed):
+        return None
+    loops: list[list[int]] = []
+    seen: set[int] = set()
+    for start in successor:
+        if start in seen:
+            continue
+        loop = [start]
+        seen.add(start)
+        current = successor[start]
+        while current != start:
+            if current in seen or current not in successor:
+                return None
+            seen.add(current)
+            loop.append(current)
+            current = successor[current]
+        if len(loop) < 3:
+            return None
+        loops.append(loop)
+    return loops
+
+
+def _plane_fit(points: Sequence[Point]) -> tuple[Point, float, float] | None:
+    """Newell normal, offset and maximum deviation of a polyline."""
+    normal = [0.0, 0.0, 0.0]
+    count = len(points)
+    for index in range(count):
+        current = points[index]
+        following = points[(index + 1) % count]
+        normal[0] += (current[1] - following[1]) * (current[2] + following[2])
+        normal[1] += (current[2] - following[2]) * (current[0] + following[0])
+        normal[2] += (current[0] - following[0]) * (current[1] + following[1])
+    length = math.sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2)
+    if length <= _EPS:
+        return None
+    unit = (normal[0] / length, normal[1] / length, normal[2] / length)
+    offset = unit[0] * points[0][0] + unit[1] * points[0][1] + unit[2] * points[0][2]
+    deviation = max(
+        abs(unit[0] * point[0] + unit[1] * point[1] + unit[2] * point[2] - offset)
+        for point in points
+    )
+    return unit, offset, deviation
+
+
+def _project_polygon(
+    points: Sequence[Point], normal: Point
+) -> list[tuple[float, float]]:
+    helper = (0.0, 0.0, 1.0)
+    if abs(normal[2]) > 0.9:
+        helper = (1.0, 0.0, 0.0)
+    u = (
+        helper[1] * normal[2] - helper[2] * normal[1],
+        helper[2] * normal[0] - helper[0] * normal[2],
+        helper[0] * normal[1] - helper[1] * normal[0],
+    )
+    length = math.sqrt(u[0] ** 2 + u[1] ** 2 + u[2] ** 2)
+    u = (u[0] / length, u[1] / length, u[2] / length)
+    v = (
+        normal[1] * u[2] - normal[2] * u[1],
+        normal[2] * u[0] - normal[0] * u[2],
+        normal[0] * u[1] - normal[1] * u[0],
+    )
+    return [
+        (
+            point[0] * u[0] + point[1] * u[1] + point[2] * u[2],
+            point[0] * v[0] + point[1] * v[1] + point[2] * v[2],
+        )
+        for point in points
+    ]
+
+
+def _cross2(
+    a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]
+) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _polygon_area2(points: Sequence[tuple[float, float]]) -> float:
+    total = 0.0
+    for index, current in enumerate(points):
+        following = points[(index + 1) % len(points)]
+        total += current[0] * following[1] - following[0] * current[1]
+    return total / 2.0
+
+
+def _point_in_triangle(
+    point: tuple[float, float],
+    a: tuple[float, float],
+    b: tuple[float, float],
+    c: tuple[float, float],
+) -> bool:
+    d1 = _cross2(a, b, point)
+    d2 = _cross2(b, c, point)
+    d3 = _cross2(c, a, point)
+    return (d1 >= -1e-12 and d2 >= -1e-12 and d3 >= -1e-12) or (
+        d1 <= 1e-12 and d2 <= 1e-12 and d3 <= 1e-12
+    )
+
+
+def _segments_intersect(
+    a: tuple[float, float],
+    b: tuple[float, float],
+    c: tuple[float, float],
+    d: tuple[float, float],
+) -> bool:
+    def orient(p, q, r):
+        value = _cross2(p, q, r)
+        if abs(value) <= 1e-12:
+            return 0
+        return 1 if value > 0 else -1
+
+    o1, o2, o3, o4 = orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b)
+    return o1 != o2 and o3 != o4
+
+
+def _polygon_is_simple(points: Sequence[tuple[float, float]]) -> bool:
+    count = len(points)
+    for i in range(count):
+        a, b = points[i], points[(i + 1) % count]
+        for j in range(i + 1, count):
+            if j == i or (j + 1) % count == i or (i + 1) % count == j:
+                continue
+            c, d = points[j], points[(j + 1) % count]
+            if _segments_intersect(a, b, c, d):
+                return False
+    return True
+
+
+def _triangulate_polygon(
+    points: Sequence[tuple[float, float]],
+) -> list[tuple[int, int, int]] | None:
+    """Ear-clipping triangulation of a simple polygon (CCW input)."""
+    count = len(points)
+    if count < 3 or not _polygon_is_simple(points):
+        return None
+    indices = list(range(count))
+    reversed_input = _polygon_area2(points) < 0.0
+    if reversed_input:
+        indices.reverse()
+    triangles: list[tuple[int, int, int]] = []
+    guard = 0
+    while len(indices) > 3:
+        guard += 1
+        if guard > 4 * count * count:
+            return None
+        ear_found = False
+        for position in range(len(indices)):
+            previous = indices[position - 1]
+            current = indices[position]
+            following = indices[(position + 1) % len(indices)]
+            a, b, c = points[previous], points[current], points[following]
+            if _cross2(a, b, c) <= 1e-12:
+                continue
+            if any(
+                _point_in_triangle(points[other], a, b, c)
+                for other in indices
+                if other not in (previous, current, following)
+            ):
+                continue
+            triangles.append((previous, current, following))
+            indices.pop(position)
+            ear_found = True
+            break
+        if not ear_found:
+            return None
+    triangles.append((indices[0], indices[1], indices[2]))
+    if reversed_input:
+        # Preserve the caller's winding: the reversed working order was
+        # only used to make ear clipping CCW.
+        triangles = [(a, c, b) for a, b, c in triangles]
+    return triangles
+
+
+def _cap_open_components(
+    vertices: Sequence[Point],
+    groups: Sequence[FaceGroup],
+    tol_mm: float,
+    *,
+    next_face_id: int,
+) -> tuple[tuple[FaceGroup, ...], tuple[PlanarCap, ...]]:
+    """Cap open components whose boundary loops are single planar loops.
+
+    A component is capped only when every boundary loop is planar, every
+    triangulation succeeds, and the result is a closed, consistently
+    oriented component with non-zero signed volume.  A zero-thickness
+    sheet caps to ``|volume| ~ 0`` and is rejected.  Caps use the loop
+    vertices only, so no position is invented.
+    """
+    flat = _flat_triangles(groups)
+    if not flat:
+        return tuple(groups), ()
+    uses = _edge_uses(flat)
+    if not any(len(signs) == 1 for signs in uses.values()):
+        return tuple(groups), ()
+
+    new_flat = [(group_index, triangle) for group_index, triangle in flat]
+    cap_groups: list[FaceGroup] = []
+    caps: list[PlanarCap] = []
+    for report in _component_reports(vertices, flat):
+        if report.closed:
+            continue
+        local = [(position, flat[position]) for position in report.positions]
+        local_flat = [item[1] for item in local]
+        directed = _directed_boundary(local_flat)
+        if directed is None:
+            continue
+        loops = _loops_from_directed(directed)
+        if not loops or len(loops) != 1:
+            # One planar polyline per capped component: two-loop tubes and
+            # annuli are surface bodies, not a single missing planar face.
+            continue
+        indices = {corner for _group, triangle in local_flat for corner in triangle}
+        xs = [vertices[index][0] for index in indices]
+        ys = [vertices[index][1] for index in indices]
+        zs = [vertices[index][2] for index in indices]
+        diagonal = math.dist(
+            (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+        )
+        planar_tol = max(tol_mm, 1e-5 * diagonal)
+        cap_triangles: list[Triangle] = []
+        cap_meta: list[tuple[int, int, float, Point, float]] = []
+        valid = True
+        for loop in loops:
+            points = [vertices[index] for index in loop]
+            fit = _plane_fit(points)
+            if fit is None:
+                valid = False
+                break
+            normal, offset, deviation = fit
+            if deviation > planar_tol:
+                valid = False
+                break
+            polygon = list(reversed(loop))
+            projected = _project_polygon(
+                [vertices[index] for index in polygon], normal
+            )
+            triangulation = _triangulate_polygon(projected)
+            if triangulation is None:
+                valid = False
+                break
+            for i, j, k in triangulation:
+                a, b, c = polygon[i], polygon[j], polygon[k]
+                if len({a, b, c}) != 3:
+                    valid = False
+                    break
+                cap_triangles.append((a, b, c))
+            if not valid:
+                break
+            cap_meta.append(
+                (len(loop), len(triangulation), abs(_polygon_area2(projected)), normal, offset)
+            )
+        if not valid or not cap_triangles:
+            continue
+
+        component_triangles = [triangle for _group, triangle in local_flat]
+        capped = component_triangles + cap_triangles
+        capped_uses: dict[Edge, list[int]] = defaultdict(list)
+        for a, b, c in capped:
+            for start, end in ((a, b), (b, c), (c, a)):
+                capped_uses[_edge(start, end)].append(1 if start < end else -1)
+        if any(
+            len(signs) != 2 or signs[0] == signs[1]
+            for signs in capped_uses.values()
+        ):
+            continue
+        volume = _signed_volume(vertices, capped)
+        volume_eps = 1e-9 * max(1.0, diagonal) ** 3
+        if abs(volume) <= volume_eps:
+            continue
+        final = capped
+        if volume < 0.0:
+            final = [(a, c, b) for a, b, c in capped]
+            volume = -volume
+
+        # Write the component triangles back (possibly flipped) and append
+        # one fresh group per cap.
+        original_count = len(component_triangles)
+        for offset_index, (position, _old) in enumerate(local):
+            new_flat[position] = (new_flat[position][0], final[offset_index])
+        start = original_count
+        for meta, loop in zip(cap_meta, loops):
+            loop_count, triangle_count = meta[0], meta[1]
+            triangles = tuple(final[start : start + triangle_count])
+            start += triangle_count
+            cap_groups.append(
+                FaceGroup(
+                    face_id=next_face_id,
+                    component_id=next_face_id,
+                    triangles=triangles,
+                    provenance="segmented",
+                )
+            )
+            next_face_id += 1
+            caps.append(
+                PlanarCap(
+                    loop_vertex_count=loop_count,
+                    triangle_count=triangle_count,
+                    area_mm2=meta[2],
+                    volume_mm3=volume,
+                    plane_normal=meta[3],
+                    plane_offset=meta[4],
+                )
+            )
+
+    if not caps:
+        return tuple(groups), ()
+    grouped: dict[int, list[Triangle]] = defaultdict(list)
+    for group_index, triangle in new_flat:
+        grouped[group_index].append(triangle)
+    output = [
+        dataclasses.replace(group, triangles=tuple(grouped.get(index, group.triangles)))
+        for index, group in enumerate(groups)
+    ]
+    output.extend(cap_groups)
+    return tuple(output), tuple(caps)
+
+
+# ---------------------------------------------------------------------------
+# Public orchestration
+# ---------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class ShellClosureResult:
+    """Outcome of one :func:`close_shells` call.
+
+    ``vertices``/``face_groups`` are the repaired (or untouched) data.
+    ``steps`` names the steps that changed something, in order.
+    ``refused`` is non-``None`` only for a fail-closed abort (the data is
+    then the input bit-for-bit).
+    """
+
+    vertices: tuple[Point, ...]
+    face_groups: tuple[FaceGroup, ...]
+    steps: tuple[str, ...]
+    boundary_edges_before: int
+    boundary_edges_after: int
+    closed_components_before: int
+    closed_components_after: int
+    orientation_flips: int
+    welded_vertices: int
+    t_junction_splits: int
+    planar_caps: tuple[PlanarCap, ...]
+    refused: str | None = None
+
+
+def _initial_stats(
+    vertices: Sequence[Point], groups: Sequence[FaceGroup]
+) -> tuple[int, int, int]:
+    flat = _flat_triangles(groups)
+    boundary, non_manifold, closed, _oriented = _stats(vertices, flat)
+    return boundary, non_manifold, closed
+
+
+def close_shells(
+    vertices: Sequence[tuple[float, float, float]],
+    face_groups: Sequence[FaceGroup],
+    *,
+    tol_mm: float = 1e-4,
+    enable_orientation: bool = True,
+    enable_weld: bool = True,
+    enable_t_junctions: bool = True,
+    allow_planar_caps: bool = False,
+    max_passes: int = 3,
+) -> ShellClosureResult:
+    """Close what can be closed, fail-closed (see module docstring).
+
+    ``allow_planar_caps`` is opt-in: caps add surface the bytes did not
+    carry, so the caller must decide.  Every other step only flips
+    winding, merges coincident vertices, or splits an edge at an existing
+    vertex.
+    """
+    points: tuple[Point, ...] = tuple(vertices)  # type: ignore[assignment]
+    groups = tuple(face_groups)
+    if not points:
+        return ShellClosureResult(
+            vertices=points,
+            face_groups=groups,
+            steps=(),
+            boundary_edges_before=0,
+            boundary_edges_after=0,
+            closed_components_before=0,
+            closed_components_after=0,
+            orientation_flips=0,
+            welded_vertices=0,
+            t_junction_splits=0,
+            planar_caps=(),
+            refused="empty-vertex-pool",
+        )
+    for point in points:
+        if len(point) != 3 or not all(
+            isinstance(component, (int, float)) and math.isfinite(component)
+            for component in point
+        ):
+            return ShellClosureResult(
+                vertices=points,
+                face_groups=groups,
+                steps=(),
+                boundary_edges_before=0,
+                boundary_edges_after=0,
+                closed_components_before=0,
+                closed_components_after=0,
+                orientation_flips=0,
+                welded_vertices=0,
+                t_junction_splits=0,
+                planar_caps=(),
+                refused="non-finite-vertex",
+            )
+    try:
+        return _close_shells_inner(
+            points,
+            groups,
+            tol_mm=tol_mm,
+            enable_orientation=enable_orientation,
+            enable_weld=enable_weld,
+            enable_t_junctions=enable_t_junctions,
+            allow_planar_caps=allow_planar_caps,
+            max_passes=max_passes,
+        )
+    except Exception as exc:  # noqa: BLE001 - closure is advisory, never a crash
+        boundary, _non_manifold, closed = _initial_stats(points, groups)
+        return ShellClosureResult(
+            vertices=points,
+            face_groups=groups,
+            steps=(),
+            boundary_edges_before=boundary,
+            boundary_edges_after=boundary,
+            closed_components_before=closed,
+            closed_components_after=closed,
+            orientation_flips=0,
+            welded_vertices=0,
+            t_junction_splits=0,
+            planar_caps=(),
+            refused=f"internal:{type(exc).__name__}: {exc}",
+        )
+
+
+def _close_shells_inner(
+    points: tuple[Point, ...],
+    groups: tuple[FaceGroup, ...],
+    *,
+    tol_mm: float,
+    enable_orientation: bool,
+    enable_weld: bool,
+    enable_t_junctions: bool,
+    allow_planar_caps: bool,
+    max_passes: int,
+) -> ShellClosureResult:
+    boundary_before, non_manifold_before, closed_before = _initial_stats(points, groups)
+    current = groups
+    vertices = points
+    steps: list[str] = []
+    flips = 0
+    welded = 0
+    splits = 0
+    caps: list[PlanarCap] = []
+    integer_ids = [
+        group.face_id for group in groups if isinstance(group.face_id, int)
+    ]
+    next_face_id = max(integer_ids, default=-1) + 1
+
+    for _pass in range(max_passes):
+        changed = False
+        if enable_orientation:
+            oriented, flipped, _unorientable = _orient_groups(vertices, current)
+            if flipped:
+                current = oriented
+                flips += flipped
+                if "orient" not in steps:
+                    steps.append("orient")
+                changed = True
+        if enable_weld:
+            weld = weld_open_boundaries(vertices, current, tol_mm=tol_mm)
+            if weld.face_groups != current:
+                current = weld.face_groups
+                welded += weld.merged_exact_vertices + weld.merged_tol_vertices
+                if "weld" not in steps:
+                    steps.append("weld")
+                changed = True
+        if enable_t_junctions:
+            current, new_splits = _resolve_t_junctions(
+                vertices, current, tol_mm
+            )
+            if new_splits:
+                splits += new_splits
+                if "t-junction" not in steps:
+                    steps.append("t-junction")
+                changed = True
+        if allow_planar_caps:
+            capped, new_caps = _cap_open_components(
+                vertices,
+                current,
+                tol_mm,
+                next_face_id=next_face_id,
+            )
+            if new_caps:
+                current = capped
+                caps.extend(new_caps)
+                next_face_id += len(new_caps)
+                if "planar-cap" not in steps:
+                    steps.append("planar-cap")
+                changed = True
+        if not changed:
+            break
+
+    boundary_after, non_manifold_after, closed_after = _initial_stats(vertices, current)
+    improved = (
+        non_manifold_after <= non_manifold_before
+        and (closed_after > closed_before or boundary_after < boundary_before)
+    )
+    if not improved:
+        return ShellClosureResult(
+            vertices=points,
+            face_groups=groups,
+            steps=(),
+            boundary_edges_before=boundary_before,
+            boundary_edges_after=boundary_before,
+            closed_components_before=closed_before,
+            closed_components_after=closed_before,
+            orientation_flips=0,
+            welded_vertices=0,
+            t_junction_splits=0,
+            planar_caps=(),
+        )
+    return ShellClosureResult(
+        vertices=vertices,
+        face_groups=current,
+        steps=tuple(steps),
+        boundary_edges_before=boundary_before,
+        boundary_edges_after=boundary_after,
+        closed_components_before=closed_before,
+        closed_components_after=closed_after,
+        orientation_flips=flips,
+        welded_vertices=welded,
+        t_junction_splits=splits,
+        planar_caps=tuple(caps),
+    )
