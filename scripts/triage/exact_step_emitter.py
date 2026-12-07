@@ -221,6 +221,10 @@ def _emit_from_groups(
             tol_mm=tol_mm,
             merge_cosurface=merge_cosurface,
         )
+    except TimeoutError:
+        # The runner's per-part cap (cp-07c) must stay a timeout row, not
+        # be folded into the structured refusal taxonomy by this catch.
+        raise
     except Exception as exc:  # noqa: BLE001 - a fit defect is a refusal, not a crash
         return _refusal(f"fit-failed:{type(exc).__name__}: {exc}", base)
     base["refined_group_count"] = len(refined)
@@ -232,6 +236,8 @@ def _emit_from_groups(
         extraction = exact_solid.extract_closed_components(vertices, rewritten)
     except ExactSolidError as exc:
         return _refusal(exc.refusal, {**base, "detail": exc.detail})
+    except TimeoutError:
+        raise
     except Exception as exc:  # noqa: BLE001 - topology defects are refusals
         return _refusal(f"topology-failed:{type(exc).__name__}: {exc}", base)
     if not extraction.solids:
@@ -260,6 +266,8 @@ def _emit_from_groups(
             surfaces,
             part_name=header_name or DEFAULT_HEADER_NAME,
         )
+    except TimeoutError:
+        raise
     except Exception as exc:  # noqa: BLE001 - render defects are refusals
         return _refusal(f"render-failed:{type(exc).__name__}: {exc}", base)
     if export.refusal is None and not export.step_text:
@@ -285,6 +293,9 @@ def emit_exact_step(
         with open(path, "rb") as handle:
             data = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
         _summary, vertices, triangles, groups = export_mesh_with_faces(data)
+    except TimeoutError:
+        # SIGALRM raised by the runner's per-part cap: let it through.
+        raise
     except Exception as exc:  # noqa: BLE001 - unreadable/undecodable part
         return _refusal(f"export-failed:{type(exc).__name__}: {exc}"), [], []
     finally:
@@ -485,17 +496,22 @@ def _run_selftest(occ_python: str | None) -> int:
     if len(surfaces) != 12:
         failures.append(f"unique surfaces: got {len(surfaces)}, want 12")
 
-    curved = FaceSurface(
-        entity="CYLINDRICAL_SURFACE",
-        params={"origin": (0.0, 0.0, 0.0), "axis": (0.0, 0.0, 1.0), "radius": 5.0},
+    unsupported = FaceSurface(
+        entity="CONICAL_SURFACE",
+        params={
+            "origin": (0.0, 0.0, 0.0),
+            "axis": (0.0, 0.0, 1.0),
+            "radius": 5.0,
+            "semi_angle": 0.5,
+        },
         same_sense=True,
         provenance="fitted",
         rms_mm=0.0,
         max_mm=0.0,
     )
-    reason = _surface_refusal(curved)
+    reason = _surface_refusal(unsupported)
     if reason is None or not reason.startswith("unsupported-surface:"):
-        failures.append(f"curved surface not refused: {reason}")
+        failures.append(f"unsupported surface not refused: {reason}")
     if _surface_refusal(None) != "unfitted-faces":
         failures.append("missing surface is not reported as unfitted-faces")
 

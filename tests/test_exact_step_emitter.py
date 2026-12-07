@@ -215,6 +215,30 @@ def test_multicomponent_face_id_collision_is_reindexed(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("stage", ["export", "fit", "extraction", "render"])
+def test_timeout_propagates_to_the_runner_cap(
+    tmp_path: Path, monkeypatch, stage: str
+) -> None:
+    """The runner's SIGALRM timeout must not be folded into a refusal."""
+    vertices, triangles, groups = _box()
+    _patch_geometry(monkeypatch, vertices, triangles, groups)
+
+    def cap(*_args, **_kwargs):
+        raise TimeoutError("emitter exceeded 0.1s")
+
+    if stage == "export":
+        monkeypatch.setattr(ese, "export_mesh_with_faces", cap)
+    elif stage == "fit":
+        monkeypatch.setattr(ese, "refine_face_groups", cap)
+    elif stage == "extraction":
+        monkeypatch.setattr(ese.exact_solid, "extract_closed_components", cap)
+    else:
+        monkeypatch.setattr(ese.exact_solid, "render_exact_solid_step", cap)
+
+    with pytest.raises(TimeoutError, match="emitter exceeded 0.1s"):
+        ese.emit_exact_step(_part_file(tmp_path))
+
+
 def test_export_failure_is_structured(tmp_path: Path, monkeypatch) -> None:
     def boom(_data):
         raise ValueError("undecodable store")
@@ -272,15 +296,16 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
     _patch_geometry(monkeypatch, vertices, triangles, groups)
     real_refine = ese.refine_face_groups
 
-    def curved(vertices, groups, **kwargs):
+    def unsupported(vertices, groups, **kwargs):
         refined, fitted = real_refine(vertices, groups, **kwargs)
         key = next(iter(fitted))
         fitted[key] = FaceSurface(
-            entity="CYLINDRICAL_SURFACE",
+            entity="CONICAL_SURFACE",
             params={
                 "origin": (0.0, 0.0, 0.0),
                 "axis": (0.0, 0.0, 1.0),
                 "radius": 5.0,
+                "semi_angle": 0.5,
             },
             same_sense=True,
             provenance="fitted",
@@ -289,11 +314,11 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
         )
         return refined, fitted
 
-    monkeypatch.setattr(ese, "refine_face_groups", curved)
+    monkeypatch.setattr(ese, "refine_face_groups", unsupported)
 
     export, _, _ = ese.emit_exact_step(_part_file(tmp_path))
 
-    assert export.refusal == "unsupported-surface:CYLINDRICAL_SURFACE"
+    assert export.refusal == "unsupported-surface:CONICAL_SURFACE"
 
 
 def test_selftest_passes(monkeypatch) -> None:

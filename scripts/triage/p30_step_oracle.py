@@ -160,10 +160,10 @@ def parse_step_assembly(path: Path) -> dict:
                 n = math.sqrt(sum(v * v for v in vals[:3])) or 1.0
                 directions[eid] = (vals[0] / n, vals[1] / n, vals[2] / n)
             elif etype == "AXIS2_PLACEMENT_3D":
-                # (name, axis#D3, location#P, ref_direction#D3)
+                # (name, location#P, axis#D3, ref_direction#D3)
                 placements[eid] = {
-                    "axis": _ref(args[1]) if len(args) > 1 else None,
-                    "loc": _ref(args[2]) if len(args) > 2 else None,
+                    "loc": _ref(args[1]) if len(args) > 1 else None,
+                    "axis": _ref(args[2]) if len(args) > 2 else None,
                     "ref": _ref(args[3]) if len(args) > 3 else None,
                 }
             elif etype == "NEXT_ASSEMBLY_USAGE_OCCURRENCE":
@@ -355,13 +355,13 @@ DATA;
 #16=DIRECTION('',(0.0,0.0,1.0));
 #17=DIRECTION('',(1.0,0.0,0.0));
 #18=CARTESIAN_POINT('',(100.0,200.0,300.0));
-#19=AXIS2_PLACEMENT_3D('',#16,#18,#17);
+#19=AXIS2_PLACEMENT_3D('',#18,#16,#17);
 #20=CARTESIAN_POINT('',(0.0,5.0,0.0));
 #21=DIRECTION('',(0.0,1.0,0.0));
-#22=AXIS2_PLACEMENT_3D('',#16,#20,#21);
+#22=AXIS2_PLACEMENT_3D('',#20,#16,#21);
 #23=CARTESIAN_POINT('',(0.0,0.0,0.0));
-#24=AXIS2_PLACEMENT_3D('',#16,#23,#17);
-#25=AXIS2_PLACEMENT_3D('',#16,#23,#17);
+#24=AXIS2_PLACEMENT_3D('',#23,#16,#17);
+#25=AXIS2_PLACEMENT_3D('',#23,#16,#17);
 #26=PRODUCT_DEFINITION_SHAPE('','',#8);
 #27=PRODUCT_DEFINITION_SHAPE('','',#11);
 #28=PRODUCT_DEFINITION_SHAPE('','',#14);

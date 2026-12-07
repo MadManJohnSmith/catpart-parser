@@ -42,12 +42,12 @@ DATA;
 #31=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-05),#32,'','');
 #32=(NAMED_UNIT(#33)LENGTH_UNIT()SI_UNIT(.MILLI.,.METRE.));
 #33=DIMENSIONAL_EXPONENTS(1.0,0.0,0.0,0.0,0.0,0.0,0.0);
-#40=CARTESIAN_POINT('',(0.0,0.0,0.0));
-#41=DIRECTION('',(0.0,0.0,1.0));
+#40=CARTESIAN_POINT('',(3.0,-2.0,5.0));
+#41=DIRECTION('',(0.0,1.0,0.0));
 #42=DIRECTION('',(1.0,0.0,0.0));
-#43=AXIS2_PLACEMENT_3D('',#41,#40,#42);
+#43=AXIS2_PLACEMENT_3D('',#40,#41,#42);
 #44=CARTESIAN_POINT('',(10.0,0.0,0.0));
-#45=AXIS2_PLACEMENT_3D('',#41,#44,#42);
+#45=AXIS2_PLACEMENT_3D('',#44,#41,#42);
 #50=PLANE('',#43);
 #51=PLANE('',#45);
 #70=EDGE_LOOP('',());
@@ -167,6 +167,89 @@ def test_parse_exported_step(tmp_path):
     assert solids[0].product_name == "Widget"
     assert {f.entity for f in solids[0].faces} == {"PLANE"}
     assert len(solids[0].faces) == 2
+    # AXIS2_PLACEMENT_3D is (name, location, axis, ref): a swapped parse
+    # would read the origin from the DIRECTION and the normal from the point.
+    got = {(tuple(f.params["origin"]), tuple(f.params["normal"]))
+           for f in solids[0].faces}
+    assert got == {
+        ((3.0, -2.0, 5.0), (0.0, 1.0, 0.0)),
+        ((10.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    }, got
+
+
+def test_parse_exported_step_axis2_standard_order(tmp_path):
+    """Verbatim real-style sequence: the point comes before the directions."""
+    step = """ISO-10303-21;
+HEADER;
+ENDSEC;
+DATA;
+#12=CARTESIAN_POINT('',(12.5,-3.25,7.75));
+#13=DIRECTION('',(0.0,1.0,0.0));
+#14=DIRECTION('',(1.0,0.0,0.0));
+#15=AXIS2_PLACEMENT_3D('',#12,#13,#14);
+#16=PLANE('',#15);
+#20=EDGE_LOOP('',());
+#21=FACE_OUTER_BOUND('',#20,.T.);
+#30=MANIFOLD_SOLID_BREP('real-style',#31);
+#31=CLOSED_SHELL('',(#32));
+#32=ADVANCED_FACE('',(#21),#16,.T.);
+ENDSEC;
+END-ISO-10303-21;
+"""
+    path = tmp_path / "real-style.stp"
+    path.write_text(step, encoding="utf-8")
+    solids = sof.parse_exported_step(path)
+    assert len(solids) == 1, solids
+    face = solids[0].faces[0]
+    assert face.entity == "PLANE"
+    assert tuple(face.params["origin"]) == (12.5, -3.25, 7.75)
+    assert tuple(face.params["normal"]) == (0.0, 1.0, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# CATPart -> STEP assignment
+# ---------------------------------------------------------------------------
+
+def _solid(stem: str, product: str = "") -> sof.Solid:
+    return sof.Solid(stem, 1, "s", product, [])
+
+
+def test_assign_shared_products_to_all_owning_steps():
+    oracle_by_step = {
+        "STEP-A": [_solid("STEP-A", "SharedProd")],
+        "STEP-B": [_solid("STEP-B", "SharedProd")],
+        "STEP-C": [_solid("STEP-C", "SharedProd")],
+    }
+    join_rows = [
+        {"step_file": "STEP-A", "product_name": "SharedProd",
+         "catpart_stem": "Shared-YL;Shared-YR"},
+        {"step_file": "STEP-B", "product_name": "SharedProd",
+         "catpart_stem": "Shared-YL;Shared-YR"},
+        {"step_file": "STEP-C", "product_name": "SharedProd",
+         "catpart_stem": "Shared-YL;Shared-YR"},
+        {"step_file": "STEP-A", "product_name": "SoloProd",
+         "catpart_stem": "Solo"},
+        {"step_file": "STEP-B", "product_name": "SuffixProd",
+         "catpart_stem": "Suffix"},
+        {"step_file": "STEP-C", "product_name": "OtherProd",
+         "catpart_stem": "Base-YL"},
+    ]
+    exported = [
+        _solid("Shared-YL", "SharedProd"),
+        _solid("Shared-YR", "SharedProd"),
+        _solid("Solo", "SoloProd"),
+        _solid("Suffix-G", "SuffixProd"),   # CATIA suffix absent from the join
+        _solid("Base", "OtherProd"),        # join carries the -YL suffix
+        _solid("STEP-B", "whatever"),       # explicit stem override
+        _solid("Orphan", "NoSuchProduct"),
+    ]
+    assigned = sof._assign_step_files(exported, oracle_by_step, join_rows)
+    names = {step: [s.step_file for s in solids]
+             for step, solids in assigned.items()}
+    assert names["STEP-A"] == ["Shared-YL", "Shared-YR", "Solo"]
+    assert names["STEP-B"] == ["Shared-YL", "Shared-YR", "Suffix-G", "STEP-B"]
+    assert names["STEP-C"] == ["Shared-YL", "Shared-YR", "Base"]
+    assert "Orphan" not in {n for names_ in names.values() for n in names_}
 
 
 def test_cli_end_to_end(tmp_path):
@@ -184,12 +267,13 @@ def test_cli_end_to_end(tmp_path):
             "occt_volume": "", "n_faces": 2,
             "surface_counts": {"plane": 2}, "ceiling_class": "planar_only",
             "cyl_single_360_faces": 0, "cyl_paired_180_groups": 0,
-            # raw metre-sized values: JOIN_SCALES 1000 converts them to mm
+            # same frame as the exported STEP: the matcher compares in the
+            # export frame, the JOIN_SCALES 1000 only labels the row
             "faces": [
-                {"entity": "PLANE", "origin": [0.0, 0.0, 0.0],
-                 "normal": [0.0, 0.0, 1.0]},
-                {"entity": "PLANE", "origin": [0.01, 0.0, 0.0],
-                 "normal": [0.0, 0.0, 1.0]},
+                {"entity": "PLANE", "origin": [3.0, -2.0, 5.0],
+                 "normal": [0.0, 1.0, 0.0]},
+                {"entity": "PLANE", "origin": [10.0, 0.0, 0.0],
+                 "normal": [0.0, 1.0, 0.0]},
             ],
         },
         {
