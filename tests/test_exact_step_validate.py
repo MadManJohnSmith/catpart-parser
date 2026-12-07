@@ -451,6 +451,38 @@ def displaced_cube_mesh(size: float = 10.0, delta: float = 0.01):
     return verts, tris
 
 
+def plate_square_hole_vertices(
+    L: float = 100.0, W: float = 60.0, H: float = 10.0,
+    hw: float = 20.0, hh: float = 20.0,
+) -> list[list[float]]:
+    """Vertices on the P2 solid: outer walls and square-hole walls."""
+    cx, cy = L / 2, W / 2
+    x0, x1 = cx - hw / 2, cx + hw / 2
+    y0, y1 = cy - hh / 2, cy + hh / 2
+    ring = [
+        (0.0, 0.0), (L, 0.0), (L, W), (0.0, W),
+        (x0, y0), (x1, y0), (x1, y1), (x0, y1),
+    ]
+    return [[x, y, z] for z in (0.0, H) for x, y in ring]
+
+
+def plate_round_hole_vertices(
+    L: float = 100.0, W: float = 60.0, H: float = 10.0,
+    radius: float = 8.0, n: int = 32,
+) -> list[list[float]]:
+    """Vertices on the P4 solid: outer walls and the round-hole wall."""
+    cx, cy = L / 2, W / 2
+    ring = [
+        (0.0, 0.0), (L, 0.0), (L, W), (0.0, W),
+        *[
+            (cx + radius * math.cos(2.0 * math.pi * i / n),
+             cy + radius * math.sin(2.0 * math.pi * i / n))
+            for i in range(n)
+        ],
+    ]
+    return [[x, y, z] for z in (0.0, H) for x, y in ring]
+
+
 def cylinder_mesh(radius: float = 5.0, height: float = 20.0, n: int = 1440):
     """Ring vertices sit exactly on the cylinder; caps are center fans."""
     verts: list[list[float]] = []
@@ -679,12 +711,18 @@ def test_positive_cube_exact(tmp_path) -> None:
 
 @requires_occt
 def test_positive_plate_square_hole(tmp_path) -> None:
-    v = _validate(tmp_path, plate_square_hole_step(), mesh_volume=56000.0)
+    v = _validate(
+        tmp_path,
+        plate_square_hole_step(),
+        mesh=(plate_square_hole_vertices(), None),
+        mesh_volume=56000.0,
+    )
     assert v.ok and v.refusal is None
     assert v.n_faces == 10 and v.by_surface == {"PLANE": 10}
     assert v.n_solids == 1 and v.is_valid and v.free_edges == 0
     assert v.volume_mm3 == pytest.approx(56000.0, rel=1e-9)
     assert v.rel_volume_err <= 1e-6  # all-planar solid
+    assert v.max_vertex_dist_mm is not None and v.max_vertex_dist_mm <= 1e-3
 
 
 @requires_occt
@@ -702,14 +740,20 @@ def test_positive_cylinder(tmp_path) -> None:
 
 @requires_occt
 def test_positive_plate_round_hole(tmp_path) -> None:
-    v = _validate(tmp_path, plate_round_hole_step(),
-                  mesh_volume=100.0 * 60.0 * 10.0 - math.pi * 64.0 * 10.0)
+    expected_volume = 100.0 * 60.0 * 10.0 - math.pi * 64.0 * 10.0
+    v = _validate(
+        tmp_path,
+        plate_round_hole_step(),
+        mesh=(plate_round_hole_vertices(), None),
+        mesh_volume=expected_volume,
+    )
     assert v.ok and v.refusal is None
     assert v.n_faces == 7
     assert v.by_surface == {"CYLINDRICAL_SURFACE": 1, "PLANE": 6}
     assert v.n_solids == 1 and v.is_valid and v.free_edges == 0
-    assert v.volume_mm3 == pytest.approx(100.0 * 60.0 * 10.0 - math.pi * 64.0 * 10.0,
-                                         rel=1e-9)
+    assert v.volume_mm3 == pytest.approx(expected_volume, rel=1e-9)
+    assert v.rel_volume_err <= 1e-4  # curved solid: chord tolerance
+    assert v.max_vertex_dist_mm is not None and v.max_vertex_dist_mm <= 1e-3
 
 
 def test_positive_plate_round_hole_same_sense_false() -> None:
@@ -732,7 +776,7 @@ def test_negative_open_cube(tmp_path) -> None:
 @requires_occt
 def test_negative_displaced_vertex(tmp_path) -> None:
     verts, _tris = displaced_cube_mesh(delta=0.01)
-    v = _validate(tmp_path, cube_step(), mesh=(verts, None))
+    v = _validate(tmp_path, cube_step(), mesh=(verts, None), mesh_volume=1000.0)
     assert v.rule1_ok and v.rule2_ok
     assert not v.rule3_ok
     assert v.max_vertex_dist_mm is not None and v.max_vertex_dist_mm >= 0.009
@@ -798,10 +842,11 @@ def test_worker_pid_persistence_and_recovery(tmp_path) -> None:
 @requires_occt
 def test_worker_rss_restart(tmp_path) -> None:
     step = _write(tmp_path, "cube.step", cube_step())
+    verts, tris = cube_mesh()
     with esv.PersistentOCCTValidator(max_worker_rss_mb=1.0) as validator:
-        v1 = esv.validate_exact_step(validator, step)
+        v1 = esv.validate_exact_step(validator, step, vertices=verts, triangles=tris)
         pid1 = validator.pid
-        v2 = esv.validate_exact_step(validator, step)
+        v2 = esv.validate_exact_step(validator, step, vertices=verts, triangles=tris)
         assert v1.ok and v2.ok
         # the loaded worker always exceeds 1 MB RSS -> restarted in between
         assert validator.pid != pid1
@@ -810,12 +855,13 @@ def test_worker_rss_restart(tmp_path) -> None:
 @requires_occt
 def test_worker_timeout_recovers(tmp_path) -> None:
     step = _write(tmp_path, "cube.step", cube_step())
+    verts, tris = cube_mesh()
     with esv.PersistentOCCTValidator(timeout_s=0.001) as validator:
-        v1 = esv.validate_exact_step(validator, step)
+        v1 = esv.validate_exact_step(validator, step, vertices=verts, triangles=tris)
         assert not v1.ok
         assert v1.refusal and "restart" in v1.refusal
         validator.timeout_s = 60.0
-        v2 = esv.validate_exact_step(validator, step)
+        v2 = esv.validate_exact_step(validator, step, vertices=verts, triangles=tris)
         assert v2.ok
 
 
@@ -870,7 +916,7 @@ def test_batch_mode_jsonl(tmp_path) -> None:
         {"id": "open", "step": str(_write(tmp_path, "o.step", open_cube_step()))},
         {"id": "facet", "step": str(_write(tmp_path, "f.step", facet_cube_step()))},
         {"id": "expected", "step": str(_write(tmp_path, "e.step", cube_step())),
-         "expected_solids": 1},
+         "vertices": cverts, "triangles": ctris, "expected_solids": 1},
         {"id": "mismatch", "step": str(_write(tmp_path, "m.step", cube_step())),
          "expected_solids": 2},
     ]

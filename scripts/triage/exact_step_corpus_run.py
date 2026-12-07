@@ -11,7 +11,10 @@ Contract:
   ``(path: Path) -> ExactStepExport`` or
   ``(path: Path) -> tuple[ExactStepExport, vertices, triangles]``.
   The tuple form enables the rule-3 fidelity checks (the runner signs
-  the mesh volume from the triangles); the export-only form skips them.
+  the mesh volume from the triangles); the export-only form skips them
+  and is the only branch that opts into ``allow_missing_rule3``.  Every
+  tuple emitter stays strictly fail-closed: a zero/absent/malformed
+  mesh volume or missing vertices refuses rule 3 instead of passing.
   Any emitter exception becomes an ``error`` row and never aborts the
   batch.  ``--part-timeout-s`` (default 300, ``0`` disables) caps the
   emitter's wall clock with ``SIGALRM``; a capped part becomes an
@@ -388,6 +391,7 @@ def _fallback_metric(
     vertices: list[list[float]] | None,
     triangles: list[list[int]] | None,
     mesh_volume_mm3: float | None,
+    allow_missing_rule3: bool = False,
 ) -> dict[str, Any]:
     """Derive the cp-00 metric from a worker-facts response.
 
@@ -468,17 +472,33 @@ def _fallback_metric(
     volume_tol = (
         _FALLBACK_PLANE_VOLUME_TOL_REL if all_planar else (declared or 1e-4)
     )
-    dist_ok = True
-    if vertices:
-        dist_ok = max_dist is not None and max_dist <= _FALLBACK_MAX_VERTEX_DIST_MM
+    require_volume = (
+        not allow_missing_rule3
+        or mesh_volume_mm3 is not None
+        or triangles is not None
+    )
     vol_ok = True
     rel_volume_err = None
-    if mesh_volume:
-        if volume_mm3 is None:
+    if require_volume:
+        if (
+            mesh_volume is None
+            or not math.isfinite(mesh_volume)
+            or mesh_volume <= 0.0
+            or volume_mm3 is None
+            or not math.isfinite(volume_mm3)
+        ):
             vol_ok = False
         else:
             rel_volume_err = abs(volume_mm3 - mesh_volume) / mesh_volume
             vol_ok = rel_volume_err <= volume_tol
+
+    dist_ok = True
+    if not allow_missing_rule3 or vertices is not None:
+        dist_ok = bool(vertices) and (
+            max_dist is not None
+            and math.isfinite(max_dist)
+            and max_dist <= _FALLBACK_MAX_VERTEX_DIST_MM
+        )
     rule3_ok = dist_ok and vol_ok
 
     refusal = None
@@ -542,6 +562,7 @@ def _delegate_metric(
     triangles: list[list[int]] | None,
     mesh_volume_mm3: float | None,
     chord_tol: float,
+    allow_missing_rule3: bool = False,
 ) -> dict[str, Any]:
     validation = validate_module.validate_exact_step(
         validator,
@@ -550,6 +571,7 @@ def _delegate_metric(
         triangles=triangles,
         mesh_volume_mm3=mesh_volume_mm3,
         chord_tol=chord_tol,
+        allow_missing_rule3=allow_missing_rule3,
     )
     return _metric_from_solid_validation(validation)
 
@@ -666,6 +688,12 @@ def _process_part(
 
     declared_tol = _json_num(getattr(export, "chord_vol_tol_rel", None))
     chord_tol = declared_tol if declared_tol and declared_tol > 0.0 else 1e-4
+    # The legacy bare-export form has no mesh to compare against: rule 3
+    # numbers are legitimately absent.  The tuple form (even when it
+    # carries empty/None mesh arrays) stays strictly fail-closed.
+    allow_missing_rule3 = (
+        not isinstance(result, tuple) and vertices is None and triangles is None
+    )
 
     try:
         if delegate:
@@ -677,10 +705,17 @@ def _process_part(
                 triangles,
                 mesh_volume,
                 chord_tol,
+                allow_missing_rule3=allow_missing_rule3,
             )
         else:
             metric = _fallback_metric(
-                export, validator, step_path, vertices, triangles, mesh_volume
+                export,
+                validator,
+                step_path,
+                vertices,
+                triangles,
+                mesh_volume,
+                allow_missing_rule3=allow_missing_rule3,
             )
     except Exception as exc:  # noqa: BLE001 - metric machinery isolation
         row["refusal"] = f"validator: {type(exc).__name__}: {exc}"
