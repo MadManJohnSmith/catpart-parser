@@ -541,8 +541,21 @@ def diagnose(
             enable_t_junctions=False,
             allow_planar_caps=False,
         )
-        t_junction = close_shells(vertices, groups, allow_planar_caps=False)
-        cap = close_shells(vertices, groups, allow_planar_caps=True)
+        # The T-junction and cap trials are skipped when the measured
+        # boundary cannot contain their precondition: no T-junction pair,
+        # or no planar boundary loop at all.  The skipped stage is a
+        # provable no-op, so the reported stage outcomes stay identical
+        # while the huge-part diagnosis drops two full closure passes.
+        t_junction = (
+            close_shells(vertices, groups, allow_planar_caps=False)
+            if payload.get("t_junctions", 0) > 0
+            else None
+        )
+        cap = (
+            close_shells(vertices, groups, allow_planar_caps=True)
+            if payload.get("planar_loops", 0) > 0
+            else None
+        )
     except Exception as exc:  # noqa: BLE001
         payload["refused"] = f"{type(exc).__name__}: {exc}"
         payload["root_cause_class"] = _classify(
@@ -552,8 +565,14 @@ def diagnose(
 
     orient_closed, orient_error = _solids(orient.vertices, orient.face_groups)
     weld_closed, weld_error = _solids(weld.vertices, weld.face_groups)
-    t_closed, t_error = _solids(t_junction.vertices, t_junction.face_groups)
-    cap_closed, cap_error = _solids(cap.vertices, cap.face_groups)
+    if t_junction is None:
+        t_closed, t_error = weld_closed, None
+    else:
+        t_closed, t_error = _solids(t_junction.vertices, t_junction.face_groups)
+    if cap is None:
+        cap_closed, cap_error = t_closed, None
+    else:
+        cap_closed, cap_error = _solids(cap.vertices, cap.face_groups)
     payload["orientation_closable"] = int(orient_closed > baseline)
     payload["weld_closable"] = int(weld_closed > baseline)
     payload["weld_boundary_reduction"] = max(
@@ -562,10 +581,13 @@ def diagnose(
     payload["t_junction_closable"] = int(t_closed > weld_closed)
     payload["planar_cap_closable"] = int(cap_closed > t_closed)
     payload["closed_after"] = cap_closed
-    payload["planar_caps"] = len(cap.planar_caps)
-    payload["steps"] = "+".join(cap.steps)
+    payload["planar_caps"] = len(cap.planar_caps) if cap is not None else 0
+    final = cap or t_junction or weld or orient
+    payload["steps"] = "+".join(final.steps)
     errors = [error for error in (orient_error, weld_error, t_error, cap_error) if error]
-    payload["refused"] = "; ".join(errors + ([cap.refused] if cap.refused else []))
+    payload["refused"] = "; ".join(
+        errors + ([final.refused] if final.refused else [])
+    )
     payload["closable"] = int(cap_closed > baseline)
     payload["root_cause_class"] = _classify(
         payload, baseline, orient_closed, weld_closed, t_closed, cap_closed

@@ -93,8 +93,12 @@ def _read_diag(path: Path) -> list[dict[str, str]]:
 
 
 def _exact_parts() -> list[dict[str, str]]:
-    """30 dev + 30 TR-1700 previously exact parts, deterministic order."""
-    output: list[dict[str, str]] = []
+    """The 60-part regression sample: deterministic dev parts exact in wave 4.
+
+    The dyn-26 TR-1700 ``exported`` status is an export success, not a
+    cp-00 exact-valid verdict, so the 60 guaranteed previously-exact rows
+    come from the committed wave-4 CSV.
+    """
     with _WAVE4.open(newline="", encoding="utf-8") as handle:
         dev = sorted(
             (
@@ -103,7 +107,8 @@ def _exact_parts() -> list[dict[str, str]]:
                 if row.get("status") == "exact_ok"
             ),
             key=lambda row: row["sha256"],
-        )[:30]
+        )[:60]
+    output: list[dict[str, str]] = []
     for row in dev:
         rel = row["local_path"]
         output.append(
@@ -116,32 +121,6 @@ def _exact_parts() -> list[dict[str, str]]:
                 "local_path": str(_CORPUS_ROOT / rel),
             }
         )
-    dyn26 = _dyn26_path()
-    if dyn26.is_file():
-        exported = sorted(
-            (
-                json.loads(line)
-                for line in dyn26.open(encoding="utf-8")
-                if line.strip()
-            ),
-            key=lambda row: row["stem"],
-        )
-        exported = [row for row in exported if row.get("status") == "exported"][:30]
-        for row in exported:
-            stem = row["stem"]
-            path = _TR_SNAPSHOT / f"{stem}.CATPart"
-            if not path.is_file():
-                continue
-            output.append(
-                {
-                    "source": "tr1700",
-                    "part_id": _file_sha(path),
-                    "rel_path": f"tr1700/{stem}.CATPart",
-                    "cohort": "previously-exact",
-                    "previously_exact": "1",
-                    "local_path": str(path),
-                }
-            )
     return output
 
 

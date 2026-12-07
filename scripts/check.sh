@@ -53,6 +53,9 @@ echo "check: corner-refit CSVs"
 # dyn-23 edge-spline / rule-2 evidence family: diagnosis + before/after.
 echo "check: edge/rule-2 CSVs"
 "$PY" scripts/triage/check_edge_rule2_csvs.py
+# dyn-28 no-closed-shell evidence family: diag + classes + before/after.
+echo "check: no-closed-shell CSVs"
+"$PY" scripts/triage/check_no_closed_shell_csvs.py
 
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"

@@ -1,0 +1,9 @@
+root_cause_class,count,dev_count,tr1700_count,fraction_of_population,orientation_closable,orientation_closable_fraction,weld_closable,weld_closable_fraction,t_junction_closable,t_junction_closable_fraction,planar_cap_closable,planar_cap_closable_fraction,full_pipeline_closable,full_pipeline_closable_fraction
+decode-failed,32,32,0,0.055652,0,0.000000,0,0.000000,0,0.000000,0,0.000000,0,0.000000
+decoder-empty-mesh,104,103,1,0.180870,0,0.000000,0,0.000000,0,0.000000,0,0.000000,0,0.000000
+closed-not-oriented,18,2,16,0.031304,18,1.000000,18,1.000000,0,0.000000,4,0.222222,18,1.000000
+weldable-crack,84,80,4,0.146087,0,0.000000,28,0.333333,0,0.000000,0,0.000000,28,0.333333
+t-junction,5,5,0,0.008696,0,0.000000,0,0.000000,5,1.000000,0,0.000000,5,1.000000
+planar-cap-hole,99,20,79,0.172174,0,0.000000,0,0.000000,0,0.000000,99,1.000000,99,1.000000
+sheet-body-not-solid,183,116,67,0.318261,0,0.000000,0,0.000000,0,0.000000,0,0.000000,0,0.000000
+open-nonplanar,50,31,19,0.086957,0,0.000000,0,0.000000,0,0.000000,0,0.000000,0,0.000000
