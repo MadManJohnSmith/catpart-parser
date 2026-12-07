@@ -1,0 +1,6 @@
+family,form,occurrences,distinct,files,mapped_names,feature_hits,verdict
+80-pointer,80 <u16 object> <u16 attr>,15780086,21056,1381,,,candidate
+80-pointer,definition (first at a name end),34501,21056,1381,,,confirmed (role split)
+80-pointer,reference (later occurrence),19689,4737,1381,,,confirmed (role split)
+32-name-index,32 <u32le index> into framed names,2091858,,1381,2091858,11360,confirmed (attribute vocabulary) / negative (feature targets)
+e8-class,e8 <u16 class> 01,306457,24327,1381,,,candidate (class namespace)
