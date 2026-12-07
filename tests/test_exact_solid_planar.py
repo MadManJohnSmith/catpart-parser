@@ -588,9 +588,9 @@ def test_positive_solids_validate_against_real_occt(
     assert mesh_volume == pytest.approx(expected_volume, rel=1e-12)
 
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
-    assert export.refusal is None, (export.refusal, export.annotations)
-    assert export.text
-    assert len(export.sha256) == 64
+    assert export.refusal is None, (export.refusal, export.metadata["annotations"])
+    assert export.step_text
+    assert len(export.metadata["sha256"]) == 64
 
     indices: set[int] = set()
     for solid in extraction.solids:
@@ -598,7 +598,7 @@ def test_positive_solids_validate_against_real_occt(
         for void in solid.voids:
             indices.update(void.vertex_indices)
     vertices = [mesh.vertices[index] for index in sorted(indices)]
-    result = _occ_validate(tmp_path, export.text, vertices)
+    result = _occ_validate(tmp_path, export.step_text, vertices)
 
     assert result["roots"] >= 1
     assert result["n_solids"] == expected_solids, result
@@ -615,7 +615,7 @@ def test_offset_cube_validates_against_real_occt(tmp_path: Path) -> None:
     mesh = _cube(-4682.0)
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
     assert export.refusal is None
-    result = _occ_validate(tmp_path, export.text, list(mesh.vertices))
+    result = _occ_validate(tmp_path, export.step_text, list(mesh.vertices))
     assert result["n_solids"] == 1
     assert result["valid"] is True
     assert result["free_edges"] == 0
@@ -628,10 +628,10 @@ def test_cavity_box_emits_brep_with_voids() -> None:
     mesh = _cavity_box()
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
     assert export.refusal is None
-    assert "BREP_WITH_VOIDS" in export.text
-    assert "ORIENTED_CLOSED_SHELL" in export.text
-    assert export.entity_counts["BREP_WITH_VOIDS"] == 1
-    assert export.entity_counts["ORIENTED_CLOSED_SHELL"] == 1
+    assert "BREP_WITH_VOIDS" in export.step_text
+    assert "ORIENTED_CLOSED_SHELL" in export.step_text
+    assert export.metadata["entity_counts"]["BREP_WITH_VOIDS"] == 1
+    assert export.metadata["entity_counts"]["ORIENTED_CLOSED_SHELL"] == 1
 
 
 def test_two_disjoint_cubes_rescue_closed_components() -> None:
@@ -642,16 +642,16 @@ def test_two_disjoint_cubes_rescue_closed_components() -> None:
     assert extraction.excluded[0].reason == "open"
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
     assert export.refusal is None
-    assert export.entity_counts["MANIFOLD_SOLID_BREP"] == 2
+    assert export.metadata["entity_counts"]["MANIFOLD_SOLID_BREP"] == 2
 
 
 def test_cube_face_names_carry_provenance() -> None:
     mesh = _cube()
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
     assert export.refusal is None
-    assert "face[0] fitted rms=0 max=0" in export.text
-    assert "length_unit=MM is caller-supplied" in export.text
-    assert "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }" in export.text
+    assert "face[0] fitted rms=0 max=0" in export.step_text
+    assert "length_unit=MM is caller-supplied" in export.step_text
+    assert "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }" in export.step_text
 
 
 # ---------------------------------------------------------------------------
@@ -759,7 +759,7 @@ def test_flipped_plane_emits_negative_same_sense() -> None:
     )
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
     assert export.refusal is None
-    face_lines = [line for line in export.text.splitlines() if line and "face[1]" in line]
+    face_lines = [line for line in export.step_text.splitlines() if line and "face[1]" in line]
     assert len(face_lines) == 1
     assert face_lines[0].endswith(".F.);")
 
@@ -775,7 +775,7 @@ def test_negative_unit_undetermined() -> None:
         mesh.vertices, mesh.groups, mesh.surfaces, length_unit=None
     )
     assert export.refusal == "unit-undetermined"
-    assert export.text == ""
+    assert export.step_text == ""
 
 
 def test_negative_unit_not_mm_is_refused() -> None:
@@ -784,7 +784,7 @@ def test_negative_unit_not_mm_is_refused() -> None:
         mesh.vertices, mesh.groups, mesh.surfaces, length_unit="M"
     )
     assert export.refusal == "unit-undetermined"
-    assert export.text == ""
+    assert export.step_text == ""
 
 
 def test_negative_open_shell_has_no_closed_shell() -> None:
@@ -792,7 +792,7 @@ def test_negative_open_shell_has_no_closed_shell() -> None:
     mesh.groups.pop()
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
     assert export.refusal == "no-closed-shell"
-    assert export.text == ""
+    assert export.step_text == ""
 
 
 def test_negative_corner_moved_0_01_mm() -> None:
@@ -800,14 +800,14 @@ def test_negative_corner_moved_0_01_mm() -> None:
     mesh.vertices[0] = (mesh.vertices[0][0] + 0.01, mesh.vertices[0][1], mesh.vertices[0][2])
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
     assert export.refusal == "corner-refit-exceeded"
-    assert export.text == ""
+    assert export.step_text == ""
 
 
 def test_negative_unsupported_surface() -> None:
     mesh = _cube()
     mesh.surfaces[0] = FaceSurface(
         entity="CYLINDRICAL_SURFACE",
-        params={"origin": (0.0, 0.0, 0.0), "normal": (0.0, 0.0, 1.0)},
+        params={"origin": (0.0, 0.0, 0.0), "axis": (0.0, 0.0, 1.0), "radius": 5.0},
         same_sense=True,
         provenance="fitted",
         rms_mm=0.0,
@@ -815,7 +815,7 @@ def test_negative_unsupported_surface() -> None:
     )
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
     assert export.refusal == "unsupported-surface"
-    assert export.text == ""
+    assert export.step_text == ""
 
 
 if __name__ == "__main__":

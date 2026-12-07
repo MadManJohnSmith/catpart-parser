@@ -102,11 +102,12 @@ except ImportError:  # pragma: no cover - the fallback is the isolated path
     class ExactStepExport:
         """Emitter result; contract ``exact_types.ExactStepExport``."""
 
-        text: str
-        sha256: str
-        entity_counts: Mapping[str, int]
-        annotations: tuple[str, ...]
+        step_text: str
+        faces: tuple[FaceSurface, ...] = ()
+        shell_count: int = 0
+        chord_vol_tol_rel: float = 1e-6
         refusal: str | None = None
+        metadata: dict[str, Any] = dataclasses.field(default_factory=dict)
 
 
 Point = tuple[float, float, float]
@@ -1559,22 +1560,21 @@ def _make_export(
     entity_counts: Mapping[str, int],
     annotations: Sequence[str],
     refusal: str | None,
+    faces: Sequence[FaceSurface] = (),
+    shell_count: int = 0,
 ) -> ExactStepExport:
-    values = {
-        "text": text,
-        "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
-        "entity_counts": dict(entity_counts),
-        "annotations": tuple(annotations),
-        "refusal": refusal,
-    }
-    try:
-        return ExactStepExport(**values)  # type: ignore[call-arg]
-    except TypeError:
-        # Tolerate a contract class with a narrower field set (cp-00 and
-        # cp-06 land in parallel); never silently drop the refusal text.
-        fields = {field.name for field in dataclasses.fields(ExactStepExport)}
-        filtered = {name: value for name, value in values.items() if name in fields}
-        return ExactStepExport(**filtered)  # type: ignore[call-arg]
+    return ExactStepExport(
+        step_text=text,
+        faces=() if refusal is not None else tuple(faces),
+        shell_count=0 if refusal is not None else shell_count,
+        chord_vol_tol_rel=1e-6,
+        refusal=refusal,
+        metadata={
+            "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "entity_counts": dict(entity_counts),
+            "annotations": tuple(annotations),
+        },
+    )
 
 
 def _refused(
@@ -1672,13 +1672,19 @@ def _render_data(
         f"{solid_angle_unit_ref}))REPRESENTATION_CONTEXT('',''))",
     )
 
+    emitted_faces: list[FaceSurface] = []
+    shell_count = 0
     solid_refs: list[str] = []
     for solid_index, solid in enumerate(solids):
         outer_topology = build_shell_topology(points, solid.outer, surface_map)
+        emitted_faces.extend(face.surface for face in outer_topology.faces)
         shell_refs = [_emit_shell(writer, outer_topology)]
+        shell_count += 1
         for void in solid.voids:
             void_topology = build_shell_topology(points, void, surface_map)
+            emitted_faces.extend(face.surface for face in void_topology.faces)
             shell_refs.append(_emit_shell(writer, void_topology))
+            shell_count += 1
         if solid.voids:
             oriented = [
                 writer.add(
@@ -1749,6 +1755,8 @@ def _render_data(
         entity_counts=dict(writer.counts),
         annotations=tuple(annotations),
         refusal=None,
+        faces=tuple(emitted_faces),
+        shell_count=shell_count,
     )
 
 
