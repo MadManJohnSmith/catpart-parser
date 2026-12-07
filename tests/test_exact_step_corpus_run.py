@@ -15,6 +15,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -313,6 +314,34 @@ def test_emitter_exception_does_not_abort_the_batch(tmp_path):
     assert len(instances) == 1, "one batch, one validator despite the emitter error"
 
 
+def test_part_timeout_is_a_taxonomy_cause(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["slow", "fast"])
+    ok_emitter = _scripted_emitter()
+
+    def emit(path):
+        if path.stem == "slow":
+            time.sleep(5.0)
+        return ok_emitter(path)
+
+    taxonomy_csv = tmp_path / "taxonomy.csv"
+    module.run_corpus(
+        module.replace(
+            cfg,
+            emitter=emit,
+            part_timeout_s=0.1,
+            taxonomy_csv=taxonomy_csv,
+            validator_factory=_make_validator(_respond_ok)[0],
+        )
+    )
+    rows = _read_rows(cfg.out_jsonl)
+    assert [row["status"] for row in rows] == ["error", "exact_ok"]
+    assert rows[0]["refusal"] == "timeout: emitter exceeded 0.1s"
+    with taxonomy_csv.open(newline="", encoding="utf-8") as handle:
+        taxonomy = list(csv.reader(handle))
+    assert ("error", "timeout", "1") in [tuple(row[:3]) for row in taxonomy[1:]]
+
+
 def test_rule3_failure_row_and_taxonomy_cause(tmp_path):
     module = _load_runner()
     cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
@@ -521,6 +550,14 @@ def test_cli_requires_out_jsonl():
     proc = _run_cli()
     assert proc.returncode == 2
     assert "--out-jsonl" in proc.stderr
+
+
+def test_cli_rejects_negative_part_timeout(tmp_path):
+    proc = _run_cli(
+        "--out-jsonl", str(tmp_path / "out.jsonl"), "--part-timeout-s", "-1"
+    )
+    assert proc.returncode == 2
+    assert "--part-timeout-s" in proc.stderr
 
 
 def test_cli_rejects_multiple_workers(tmp_path):

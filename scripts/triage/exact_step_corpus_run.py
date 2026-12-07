@@ -13,7 +13,10 @@ Contract:
   The tuple form enables the rule-3 fidelity checks (the runner signs
   the mesh volume from the triangles); the export-only form skips them.
   Any emitter exception becomes an ``error`` row and never aborts the
-  batch.  cp-07c wires the real ``exact_solid`` pipeline here.
+  batch.  ``--part-timeout-s`` (default 300, ``0`` disables) caps the
+  emitter's wall clock with ``SIGALRM``; a capped part becomes an
+  ``error`` row whose ``primary_cause`` is ``timeout``.  cp-07c wires
+  the real ``exact_solid`` pipeline here.
 * **Validator**: one ``PersistentOCCTValidator`` per ``--batch-size``
   parts (fresh worker per batch caps RSS growth).  When
   ``scripts/triage/exact_step_validate.py`` (cp-00) *and*
@@ -69,10 +72,13 @@ import importlib.util
 import json
 import math
 import re
+import signal
 import sys
 import tempfile
+import threading
 import time
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterator
@@ -126,6 +132,10 @@ class GuardRefused(RuntimeError):
 
 class UsageError(RuntimeError):
     """Bad CLI/config usage (exit code 2)."""
+
+
+class PartTimeout(TimeoutError):
+    """The emitter exceeded the per-part wall-clock cap."""
 
 
 def _ensure_no_heldout_v2(*values: object) -> None:
@@ -253,6 +263,37 @@ def _resolve_emitter(emitter_spec: str | None) -> Callable[[Path], Any]:
     if not callable(func):
         raise UsageError(f"--emitter {emitter_spec!r}: {func_name!r} is not callable")
     return func
+
+
+@contextmanager
+def _wall_clock_cap(seconds: float | None) -> Iterator[None]:
+    """Raise :class:`PartTimeout` after ``seconds`` on the main thread.
+
+    The emitter is pure Python (``surface_fit`` LM loops), so ``SIGALRM``
+    interrupts it at a bytecode boundary without a subprocess copy of the
+    mesh.  A ``None``/non-positive cap, a non-main thread (tests may call
+    ``run_corpus`` from workers) or a platform without ``SIGALRM`` simply
+    runs without a cap.
+    """
+    if (
+        not seconds
+        or seconds <= 0
+        or not hasattr(signal, "SIGALRM")
+        or threading.current_thread() is not threading.main_thread()
+    ):
+        yield
+        return
+
+    def _raise(_signum: int, _frame: Any) -> None:
+        raise PartTimeout(f"emitter exceeded {seconds:g}s")
+
+    previous_handler = signal.signal(signal.SIGALRM, _raise)
+    previous_timer = signal.setitimer(signal.ITIMER_REAL, float(seconds))
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, *previous_timer)
+        signal.signal(signal.SIGALRM, previous_handler)
 
 
 def _split_emitter_result(result: Any) -> tuple[Any, list[list[float]] | None, list[list[int]] | None]:
@@ -567,12 +608,18 @@ def _process_part(
     delegate: bool,
     corpus_root: Path,
     tmp_root: Path,
+    part_timeout_s: float | None = None,
 ) -> dict[str, Any]:
     """Run emitter + metric for one part; never raises."""
     row = _empty_row(item)
     started = time.perf_counter()
     try:
-        result = emitter(corpus_root / item["rel_path"])
+        with _wall_clock_cap(part_timeout_s):
+            result = emitter(corpus_root / item["rel_path"])
+    except PartTimeout:
+        row["refusal"] = f"timeout: emitter exceeded {part_timeout_s:g}s"
+        row["emit_ms"] = round((time.perf_counter() - started) * 1000.0, 3)
+        return row
     except Exception as exc:  # noqa: BLE001 - emitter isolation per part
         row["refusal"] = f"emitter: {type(exc).__name__}: {exc}"
         row["emit_ms"] = round((time.perf_counter() - started) * 1000.0, 3)
@@ -751,6 +798,7 @@ class CorpusRunConfig:
     occ_python: Path = DEFAULT_OCC_PYTHON
     batch_size: int = 25
     workers: int = 1
+    part_timeout_s: float | None = 300.0
     emitter_spec: str | None = None
     emitter: Callable[[Path], Any] | None = None
     validator_factory: Callable[[], Any] | None = None
@@ -769,6 +817,8 @@ def run_corpus(cfg: CorpusRunConfig) -> dict[str, Any]:
         )
     if cfg.batch_size < 1:
         raise UsageError(f"--batch-size must be >= 1, got {cfg.batch_size}")
+    if cfg.part_timeout_s is not None and cfg.part_timeout_s < 0:
+        raise UsageError(f"--part-timeout-s must be >= 0, got {cfg.part_timeout_s}")
     if cfg.out_jsonl is None:
         raise UsageError("--out-jsonl is required (streaming rows need a sink)")
     if not cfg.manifest.is_file():
@@ -811,6 +861,7 @@ def run_corpus(cfg: CorpusRunConfig) -> dict[str, Any]:
                             delegate,
                             cfg.corpus_root,
                             tmp_root,
+                            cfg.part_timeout_s,
                         )
                         out.write(json.dumps(row) + "\n")
                         out.flush()
@@ -938,6 +989,7 @@ def _aggregate(cfg: CorpusRunConfig, wall_s: float) -> dict[str, Any]:
             "corpus_root": str(cfg.corpus_root),
             "batch_size": cfg.batch_size,
             "resume": cfg.resume,
+            "part_timeout_s": cfg.part_timeout_s,
         },
     }
 
@@ -1340,6 +1392,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="must be 1: the persistent OCCT worker is strictly sequential",
     )
     parser.add_argument(
+        "--part-timeout-s",
+        type=float,
+        default=300.0,
+        help="per-part emitter wall-clock cap in seconds (0 disables; default 300)",
+    )
+    parser.add_argument(
         "--emitter",
         default=None,
         help="MODULE:FUNC returning ExactStepExport or (export, vertices, triangles)",
@@ -1362,6 +1420,7 @@ def _config_from_args(args: argparse.Namespace) -> CorpusRunConfig:
         occ_python=args.occ_python,
         batch_size=args.batch_size,
         workers=args.workers,
+        part_timeout_s=args.part_timeout_s if args.part_timeout_s != 0 else None,
         emitter_spec=args.emitter,
     )
 
