@@ -315,6 +315,38 @@ fn walk_vertex_region(
     })
 }
 
+/// Resolve one element reference (twin of the Python ``_resolve``): a
+/// written element resolves directly, a missing one to the preceding
+/// written element, and a keep run reaching the first slot to the LCP
+/// initial state (the origin, P1i) — appended lazily so a node whose
+/// records never use it keeps its exact point list.
+fn resolve_ref(
+    r: usize,
+    n_verts: usize,
+    written_rank: &[Option<u32>],
+    origin_rank: &mut Option<u32>,
+    points: &mut Vec<(f64, f64, f64)>,
+) -> Option<u32> {
+    if r >= n_verts {
+        return None;
+    }
+    if let Some(wr) = written_rank[r] {
+        return Some(wr);
+    }
+    let mut j = r;
+    while j > 0 {
+        j -= 1;
+        if let Some(wr) = written_rank[j] {
+            return Some(wr);
+        }
+    }
+    if origin_rank.is_none() {
+        *origin_rank = Some(points.len() as u32);
+        points.push((0.0, 0.0, 0.0));
+    }
+    *origin_rank
+}
+
 /// Decode a part's compact see-body nodes, fail-closed — the twin's
 /// :func:`catpart.geometry.seebody_gp.scan_part`.
 pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
@@ -431,22 +463,10 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                 points.push(*pt);
             }
         }
-        let resolve = |r: usize| -> Option<u32> {
-            if r >= node.n_verts {
-                return None;
-            }
-            if let Some(wr) = written_rank[r] {
-                return Some(wr);
-            }
-            let mut j = r;
-            while j > 0 {
-                j -= 1;
-                if let Some(wr) = written_rank[j] {
-                    return Some(wr);
-                }
-            }
-            None
-        };
+        // The LCP initial state is the origin (P1i): a keep run reaching
+        // the first slot resolves to it, appended lazily (twin of the
+        // Python ``origin_rank``).
+        let mut origin_rank: Option<u32> = None;
         let read_ref = |p: usize| -> (usize, usize) {
             if width == 1 {
                 (data[p] as usize, p + 1)
@@ -505,7 +525,29 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                 let (b, p2) = read_ref(p1);
                 let (c, p3) = read_ref(p2);
                 p = p3;
-                match (resolve(a), resolve(b), resolve(c)) {
+                match (
+                    resolve_ref(
+                        a,
+                        node.n_verts,
+                        &written_rank,
+                        &mut origin_rank,
+                        &mut points,
+                    ),
+                    resolve_ref(
+                        b,
+                        node.n_verts,
+                        &written_rank,
+                        &mut origin_rank,
+                        &mut points,
+                    ),
+                    resolve_ref(
+                        c,
+                        node.n_verts,
+                        &written_rank,
+                        &mut origin_rank,
+                        &mut points,
+                    ),
+                ) {
                     (Some(ra), Some(rb), Some(rc)) => {
                         if ra != rb && rb != rc && ra != rc {
                             rec_tris.push((ra, rb, rc));
@@ -540,7 +582,13 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                                 for _ in 0..c {
                                     let (r, np) = read_ref(p);
                                     p = np;
-                                    match resolve(r) {
+                                    match resolve_ref(
+                                        r,
+                                        node.n_verts,
+                                        &written_rank,
+                                        &mut origin_rank,
+                                        &mut points,
+                                    ) {
                                         Some(rr) => rloop.push(rr),
                                         None => {
                                             ok = false;
@@ -588,7 +636,13 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                                 for _ in 0..c {
                                     let (r, np) = read_ref(p);
                                     p = np;
-                                    match resolve(r) {
+                                    match resolve_ref(
+                                        r,
+                                        node.n_verts,
+                                        &written_rank,
+                                        &mut origin_rank,
+                                        &mut points,
+                                    ) {
                                         Some(rr) => rloop.push(rr),
                                         None => {
                                             ok = false;
@@ -625,7 +679,13 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                                 for _ in 0..c {
                                     let (r, np) = read_ref(p);
                                     p = np;
-                                    match resolve(r) {
+                                    match resolve_ref(
+                                        r,
+                                        node.n_verts,
+                                        &written_rank,
+                                        &mut origin_rank,
+                                        &mut points,
+                                    ) {
                                         Some(rr) => rloop.push(rr),
                                         None => {
                                             ok = false;
@@ -822,6 +882,29 @@ mod tests {
         let at = 4 + 4;
         corrupt[at..at + 4].copy_from_slice(&13u32.to_le_bytes());
         assert!(find_cgr_nodes(&corrupt).is_empty());
+    }
+
+    #[test]
+    fn a_leading_keep_resolves_to_the_origin() {
+        // dyn-37: slot 0 is a keep (shape 0), so the LCP state is the
+        // initial origin; a record referencing it exports the origin.
+        let mut part = lcp_node(&TETRA, &[1, 0, 0, 0]);
+        part.extend(face_record(&TETRA_TRIS, TETRA.len(), None));
+        let scan = scan_part(&part).unwrap();
+        assert_eq!(scan.vertices.len(), TETRA.len()); // 3 written + the origin
+        assert!(scan.vertices.contains(&(0.0, 0.0, 0.0)));
+        assert_eq!(scan.triangles.len(), TETRA_TRIS.len());
+        assert_eq!(scan.records_accepted, 1);
+        assert!(mesh::mesh_stats(&scan.triangles).closed);
+    }
+
+    #[test]
+    fn the_origin_is_not_added_when_no_record_uses_it() {
+        let mut part = lcp_node(&TETRA, &[1, 0, 0, 0]);
+        part.extend(face_record(&[(1, 2, 3)], TETRA.len(), None));
+        let scan = scan_part(&part).unwrap();
+        assert_eq!(scan.vertices.len(), TETRA.len() - 1);
+        assert!(!scan.vertices.contains(&(0.0, 0.0, 0.0)));
     }
 
     #[test]

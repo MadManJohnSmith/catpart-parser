@@ -19,7 +19,7 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 39,
-            "description": "The framed name (length byte L = len(name) + 1, charset [A-Za-z0-9_.-])."
+            "description": "The framed name (length byte L = len(name) + 1; identifier charset [A-Za-z0-9_.-], widened to space, parentheses and printable UTF-8 names in a name table by F-03, docs/evidence/2026-12-07-spaced-names.md)."
           },
           "kind": {
             "enum": ["feature", "parameter", "unknown"],

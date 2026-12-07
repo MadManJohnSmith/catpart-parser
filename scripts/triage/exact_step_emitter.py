@@ -64,6 +64,16 @@ Triangle = tuple[int, int, int]
 
 DEFAULT_HEADER_NAME = "catpart_exact_solid"
 
+#: Deterministic cap on the fit work one part may request, in decoded
+#: triangles.  It is a fail-closed budget, not a timeout: no clock is read,
+#: so the same mesh always refuses at the same point.  Calibration from the
+#: committed evidence: the largest completed non-timeout part in the dyn-28
+#: census is 465,526 triangles, the slowest exact wave-5 part emits in
+#: 2.59 s, and the three new wave-5 emitter timeouts are 484,980, 487,214
+#: and 658,972 triangles.  475,000 sits between the completed population
+#: and the new timeouts.  ``<= 0`` disables the cap.
+FIT_BUDGET_TRIANGLES = 475_000
+
 
 # ---------------------------------------------------------------------------
 # Refusal / metadata helpers
@@ -265,6 +275,7 @@ def _emit_from_groups(
     header_name: str | None = None,
     shell_closure: bool = True,
     planar_caps: bool = False,
+    fit_budget_triangles: int | None = None,
 ) -> tuple[ExactStepExport, list[Triangle]]:
     """Fit, re-index and render already-exported mesh geometry.
 
@@ -274,7 +285,33 @@ def _emit_from_groups(
     actually exported (closure may split or cap triangles), so the
     corpus runner's mesh-volume / rule-3 cross-check sees the same
     surface the STEP writer did.
+
+    ``fit_budget_triangles`` is the deterministic work cap described by
+    :data:`FIT_BUDGET_TRIANGLES`; ``None`` uses the module constant and a
+    value ``<= 0`` disables it.  A mesh over the cap refuses before shell
+    closure or any fit is attempted.
     """
+    budget = (
+        FIT_BUDGET_TRIANGLES
+        if fit_budget_triangles is None
+        else int(fit_budget_triangles)
+    )
+    fit_triangles = sum(len(group.triangles) for group in groups)
+    if budget > 0 and fit_triangles > budget:
+        return (
+            _refusal(
+                "fit-budget-exceeded",
+                {
+                    "vertex_count": len(vertices),
+                    "triangle_count": len(triangles),
+                    "group_count": len(groups),
+                    "fit_triangles": fit_triangles,
+                    "fit_budget_triangles": budget,
+                    "shell_closure_skipped": "fit-budget-exceeded",
+                },
+            ),
+            [tuple(int(index) for index in triangle) for triangle in triangles],
+        )
     vertices, triangles, groups, closure = _apply_shell_closure(
         vertices,
         triangles,
@@ -360,12 +397,15 @@ def emit_exact_step(
     header_name: str | None = None,
     shell_closure: bool = True,
     planar_caps: bool = False,
+    fit_budget_triangles: int | None = None,
 ) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
     """Emit one CATPart as an exact STEP solid (corpus-runner contract).
 
     Returns ``(export, vertices, triangles)``.  Expected file defects
     never raise: they come back as an ``ExactStepExport`` with an empty
     ``step_text`` and a named ``refusal`` (see the module docstring).
+    ``fit_budget_triangles`` is forwarded to :func:`_emit_from_groups`
+    (``None`` uses :data:`FIT_BUDGET_TRIANGLES`, ``<= 0`` disables it).
     """
     data = None
     try:
@@ -390,6 +430,7 @@ def emit_exact_step(
         header_name=header_name,
         shell_closure=shell_closure,
         planar_caps=planar_caps,
+        fit_budget_triangles=fit_budget_triangles,
     )
     vertex_list = [tuple(float(component) for component in vertex) for vertex in vertices]
     return export, vertex_list, triangle_list

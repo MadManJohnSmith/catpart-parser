@@ -23,7 +23,13 @@ which step changed what:
    separately because they add surface that the decoded bytes did not
    carry.  A cap set is accepted only when the component becomes a closed
    manifold with non-zero signed volume; a flat zero-thickness sheet caps
-   to zero volume and is rejected.
+   to zero volume and is rejected.  The measured rule-3 gate (dyn-39) is
+   stricter: the loop must be planar to float32 precision, the capped
+   volume must not be a sheet, no cap may pass through existing geometry,
+   and *every* component of the part must be closed afterwards - the
+   cp-00 metric compares the whole mesh volume and every mesh vertex
+   against the solid, so a part with an unrelated open component can never
+   pass rule 3 even when one component is capped correctly.
 
 All steps are fail-closed: non-finite input, an internal error, a
 non-improving result, or an increase in non-manifold edges returns the
@@ -54,6 +60,18 @@ Triangle = tuple[int, int, int]
 Edge = tuple[int, int]
 
 _EPS = 1e-12
+
+#: Planarity residual allowed for a cap loop, relative to the component
+#: diagonal: four float32 ULPs.  A genuinely planar loop stored at float32
+#: precision cannot be more planar than this, while the previous
+#: ``1e-5 * diagonal`` admitted loops deviating by 45% of their size
+#: (measured on the 78 rule-3 cap shells, dyn-39).
+_PLANARITY_REL_TOL = 4.0 * 2.0**-23
+
+#: A cap must enclose more than a sheet: ``|V| / A**1.5`` (dimensionless)
+#: at least this.  The measured exact caps are >= 0.195; a zero-thickness
+#: capped sheet measures ~1.8e-8.
+_MIN_CAP_VOLUME_RATIO = 1e-6
 
 
 # ---------------------------------------------------------------------------
@@ -99,11 +117,21 @@ def _area(vertices: Sequence[Point], triangles: Sequence[Triangle]) -> float:
 
 def _flat_triangles(groups: Sequence[FaceGroup]) -> list[tuple[int, Triangle]]:
     flat: list[tuple[int, Triangle]] = []
+    append = flat.append
     for group_index, group in enumerate(groups):
         for triangle in group.triangles:
-            flat.append(
-                (group_index, (int(triangle[0]), int(triangle[1]), int(triangle[2])))
-            )
+            a, b, c = triangle
+            if (
+                type(triangle) is tuple
+                and type(a) is int
+                and type(b) is int
+                and type(c) is int
+            ):
+                # FaceGroup validates index triples; reuse the immutable
+                # tuple instead of allocating an int() copy per triangle.
+                append((group_index, triangle))
+            else:
+                append((group_index, (int(a), int(b), int(c))))
     return flat
 
 
@@ -113,7 +141,15 @@ def _edge_uses(
     uses: dict[Edge, list[tuple[int, int]]] = defaultdict(list)
     for index, (_group, (a, b, c)) in enumerate(flat):
         for start, end in ((a, b), (b, c), (c, a)):
-            uses[_edge(start, end)].append((index, 1 if start < end else -1))
+            # Same key/sign contract as _edge(): a == b keeps the
+            # original -1 (``start < end`` is false), so degenerate
+            # triangles count exactly as before.
+            if start < end:
+                uses[(start, end)].append((index, 1))
+            elif start > end:
+                uses[(end, start)].append((index, -1))
+            else:
+                uses[(start, end)].append((index, -1))
     return uses
 
 
@@ -162,29 +198,47 @@ class _ComponentReport:
 
 
 def _component_reports(
-    vertices: Sequence[Point], flat: Sequence[tuple[int, Triangle]]
+    vertices: Sequence[Point],
+    flat: Sequence[tuple[int, Triangle]],
+    *,
+    uses: dict[Edge, list[tuple[int, int]]] | None = None,
+    positions: list[list[int]] | None = None,
 ) -> list[_ComponentReport]:
+    if positions is None:
+        positions = _components(flat)
+    if uses is None:
+        uses = _edge_uses(flat)
+    # Every use of one edge belongs to one edge-connected component (the
+    # union-find joins all sharers), so the per-component edge tallies can
+    # be derived from the global use table in one pass instead of
+    # rebuilding a sign map per component.
+    slot_of = [0] * len(flat)
+    for slot, members in enumerate(positions):
+        for member in members:
+            slot_of[member] = slot
+    boundary = [0] * len(positions)
+    non_manifold = [0] * len(positions)
+    orientation_conflict = [False] * len(positions)
+    for signs in uses.values():
+        slot = slot_of[signs[0][0]]
+        count = len(signs)
+        if count == 1:
+            boundary[slot] += 1
+        elif count == 2:
+            if signs[0][1] == signs[1][1]:
+                orientation_conflict[slot] = True
+        else:
+            non_manifold[slot] += 1
     reports: list[_ComponentReport] = []
-    for positions in _components(flat):
-        edge_signs: dict[Edge, list[int]] = defaultdict(list)
-        for position in positions:
-            a, b, c = flat[position][1]
-            for start, end in ((a, b), (b, c), (c, a)):
-                edge_signs[_edge(start, end)].append(1 if start < end else -1)
-        boundary = sum(1 for signs in edge_signs.values() if len(signs) == 1)
-        non_manifold = sum(1 for signs in edge_signs.values() if len(signs) > 2)
-        oriented = all(
-            not (len(signs) == 2 and signs[0] == signs[1])
-            for signs in edge_signs.values()
-        )
-        triangles = [flat[position][1] for position in positions]
+    for slot, members in enumerate(positions):
+        triangles = [flat[position][1] for position in members]
         reports.append(
             _ComponentReport(
-                positions=tuple(positions),
-                boundary_edges=boundary,
-                non_manifold_edges=non_manifold,
-                oriented=oriented,
-                closed=boundary == 0 and non_manifold == 0,
+                positions=tuple(members),
+                boundary_edges=boundary[slot],
+                non_manifold_edges=non_manifold[slot],
+                oriented=not orientation_conflict[slot],
+                closed=boundary[slot] == 0 and non_manifold[slot] == 0,
                 signed_volume=_signed_volume(vertices, triangles),
                 area=_area(vertices, triangles),
             )
@@ -206,7 +260,7 @@ def _stats(
     non_manifold = sum(1 for signs in uses.values() if len(signs) > 2)
     closed = 0
     oriented = True
-    for report in _component_reports(vertices, flat):
+    for report in _component_reports(vertices, flat, uses=uses):
         if report.closed:
             oriented = oriented and report.oriented
             # Only an outward-wound closed shell is an emittable solid: a
@@ -251,6 +305,7 @@ def _orient_groups(
     if not flat:
         return tuple(groups), 0, 0
     uses = _edge_uses(flat)
+    positions = _components(flat)
 
     adjacency: dict[int, list[tuple[int, int]]] = defaultdict(list)
     for signs in uses.values():
@@ -288,25 +343,46 @@ def _orient_groups(
         for position in patch:
             flips[position] = parity[position] or 0
 
-    replacements: dict[int, list[Triangle]] = defaultdict(list)
-    for position, (group_index, triangle) in enumerate(flat):
-        a, b, c = triangle
-        if flips[position]:
-            a, b, c = a, c, b
-        replacements[group_index].append((a, b, c))
-    oriented = _rebuild_groups(groups, replacements)
+    flipped_any = any(flips)
+    if flipped_any:
+        replacements: dict[int, list[Triangle]] = defaultdict(list)
+        for position, (group_index, triangle) in enumerate(flat):
+            a, b, c = triangle
+            if flips[position]:
+                a, b, c = a, c, b
+            replacements[group_index].append((a, b, c))
+        oriented = _rebuild_groups(groups, replacements)
+    else:
+        # No winding changed: rebuilding every FaceGroup (and paying its
+        # validation) would produce value-identical objects.
+        oriented = tuple(groups)
 
     # Outward winding for closed components (the second half of the step).
-    flat = _flat_triangles(oriented)
+    # Flipping changes no edge multiplicity, so the component decomposition
+    # and every closed flag are the ones already computed; only the signed
+    # volume has to be re-evaluated on the flipped triangles.
+    reports = _component_reports(vertices, flat, uses=uses, positions=positions)
     whole_flips: dict[int, bool] = {}
-    for report in _component_reports(vertices, flat):
-        if report.closed and report.signed_volume < 0.0:
-            for position in report.positions:
-                whole_flips[position] = True
+    if flipped_any:
+        flat_oriented = _flat_triangles(oriented)
+        for report in reports:
+            if not report.closed:
+                continue
+            triangles = [flat_oriented[position][1] for position in report.positions]
+            if _signed_volume(vertices, triangles) < 0.0:
+                for position in report.positions:
+                    whole_flips[position] = True
+    else:
+        for report in reports:
+            if report.closed and report.signed_volume < 0.0:
+                for position in report.positions:
+                    whole_flips[position] = True
     if whole_flips:
         replacements = defaultdict(list)
         for position, (group_index, triangle) in enumerate(flat):
             a, b, c = triangle
+            if flips[position]:
+                a, b, c = a, c, b
             if position in whole_flips:
                 a, b, c = a, c, b
                 flips[position] = 1
@@ -394,17 +470,29 @@ def _resolve_t_junctions(
     size instead of quadratic; every split is validated (two
     non-degenerate triangles) and a split that adds a non-manifold edge
     or raises the boundary count is never applied.
+
+    The flat triangle list and its per-edge use counts are maintained
+    incrementally: one split only rewrites the triangles that carry the
+    chosen edge, so the boundary/non-manifold post-check is a local
+    delta instead of two full-mesh statistic passes per candidate.  The
+    accepted splits and their order are identical to the rebuild-based
+    formulation.
     """
     if tol_mm <= 0.0:
         return tuple(groups), 0
-    current = tuple(groups)
+    flat = _flat_triangles(groups)
+    if not flat:
+        return tuple(groups), 0
+    counts: dict[Edge, int] = {}
+    for _group, (a, b, c) in flat:
+        for start, end in ((a, b), (b, c), (c, a)):
+            edge = (start, end) if start <= end else (end, start)
+            counts[edge] = counts.get(edge, 0) + 1
+    boundary_count = sum(1 for value in counts.values() if value == 1)
+    non_manifold_count = sum(1 for value in counts.values() if value > 2)
     splits = 0
     for _ in range(max_splits):
-        flat = _flat_triangles(current)
-        if not flat:
-            break
-        uses = _edge_uses(flat)
-        boundary_edges = [edge for edge, signs in uses.items() if len(signs) == 1]
+        boundary_edges = [edge for edge, value in counts.items() if value == 1]
         boundary_vertices = sorted({corner for edge in boundary_edges for corner in edge})
         if not boundary_edges or len(boundary_vertices) < 3:
             break
@@ -470,39 +558,80 @@ def _resolve_t_junctions(
         if best is None:
             break
         _distance, vertex, edge = best
-        replacements: dict[int, list[Triangle]] = defaultdict(list)
-        used = False
-        for position, (group_index, triangle) in enumerate(flat):
+        pending: list[tuple[int, Triangle, Triangle]] = []
+        for position, (_group_index, triangle) in enumerate(flat):
             if edge[0] not in triangle or edge[1] not in triangle:
-                replacements[group_index].append(triangle)
                 continue
             split = _split_triangle(triangle, edge[0], edge[1], vertex)
             if split is None:
-                replacements[group_index].append(triangle)
                 continue
             first, second = split
             if (
                 _triangle_area2(vertices, first) <= _EPS
                 or _triangle_area2(vertices, second) <= _EPS
             ):
-                replacements[group_index].append(triangle)
                 continue
-            replacements[group_index].extend((first, second))
-            used = True
-        if not used:
+            pending.append((position, first, second))
+        if not pending:
             break
-        candidate_groups = _rebuild_groups(current, replacements)
-        before_boundary, before_nonmanifold, _, _ = _stats(vertices, flat)
-        after_boundary, after_nonmanifold, _, _ = _stats(
-            vertices, _flat_triangles(candidate_groups)
-        )
-        if after_nonmanifold > before_nonmanifold:
+        # Predicted edge-use deltas of every pending split; the post-check
+        # is the same "boundary and non-manifold must not grow" rule.
+        delta: dict[Edge, int] = {}
+        for position, first, second in pending:
+            old = flat[position][1]
+            for triangle, change in ((old, -1), (first, 1), (second, 1)):
+                for start, end in (
+                    (triangle[0], triangle[1]),
+                    (triangle[1], triangle[2]),
+                    (triangle[2], triangle[0]),
+                ):
+                    key = (start, end) if start <= end else (end, start)
+                    delta[key] = delta.get(key, 0) + change
+        after_boundary = boundary_count
+        after_non_manifold = non_manifold_count
+        for edge_key, change in delta.items():
+            before_value = counts.get(edge_key, 0)
+            after_value = before_value + change
+            if before_value == 1:
+                after_boundary -= 1
+            if before_value > 2:
+                after_non_manifold -= 1
+            if after_value == 1:
+                after_boundary += 1
+            if after_value > 2:
+                after_non_manifold += 1
+        if after_non_manifold > non_manifold_count:
             break
-        if after_boundary > before_boundary:
+        if after_boundary > boundary_count:
             break
-        current = candidate_groups
+        for position, first, second in sorted(
+            pending, key=lambda item: item[0], reverse=True
+        ):
+            group_index = flat[position][0]
+            flat[position] = (group_index, first)
+            flat.insert(position + 1, (group_index, second))
+        for edge_key, change in delta.items():
+            counts[edge_key] = counts.get(edge_key, 0) + change
+        boundary_count = after_boundary
+        non_manifold_count = after_non_manifold
         splits += 1
-    return current, splits
+    if not splits:
+        return tuple(groups), 0
+    grouped: dict[int, list[Triangle]] = defaultdict(list)
+    for group_index, triangle in flat:
+        grouped[group_index].append(triangle)
+    output: list[FaceGroup] = []
+    for group_index, group in enumerate(groups):
+        new = grouped.get(group_index)
+        if new is None:
+            output.append(group)
+            continue
+        triangles = tuple(new)
+        if triangles == group.triangles:
+            output.append(group)
+        else:
+            output.append(dataclasses.replace(group, triangles=triangles))
+    return tuple(output), splits
 
 
 # ---------------------------------------------------------------------------
@@ -608,9 +737,8 @@ def _plane_fit(points: Sequence[Point]) -> tuple[Point, float, float] | None:
     return unit, offset, deviation
 
 
-def _project_polygon(
-    points: Sequence[Point], normal: Point
-) -> list[tuple[float, float]]:
+def _plane_basis(normal: Point) -> tuple[Point, Point]:
+    """Orthonormal in-plane basis ``(u, v)`` for a unit ``normal``."""
     helper = (0.0, 0.0, 1.0)
     if abs(normal[2]) > 0.9:
         helper = (1.0, 0.0, 0.0)
@@ -626,6 +754,13 @@ def _project_polygon(
         normal[2] * u[0] - normal[0] * u[2],
         normal[0] * u[1] - normal[1] * u[0],
     )
+    return u, v
+
+
+def _project_polygon(
+    points: Sequence[Point], normal: Point
+) -> list[tuple[float, float]]:
+    u, v = _plane_basis(normal)
     return [
         (
             point[0] * u[0] + point[1] * u[1] + point[2] * u[2],
@@ -661,6 +796,23 @@ def _point_in_triangle(
     return (d1 >= -1e-12 and d2 >= -1e-12 and d3 >= -1e-12) or (
         d1 <= 1e-12 and d2 <= 1e-12 and d3 <= 1e-12
     )
+
+
+def _point_in_polygon(
+    point: tuple[float, float], polygon: Sequence[tuple[float, float]]
+) -> bool:
+    """Ray-casting point-in-polygon for convex and concave cap outlines."""
+    inside = False
+    count = len(polygon)
+    x, y = point
+    for index in range(count):
+        x1, y1 = polygon[index]
+        x2, y2 = polygon[(index + 1) % count]
+        if (y1 > y) != (y2 > y):
+            crossing = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+            if crossing > x:
+                inside = not inside
+    return inside
 
 
 def _segments_intersect(
@@ -762,6 +914,10 @@ def _cap_open_components(
     new_flat = [(group_index, triangle) for group_index, triangle in flat]
     cap_groups: list[FaceGroup] = []
     caps: list[PlanarCap] = []
+    # (loop, normal, offset, component vertices, projected polygon, diagonal)
+    cap_checks: list[
+        tuple[list[int], Point, float, set[int], list[tuple[float, float]], float]
+    ] = []
     for report in _component_reports(vertices, flat):
         if report.closed:
             continue
@@ -782,9 +938,12 @@ def _cap_open_components(
         diagonal = math.dist(
             (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
         )
-        planar_tol = max(tol_mm, 1e-5 * diagonal)
+        planar_tol = max(tol_mm, _PLANARITY_REL_TOL * diagonal)
         cap_triangles: list[Triangle] = []
         cap_meta: list[tuple[int, int, float, Point, float]] = []
+        pending_checks: list[
+            tuple[list[int], Point, float, set[int], list[tuple[float, float]], float]
+        ] = []
         valid = True
         for loop in loops:
             points = [vertices[index] for index in loop]
@@ -815,6 +974,9 @@ def _cap_open_components(
             cap_meta.append(
                 (len(loop), len(triangulation), abs(_polygon_area2(projected)), normal, offset)
             )
+            pending_checks.append(
+                (loop, normal, offset, indices, projected, diagonal)
+            )
         if not valid or not cap_triangles:
             continue
 
@@ -832,6 +994,11 @@ def _cap_open_components(
         volume = _signed_volume(vertices, capped)
         volume_eps = 1e-9 * max(1.0, diagonal) ** 3
         if abs(volume) <= volume_eps:
+            continue
+        # Volume sanity: a cap over a sheet encloses ~zero volume relative
+        # to its area; the measured exact caps are far above the ratio.
+        cap_area = sum(meta[2] for meta in cap_meta)
+        if cap_area > 0.0 and abs(volume) <= _MIN_CAP_VOLUME_RATIO * cap_area**1.5:
             continue
         final = capped
         if volume < 0.0:
@@ -867,6 +1034,7 @@ def _cap_open_components(
                     plane_offset=meta[4],
                 )
             )
+        cap_checks.extend(pending_checks)
 
     if not caps:
         return tuple(groups), ()
@@ -878,6 +1046,38 @@ def _cap_open_components(
         for index, group in enumerate(groups)
     ]
     output.extend(cap_groups)
+
+    # Gate 1 (measured, dyn-39): every component must be closed and
+    # consistently wound after capping.  The cp-00 rule-3 volume and
+    # vertex-distance checks are global, so a cap on one component while
+    # another component stays open can never validate; 77 of the 78
+    # rule-3 cap shells measured exactly that.  Fail closed (no cap at
+    # all) instead of emitting a half-closed part.
+    final_reports = _component_reports(vertices, _flat_triangles(output))
+    if any(not report.closed or not report.oriented for report in final_reports):
+        return tuple(groups), ()
+
+    # Gate 2: no cap may pass through existing geometry (conservative
+    # vertex test: a non-loop vertex of the component lying on the cap
+    # plane and inside the cap polygon).  Only reached when gate 1 passes,
+    # so the quadratic part is paid at most once per part.
+    for loop, normal, offset, indices, projected, diagonal in cap_checks:
+        basis_u, basis_v = _plane_basis(normal)
+        planar_tol = max(tol_mm, _PLANARITY_REL_TOL * diagonal)
+        loop_set = set(loop)
+        for index in indices - loop_set:
+            point = vertices[index]
+            if (
+                abs(normal[0] * point[0] + normal[1] * point[1] + normal[2] * point[2] - offset)
+                > planar_tol
+            ):
+                continue
+            projected_point = (
+                point[0] * basis_u[0] + point[1] * basis_u[1] + point[2] * basis_u[2],
+                point[0] * basis_v[0] + point[1] * basis_v[1] + point[2] * basis_v[2],
+            )
+            if _point_in_polygon(projected_point, projected):
+                return tuple(groups), ()
     return tuple(output), tuple(caps)
 
 
@@ -916,6 +1116,34 @@ def _initial_stats(
     flat = _flat_triangles(groups)
     boundary, non_manifold, closed, _oriented = _stats(vertices, flat)
     return boundary, non_manifold, closed
+
+
+def _initial_probe(
+    vertices: Sequence[Point], groups: Sequence[FaceGroup]
+) -> tuple[int, int, int, bool]:
+    """``(boundary, non-manifold, closed, already_closed)``.
+
+    ``already_closed`` is the exact no-op condition of the pipeline: every
+    edge has exactly two opposite uses and every component is outward
+    wound.  Orientation then flips nothing, the weld fast path sees a zero
+    boundary, T-junctions have no boundary edge and caps are opt-in, so
+    the full run would return the input unchanged.
+    """
+    flat = _flat_triangles(groups)
+    uses = _edge_uses(flat)
+    boundary = sum(1 for signs in uses.values() if len(signs) == 1)
+    non_manifold = sum(1 for signs in uses.values() if len(signs) > 2)
+    closed = 0
+    oriented = True
+    clean = boundary == 0 and non_manifold == 0
+    for report in _component_reports(vertices, flat, uses=uses):
+        if report.closed:
+            oriented = oriented and report.oriented
+            if report.oriented and report.signed_volume > 0.0:
+                closed += 1
+        if not report.oriented or report.signed_volume <= 0.0:
+            clean = False
+    return boundary, non_manifold, closed, clean
 
 
 def close_shells(
@@ -1012,7 +1240,25 @@ def _close_shells_inner(
     allow_planar_caps: bool,
     max_passes: int,
 ) -> ShellClosureResult:
-    boundary_before, non_manifold_before, closed_before = _initial_stats(points, groups)
+    boundary_before, non_manifold_before, closed_before, already_closed = (
+        _initial_probe(points, groups)
+    )
+    if already_closed:
+        # Full-pipeline no-op proven from the probe (see _initial_probe):
+        # skip orientation, weld, T-junctions and the final re-stat.
+        return ShellClosureResult(
+            vertices=points,
+            face_groups=groups,
+            steps=(),
+            boundary_edges_before=boundary_before,
+            boundary_edges_after=boundary_before,
+            closed_components_before=closed_before,
+            closed_components_after=closed_before,
+            orientation_flips=0,
+            welded_vertices=0,
+            t_junction_splits=0,
+            planar_caps=(),
+        )
     current = groups
     vertices = points
     steps: list[str] = []

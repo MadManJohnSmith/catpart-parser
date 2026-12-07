@@ -31,7 +31,10 @@ census is in ``docs/evidence/2026-11-24-seebody-compact-face-gp.md``):
 4. Reference width is 1 (u8) when ``n_verts <= 255``, 2 (u16be)
    otherwise.  A reference to a written element resolves directly; a
    reference to a missing element resolves to the immediately preceding
-   written element (the LCP keep-slot convention).
+   written element (the LCP keep-slot convention); a keep run that
+   reaches the first slot resolves to the LCP initial state, the origin
+   ``(0, 0, 0)`` (P1i), which is added to the node's point list only when
+   a record references it.
 
 Record variants (W28, measured on the 143 closure refusals of
 ``docs/evidence/2026-11-29-facegp-extra-variant.md``; the census walked
@@ -294,8 +297,15 @@ def _scan(data: bytes) -> SeeBodyScan | None:
             if pt is not None:
                 written_rank[i] = len(points)
                 points.append(pt)
+        # The LCP initial state is the origin (P1i).  A keep run that
+        # reaches the first slot therefore resolves to (0, 0, 0): the
+        # origin point is appended lazily, only when a record actually
+        # references it, so a node whose records never use it keeps its
+        # exact point list.
+        origin_rank: int | None = None
 
         def _resolve(r: int) -> int | None:
+            nonlocal origin_rank
             if r >= n_verts:
                 return None
             if elems[r][1] is not None:
@@ -303,7 +313,12 @@ def _scan(data: bytes) -> SeeBodyScan | None:
             j = r - 1
             while j >= 0 and elems[j][1] is None:
                 j -= 1
-            return written_rank[j] if j >= 0 else None
+            if j >= 0:
+                return written_rank[j]
+            if origin_rank is None:
+                origin_rank = len(points)
+                points.append((0.0, 0.0, 0.0))
+            return origin_rank
 
         def _read_ref(p: int) -> tuple[int, int]:
             if width == 1:

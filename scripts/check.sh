@@ -54,9 +54,17 @@ echo "check: corner-refit CSVs"
 echo "check: unfitted-face taxonomy CSVs"
 "$PY" scripts/triage/check_unfitted_faces_csvs.py
 
+# dyn-31 none-face diagnosis: per-part, class, greedy and face-sample CSVs.
+echo "check: none-face diagnosis CSVs"
+"$PY" scripts/triage/check_none_faces_csvs.py
+
 # dyn-29 empty-mesh triage: per-part, class and sheet-sample CSVs.
 echo "check: empty-mesh triage CSVs"
 "$PY" scripts/triage/check_empty_mesh_csvs.py
+
+# dyn-38 CGMGeom exact-geometry triage: per-part and grammar CSVs.
+echo "check: CGMGeom triage CSVs"
+"$PY" scripts/triage/check_cgmgeom_csvs.py
 
 # dyn-23 edge-spline / rule-2 evidence family: diagnosis + before/after.
 echo "check: edge/rule-2 CSVs"
@@ -70,6 +78,13 @@ echo "check: no-closed-shell CSVs"
 # dyn-30 mesh-gap evidence family: 32-part gap fix + regression sample.
 echo "check: mesh-gap CSVs"
 "$PY" scripts/triage/check_mesh_gap_csvs.py
+# dyn-37 round-2 mesh-gap family: 17-part before/after, new regression, census.
+echo "check: mesh-gap round-2 CSVs"
+"$PY" scripts/triage/check_mesh_gap2_csvs.py
+
+# dyn-39 cap rule-3 / crack weld evidence family: diag, classes, crack, before/after.
+echo "check: cap/crack CSVs"
+"$PY" scripts/triage/check_cap_crack_csvs.py
 
 # cp-08a cone-support evidence family: per-part before/after + failure classes.
 echo "check: cone CSVs"
@@ -84,13 +99,48 @@ echo "check: revolution/B-spline CSVs"
 echo "check: exact-step wave-5 CSVs"
 "$PY" scripts/triage/check_exact_step_wave5_csvs.py
 
+# dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
+echo "check: emitter timeout CSVs"
+"$PY" scripts/triage/check_emitter_timeouts_csvs.py
+
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
+# dyn-32 feature-kind semantics: table, per-part inventory and cross-checks.
+echo "check: feature-kind semantics CSVs"
+"$PY" scripts/triage/check_feature_kinds_csvs.py
+
+# dyn-36 assembly-graph evidence family: products, TR-1700 poses, summary.
+echo "check: assembly-graph CSVs"
+"$PY" scripts/triage/check_assembly_graph_csvs.py
+
+# dyn-34 version-diff evidence family: per-pair + summary CSVs.
+echo "check: version-diff CSVs"
+"$PY" scripts/triage/check_version_diff_csvs.py
+
+# dyn-35 describe coverage CSVs: width, dev-only rows and a summary that
+# reproduces from the coverage rows.
+echo "check: describe CSVs"
+"$PY" scripts/triage/check_describe_csvs.py
+
+# dyn-43 parameter-coverage gap: per-part, classes and version matrix.
+echo "check: parameter-gap CSVs"
+"$PY" scripts/triage/check_parameter_gap_csvs.py
+
+# dyn-33 constraint-targets family: per-constraint, hypotheses, offset diagnosis.
+echo "check: constraint-targets CSVs"
+"$PY" scripts/triage/check_constraint_targets_csvs.py
+
+# dyn-42 spaced-names family: classes, per-file before/after and regression sample.
+echo "check: spaced-names CSVs"
+"$PY" scripts/triage/check_spaced_names_csvs.py
 
 # dyn-26 Issue #83 verdict CSVs: per-step arithmetic and taxonomy.
 echo "check: issue83 verdict CSVs"
 "$PY" scripts/triage/check_issue83_verdict_csvs.py
+# cp-04b surface-fit dev probe CSV: width, numeric metrics, required keys.
+echo "check: surface-fit dev probe CSV"
+"$PY" scripts/triage/probe_surface_fit_dev.py --check-csv
 
 # Format dictionary (docs/format/dictionary.json): schema/evidence health
 # and the coverage CSV must reproduce from the dictionary.
@@ -101,6 +151,9 @@ echo "check: format dictionary + coverage"
 # Revision manifest (git history harvest): structure + split hygiene.
 echo "check: revision manifest"
 "$PY" scripts/triage/check_revision_manifest.py
+# dyn-41: every repo-relative link in GLOSSARY.md and docs/adr/*.md resolves.
+echo "check: glossary/ADR links"
+"$PY" -m pytest -q tests/test_glossary_links.py
 # Port crate (Phase 5 spec §7, ticket #51): the cargo steps mirror
 # ci.yml's port job, same order. From V0 the Rust toolchain is a
 # REQUIRED dev dependency — a machine without it fails the gate

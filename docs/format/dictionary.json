@@ -1795,7 +1795,7 @@
       "parent": null,
       "locator": {
         "kind": "framing_rule",
-        "detail": "length byte L = strlen + 1 (L 4..40) followed by L-1 name bytes of [A-Za-z0-9_.-]"
+        "detail": "length byte L = strlen + 1 (L 4..40) followed by L-1 name bytes of [A-Za-z0-9_.-]; the widened law (widened_name_framing) additionally admits printable UTF-8 runs with space, parentheses and bytes >= 0x80"
       },
       "layout": [
         {
@@ -1810,10 +1810,10 @@
           "type": "ascii",
           "size": "L-1",
           "endianness": "n/a",
-          "meaning": "feature type name, optional .N or N suffix"
+          "meaning": "feature type name, optional .N or N suffix (widened names are UTF-8 text)"
         }
       ],
-      "meaning": "How the writer stores framed names (feature types Sketch, Pad1, EdgeFillet, ... and parameter names). Confirmed corpus-wide: 539,329 names on 1,378 of 1,381 dev parts; parameter items carry an fe marker. It is the confirmed framing law of the specification tree, without hierarchy.",
+      "meaning": "How the writer stores framed names (feature types Sketch, Pad1, EdgeFillet, ... and parameter names). Confirmed corpus-wide: 539,329 names on 1,378 of 1,381 dev parts; parameter items carry an fe marker. It is the confirmed framing law of the specification tree, without hierarchy. The widened law (dyn-42) adds names outside the identifier charset without changing any identifier frame: 539,329 -> 542,401 names on the dev parts.",
       "semantic_layer": "feature-history/spec-tree",
       "confidence": "confirmed",
       "coverage": [
@@ -1828,19 +1828,68 @@
         {
           "claim": "parameter items carry fe at rel -2: 2,269/2,269",
           "source": "docs/evidence/data/spec-tree-record-headers.csv"
+        },
+        {
+          "claim": "identifier frames on the 80-part regression sample: 32,108/32,108 identical, 0 removed, 0 changed",
+          "source": "docs/evidence/data/spaced-names-regression.csv"
         }
       ],
       "evidence": [
         "docs/evidence/2026-11-22-feature-tree.md",
         "docs/format/README.md",
         "docs/evidence/2026-12-06-spec-tree-forensics.md",
+        "docs/evidence/2026-12-07-spaced-names.md",
+        "docs/evidence/data/spaced-names-regression.csv",
         "docs/format/parametric-records.md"
       ],
       "decoder": {
         "python": "catpart.parametric.spec_tree:scan_spec_tree",
-        "rust": null
+        "rust": "port/src/parametric/spec_tree.rs"
       },
       "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "widened_name_framing",
+      "file_kind": "both",
+      "parent": "feature_name_framing",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "length byte L = strlen + 1 (L 4..40) followed by L-1 printable UTF-8 name bytes: [A-Za-z0-9_.-] plus space, parentheses and bytes >= 0x80, with >= 4 identifier bytes and a name-table neighbour"
+      },
+      "layout": [],
+      "meaning": "The identifier framing law cannot express names the writer stores with a space (Shape 1, Surface contact.N), parentheses (Face_generated(BCP1)) or UTF-8 letters (Pi\u00e8ce1, Co\u00efncidence.N). The widened pass keeps the same length-byte law but requires printable UTF-8, balanced parentheses, at least four identifier bytes and a measured name-table context (adjacent framed item, or an fe marker); it never replaces an identifier frame. Measured on 1,751 dev files: 586,648 -> 592,786 framed names (6,138 widened), and the describe-visible constraint items go from 664 to 1,572 on products. On 7,172,096 uniform random bytes the widened law fires 0 times against 422 identifier frames. The identifier bytes remain the confirmed law; the widened charset is a candidate extension.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "widened names admitted: 6,138 (586,648 -> 592,786 framed names on 1,751 dev files)",
+          "source": "docs/evidence/data/spaced-names-before-after.csv"
+        },
+        {
+          "claim": "by class: space 4,779, paren 536, non-ascii 609, space+paren 98, space+non-ascii 88, space+paren+non-ascii 28, paren+non-ascii 0",
+          "source": "docs/evidence/data/spaced-names-classes.csv"
+        },
+        {
+          "claim": "uniform-window control: 0 widened frames vs 422 identifier frames on 7,172,096 random bytes",
+          "source": "docs/evidence/data/spaced-names-classes.csv"
+        },
+        {
+          "claim": "seeded 60-part precision sample: 136 admitted names, 61 distinct, 0 periodic flags",
+          "source": "docs/evidence/data/spaced-names-classes.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spaced-names.md",
+        "docs/evidence/data/spaced-names-classes.csv",
+        "docs/evidence/data/spaced-names-before-after.csv",
+        "docs/evidence/data/spaced-names-regression.csv",
+        "docs/format/parametric-records.md"
+      ],
+      "decoder": {
+        "python": "catpart.parametric.spec_tree:scan_spec_tree",
+        "rust": "port/src/parametric/spec_tree.rs"
+      },
+      "versions": "all observed"
     },
     {
       "id": "feature_type_vocabulary",
@@ -1887,17 +1936,56 @@
       "file_kind": "part",
       "parent": "feature_type_vocabulary",
       "locator": {
-        "kind": "unknown",
-        "detail": "per-type record layout"
+        "kind": "framing_rule",
+        "detail": "feature stem at the head of the type or parameter name (Hole, Hole_Diameter -> Hole; GSMSweepAngle -> GSMSweep)"
       },
-      "layout": [],
-      "meaning": "What each feature type's record means (which parameters and geometry it owns) is not decoded; the dictionary knows the type names only. The next experiment is the per-type record layout: join a Pad/Sketch instance to its dictionary entries and parameter records, one type at a time.",
+      "layout": [
+        {
+          "name": "type_token",
+          "type": "ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "feature stem carried by a tree instance name (Pad.1) or a parameter name (Hole_Diameter)"
+        },
+        {
+          "name": "parameter_stem",
+          "type": "ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "the dimensional parameter names of one kind share the stem (Hole_Diameter, Hole_Depth, Hole_THDepth)"
+        },
+        {
+          "name": "feature_kind",
+          "type": "enum",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "modeling operation: pad, pocket, hole, edge-fillet, chamfer, sketch, pattern, mirror, boolean, gsm-*"
+        }
+      ],
+      "meaning": "Each parametric feature kind is identified by its tree type token and by the stem of the parameter names that carry its dimensions; 56 of the 1,158 measured stems get a kind, 3 of them confirmed (Hole, EdgeFillet, Chamfer) by a >= 90% parameter->token co-occurrence over >= 5 dev parts and a passing mesh cross-check. What is NOT decoded: a feature instance record is still never bound to its parameter record -- 45 of 2,269 value-site names are 32-ref targets and 66 share a pointer id with a feature run, which is sparse coincidence, not a parent edge (feature_dependency_graph stays negative). The kind is name-derived semantics, not a decoded per-type record layout.",
       "semantic_layer": "feature-history/spec-tree",
-      "confidence": "unknown",
-      "coverage": [],
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "56 of 1,158 type stems carry a measured kind: 3 confirmed, 53 candidate, 0 negative; Hole/EdgeFillet/Chamfer confirmed",
+          "source": "docs/evidence/2026-12-07-feature-type-semantics.md"
+        },
+        {
+          "claim": "2,269 parameter value sites on 1,377 dev parts; 182 mesh cross-checks: 145 pass, 0 violate, 37 unavailable",
+          "source": "docs/evidence/data/feature-kinds-crosschecks.csv"
+        },
+        {
+          "claim": "45 of 2,269 value-site names are 32-ref targets and 66 share a pointer id with a feature run: no feature->parameter parent edge",
+          "source": "docs/evidence/data/feature-kinds-table.csv"
+        }
+      ],
       "evidence": [
-        "docs/evidence/2026-11-22-feature-tree.md",
-        "docs/format/parametric-records.md"
+        "docs/evidence/2026-12-07-feature-type-semantics.md",
+        "docs/evidence/data/feature-kinds-table.csv",
+        "docs/evidence/data/feature-kinds-per-part.csv",
+        "docs/evidence/data/feature-kinds-crosschecks.csv",
+        "docs/format/parametric-records.md",
+        "docs/evidence/2026-12-06-spec-tree-forensics.md"
       ],
       "decoder": {
         "python": null,
@@ -2352,7 +2440,7 @@
         "detail": "constraint-prefixed dot names in the pool"
       },
       "layout": [],
-      "meaning": "Assembly constraints (Coincidence.N, Offset.N, Fix.N, Angle.N, Contact...) are framed, counted per product and filtered by name; their target records are not decoded. The typed vocabulary over 370 dev products is 1,038 occurrences on 153 products. An AI can tell a constraint exists but not what it constrains.",
+      "meaning": "Assembly constraints (Coincidence.N, Offset.N, Fix.N, Angle.N, Contact...) are framed, counted per product and filtered by name; their target records are not decoded. The typed vocabulary over 370 dev products is 1,038 occurrences on 153 products. An AI can tell a constraint exists but not what it constrains. The structure pool carries constraint names with spaces (Surface contact.N, Contact linéique.N) that the name framing law cannot match: 565 of 1,849 pool-carried occurrences.",
       "semantic_layer": "parameters",
       "confidence": "candidate",
       "coverage": [
@@ -2363,12 +2451,17 @@
         {
           "claim": "dyn-14 substring classifier over product names: Coincidence 459, Offset 266, Fix 97, Contact 9",
           "source": "docs/evidence/data/spec-tree-product-vocabulary.csv"
+        },
+        {
+          "claim": "space-aware pool vocabulary: 1,849 constraint occurrences on 91 dev products, 565 names containing a space",
+          "source": "docs/evidence/data/constraint-targets-per-constraint.csv"
         }
       ],
       "evidence": [
         "docs/specs/phase6-assembly-viewer-spec.md",
         "docs/evidence/2026-11-16-p26-binding-probe.md",
-        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
+        "docs/evidence/2026-12-07-constraint-targets.md"
       ],
       "decoder": {
         "python": "catpart.fixtures_assembly:read_product_structure",
@@ -2385,18 +2478,27 @@
         "detail": "id tokens within +-256 B of a constraint name"
       },
       "layout": [],
-      "meaning": "The instances a constraint relates are not identified by an id token: e8/e9 ids resolve to 0 instance records, and the 132 AP ids shared by an instance and a constraint record are many-to-many (the largest is owned by 66 names and sits near 58 constraints) on 28 products. Reopen criterion: an AP id owned by exactly one constraint and exactly its two related instances, consistently across >= 2 products.",
+      "meaning": "The instances a constraint relates are not identified by an id token: 0 of 21 in-range e8/e9 u16 ids resolve to an instance (control 2), 0 of 2,542 geometry paths name an instance (control 223), and the 20-nibble AP token is a window of a longer MZ geometry id (256,469 of 256,469 pool windows; control 122,599), not an object id shared by an instance and a constraint. Reopen criterion: an operand encoding that names exactly the two instances a constraint relates, consistently across >= 2 products.",
       "semantic_layer": "parameters",
       "confidence": "negative",
       "coverage": [
         {
-          "claim": "AP ids shared instance<->constraint: 132 on 28 products; e8/e9 shared: 0",
-          "source": "docs/evidence/data/spec-tree-product-id-resolution.csv"
+          "claim": "e8/e9 u16 valid pool indexes: 21/91; resolving to an instance: 0/21 (control 2/21)",
+          "source": "docs/evidence/data/constraint-targets-hypotheses.csv"
+        },
+        {
+          "claim": "geometry paths naming an instance: 0/2,542 (control 223/2,542)",
+          "source": "docs/evidence/data/constraint-targets-hypotheses.csv"
+        },
+        {
+          "claim": "AP windows inside an MZ id: 256,469/256,469 (control 122,599/256,469)",
+          "source": "docs/evidence/data/constraint-targets-hypotheses.csv"
         }
       ],
       "evidence": [
-        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
-        "docs/evidence/data/spec-tree-product-id-resolution.csv"
+        "docs/evidence/2026-12-07-constraint-targets.md",
+        "docs/evidence/data/constraint-targets-hypotheses.csv",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
       ],
       "decoder": {
         "python": null,
@@ -2413,18 +2515,19 @@
         "detail": "8-byte f64 windows within +-256 B of an Offset constraint"
       },
       "layout": [],
-      "meaning": "The numeric distance of an Offset constraint is not an adjacent f64 that can be confirmed against instance placements: 204 Offset occurrences, 7 carry an e6 value, and 0 match a placement distance (202 no-distance-signal, 2 no-match); only 1 of 67 products with an Offset has any distinct pairwise distance. Reopen criterion: an Offset value equal to a placed-instance distance, or the offset parameter record located and joined to its constraint.",
+      "meaning": "The numeric distance of an Offset constraint is not testable from the pool name: 282 Offset occurrences, 0 carry an adjacent e6 value, 281 sit in single-pose products with no distinct placement distance, and the operand pair does not resolve to the two surfaces, so no measured gap exists to compare. dyn-22's 7 e6 values were framed-name occurrences outside the pool. Reopen criterion: the offset parameter record located and joined to its constraint, or an operand rule that names the two surfaces.",
       "semantic_layer": "parameters",
       "confidence": "negative",
       "coverage": [
         {
-          "claim": "204 Offset occurrences; 7 e6 values; 0 distance matches (202 no-distance-signal, 2 no-match)",
-          "source": "docs/evidence/data/spec-tree-product-offset-values.csv"
+          "claim": "282 Offset occurrences: 281 no-distance-signal, 1 no-numeric-payload, 0 confirmed; 0 adjacent e6 values; 1 product with a placement distance",
+          "source": "docs/evidence/data/constraint-targets-offset-diagnosis.csv"
         }
       ],
       "evidence": [
-        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
-        "docs/evidence/data/spec-tree-product-offset-values.csv"
+        "docs/evidence/2026-12-07-constraint-targets.md",
+        "docs/evidence/data/constraint-targets-offset-diagnosis.csv",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
       ],
       "decoder": {
         "python": null,
@@ -2463,18 +2566,23 @@
           "meaning": "DASSAULT-SYSTEMES / CATIA / 041803P"
         }
       ],
-      "meaning": "The exact-model (CGM) container: the part's precise geometry dictionary. It carries object ids and the identity of the geometry container, plus the NURBS/knot payloads of exact curves and surfaces.",
+      "meaning": "The exact-model (CGM) container's object dictionary: object ids, the identity of the geometry container and a serialized object stream. It carries no coordinate, knot or weight payload in the measured population; exact curves and surfaces are not decoded from it.",
       "semantic_layer": "exact-geometry",
       "confidence": "confirmed",
       "coverage": [
         {
           "claim": "FINJPL writer id at +0x6a on all 1,089 files; release token 041803P on all 1,089",
           "source": "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+        },
+        {
+          "claim": "0 guarded f64 triples, 0 knot runs, 0 weight runs over 30 parts (25 curves-only + 5 mesh controls); the two-family grid tiles 0/30 exactly",
+          "source": "docs/evidence/2026-12-07-cgmgeom.md"
         }
       ],
       "evidence": [
         "docs/evidence/2026-11-17-br5-cgm-nurbs.md",
-        "docs/format/geometry.md"
+        "docs/format/geometry.md",
+        "docs/evidence/2026-12-07-cgmgeom.md"
       ],
       "decoder": {
         "python": "catpart.brep.cgm_nurbs:scan_dictionary",
@@ -4103,6 +4211,44 @@
       "versions": "V5R9-V5R23 (the nine measured dev parts)"
     },
     {
+      "id": "seebody_compact_lcp.leading_keep_origin",
+      "file_kind": "part",
+      "parent": "seebody_compact_lcp",
+      "locator": {
+        "kind": "region_rule",
+        "detail": "inside the node's element space: slot 0 of the 2-bit LCP table is a keep (shape 0) and a face record references an element whose whole prefix is keep"
+      },
+      "layout": [
+        {
+          "name": "slot0",
+          "type": "2-bit",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "keep (shape 0): no coordinate is written and the LCP state stays at its initial value"
+        },
+        {
+          "name": "origin",
+          "type": "f32[3]",
+          "size": "12",
+          "endianness": "little",
+          "meaning": "the LCP initial state (0, 0, 0) (P1i): the vertex a keep-run reference resolves to, appended only when referenced"
+        }
+      ],
+      "meaning": "A keep run that reaches the first LCP slot resolves to the LCP initial state, the origin: the origin vertex joins the node's point list only when a face record references it, so every other node keeps its exact point list.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-12-07-mesh-gap-round2.md",
+        "docs/format/geometry.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.seebody_gp:_scan",
+        "rust": "port/src/geometry/seebody_gp.rs:resolve_ref"
+      },
+      "versions": "unknown (one measured dev part)"
+    },
+    {
       "id": "strip_records",
       "file_kind": "part",
       "parent": "nested_store",
@@ -4494,6 +4640,82 @@
         "rust": "port/src/geometry/facets.rs"
       },
       "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "constraint_operand_paths",
+      "file_kind": "product",
+      "parent": "assembly_constraints",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "structure-pool item CtorToProd:...!Geometry:<MZ id>!"
+      },
+      "layout": [
+        {
+          "name": "mz_reference",
+          "type": "path",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "4-byte little-endian lead + ASCII MZ<doc>.S.<shape>.<version>(<expression>)"
+        }
+      ],
+      "meaning": "Operand candidates of an assembly constraint are MZ geometry references carried by the structure pool: a path from the product to Shape 1 and then to a geometry element of a part representation. 599 references decode on 25 products; 453 constraint occurrences have at least two consecutive operand paths immediately before them (359 exactly two, control 131 of 1,849 random positions). They never name an instance (0/2,542).",
+      "semantic_layer": "parameters",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "operand paths precede the constraint: 359/1,849 vs control 131/1,849",
+          "source": "docs/evidence/data/constraint-targets-hypotheses.csv"
+        },
+        {
+          "claim": "1,849 pool constraint occurrences; 453 with paths_before=2; 599 decoded operand MZ references on 25 products",
+          "source": "docs/evidence/data/constraint-targets-per-constraint.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-constraint-targets.md",
+        "docs/evidence/data/constraint-targets-per-constraint.csv",
+        "docs/evidence/data/constraint-targets-hypotheses.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "R18-R26"
+    },
+    {
+      "id": "constraint_name_framing",
+      "file_kind": "product",
+      "parent": "product_pool.items",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "structure-pool chain item length (walk_chain)"
+      },
+      "layout": [],
+      "meaning": "The spec-tree identifier framing law (maximal run of [A-Za-z0-9_.-]) cannot match constraint names that contain a space (Surface contact.N, Contact linéique.N): 565 of 1,849 pool-carried constraint occurrences. The pool chain frames items by length and carries them, so a constraint census must read the pool, not only framed names. The widened name law (widened_name_framing, dyn-42) now also frames them when they sit in a name table: the describe-visible constraint items go from 664 to 1,572 on the dev products, while the pool stays the complete operand census.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "565 of 1,849 constraint occurrences have a space in the name",
+          "source": "docs/evidence/data/constraint-targets-per-constraint.csv"
+        },
+        {
+          "claim": "describe-visible constraint items 664 -> 1,572 on dev products (88 -> 110 products with one)",
+          "source": "docs/evidence/data/spaced-names-before-after.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-constraint-targets.md",
+        "docs/evidence/data/constraint-targets-per-constraint.csv",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
+        "docs/evidence/2026-12-07-spaced-names.md",
+        "docs/evidence/data/spaced-names-before-after.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "R18-R26"
     }
   ]
 }
