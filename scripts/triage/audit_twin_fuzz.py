@@ -164,7 +164,9 @@ def bare51_record(tris, rec_id: int = 6) -> bytes:
     return out + b"\x00"
 
 
-def seebody_seeds(rng: random.Random) -> list[bytes]:
+def seebody_seed_pool() -> list[bytes]:
+    """Every base see-body fixture family (the tests/test_seebody_gp.py
+    builders); shared with the parity-fixture generator."""
     seeds = [
         lcp_node(TETRA, [0, 0, 0, 0]) + face_record(TETRA_TRIS, 4),
         lcp_node(TETRA, [0, 0, 0, 0])
@@ -181,6 +183,11 @@ def seebody_seeds(rng: random.Random) -> list[bytes]:
     ]
     many = [(float(i), float(i % 7), float(i % 3)) for i in range(300)]
     seeds.append(lcp_node(many, [i % 4 for i in range(300)]) + face_record([(0, 1, 2)], 300))
+    return seeds
+
+
+def seebody_seeds(rng: random.Random) -> list[bytes]:
+    seeds = seebody_seed_pool()
     return [seeds[rng.randrange(len(seeds))] for _ in range(16)]
 
 
