@@ -211,6 +211,48 @@ def _plausible(values: list[float]) -> bool:
     return all(math.isfinite(v) and abs(v) < MAX_VALUE for v in values)
 
 
+def _curve_candidate(data, p: int, lo: int) -> CurveRecord | None:
+    """The one candidate check at byte position ``p`` (walker body).
+
+    Shared by both walks of :func:`iter_curve_records`: the family must
+    be known, the payload length plausible, the record fully present
+    inside the buffer and, for the BE-float families, the leading
+    coordinates finite and pool-scale.  Returns ``None`` for every
+    unusable candidate — the walk skips it, never absorbs it (C1).
+    Both walks call it for every visited position, so the ``0x33``
+    family-lead check lives here too (the find walk has it for free,
+    the byte walk does not).
+    """
+    if data[p] != 0x33 or data[p + 1] not in FAMILIES:
+        return None
+    fam = data[p + 1]
+    ln = int.from_bytes(data[p - 2 : p], "little")
+    if not (0 < ln <= MAX_RECORD_LEN) or p - 6 < lo:
+        return None
+    pay = data[p + 2 : p + 2 + ln]
+    # A short slice is a record that runs past the buffer: its
+    # payload is not fully present, so it is not a record
+    # (fail-closed; a truncated BE read would otherwise raise).
+    if len(pay) != ln:
+        return None
+    if fam in (FAMILY_MIDRING, FAMILY_CIRCLE, FAMILY_CONIC):
+        nbe = min((ln - 2) // 4, 7)
+        vals = [BE_F32.unpack_from(pay, 4 * i)[0] for i in range(nbe)]
+        if not _plausible(vals):
+            return None
+    return CurveRecord(
+        offset=p,
+        family=fam,
+        # data[p - 6] is the record's +0x01 byte — C1's tag_b (the
+        # +0x00 tag_a byte is never read); the field name is legacy.
+        tag_a=data[p - 6],
+        ident=int.from_bytes(data[p - 5 : p - 3], "little"),
+        length=ln,
+        payload=pay,
+        end=p + 2 + ln,
+    )
+
+
 def iter_curve_records(data, lo: int, hi: int) -> list[CurveRecord]:
     """Walk every ``33 3X`` curve record behind its 7-B header.
 
@@ -225,52 +267,54 @@ def iter_curve_records(data, lo: int, hi: int) -> list[CurveRecord]:
     so the walker resumes past the block instead of rescanning inside
     it.  Unusable candidates are skipped; the walk is a census walker,
     not a structural validator.
+
+    On buffers with a native ``find`` (``bytes`` / ``bytearray`` /
+    ``mmap`` — the store.py buffer contract) the byte-by-byte scan of
+    the ``0x33`` family lead runs as ``data.find(b"\\x33", p, limit)``
+    instead of a Python step per byte: the visited candidate positions
+    are exactly the same, so the decoded records are bit-identical to
+    the byte walk, at C seek speed.  Buffers without ``.find``
+    (``memoryview``) keep the byte-by-byte fallback, and degenerate
+    windows (a negative bound) keep it too — ``bytes.find`` would
+    reinterpret a negative ``end`` relative to the buffer tail.
     """
     out: list[CurveRecord] = []
+    finder = getattr(data, "find", None)
+    limit = hi - HEADER_BYTES - 2
     p = lo
-    while p < hi - HEADER_BYTES - 2:
-        if data[p] == 0x33 and data[p + 1] in FAMILIES:
-            ln = int.from_bytes(data[p - 2 : p], "little")
-            fam = data[p + 1]
-            if 0 < ln <= MAX_RECORD_LEN and p - 6 >= lo:
-                pay = data[p + 2 : p + 2 + ln]
-                # A short slice is a record that runs past the buffer: its
-                # payload is not fully present, so it is not a record
-                # (fail-closed; a truncated BE read would otherwise raise).
-                ok = len(pay) == ln
-                if ok and fam in (FAMILY_MIDRING, FAMILY_CIRCLE, FAMILY_CONIC):
-                    nbe = min((ln - 2) // 4, 7)
-                    vals = [
-                        BE_F32.unpack_from(pay, 4 * i)[0] for i in range(nbe)
-                    ]
-                    ok = _plausible(vals)
-                if ok:
-                    out.append(
-                        CurveRecord(
-                            offset=p,
-                            family=fam,
-                            # data[p - 6] is the record's +0x01 byte —
-                            # C1's tag_b (the +0x00 tag_a byte is never
-                            # read); the field name is legacy.
-                            tag_a=data[p - 6],
-                            ident=int.from_bytes(
-                                data[p - 5 : p - 3], "little"
-                            ),
-                            length=ln,
-                            payload=pay,
-                            end=p + 2 + ln,
-                        )
-                    )
-                    # 33 32 canonical (len == 2): resume past the
-                    # following 40-B block.  33 36 stays OUT of slice:
-                    # canonical len==2 and no tiling/header-follow
-                    # evidence for a 40-B block — its post-family bytes
-                    # usually READ as finite f32le (848,141/875,398
-                    # corpus records, row C36_block_read) but a finite
-                    # read alone does not establish the block form, so
-                    # it tiles on 2 + len like the BE families.
-                    p += LINE_BLOCK.size + 2 if fam == FAMILY_LINE and ln == 2 else 2 + ln
-                    continue
+    if finder is None or isinstance(data, str) or lo < 0 or limit < 0:
+        while p < limit:
+            rec = _curve_candidate(data, p, lo)
+            if rec is not None:
+                out.append(rec)
+                # 33 32 canonical (len == 2): resume past the
+                # following 40-B block.  33 36 stays OUT of slice:
+                # canonical len==2 and no tiling/header-follow
+                # evidence for a 40-B block — its post-family bytes
+                # usually READ as finite f32le (848,141/875,398
+                # corpus records, row C36_block_read) but a finite
+                # read alone does not establish the block form, so
+                # it tiles on 2 + len like the BE families.
+                p += LINE_BLOCK.size + 2 if rec.family == FAMILY_LINE and rec.length == 2 else 2 + rec.length
+                continue
+            p += 1
+        return out
+    while True:
+        p = finder(b"\x33", p, limit)
+        if p < 0:
+            break
+        if data[p + 1] not in FAMILIES:
+            p += 1
+            continue
+        rec = _curve_candidate(data, p, lo)
+        if rec is not None:
+            out.append(rec)
+            p += (
+                LINE_BLOCK.size + 2
+                if rec.family == FAMILY_LINE and rec.length == 2
+                else 2 + rec.length
+            )
+            continue
         p += 1
     return out
 
