@@ -1,0 +1,10 @@
+assembly,before_leaves,before_with_pose,before_paired,before_within_1mm,before_within_5mm,after_leaves,after_with_pose,after_paired,after_within_1mm,after_within_5mm,after_no_pose,after_no_oracle_solid,after_unpaired,delta_leaves,delta_1mm,delta_5mm,note
+BW-Flooding-compartment-sup,44,33,5,0,0,44,33,5,0,0,11,28,0,0,0,0,
+BW-section-bow,66,66,66,3,4,66,66,66,3,4,0,0,0,0,0,0,
+MD-Compart-02A-mtu,10,10,10,0,4,10,10,10,0,4,0,0,0,0,0,0,
+MD-Control-power-room,151,50,50,3,5,151,50,50,3,5,101,0,0,0,0,0,
+MD-MTU-16V-652-MB81,180,0,0,0,0,180,0,0,0,0,180,0,0,0,0,0,
+MD-Medio-Stern,209,101,101,8,19,209,101,101,8,19,108,0,0,0,0,0,
+MD-swbd-panel-0A1w,33,0,0,0,0,33,0,0,0,0,33,0,0,0,0,0,
+VM-vela-Mast,38,38,30,0,0,38,38,30,0,0,0,8,0,0,0,0,
+submarine-Tr-1700-S42-vela-Mast,38,38,27,0,0,38,38,27,0,0,0,11,0,0,0,0,
