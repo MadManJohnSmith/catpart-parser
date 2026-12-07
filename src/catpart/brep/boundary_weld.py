@@ -231,21 +231,33 @@ def _exact_clusters(
     ]
 
 
+def _distance_sq(left: Point, right: Point) -> float:
+    return (
+        (left[0] - right[0]) ** 2
+        + (left[1] - right[1]) ** 2
+        + (left[2] - right[2]) ** 2
+    )
+
+
 def _grid_clusters(
     vertices: Sequence[Point], candidates: Sequence[int], tol: float
 ) -> list[frozenset[int]]:
     """Merge distinct boundary vertices within ``tol`` (no chaining).
 
-    A vertex only ever compares against the representative coordinate of
-    an existing cluster, so ``A~B`` and ``B~C`` cannot drag ``A`` and
-    ``C`` together when they are farther than ``tol`` apart.
+    Greedy in candidate order: a vertex joins the nearest existing cluster
+    only when it lies within ``tol`` of EVERY member of that cluster, so two
+    vertices of one cluster are never farther apart than ``tol`` (``A~B``
+    and ``B~C`` cannot drag ``A`` and ``C`` together when they are farther
+    than ``tol`` apart).  Otherwise the vertex anchors a new cluster.
+    Buckets hold the cluster anchors (each cluster's first member), so the
+    neighbour search stays 27-cell local; ties break on the anchor index and
+    the returned clusters are ordered by anchor.
     """
     if tol <= 0.0:
         return []
     tol_sq = tol * tol
-    buckets: dict[tuple[int, int, int], list[tuple[int, Point]]] = defaultdict(list)
-    disjoint = _DisjointSet(len(vertices))
-    linked: set[int] = set()
+    buckets: dict[tuple[int, int, int], list[int]] = defaultdict(list)
+    members: dict[int, list[int]] = {}
     offsets = [
         (dx, dy, dz)
         for dx in (-1, 0, 1)
@@ -260,30 +272,35 @@ def _grid_clusters(
             math.floor(point[2] / tol),
         )
         best: tuple[float, int] | None = None
+        seen: set[int] = set()
         for dx, dy, dz in offsets:
-            for other, other_point in buckets.get(
+            for anchor in buckets.get(
                 (cell[0] + dx, cell[1] + dy, cell[2] + dz), ()
             ):
-                distance_sq = (
-                    (point[0] - other_point[0]) ** 2
-                    + (point[1] - other_point[1]) ** 2
-                    + (point[2] - other_point[2]) ** 2
-                )
-                if distance_sq <= tol_sq:
-                    key = (distance_sq, other)
-                    if best is None or key < best:
-                        best = key
+                if anchor in seen:
+                    continue
+                seen.add(anchor)
+                distance_sq = _distance_sq(point, vertices[anchor])
+                if distance_sq > tol_sq:
+                    continue
+                key = (distance_sq, anchor)
+                if best is not None and key >= best:
+                    continue
+                if all(
+                    _distance_sq(point, vertices[member]) <= tol_sq
+                    for member in members[anchor]
+                ):
+                    best = key
         if best is None:
-            buckets[cell].append((index, point))
+            members[index] = [index]
+            buckets[cell].append(index)
         else:
-            other = best[1]
-            disjoint.union(other, index)
-            linked.add(index)
-            linked.add(other)
-    groups: dict[int, set[int]] = defaultdict(set)
-    for index in linked:
-        groups[disjoint.find(index)].add(index)
-    return [frozenset(members) for members in groups.values() if len(members) > 1]
+            members[best[1]].append(index)
+    return [
+        frozenset(group)
+        for _anchor, group in sorted(members.items())
+        if len(group) > 1
+    ]
 
 
 # ---------------------------------------------------------------------------

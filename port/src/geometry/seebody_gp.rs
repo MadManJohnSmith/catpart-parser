@@ -167,15 +167,20 @@ fn loop_triangles(
         }
     } else {
         for t in 0..idxs.len() - 2 {
-            let tri = if t % 2 == 1 {
-                (idxs[t + 2], idxs[t + 1], idxs[t])
-            } else {
-                (idxs[t], idxs[t + 1], idxs[t + 2])
-            };
-            let a = pts[tri.0 as usize];
-            let b = pts[tri.1 as usize];
-            let c = pts[tri.2 as usize];
+            // Classify the window in loop order, exactly as the Python
+            // reference does: the exact-zero cross product is not
+            // permutation invariant in floating point, so the odd-window
+            // winding flip must apply to the EMITTED triple only, after
+            // the degeneracy predicate (AUD-01).
+            let a = pts[idxs[t] as usize];
+            let b = pts[idxs[t + 1] as usize];
+            let c = pts[idxs[t + 2] as usize];
             if a != b && b != c && a != c && !cross_zero(a, b, c) {
+                let tri = if t % 2 == 1 {
+                    (idxs[t + 2], idxs[t + 1], idxs[t])
+                } else {
+                    (idxs[t], idxs[t + 1], idxs[t + 2])
+                };
                 out.push(tri);
             } else {
                 degenerate += 1;
@@ -315,30 +320,24 @@ fn walk_vertex_region(
     })
 }
 
-/// Resolve one element reference (twin of the Python ``_resolve``): a
-/// written element resolves directly, a missing one to the preceding
-/// written element, and a keep run reaching the first slot to the LCP
-/// initial state (the origin, P1i) — appended lazily so a node whose
-/// records never use it keeps its exact point list.
+/// Resolve one element reference (twin of the Python ``_KeepResolver``):
+/// ``resolved[r]`` is the rank slot `r` maps to - its own written rank, or
+/// the preceding written element's rank for a keep slot. A keep run
+/// reaching the first slot maps to the LCP initial state (the origin,
+/// P1i), appended lazily so a node whose records never use it keeps its
+/// exact point list.
 fn resolve_ref(
     r: usize,
     n_verts: usize,
-    written_rank: &[Option<u32>],
+    resolved: &[Option<u32>],
     origin_rank: &mut Option<u32>,
     points: &mut Vec<(f64, f64, f64)>,
 ) -> Option<u32> {
     if r >= n_verts {
         return None;
     }
-    if let Some(wr) = written_rank[r] {
-        return Some(wr);
-    }
-    let mut j = r;
-    while j > 0 {
-        j -= 1;
-        if let Some(wr) = written_rank[j] {
-            return Some(wr);
-        }
+    if let Some(rank) = resolved[r] {
+        return Some(rank);
     }
     if origin_rank.is_none() {
         *origin_rank = Some(points.len() as u32);
@@ -456,12 +455,19 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
         events.sort_by_key(|e| e.0);
 
         let mut points: Vec<(f64, f64, f64)> = Vec::new();
-        let mut written_rank: Vec<Option<u32>> = vec![None; node.n_verts];
+        // `resolved[i]` is the written-point rank slot `i` resolves to:
+        // its own rank when written, the preceding written element's rank
+        // for a keep slot (the LCP keep-slot convention), `None` before
+        // the first write. One pass, so a long keep run costs O(1) per
+        // reference instead of a walk back (AUD-06).
+        let mut resolved: Vec<Option<u32>> = vec![None; node.n_verts];
+        let mut last_written: Option<u32> = None;
         for (i, opt_pt) in node.elems.iter().enumerate() {
             if let Some(pt) = opt_pt {
-                written_rank[i] = Some(points.len() as u32);
+                last_written = Some(points.len() as u32);
                 points.push(*pt);
             }
+            resolved[i] = last_written;
         }
         // The LCP initial state is the origin (P1i): a keep run reaching
         // the first slot resolves to it, appended lazily (twin of the
@@ -526,27 +532,9 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                 let (c, p3) = read_ref(p2);
                 p = p3;
                 match (
-                    resolve_ref(
-                        a,
-                        node.n_verts,
-                        &written_rank,
-                        &mut origin_rank,
-                        &mut points,
-                    ),
-                    resolve_ref(
-                        b,
-                        node.n_verts,
-                        &written_rank,
-                        &mut origin_rank,
-                        &mut points,
-                    ),
-                    resolve_ref(
-                        c,
-                        node.n_verts,
-                        &written_rank,
-                        &mut origin_rank,
-                        &mut points,
-                    ),
+                    resolve_ref(a, node.n_verts, &resolved, &mut origin_rank, &mut points),
+                    resolve_ref(b, node.n_verts, &resolved, &mut origin_rank, &mut points),
+                    resolve_ref(c, node.n_verts, &resolved, &mut origin_rank, &mut points),
                 ) {
                     (Some(ra), Some(rb), Some(rc)) => {
                         if ra != rb && rb != rc && ra != rc {
@@ -585,7 +573,7 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                                     match resolve_ref(
                                         r,
                                         node.n_verts,
-                                        &written_rank,
+                                        &resolved,
                                         &mut origin_rank,
                                         &mut points,
                                     ) {
@@ -639,7 +627,7 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                                     match resolve_ref(
                                         r,
                                         node.n_verts,
-                                        &written_rank,
+                                        &resolved,
                                         &mut origin_rank,
                                         &mut points,
                                     ) {
@@ -682,7 +670,7 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
                                     match resolve_ref(
                                         r,
                                         node.n_verts,
-                                        &written_rank,
+                                        &resolved,
                                         &mut origin_rank,
                                         &mut points,
                                     ) {
@@ -882,6 +870,37 @@ mod tests {
         let at = 4 + 4;
         corrupt[at..at + 4].copy_from_slice(&13u32.to_le_bytes());
         assert!(find_cgr_nodes(&corrupt).is_empty());
+    }
+
+    #[test]
+    fn the_strip_predicate_classifies_the_window_in_loop_order() {
+        // AUD-01 repro (twin-fuzz seed 20261207 case 128): the exact-zero
+        // cross product is not permutation invariant, so an odd window is
+        // classified in loop order and only the EMITTED triple is flipped.
+        let points = [
+            (0.0, 0.0, 0.0),
+            (10.0, 946073408.0, 1.2384653406927304e-38),
+            (0.0, 0.0, 0.0),
+            (5.980786687289178e-39, 0.0, 0.0),
+            (0.0, 5.980786687289178e-39, 5.980786687289178e-39),
+            (5.980786687289178e-39, 0.0, 5.934868939210182e-39),
+        ];
+        let (triangles, degenerate) = loop_triangles(false, &[0, 1, 2, 3], &points);
+        assert_eq!(degenerate, 2); // the Python reference's count
+        assert!(triangles.is_empty());
+    }
+
+    #[test]
+    fn the_strip_flip_applies_to_the_emitted_triangle() {
+        let points = [
+            (0.0, 0.0, 0.0),
+            (1.0, 0.0, 0.0),
+            (0.0, 1.0, 0.0),
+            (1.0, 1.0, 0.0),
+        ];
+        let (triangles, degenerate) = loop_triangles(false, &[0, 1, 2, 3], &points);
+        assert_eq!(degenerate, 0);
+        assert_eq!(triangles, vec![(0, 1, 2), (3, 2, 1)]);
     }
 
     #[test]
