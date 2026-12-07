@@ -1147,17 +1147,55 @@
         {
           "claim": "0/108 sample files carry a model unit declaration (U1/U2)",
           "source": "docs/format/payload-blocks.md"
+        },
+        {
+          "claim": "no unit field in the decoded parameter value record (2,269 sites); the unit is carried by the name",
+          "source": "docs/evidence/data/spec-tree-parameter-values.csv"
+        },
+        {
+          "claim": "LineAngle values exactly {45, 90}; viewAngle range 13.4999905..32.6369705",
+          "source": "docs/evidence/data/spec-tree-parameter-vocabulary.csv"
         }
       ],
       "evidence": [
         "docs/format/payload-blocks.md",
-        "docs/evidence/2026-11-08-units-names-probe.md"
+        "docs/evidence/2026-11-08-units-names-probe.md",
+        "docs/evidence/2026-12-06-spec-tree-forensics.md",
+        "docs/format/parametric-records.md"
       ],
       "decoder": {
         "python": "catpart.identity:parse_document_name",
         "rust": null
       },
       "versions": "R15-R24 probe sample"
+    },
+    {
+      "id": "angle_units",
+      "file_kind": "both",
+      "parent": "unit_system",
+      "locator": {
+        "kind": "unknown",
+        "detail": "Angle-named parameter values; no unit token in the record"
+      },
+      "layout": [],
+      "meaning": "The angle unit of parameter values is not stored in the record. LineAngle values are exactly {45, 90} and viewAngle spans 13.4999905..32.6369705, consistent with degrees, but no committed test decides degrees vs radians. dyn-21 (value oracle) is the pending experiment.",
+      "semantic_layer": "metadata",
+      "confidence": "unknown",
+      "coverage": [
+        {
+          "claim": "LineAngle values exactly {45, 90}; viewAngle range 13.4999905..32.6369705",
+          "source": "docs/evidence/data/spec-tree-parameter-vocabulary.csv"
+        }
+      ],
+      "evidence": [
+        "docs/format/parametric-records.md",
+        "docs/evidence/2026-12-06-spec-tree-forensics.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
     },
     {
       "id": "product_pool",
@@ -1215,11 +1253,16 @@
         {
           "claim": "multiple fe 7c 02 records on 239/380 files; structure pool disambiguated by >= 2 assembly tokens",
           "source": "docs/specs/phase6-assembly-viewer-spec.md"
+        },
+        {
+          "claim": "pool forms over 370 dev products: framed 241, r15-ref 92, unframed 36, unreadable 1",
+          "source": "docs/evidence/data/spec-tree-product-summary.csv"
         }
       ],
       "evidence": [
         "docs/specs/phase6-assembly-viewer-spec.md",
-        "docs/evidence/2026-11-14-p2-pool-pairing.md"
+        "docs/evidence/2026-11-14-p2-pool-pairing.md",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
       ],
       "decoder": {
         "python": "catpart.fixtures_assembly:read_product_structure",
@@ -1320,6 +1363,42 @@
       "versions": "R18-R26 clean scope"
     },
     {
+      "id": "product_instance_declaration",
+      "file_kind": "product",
+      "parent": "pairing_laws",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "one _InstanceName marker per framed pool: <PartNumber> _InstanceName <InstanceName>"
+      },
+      "layout": [
+        {
+          "name": "triple",
+          "type": "sequence",
+          "size": "3 items",
+          "endianness": "n/a",
+          "meaning": "<PN> _InstanceName <IN>"
+        }
+      ],
+      "meaning": "The declared component-instance name and its join to the committed instance walk. Every declared name is classified, none dropped: 190/216 resolve; 26 are unresolved (16 not-enumerated aliases, 10 token values). The walk enumerates 2,625 instances (2,143 placed, 367 identity, 115 undecodable).",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "216 declared names: 190 resolved, 26 unresolved (16 not-enumerated, 10 token-value); walk 2,625 instances",
+          "source": "docs/evidence/data/spec-tree-product-summary.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
+        "docs/evidence/data/spec-tree-product-instances.csv"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_structure",
+        "rust": "port/src/product/pairing.rs"
+      },
+      "versions": "R18-R26"
+    },
+    {
       "id": "constraint_separation",
       "file_kind": "product",
       "parent": "pairing_laws",
@@ -1339,10 +1418,16 @@
       "meaning": "Assembly constraints (Coincidence.1, Offset.2, Fix.1, ...) use the same X.N naming as instances. They must be filtered out or the assembly tree gets phantom parts.",
       "semantic_layer": "assembly-structure",
       "confidence": "confirmed",
-      "coverage": [],
+      "coverage": [
+        {
+          "claim": "typed constraint vocabulary: 1,038 occurrences on 153 dev products",
+          "source": "docs/evidence/data/spec-tree-product-summary.csv"
+        }
+      ],
       "evidence": [
         "docs/specs/phase6-assembly-viewer-spec.md",
-        "docs/evidence/2026-11-16-p26-binding-probe.md"
+        "docs/evidence/2026-11-16-p26-binding-probe.md",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
       ],
       "decoder": {
         "python": "catpart.fixtures_assembly:read_product_structure",
@@ -1490,12 +1575,17 @@
         {
           "claim": "220/260 placed files carry no override record (identity default)",
           "source": "docs/specs/phase6-assembly-viewer-spec.md"
+        },
+        {
+          "claim": "walk enumerates 2,625 instances: 2,143 placed, 367 identity, 115 undecodable",
+          "source": "docs/evidence/data/spec-tree-product-summary.csv"
         }
       ],
       "evidence": [
         "docs/specs/phase6-assembly-viewer-spec.md",
         "docs/evidence/2026-11-16-p26-binding-probe.md",
-        "docs/evidence/2026-11-16-r15-position-review.md"
+        "docs/evidence/2026-11-16-r15-position-review.md",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
       ],
       "decoder": {
         "python": "catpart.fixtures_assembly:resolve_owned_assembly",
@@ -1705,7 +1795,7 @@
       "parent": null,
       "locator": {
         "kind": "framing_rule",
-        "detail": "length byte L (4..40) followed by exactly L-1 name bytes of [A-Za-z0-9_.]"
+        "detail": "length byte L = strlen + 1 (L 4..40) followed by L-1 name bytes of [A-Za-z0-9_.-]"
       },
       "layout": [
         {
@@ -1723,22 +1813,32 @@
           "meaning": "feature type name, optional .N or N suffix"
         }
       ],
-      "meaning": "How the writer stores feature-type names (Sketch, Pad1, EdgeFillet, ...). This is the only decoded structure of the specification tree: the feature history as names, without parameters or hierarchy.",
+      "meaning": "How the writer stores framed names (feature types Sketch, Pad1, EdgeFillet, ... and parameter names). Confirmed corpus-wide: 539,329 names on 1,378 of 1,381 dev parts; parameter items carry an fe marker. It is the confirmed framing law of the specification tree, without hierarchy.",
       "semantic_layer": "feature-history/spec-tree",
       "confidence": "confirmed",
       "coverage": [
         {
           "claim": "56 BLANK parts audited; 38 carry a framed feature tree, 13 CATPrtCont-only, 4 none",
           "source": "docs/evidence/2026-11-22-feature-tree.md"
+        },
+        {
+          "claim": "539,329 framed names on 1,378/1,381 dev parts",
+          "source": "docs/evidence/data/spec-tree-files.csv"
+        },
+        {
+          "claim": "parameter items carry fe at rel -2: 2,269/2,269",
+          "source": "docs/evidence/data/spec-tree-record-headers.csv"
         }
       ],
       "evidence": [
         "docs/evidence/2026-11-22-feature-tree.md",
-        "docs/format/README.md"
+        "docs/format/README.md",
+        "docs/evidence/2026-12-06-spec-tree-forensics.md",
+        "docs/format/parametric-records.md"
       ],
       "decoder": {
-        "python": "catpart.geometry.display:scan_feature_tree",
-        "rust": "port/src/geometry/display.rs"
+        "python": "catpart.parametric.spec_tree:scan_spec_tree",
+        "rust": null
       },
       "versions": "V5R15-V5R32 + unknown"
     },
@@ -1766,14 +1866,42 @@
         {
           "claim": "17 types measured; Volume/Density family excluded as mass-properties headers",
           "source": "docs/evidence/2026-11-22-feature-tree.md"
+        },
+        {
+          "claim": "1,293 feature instance names on 736 dev parts",
+          "source": "docs/evidence/data/spec-tree-graph-files.csv"
         }
       ],
       "evidence": [
-        "docs/evidence/2026-11-22-feature-tree.md"
+        "docs/evidence/2026-11-22-feature-tree.md",
+        "docs/evidence/2026-12-07-spec-tree-graph.md"
       ],
       "decoder": {
         "python": "catpart.geometry.display:scan_feature_tree",
         "rust": "port/src/geometry/display.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "feature_type_semantics",
+      "file_kind": "part",
+      "parent": "feature_type_vocabulary",
+      "locator": {
+        "kind": "unknown",
+        "detail": "per-type record layout"
+      },
+      "layout": [],
+      "meaning": "What each feature type's record means (which parameters and geometry it owns) is not decoded; the dictionary knows the type names only. The next experiment is the per-type record layout: join a Pad/Sketch instance to its dictionary entries and parameter records, one type at a time.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "unknown",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-11-22-feature-tree.md",
+        "docs/format/parametric-records.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
       },
       "versions": "V5R15-V5R32 + unknown"
     },
@@ -1786,25 +1914,266 @@
         "detail": "beyond framed feature names"
       },
       "layout": [],
-      "meaning": "The specification tree's real structure (parent/child feature relationships, sketches inside pads, ordering) is not decoded. Only the flat framed names are readable; an AI cannot reconstruct the feature graph from the bytes today.",
+      "meaning": "The specification tree's full structure is not decoded. The framed names are readable in two measured layouts (dictionary vs interleaved), but the parent/child feature graph is a documented negative: 0 feature-instance->feature-instance edges among 4,087 name-to-name edges, and the acyclic-one-parent acceptance is 6/113 = 5.3% against a 90% bar. An AI cannot reconstruct the feature graph from the bytes today.",
       "semantic_layer": "feature-history/spec-tree",
       "confidence": "negative",
       "coverage": [
         {
           "claim": "no instance hierarchy in the container table; tree resolution 1699/19300 records, 0/1810 files",
           "source": "docs/format/container-table.md"
+        },
+        {
+          "claim": "acceptance (uniqueness reading) 6/113 = 5.3% vs the 90% bar",
+          "source": "docs/evidence/data/spec-tree-graph-files.csv"
+        },
+        {
+          "claim": "16,980 diff-region rows; 197 in the feature-tree stream",
+          "source": "docs/evidence/data/version-pair-diff-regions.csv"
         }
       ],
       "evidence": [
         "docs/format/container-table.md",
         "docs/evidence/2026-11-22-feature-tree.md",
-        "docs/ROADMAP.md"
+        "docs/ROADMAP.md",
+        "docs/evidence/2026-12-07-spec-tree-graph.md"
       ],
       "decoder": {
         "python": "catpart.geometry.display:scan_feature_tree",
         "rust": null
       },
       "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "spec_tree_name_layout",
+      "file_kind": "part",
+      "parent": "spec_tree_structure",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "fraction of framed names immediately followed by another framed name (adjacency)"
+      },
+      "layout": [
+        {
+          "name": "table",
+          "type": "layout",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "contiguous name dictionary, records elsewhere (mean adjacency 0.815)"
+        },
+        {
+          "name": "interleaved",
+          "type": "layout",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "name then its record bytes (0.044)"
+        },
+        {
+          "name": "mixed",
+          "type": "layout",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "both regions in one file (0.361)"
+        }
+      ],
+      "meaning": "Two layouts of the same framed names: a contiguous name dictionary or names interleaved with their records. The split is a per-file property that explains why id censuses windowed to '64 B after a name' mostly count interleaved files.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "dictionary 1,060 / interleaved 289 / mixed 32 dev parts",
+          "source": "docs/evidence/data/spec-tree-graph-files.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spec-tree-graph.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "spec_tree_pointer_record",
+      "file_kind": "part",
+      "parent": "spec_tree_structure",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "80 <u16 object> <u16 attr>; an attr is kept when its suffix repeats >= 5 times per file"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "80"
+        },
+        {
+          "name": "object",
+          "type": "u16",
+          "size": "2",
+          "endianness": "little",
+          "meaning": "object id; shared by several names"
+        },
+        {
+          "name": "attr",
+          "type": "u16",
+          "size": "2",
+          "endianness": "little",
+          "meaning": "attribute id; repeats as a suffix"
+        }
+      ],
+      "meaning": "The repeated pointer record of the parametric stream. The role split is confirmed: the first occurrence of an id at a name end is a definition, later occurrences are references (34,501 definitions over 21,056 ids; 19,689 references over 4,737 ids). The object/attr field identity is candidate, and 1.64 names share each id, so ids are not a 1:1 object namespace.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "34,501 definitions (21,056 ids) / 19,689 references (4,737 ids)",
+          "source": "docs/evidence/data/spec-tree-graph-tokens.csv"
+        },
+        {
+          "claim": "15,780,086 raw 80 <u16> occurrences collapse under the repeated-attr filter",
+          "source": "docs/evidence/data/spec-tree-graph-tokens.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spec-tree-graph.md",
+        "docs/evidence/data/spec-tree-graph-tokens.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "spec_tree_name_dictionary_ref",
+      "file_kind": "part",
+      "parent": "spec_tree_structure",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "32 <u32le index> into the file's framed-name list"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "32"
+        },
+        {
+          "name": "index",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "index into the framed names"
+        }
+      ],
+      "meaning": "In dictionary-layout files the record stream references the framed-name dictionary by index. Confirmed by the vocabulary it yields (consecutive Pad-like attribute runs) and by a median top-target lift of 30.86 over the uniform-index null on 1,375 files with references. Dotted feature-instance targets are all ownerless, so they yield no edge.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "2,091,858 in-range name-dictionary references",
+          "source": "docs/evidence/data/spec-tree-graph-tokens.csv"
+        },
+        {
+          "claim": "median top-target lift 30.86 over the uniform-index null (1,375 files)",
+          "source": "docs/evidence/data/spec-tree-graph-files.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spec-tree-graph.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "spec_tree_id_tokens",
+      "file_kind": "part",
+      "parent": "spec_tree_structure",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "refined forms e8 <u16 class> 01 and e9 <u16> 04 01"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "e8 or e9"
+        },
+        {
+          "name": "class",
+          "type": "u16",
+          "size": "2",
+          "endianness": "little",
+          "meaning": "shared class id"
+        }
+      ],
+      "meaning": "The e8/e9 class-id tokens form a shared namespace (6,415 ids owned by >= 2 names vs 83.20 birthday-expected), not instance pointers; dyn-20 counts 306,457 occurrences over 24,327 distinct ids.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "306,457 occurrences, 24,327 distinct ids",
+          "source": "docs/evidence/data/spec-tree-graph-tokens.csv"
+        },
+        {
+          "claim": "51,540 tokens, 10,240 distinct ids; 6,415 multi-owner ids vs 83.20 birthday-expected",
+          "source": "docs/evidence/data/spec-tree-links.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-06-spec-tree-forensics.md",
+        "docs/evidence/2026-12-07-spec-tree-graph.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "feature_dependency_graph",
+      "file_kind": "part",
+      "parent": "spec_tree_structure",
+      "locator": {
+        "kind": "unknown",
+        "detail": "feature-instance nodes from pointer edges"
+      },
+      "layout": [],
+      "meaning": "The parent/child feature dependency graph is a measured negative under the tested models: 0 feature-instance->feature-instance edges among 4,087 name-to-name edges, and the acyclic-one-parent acceptance is 6/113 = 5.3% against a 90% bar (literal 0/113). Reopen when an object-id<->feature-name binding, or a 32-reference whose owner is a feature instance, is measured on >= 2 files with consistent before-child order.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "negative",
+      "coverage": [
+        {
+          "claim": "acceptance 6/113 = 5.3% (uniqueness reading), 0/113 literal",
+          "source": "docs/evidence/data/spec-tree-graph-files.csv"
+        },
+        {
+          "claim": "4,087 name-to-name edges",
+          "source": "docs/evidence/data/spec-tree-graph-edges.csv"
+        },
+        {
+          "claim": "0 feature-instance->feature-instance edges",
+          "source": "docs/evidence/data/spec-tree-graph-files.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spec-tree-graph.md",
+        "docs/evidence/2026-12-06-spec-tree-forensics.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
     },
     {
       "id": "parameters",
@@ -1815,24 +2184,141 @@
         "detail": "parametric streams outside the named containers"
       },
       "layout": [],
-      "meaning": "Feature parameter values (pad length, fillet radius, hole diameter, sketch dimensions) are not decoded. Only parameter *type* names (Volume/Density/Area/Mass) frame as a mass-properties block, not as editable parameters.",
+      "meaning": "Feature parameter values are decoded as fe-marked framed names followed by an e6 tag and an 8-byte little-endian float64: 2,269 sites on 344 dev parts, 151 distinct names (Hole_Diameter, EdgeFillet_Radius, Prism_EndLimit_Length, ...). The value slot is confirmed; the record layout around it is candidate. No unit is stored.",
       "semantic_layer": "parameters",
-      "confidence": "negative",
+      "confidence": "candidate",
       "coverage": [
         {
           "claim": "Volume frames in 51/51 files as a mass-properties block, not a feature",
           "source": "docs/evidence/2026-11-22-feature-tree.md"
+        },
+        {
+          "claim": "2,269 value sites on 344 dev parts; f64 little-endian plausible 2,269/2,269, big-endian control 14/2,269",
+          "source": "docs/evidence/data/spec-tree-parameter-values.csv"
+        },
+        {
+          "claim": "bbox cross-check: 78 dimension-bearing values fit, 0 violate",
+          "source": "docs/evidence/data/spec-tree-parameter-values.csv"
+        },
+        {
+          "claim": "151 distinct parameter names",
+          "source": "docs/evidence/data/spec-tree-parameter-vocabulary.csv"
+        },
+        {
+          "claim": "revision pairs: 27 differing value occurrences on 12 groups (70 equal within 1e-5)",
+          "source": "docs/evidence/data/spec-tree-differential-pairs.csv"
+        },
+        {
+          "claim": "834 parameter candidates near framed feature names on 151 revision pairs: 59 confirmed / 154 candidate / 621 inference",
+          "source": "docs/evidence/data/version-pair-param-candidates.csv"
+        },
+        {
+          "claim": "721 adjacent revision pairs over 152 pair-ready files in the git-history harvest",
+          "source": "manifests/revision-manifest.csv"
         }
       ],
       "evidence": [
         "docs/evidence/2026-11-22-feature-tree.md",
-        "docs/ROADMAP.md"
+        "docs/ROADMAP.md",
+        "docs/evidence/2026-12-06-spec-tree-forensics.md",
+        "docs/format/parametric-records.md"
       ],
       "decoder": {
-        "python": "catpart.geometry.display:scan_feature_tree",
+        "python": "catpart.parametric.spec_tree:scan_spec_tree",
         "rust": null
       },
       "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "parameter_value",
+      "file_kind": "part",
+      "parent": "parameters",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "after a fe-marked name: e6 tag + 8-byte f64 within 32 B and before the next framed name"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "e6 = value tag"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "size": "8",
+          "endianness": "little",
+          "meaning": "model value, finite and 1e-9 < |v| < 1e7"
+        }
+      ],
+      "meaning": "The value slot of a parameter item: an e6 tag followed by an 8-byte little-endian float64. Confirmed by the endianness control, bbox consistency and revision pairs; the prefix skeleton around it is candidate. No unit is stored.",
+      "semantic_layer": "parameters",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "2,269/2,269 values plausible as f64 little-endian; big-endian control 14/2,269",
+          "source": "docs/evidence/data/spec-tree-parameter-values.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-06-spec-tree-forensics.md",
+        "docs/format/parametric-records.md",
+        "docs/evidence/data/spec-tree-parameter-values.csv"
+      ],
+      "decoder": {
+        "python": "catpart.parametric.spec_tree:scan_spec_tree",
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "parameter_record_skeleton",
+      "file_kind": "part",
+      "parent": "parameter_value",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "80 <u16> <enum> 00 e8 <u8> 07 01 before e6; second family 81 e9 <u16> <u16> 04 01"
+      },
+      "layout": [
+        {
+          "name": "prefix_family_80",
+          "type": "bytes",
+          "size": "9",
+          "endianness": "mixed",
+          "meaning": "80 <u16 id> <enum> 00 e8 <u8> 07 01; the u16 is reference-like, the enum a small type discriminator"
+        },
+        {
+          "name": "prefix_family_81e9",
+          "type": "bytes",
+          "size": "variable",
+          "endianness": "mixed",
+          "meaning": "81 e9 <u16> <u16> 04 01"
+        }
+      ],
+      "meaning": "The candidate record skeleton between a parameter name and its e6 value. The u16 slot, the small enum and the record lengths are not decoded; only the value slot after it is confirmed.",
+      "semantic_layer": "parameters",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "1,225 nine-byte prefixes; modal skeleton matches 1,194/2,269 sites",
+          "source": "docs/evidence/data/spec-tree-record-headers.csv"
+        },
+        {
+          "claim": "prefix families: 80 on 1,429/2,269 sites, 81e9 on 211/2,269",
+          "source": "docs/evidence/data/spec-tree-parameter-values.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-06-spec-tree-forensics.md",
+        "docs/format/parametric-records.md"
+      ],
+      "decoder": {
+        "python": "catpart.parametric.spec_tree:find_value",
+        "rust": null
+      },
+      "versions": "all observed"
     },
     {
       "id": "constraints",
@@ -1866,17 +2352,83 @@
         "detail": "constraint-prefixed dot names in the pool"
       },
       "layout": [],
-      "meaning": "Assembly constraints are only *identified by name* and filtered; their records (references to faces/axes, offsets) are not decoded. An AI can tell a constraint exists but not what it constrains.",
+      "meaning": "Assembly constraints (Coincidence.N, Offset.N, Fix.N, Angle.N, Contact...) are framed, counted per product and filtered by name; their target records are not decoded. The typed vocabulary over 370 dev products is 1,038 occurrences on 153 products. An AI can tell a constraint exists but not what it constrains.",
       "semantic_layer": "parameters",
       "confidence": "candidate",
-      "coverage": [],
+      "coverage": [
+        {
+          "claim": "typed vocabulary: 1,038 constraint occurrences on 153 dev products (coincidence 444, angle 241, offset 217, fix 127, contact 6, parallelism 3)",
+          "source": "docs/evidence/data/spec-tree-product-summary.csv"
+        },
+        {
+          "claim": "dyn-14 substring classifier over product names: Coincidence 459, Offset 266, Fix 97, Contact 9",
+          "source": "docs/evidence/data/spec-tree-product-vocabulary.csv"
+        }
+      ],
       "evidence": [
         "docs/specs/phase6-assembly-viewer-spec.md",
-        "docs/evidence/2026-11-16-p26-binding-probe.md"
+        "docs/evidence/2026-11-16-p26-binding-probe.md",
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
       ],
       "decoder": {
         "python": "catpart.fixtures_assembly:read_product_structure",
         "rust": "port/src/product/pairing.rs"
+      },
+      "versions": "R18-R26"
+    },
+    {
+      "id": "constraint_target_ids",
+      "file_kind": "product",
+      "parent": "assembly_constraints",
+      "locator": {
+        "kind": "unknown",
+        "detail": "id tokens within +-256 B of a constraint name"
+      },
+      "layout": [],
+      "meaning": "The instances a constraint relates are not identified by an id token: e8/e9 ids resolve to 0 instance records, and the 132 AP ids shared by an instance and a constraint record are many-to-many (the largest is owned by 66 names and sits near 58 constraints) on 28 products. Reopen criterion: an AP id owned by exactly one constraint and exactly its two related instances, consistently across >= 2 products.",
+      "semantic_layer": "parameters",
+      "confidence": "negative",
+      "coverage": [
+        {
+          "claim": "AP ids shared instance<->constraint: 132 on 28 products; e8/e9 shared: 0",
+          "source": "docs/evidence/data/spec-tree-product-id-resolution.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
+        "docs/evidence/data/spec-tree-product-id-resolution.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "R18-R26"
+    },
+    {
+      "id": "offset_constraint_distance",
+      "file_kind": "product",
+      "parent": "assembly_constraints",
+      "locator": {
+        "kind": "unknown",
+        "detail": "8-byte f64 windows within +-256 B of an Offset constraint"
+      },
+      "layout": [],
+      "meaning": "The numeric distance of an Offset constraint is not an adjacent f64 that can be confirmed against instance placements: 204 Offset occurrences, 7 carry an e6 value, and 0 match a placement distance (202 no-distance-signal, 2 no-match); only 1 of 67 products with an Offset has any distinct pairwise distance. Reopen criterion: an Offset value equal to a placed-instance distance, or the offset parameter record located and joined to its constraint.",
+      "semantic_layer": "parameters",
+      "confidence": "negative",
+      "coverage": [
+        {
+          "claim": "204 Offset occurrences; 7 e6 values; 0 distance matches (202 no-distance-signal, 2 no-match)",
+          "source": "docs/evidence/data/spec-tree-product-offset-values.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
+        "docs/evidence/data/spec-tree-product-offset-values.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
       },
       "versions": "R18-R26"
     },
