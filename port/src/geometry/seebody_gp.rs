@@ -208,91 +208,111 @@ enum BodyFmt {
 /// kind_off, rgb, fmt)``.
 type Event = (usize, u8, usize, Option<[u8; 3]>, BodyFmt);
 
-#[allow(unused_assignments)] // the running (x, y, z) carry the LCP slots
+/// The count-first token form (dyn-30, candidate) — the twin of
+/// ``CGR_COUNT_FIRST_TOKEN``: ``ff ff 00 ff`` + u32le float count, the
+/// only exact-walk node form of 9/25 see-body-empty parts.
+const CGR_COUNT_FIRST_TOKEN: &[u8; 4] = b"\xff\xff\x00\xff";
+
 fn find_cgr_nodes(data: &[u8]) -> Vec<CgrNode> {
     let mut nodes = Vec::new();
     let n = data.len();
     let mut pos = 0usize;
     while let Some(npos) = find_bytes(data, NODE_MAGIC, pos, n) {
-        if let Some(tok) = find_bytes(data, CGR_TOKEN, npos + 4, (npos + 64).min(n))
-            && let Some((n_floats, p2)) = read_p1g(data, tok + 4)
-            && n_floats > 0
-            && n_floats % 3 == 0
-            && n_floats / 3 <= MAX_VERTS
-        {
-            let n_verts = n_floats / 3;
-            if let Some(sig) = find_bytes(data, LCP_SIG, p2, (p2 + 32).min(n)) {
-                let tab_start = sig + 5;
-                let tab_len = n_verts.div_ceil(4);
-                let wc_pos = tab_start + tab_len;
-                if wc_pos + 4 <= n {
-                    let wc =
-                        u32::from_le_bytes(data[wc_pos..wc_pos + 4].try_into().unwrap()) as usize;
-                    let mut slots = Vec::with_capacity(n_verts);
-                    'slot_fill: for &b in &data[tab_start..tab_start + tab_len] {
-                        for shift in [0, 2, 4, 6] {
-                            if slots.len() == n_verts {
-                                break 'slot_fill;
-                            }
-                            slots.push(((b >> shift) & 3) as usize);
-                        }
-                    }
-                    let ewc: usize = slots.iter().map(|&v| SHAPES[v]).sum();
-                    if wc == ewc && wc_pos + 4 + 4 * wc <= n {
-                        let mut fp = wc_pos + 4;
-                        let (mut x, mut y, mut z) = (0.0f64, 0.0f64, 0.0f64);
-                        let mut elems = Vec::with_capacity(n_verts);
-                        let mut ok = true;
-                        for v in slots {
-                            match SHAPES[v] {
-                                0 => {
-                                    elems.push(None);
-                                    continue;
-                                }
-                                3 => {
-                                    x = f32::from_le_bytes(data[fp..fp + 4].try_into().unwrap())
-                                        as f64;
-                                    y = f32::from_le_bytes(data[fp + 4..fp + 8].try_into().unwrap())
-                                        as f64;
-                                    z = f32::from_le_bytes(
-                                        data[fp + 8..fp + 12].try_into().unwrap(),
-                                    ) as f64;
-                                    fp += 12;
-                                }
-                                2 => {
-                                    y = f32::from_le_bytes(data[fp..fp + 4].try_into().unwrap())
-                                        as f64;
-                                    z = f32::from_le_bytes(data[fp + 4..fp + 8].try_into().unwrap())
-                                        as f64;
-                                    fp += 8;
-                                }
-                                _ => {
-                                    z = f32::from_le_bytes(data[fp..fp + 4].try_into().unwrap())
-                                        as f64;
-                                    fp += 4;
-                                }
-                            }
-                            if !nice(x) || !nice(y) || !nice(z) {
-                                ok = false;
-                                break;
-                            }
-                            elems.push(Some((x, y, z)));
-                        }
-                        if ok {
-                            nodes.push(CgrNode {
-                                pos: npos,
-                                n_verts,
-                                fend: fp,
-                                elems,
-                            });
-                        }
-                    }
-                }
-            }
+        if let Some(node) = node_at(data, npos, n) {
+            nodes.push(node);
         }
         pos = npos + 4;
     }
     nodes
+}
+
+/// One ``04 04 fd ff`` node under the declared vertex-region law (the
+/// twin of :fn:`_node_at`): the shipped token form first, then the
+/// count-first form; one node per magic, the shipped priority kept.
+fn node_at(data: &[u8], npos: usize, n: usize) -> Option<CgrNode> {
+    let limit = (npos + 64).min(n);
+    if let Some(tok) = find_bytes(data, CGR_TOKEN, npos + 4, limit)
+        && let Some((n_floats, after)) = read_p1g(data, tok + 4)
+        && let Some(node) = walk_vertex_region(data, npos, n_floats, after)
+    {
+        return Some(node);
+    }
+    let tok = find_bytes(data, CGR_COUNT_FIRST_TOKEN, npos + 4, limit)?;
+    let count_bytes: [u8; 4] = data.get(tok + 4..tok + 8)?.try_into().ok()?;
+    let n_floats = u32::from_le_bytes(count_bytes) as usize;
+    walk_vertex_region(data, npos, n_floats, tok + 8)
+}
+
+/// The walk-exact gate of one declared vertex region (see :fn:`node_at`).
+#[allow(unused_assignments)] // the running (x, y, z) carry the LCP slots
+fn walk_vertex_region(
+    data: &[u8],
+    npos: usize,
+    n_floats: usize,
+    count_end: usize,
+) -> Option<CgrNode> {
+    let n = data.len();
+    if n_floats == 0 || !n_floats.is_multiple_of(3) || n_floats / 3 > MAX_VERTS {
+        return None;
+    }
+    let n_verts = n_floats / 3;
+    let sig = find_bytes(data, LCP_SIG, count_end, (count_end + 32).min(n))?;
+    let tab_start = sig + 5;
+    let tab_len = n_verts.div_ceil(4);
+    let wc_pos = tab_start + tab_len;
+    if wc_pos + 4 > n {
+        return None;
+    }
+    let wc = u32::from_le_bytes(data[wc_pos..wc_pos + 4].try_into().unwrap()) as usize;
+    let mut slots = Vec::with_capacity(n_verts);
+    'slot_fill: for &b in &data[tab_start..tab_start + tab_len] {
+        for shift in [0, 2, 4, 6] {
+            if slots.len() == n_verts {
+                break 'slot_fill;
+            }
+            slots.push(((b >> shift) & 3) as usize);
+        }
+    }
+    let ewc: usize = slots.iter().map(|&v| SHAPES[v]).sum();
+    if wc != ewc || wc_pos + 4 + 4 * wc > n {
+        return None;
+    }
+    let mut fp = wc_pos + 4;
+    let (mut x, mut y, mut z) = (0.0f64, 0.0f64, 0.0f64);
+    let mut elems = Vec::with_capacity(n_verts);
+    for v in slots {
+        match SHAPES[v] {
+            0 => {
+                elems.push(None);
+                continue;
+            }
+            3 => {
+                x = f32::from_le_bytes(data[fp..fp + 4].try_into().unwrap()) as f64;
+                y = f32::from_le_bytes(data[fp + 4..fp + 8].try_into().unwrap()) as f64;
+                z = f32::from_le_bytes(data[fp + 8..fp + 12].try_into().unwrap()) as f64;
+                fp += 12;
+            }
+            2 => {
+                y = f32::from_le_bytes(data[fp..fp + 4].try_into().unwrap()) as f64;
+                z = f32::from_le_bytes(data[fp + 4..fp + 8].try_into().unwrap()) as f64;
+                fp += 8;
+            }
+            _ => {
+                z = f32::from_le_bytes(data[fp..fp + 4].try_into().unwrap()) as f64;
+                fp += 4;
+            }
+        }
+        if !nice(x) || !nice(y) || !nice(z) {
+            return None;
+        }
+        elems.push(Some((x, y, z)));
+    }
+    Some(CgrNode {
+        pos: npos,
+        n_verts,
+        fend: fp,
+        elems,
+    })
 }
 
 /// Decode a part's compact see-body nodes, fail-closed — the twin's
@@ -768,6 +788,40 @@ mod tests {
         out.extend(face_record(tris, TETRA.len(), color));
         out.extend_from_slice(tail);
         out
+    }
+
+    #[test]
+    fn count_first_token_node_decodes() {
+        let mut node = Vec::new();
+        node.extend_from_slice(NODE_MAGIC);
+        node.extend_from_slice(CGR_COUNT_FIRST_TOKEN);
+        node.extend_from_slice(&(3 * TETRA.len() as u32).to_le_bytes());
+        node.extend_from_slice(&[0x11; 5]);
+        node.extend_from_slice(LCP_SIG);
+        node.push(0);
+        node.push(0x00); // the 2-bit table: four full writes
+        node.extend_from_slice(&12u32.to_le_bytes());
+        for pt in TETRA {
+            for v in [pt.0 as f32, pt.1 as f32, pt.2 as f32] {
+                node.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        let nodes = find_cgr_nodes(&node);
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].n_verts, TETRA.len());
+        assert_eq!(
+            nodes[0]
+                .elems
+                .iter()
+                .map(|e| e.unwrap())
+                .collect::<Vec<_>>(),
+            TETRA.to_vec()
+        );
+        // a wrong float count fails closed
+        let mut corrupt = node.clone();
+        let at = 4 + 4;
+        corrupt[at..at + 4].copy_from_slice(&13u32.to_le_bytes());
+        assert!(find_cgr_nodes(&corrupt).is_empty());
     }
 
     #[test]

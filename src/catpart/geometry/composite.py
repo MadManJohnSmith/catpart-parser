@@ -2542,6 +2542,23 @@ def _decode_multiregion(data, lo: int, hi: int, track_faces=False):
     )
 
 
+def _extent_or_attribute(payload, element_count, poolv):
+    """The dyn-30 single-rep layout recoveries on one payload, in order.
+
+    Returns ``(elements, info)`` from the committed extent law
+    (:func:`_region_decode_with_extent`) or the attribute-header law
+    (:func:`_attribute_table_decode`), or ``None`` when neither covers
+    the payload.  Both are fail-closed by construction.
+    """
+    try:
+        elements, region_info = _region_decode_with_extent(payload, element_count)
+        region_info.setdefault("stage", "identity-extent-recovery")
+        return elements, region_info
+    except ExportError:
+        pass
+    return _attribute_table_decode(payload, element_count, poolv)
+
+
 def decode_composite_store(
     data,
     span,
@@ -2911,50 +2928,83 @@ def decode_composite_store(
         # walk not ending at the declared region end).  A store the
         # table walk handles never reaches this branch; a walk-exact
         # store with junk coordinates is not the family (its own
-        # failure is re-raised).  When the raw reading does not cover
-        # the store either, both gaps are named (fail-closed).
-        if _walk_mismatch(payload, elem_decl) is None:
-            raise
-        try:
-            return _decode_raw_array(
-                data,
-                lo,
-                hi,
-                groups,
-                payload,
-                elem_decl,
-                seam_area=seam_area,
-                relist_skip=_relist_skip,
-                track_faces=track_faces,
+        # failure is re-raised).
+        raw_detail = reps_exc = None
+        raw_cause = None
+        if _walk_mismatch(payload, elem_decl) is not None:
+            try:
+                return _decode_raw_array(
+                    data,
+                    lo,
+                    hi,
+                    groups,
+                    payload,
+                    elem_decl,
+                    seam_area=seam_area,
+                    relist_skip=_relist_skip,
+                    track_faces=track_faces,
+                )
+            except ExportError as raw_exc:
+                raw_detail = raw_exc.detail
+                raw_cause = raw_exc
+            # Stage-9 (2026-11-12, #34): the stage-8 mixed-write
+            # composition — the per-rep decomposition over ALL token nodes
+            # on the FULL-body window (the stage-8 locator), each node
+            # under the table/raw/flat laws (the zero-block extent
+            # candidates; the flat law's counts_end-pinned start), runs
+            # before the store fails closed.  The raw path above keeps
+            # the stage-6 behavior (its 28 exports are byte-identical);
+            # this path only sees stores the raw law declines.
+            try:
+                return _decode_mixedwrite(
+                    data,
+                    lo,
+                    hi,
+                    groups,
+                    seam_area=seam_area,
+                    relist_skip=_relist_skip,
+                    track_faces=track_faces,
+                )
+            except ExportError as mixed_exc:
+                reps_exc = mixed_exc
+        # Stage-8 extent recovery (dyn-30): the committed extent law
+        # (:func:`_table_decode_extents`) already runs on the multiregion
+        # and mixedwrite paths; as the last single-rep second chance it
+        # recovers stores whose zero block overshoots INTO a table that
+        # starts with zero bytes (the shipped greedy skip is a lower
+        # bound, not a terminator).  Runs after raw/mixedwrite so every
+        # store those laws already export keeps its exact emission, and
+        # also on the non-mismatch family (probe-exact but not walk-exact
+        # under the coordinate gate) where no other second chance exists.
+        # The bounded node payload is tried first; when it fails, the
+        # full-body node (the same token node without the first-strip-
+        # header cut) is the second window: on the TR-1700 residue the
+        # first STRIP_RE match sits INSIDE the declared point region, so
+        # the bounded payload cannot carry the region the extent law
+        # recovers.  The full window is still gated by the same unique
+        # walk-exact law, the refs gate and the manifold assembly.
+        recovered = _extent_or_attribute(payload, elem_decl, poolv)
+        if recovered is None and node_hi < hi:
+            full = find_list_node(data, lo, hi)
+            if full is not None and full[1] == elem_decl and full[0] != payload:
+                payload = full[0]
+                recovered = _extent_or_attribute(payload, elem_decl, poolv)
+        if recovered is None:
+            detail = exc.detail
+            if raw_detail is not None:
+                detail += (
+                    f"; the stage-4a raw-array law does not cover the "
+                    f"store either ({raw_detail})"
+                )
+            if reps_exc is not None:
+                detail += (
+                    f"; the stage-8 mixed-write per-rep composition "
+                    f"does not export it either ({reps_exc.detail})"
+                )
+            raise ExportError("undecoded-variant", detail) from (
+                reps_exc or raw_cause
             )
-        except ExportError as raw_exc:
-            raw_detail = raw_exc.detail
-        # Stage-9 (2026-11-12, #34): the stage-8 mixed-write
-        # composition — the per-rep decomposition over ALL token nodes
-        # on the FULL-body window (the stage-8 locator), each node
-        # under the table/raw/flat laws (the zero-block extent
-        # candidates; the flat law's counts_end-pinned start), runs
-        # before the store fails closed.  The raw path above keeps the
-        # stage-6 behavior (its 28 exports are byte-identical); this
-        # path only sees stores the raw law declines.
-        try:
-            return _decode_mixedwrite(
-                data,
-                lo,
-                hi,
-                groups,
-                seam_area=seam_area,
-                relist_skip=_relist_skip,
-                track_faces=track_faces,
-            )
-        except ExportError as reps_exc:
-            raise ExportError(
-                "undecoded-variant",
-                f"{exc.detail}; the stage-4a raw-array law does not "
-                f"cover the store either ({raw_detail}); the stage-8 "
-                f"mixed-write per-rep composition does not export it "
-                f"either ({reps_exc.detail})",
-            ) from reps_exc
+        elements, region_info = recovered
     points = [pt for _v, pt in elements if pt is not None]
     skip_slots = len(elements) - len(points)
 
@@ -3045,7 +3095,7 @@ def decode_composite_store(
     kept_tris = loop_stats.pop("kept_loop_tris", None)
     kept_loops = loop_stats.pop("kept_loop_count", 0)
     info = {
-        "stage": "identity-table-walk",
+        "stage": region_info.get("stage", "identity-table-walk"),
         "element_decl": elem_decl,
         "node_points": len(points),
         "curve_entries": skip_slots,
@@ -3834,6 +3884,57 @@ def _token_counts_end(payload: bytes):
     return p
 
 
+def _walk_table_region(payload: bytes, table_start: int, element_count: int):
+    """Walk one 2-bit table + P1g count + f32 region, exactly.
+
+    Returns ``(elements, skips, region_end, write_count)`` when the walk
+    consumes exactly the declared region and every coordinate is finite
+    and plausible (the stage-3b U1 gate), else ``None``.  This is the one
+    walk shared by the committed extent law (:func:`_table_decode_extents`)
+    and the attribute-header recovery (:func:`_attribute_table_decode`)
+    so their gates cannot drift.
+    """
+    table_len = (element_count + 3) // 4
+    if table_start + table_len >= len(payload):
+        return None
+    try:
+        write_count, region_start = read_count(payload, table_start + table_len)
+    except (IndexError, struct.error):
+        return None
+    if write_count > 3 * element_count:
+        return None
+    region_end = region_start + 4 * write_count
+    if region_end > len(payload):
+        return None
+    pos = region_start
+    elements = []
+    skips = 0
+    x = y = z = 0.0  # the initial LCP state is the origin (P1i)
+    for i in range(element_count):
+        v = (payload[table_start + i // 4] >> (2 * (i % 4))) & 3
+        shape = SHAPES[v]
+        if shape == 0:
+            skips += 1
+            elements.append((v, None))
+            continue
+        if pos + 4 * shape > region_end:
+            return None
+        if shape == 3:
+            x, y, z = _f32(payload, pos), _f32(payload, pos + 4), _f32(payload, pos + 8)
+        elif shape == 2:
+            y, z = _f32(payload, pos), _f32(payload, pos + 4)
+        else:
+            z = _f32(payload, pos)
+        vals = (x, y, z) if shape == 3 else ((y, z) if shape == 2 else (z,))
+        if not all(_nice(c) for c in vals):
+            return None
+        pos += 4 * shape
+        elements.append((v, (x, y, z)))
+    if pos != region_end:
+        return None
+    return elements, skips, region_end, write_count
+
+
 def _table_decode_extents(payload: bytes, element_count: int, counts_end: int):
     """The stage-3b table walk with the zero-block EXTENT as a
     candidate (stage-8 artifact 2; ported from
@@ -3873,52 +3974,68 @@ def _table_decode_extents(payload: bytes, element_count: int, counts_end: int):
     results = []
     for e in range(1, ext + 1):
         table_start = counts_end + 4 * e
-        count_pos = table_start + table_len
-        if count_pos >= len(payload):
+        if table_start + table_len >= len(payload):
             continue
-        try:
-            wc, region_start = read_count(payload, count_pos)
-        except (IndexError, struct.error):
+        walked = _walk_table_region(payload, table_start, element_count)
+        if walked is None:
             continue
-        if wc > 3 * element_count:
-            continue
-        region_end = region_start + 4 * wc
-        if region_end > len(payload):
-            continue
-        pos = region_start
-        elements = []
-        skips = 0
-        ok = True
-        x = y = z = 0.0  # the initial LCP state is the origin (P1i)
-        for i in range(element_count):
-            v = (payload[table_start + i // 4] >> (2 * (i % 4))) & 3
-            shape = SHAPES[v]
-            if shape == 0:
-                skips += 1
-                elements.append((v, None))
-                continue
-            if pos + 4 * shape > region_end:
-                ok = False
-                break
-            if shape == 3:
-                x, y, z = _f32(payload, pos), _f32(payload, pos + 4), _f32(payload, pos + 8)
-            elif shape == 2:
-                y, z = _f32(payload, pos), _f32(payload, pos + 4)
-            else:
-                z = _f32(payload, pos)
-            vals = (x, y, z) if shape == 3 else ((y, z) if shape == 2 else (z,))
-            if not all(_nice(c) for c in vals):
-                ok = False
-                break
-            pos += 4 * shape
-            elements.append((v, (x, y, z)))
-        if ok and pos == region_end:
-            results.append((e, elements, skips, region_end, wc))
+        elements, skips, region_end, wc = walked
+        results.append((e, elements, skips, region_end, wc))
     if len(results) == 1:
         return results[0]
     if len(results) > 1:
         return ("ambiguous", results)
     return None
+
+
+#: The post-count attribute header of the U3-variant family (dyn-30,
+#: candidate): ``01 00 01 0k`` with ``k`` in 1..2 f32 components per
+#: element.  The stage-7 container note measured the following array as
+#: "PART 1" (element_count x f32 pairs on 14 stores, singles on one); the
+#: dyn-30 measurement places the P1t table right after it.
+ATTRIBUTE_HEADER = b"\x01\x00\x01"
+
+
+def _attribute_table_decode(payload, element_count, poolv):
+    """The post-count attribute-header layout (dyn-30, candidate).
+
+    On the U3-variant family the two P1g counts are followed by the
+    4-byte field ``01 00 01 0k`` (``k`` = 1 or 2 f32 components per
+    element), the ``element_count * k`` f32 attribute array (the stage-7
+    container note's "PART 1" pairs), one ``00`` byte and then the P1t
+    2-bit table + P1g write count + point region.
+
+    Fail-closed: the header must match exactly, the table must fit, the
+    walk must be exact (:func:`_walk_table_region`), and when the store
+    carries a pool the written points must absorb it (exact, or within
+    :data:`NOISE_REL` for pools inside the committed cap).  Returns
+    ``(elements, info)`` or ``None``.
+    """
+    counts_end = _token_counts_end(payload)
+    if counts_end is None:
+        return None
+    hdr = payload[counts_end : counts_end + 4]
+    if len(hdr) < 4 or hdr[:3] != ATTRIBUTE_HEADER or hdr[3] not in (1, 2):
+        return None
+    k = hdr[3]
+    table_start = counts_end + 4 + 4 * element_count * k + 1
+    if table_start >= len(payload) or payload[table_start - 1] != 0:
+        return None
+    walked = _walk_table_region(payload, table_start, element_count)
+    if walked is None:
+        return None
+    elements, _skips, region_end, write_count = walked
+    points = [pt for _v, pt in elements if pt is not None]
+    if poolv and not _region_absorbs(points, poolv):
+        return None
+    return elements, {
+        "table_bytes": (element_count + 3) // 4,
+        "write_count": write_count,
+        "region_bytes": 4 * write_count,
+        "walk_end": region_end,
+        "stage": "identity-attribute-table",
+        "attribute_components": k,
+    }
 
 
 def _raw_escape_probe(payload: bytes, element_count: int):

@@ -3576,6 +3576,52 @@
       "versions": "V5R15-V5R32 + unknown"
     },
     {
+      "id": "composite_list_node.attribute_header",
+      "file_kind": "part",
+      "parent": "composite_list_node",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "after the two P1g counts: 01 00 01 0k, then element_count * k f32le, then one 00 byte, then the 2-bit table"
+      },
+      "layout": [
+        {
+          "name": "header",
+          "type": "bytes[4]",
+          "size": "4",
+          "endianness": "n/a",
+          "meaning": "01 00 01 0k: k = 1 or 2 f32 components per element"
+        },
+        {
+          "name": "attribute_array",
+          "type": "f32[]",
+          "size": "4*element_count*k",
+          "endianness": "little",
+          "meaning": "per-element attribute values (semantics open; the stage-7 container note's PART 1)"
+        },
+        {
+          "name": "separator",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "00"
+        }
+      ],
+      "meaning": "The post-count attribute header of the U3-variant list node: a per-element k-component f32 array precedes the 2-bit point table. Its length pins the table start; the table itself is the committed element table.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-12-07-mesh-gap-fix.md",
+        "docs/evidence/2026-11-12-multipart-container.md",
+        "docs/format/geometry.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.composite:_attribute_table_decode",
+        "rust": "port/src/geometry/composite.rs:attribute_table_decode"
+      },
+      "versions": "V5R19SP0HF0-V5R23SP0HF0 (the five measured dev parts)"
+    },
+    {
       "id": "composite_element_table",
       "file_kind": "part",
       "parent": "composite_list_node",
@@ -3631,6 +3677,44 @@
         "rust": "port/src/geometry/composite.rs"
       },
       "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "composite_element_table.zero_block_extent",
+      "file_kind": "part",
+      "parent": "composite_element_table",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "the zero block after the counts: the table may start at counts_end + 4*e for e in 1..k (k = the zero-dword run)"
+      },
+      "layout": [
+        {
+          "name": "zero_block",
+          "type": "u32[]",
+          "size": "4*k",
+          "endianness": "n/a",
+          "meaning": "zero words (a lower bound, not a terminator)"
+        },
+        {
+          "name": "extent",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "the selected e: the unique walk-exact table start"
+        }
+      ],
+      "meaning": "When the table opens with zero bytes (its first elements are full writes) the greedy zero-block skip overshoots INTO the table. The unique walk-exact extent recovers the true table start; several exact extents stay fail-closed (ambiguous).",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-12-07-mesh-gap-fix.md",
+        "docs/evidence/2026-11-10-node-streams.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.composite:_table_decode_extents",
+        "rust": "port/src/geometry/composite.rs:table_decode_extents"
+      },
+      "versions": "TR-1700 snapshot (V5R26SP0HF0)"
     },
     {
       "id": "composite_edge_table",
@@ -3979,6 +4063,44 @@
         "rust": "port/src/geometry/seebody_gp.rs"
       },
       "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "seebody_compact_lcp.count_first_token",
+      "file_kind": "part",
+      "parent": "seebody_compact_lcp",
+      "locator": {
+        "kind": "relative_to_marker",
+        "detail": "within 64 bytes after 04 04 fd ff: ff ff 00 ff + u32le n_floats"
+      },
+      "layout": [
+        {
+          "name": "token",
+          "type": "bytes[4]",
+          "size": "4",
+          "endianness": "n/a",
+          "meaning": "ff ff 00 ff"
+        },
+        {
+          "name": "n_floats",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "n_verts = n_floats // 3"
+        }
+      ],
+      "meaning": "The count-first token form of the compact see-body node: the float count is a u32le after the token instead of the P1g form. On the measured parts it is the only node form that walks exact, so it is the only anchor the compact face records have.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-12-07-mesh-gap-fix.md",
+        "docs/evidence/2026-11-24-seebody-compact-face-gp.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.seebody_gp:_find_cgr_nodes",
+        "rust": "port/src/geometry/seebody_gp.rs:find_cgr_nodes"
+      },
+      "versions": "V5R9-V5R23 (the nine measured dev parts)"
     },
     {
       "id": "strip_records",
