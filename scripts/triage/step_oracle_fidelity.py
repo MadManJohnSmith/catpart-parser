@@ -723,7 +723,8 @@ def parse_exported_step(path: Path) -> list[Solid]:
                                                      _ref(args[3]))
 
     def origin_axis(pid):
-        axis_ref, loc_ref, _ref_ref = placements.get(
+        # AXIS2_PLACEMENT_3D(name, location, axis, ref_direction)
+        loc_ref, axis_ref, _ref_ref = placements.get(
             pid, (None, None, None))
         origin = points.get(loc_ref, (0.0, 0.0, 0.0))
         axis = directions.get(axis_ref, (0.0, 0.0, 1.0))
@@ -941,8 +942,9 @@ def classify_unmatched(face: Surface, our_faces: list[Surface], band: Band,
             best = diff
     if best is None:
         return "extra_or_missing_face_count", "no same-type face in solid"
-    detail = (f"angle={best.angle:.6g} dist={best.distance:.6g}"
-              f" {best.note}")
+    detail = " ".join(part for part in (
+        f"angle={best.angle:.6g}", f"dist={best.distance:.6g}", best.note
+    ) if part)
     if best.angle > band.angle:
         return "angle_mismatch", detail
     if best.distance > band.distance:
@@ -1099,32 +1101,59 @@ def total_row(results: list[StepResult]) -> list:
 # CLI run
 # ---------------------------------------------------------------------------
 
+def _stem_variant(exported_stem: str, join_stem: str) -> bool:
+    """True when one stem is the other plus a CATIA suffix (-YL/-YR/-G/...)."""
+    if exported_stem == join_stem:
+        return True
+    for sep in ("-", "_"):
+        if (exported_stem.startswith(join_stem + sep)
+                or join_stem.startswith(exported_stem + sep)):
+            return True
+    return False
+
+
 def _assign_step_files(exported: list[Solid], oracle_by_step: dict[str, list[Solid]],
                        join_rows: list[dict]) -> dict[str, list[Solid]]:
-    """Assign each exported solid to the STEP file it belongs to.
+    """Assign each exported solid to every STEP file that owns its CATPart.
 
-    Exact file-stem match first; else a unique product owner across the
-    oracle + join CSV. Ambiguous solids are dropped with a printed warning.
+    The W9 join maps each ``(step_file, product_name)`` row to the CATPart
+    stem(s) found for that product (``;``-joined). A CATPart is routinely
+    shared by several STEP exports, so all owners are kept rather than
+    dropping the solid as ambiguous. A CATPart whose stem is itself a STEP
+    stem is an explicit override and wins. CATIA suffixes the join does not
+    list (``-YL``/``-YR``/``-G``/...) fall back to separator-delimited prefix
+    matching. Solids with no owner are dropped with a printed warning.
     """
+    stem_steps: dict[str, set[str]] = defaultdict(set)
     product_steps: dict[str, set[str]] = defaultdict(set)
-    for step, solids in oracle_by_step.items():
-        for solid in solids:
-            if solid.product_name:
-                product_steps[solid.product_name].add(step)
     for row in join_rows:
-        if row.get("product_name") and row.get("step_file"):
-            product_steps[row["product_name"]].add(row["step_file"])
+        step = row.get("step_file")
+        if not step:
+            continue
+        if row.get("product_name"):
+            product_steps[row["product_name"]].add(step)
+        for stem in (row.get("catpart_stem") or "").split(";"):
+            stem = stem.strip()
+            if stem:
+                stem_steps[stem].add(step)
     assigned: dict[str, list[Solid]] = defaultdict(list)
     for solid in exported:
         if solid.step_file in oracle_by_step:
             assigned[solid.step_file].append(solid)
             continue
-        owners = product_steps.get(solid.product_name, set())
-        if len(owners) == 1:
-            assigned[next(iter(owners))].append(solid)
+        owners = set(stem_steps.get(solid.step_file, ()))
+        if not owners:
+            owners = {step for stem, steps in stem_steps.items()
+                      if _stem_variant(solid.step_file, stem)
+                      for step in steps}
+        if not owners:
+            owners = set(product_steps.get(solid.product_name, ()))
+        if owners:
+            for step in sorted(owners):
+                assigned[step].append(solid)
         else:
             print(f"  drop {solid.step_file}/{solid.product_name}: "
-                  f"ambiguous STEP owner {sorted(owners)}", file=sys.stderr)
+                  f"no owning STEP in the join", file=sys.stderr)
     return assigned
 
 
@@ -1150,10 +1179,28 @@ def run(oracle_jsonl: Path, join_csv: Path, exported_dir: Path,
         join_rows = list(csv.DictReader(fh))
     exported = load_exported_dir(exported_dir)
     assigned = _assign_step_files(exported, oracle_by_step, join_rows)
-    exported_volumes: dict[str, tuple[str, float | None]] = {}
+    step_stems: dict[str, set[str]] = defaultdict(set)
+    for step, solids in assigned.items():
+        for solid in solids:
+            step_stems[step].add(solid.step_file)
+    wanted_stems = {stem for stems in step_stems.values() for stem in stems}
+    stem_volumes: dict[str, tuple[str, float | None]] = {}
     for path in sorted(exported_dir.rglob("*")):
-        if path.suffix.lower() in (".stp", ".step") and path.stem in assigned:
-            exported_volumes[path.stem] = _occt_volume(path)
+        if path.suffix.lower() in (".stp", ".step") and path.stem in wanted_stems:
+            stem_volumes[path.stem] = _occt_volume(path)
+    exported_volumes: dict[str, tuple[str, float | None]] = {}
+    for step, stems in step_stems.items():
+        vols = [stem_volumes.get(stem, ("missing_export", None))
+                for stem in sorted(stems)]
+        if len(vols) == 1:
+            exported_volumes[step] = vols[0]
+        elif vols and all(status == "ok" and value is not None
+                          for status, value in vols):
+            exported_volumes[step] = ("ok", sum(v for _, v in vols))
+        else:
+            exported_volumes[step] = next(
+                ((status, None) for status, _ in vols if status != "ok"),
+                ("partial_volume", None))
     results: list[StepResult] = []
     all_unmatched: list[list] = []
     for step in sorted(oracle_by_step):
@@ -1219,12 +1266,12 @@ DATA;
 #31=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-05),#32,'','');
 #32=(NAMED_UNIT(#33)LENGTH_UNIT()SI_UNIT(.MILLI.,.METRE.));
 #33=DIMENSIONAL_EXPONENTS(1.0,0.0,0.0,0.0,0.0,0.0,0.0);
-#40=CARTESIAN_POINT('',(0.0,0.0,0.0));
-#41=DIRECTION('',(0.0,0.0,1.0));
+#40=CARTESIAN_POINT('',(3.0,-2.0,5.0));
+#41=DIRECTION('',(0.0,1.0,0.0));
 #42=DIRECTION('',(1.0,0.0,0.0));
-#43=AXIS2_PLACEMENT_3D('',#41,#40,#42);
+#43=AXIS2_PLACEMENT_3D('',#40,#41,#42);
 #44=CARTESIAN_POINT('',(10.0,0.0,0.0));
-#45=AXIS2_PLACEMENT_3D('',#41,#44,#42);
+#45=AXIS2_PLACEMENT_3D('',#44,#41,#42);
 #50=PLANE('',#43);
 #51=PLANE('',#45);
 #70=EDGE_LOOP('',());
@@ -1319,6 +1366,11 @@ def selftest() -> int:
     assert solids[0].product_name == "Widget", solids[0]
     assert len(solids[0].faces) == 2, solids[0].faces
     assert {f.entity for f in solids[0].faces} == {PLANE}
+    assert {(tuple(f.params["origin"]), tuple(f.params["normal"]))
+            for f in solids[0].faces} == {
+        ((3.0, -2.0, 5.0), (0.0, 1.0, 0.0)),
+        ((10.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    }, solids[0].faces
 
     print("selftest ok: transformed cube, 1x360 vs 2x180, cone/sphere/"
           "torus/bspline, 3 negatives, issue83 boundaries, STEP parse")
