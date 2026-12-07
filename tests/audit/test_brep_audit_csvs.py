@@ -1,7 +1,7 @@
-"""Synthetic tests for scripts/triage/check_brep_audit_csvs.py (dyn-47).
+"""Synthetic tests for scripts/triage/check_brep_audit_csvs.py (dyn-47/48).
 
-The checker is the gate for the two committed audit evidence families, so
-it is exercised on small synthetic CSVs: one clean pair (no errors) and
+The checker is the gate for the three committed audit evidence families,
+so it is exercised on small synthetic CSVs: one clean set (no errors) and
 one mutation per validation rule (each mutation must be named).
 """
 
@@ -18,6 +18,14 @@ FINDINGS_HEADER = (
     "id,file,line,class,severity,confidence,summary,repro_test,impact\n"
 )
 FUZZ_HEADER = "twin,cases,divergences,seed,first_divergence_hex,first_divergence_detail\n"
+FIXES_HEADER = "check,metric,before,after,delta,detail\n"
+FIXES_ROWS = (
+    'twin_fuzz,seebody_gp divergences,1,0,-1,"500 cases"\n'
+    'twin_fuzz,spec_tree divergences,0,0,0,"500 cases"\n'
+    'seebody_parity,committed fixtures,0,336,336,"generated"\n'
+    'boundary_weld_dev40,exact_ok parts,17,17,0,"40 dev parts"\n'
+    'audit_repro,xfail repros,4,2,-2,"AUD-01 and AUD-04 flipped"\n'
+)
 
 
 def _checker():
@@ -50,15 +58,55 @@ def _fuzz(path: Path, extra: str = "") -> Path:
     return path
 
 
+def _fixes(path: Path, rows: str = FIXES_ROWS) -> Path:
+    path.write_text(FIXES_HEADER + rows, encoding="utf-8")
+    return path
+
+
 def test_committed_csvs_pass_the_checker(tmp_path):
     checker = _checker()
     assert checker.main([]) == 0
 
 
-def test_clean_synthetic_pair_has_no_errors(tmp_path):
+def test_clean_synthetic_set_has_no_errors(tmp_path):
     checker = _checker()
     assert checker.check_findings(_findings(tmp_path / "f.csv")) == []
     assert checker.check_twin_fuzz(_fuzz(tmp_path / "z.csv")) == []
+    assert checker.check_fixes(_fixes(tmp_path / "x.csv")) == []
+
+
+def test_before_after_delta_must_be_after_minus_before(tmp_path):
+    checker = _checker()
+    path = _fixes(
+        tmp_path / "x.csv",
+        FIXES_ROWS.replace("1,0,-1", "1,0,0"),
+    )
+    errors = checker.check_fixes(path)
+    assert any("delta 0 != after 0 - before 1" in error for error in errors), errors
+
+
+def test_before_after_missing_family_is_named(tmp_path):
+    checker = _checker()
+    path = _fixes(
+        tmp_path / "x.csv",
+        "".join(
+            line + "\n"
+            for line in FIXES_ROWS.splitlines()
+            if not line.startswith("boundary_weld_dev40")
+        ),
+    )
+    errors = checker.check_fixes(path)
+    assert any("missing fix row(s) ['boundary_weld_dev40']" in error for error in errors), errors
+
+
+def test_before_after_duplicate_row_is_named(tmp_path):
+    checker = _checker()
+    path = _fixes(
+        tmp_path / "x.csv",
+        FIXES_ROWS + "twin_fuzz,seebody_gp divergences,1,1,0,\"again\"\n",
+    )
+    errors = checker.check_fixes(path)
+    assert any("duplicate row" in error for error in errors), errors
 
 
 def test_unknown_severity_is_named(tmp_path):

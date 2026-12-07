@@ -1,10 +1,11 @@
 """dyn-47 brep audit repros: each test pins ONE audited defect.
 
-Every test here is ``xfail(strict=True)``: it fails on today's tree for
-the documented reason and turns into an XPASS (a CI failure) the moment
-the defect is fixed, which is the prompt to delete the test and flip the
-finding row.  They are CI-safe synthetic repros: no corpus, no OCCT, no
-cargo.
+The findings fixed by dyn-48 (AUD-01, AUD-04) are plain regression tests
+now.  The still-open ones are ``xfail(strict=True)``: each fails on
+today's tree for the documented reason and turns into an XPASS (a CI
+failure) the moment the defect is fixed, which is the prompt to delete
+the test and flip the finding row.  They are CI-safe synthetic repros: no
+corpus, no OCCT, no cargo.
 
 The matching rows live in ``docs/evidence/data/brep-audit-findings.csv``
 and the prose in ``docs/evidence/2026-12-07-brep-audit.md``.
@@ -190,12 +191,6 @@ def test_coaxial_cone_intersection_lies_on_both_cones() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="AUD-04: boundary_weld._grid_clusters unions every candidate "
-    "within tol of one bucketed anchor, so the cluster span reaches 2*tol "
-    "although the docstring promises no chaining",
-)
 def test_grid_clusters_never_span_more_than_the_tolerance() -> None:
     tol = 1e-4
     # The middle point is the anchor (processed first by index order); both

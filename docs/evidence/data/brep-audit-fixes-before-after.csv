@@ -1,0 +1,6 @@
+check,metric,before,after,delta,detail
+twin_fuzz,seebody_gp divergences,1,0,-1,"500 cases, seed 20261207: the dyn-47 committed row (AUD-01 case 128) then the dyn-48 rerun on the fixed twins"
+twin_fuzz,spec_tree divergences,0,0,0,"500 cases, seed 20261207: unchanged by dyn-48"
+seebody_parity,committed fixtures,0,336,336,"AUD-05: port/tests/fixtures/seebody_gp_parity.json (generated Python expectations, replayed by port/tests/seebody_gp_parity.rs)"
+boundary_weld_dev40,exact_ok parts,17,17,0,"40 dev parts (exact_step_corpus_run --split dev --limit 40, manifest order) with the production emitter; the AUD-04 fix must not drop"
+audit_repro,xfail repros,4,2,-2,"AUD-01 and AUD-04 flipped to passing regression tests; AUD-02/AUD-03 keep their strict xfail (dyn-49)"
