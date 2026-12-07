@@ -14,7 +14,8 @@ never opened.
 **Method**: `scripts/triage/diag_name_run_values.py` -- one corpus file at a
 time, manifest order, no randomness, a 120 s wall cap per part, run in chunks
 of 40 under `ulimit -Sv 4000000`; the baseline value sites are the committed
-decoder's (`scan_spec_tree`, unchanged).
+decoder's (`scan_spec_tree`; this ticket changes nothing there, and the run is
+on the rebased tree that includes dyn-42's widened framing F-03).
 **Data**: `name-run-values-per-part.csv` (one wide row per dev part),
 `name-run-values-candidates.csv` (every aggregate), and
 `name-run-values-before-after.csv` (per-part baseline vs candidate, never
