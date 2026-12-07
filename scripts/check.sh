@@ -50,9 +50,16 @@ echo "check: w20 CSV quoting"
 # dyn-18 corner-refit evidence family: diag + before/after CSVs.
 echo "check: corner-refit CSVs"
 "$PY" scripts/triage/check_corner_refit_csvs.py
+# dyn-27 unfitted-face taxonomy: per-part, family and greedy-curve CSVs.
+echo "check: unfitted-face taxonomy CSVs"
+"$PY" scripts/triage/check_unfitted_faces_csvs.py
+
 # dyn-23 edge-spline / rule-2 evidence family: diagnosis + before/after.
 echo "check: edge/rule-2 CSVs"
 "$PY" scripts/triage/check_edge_rule2_csvs.py
+# dyn-28 no-closed-shell evidence family: diag + classes + before/after.
+echo "check: no-closed-shell CSVs"
+"$PY" scripts/triage/check_no_closed_shell_csvs.py
 
 # cp-08a cone-support evidence family: per-part before/after + failure classes.
 echo "check: cone CSVs"

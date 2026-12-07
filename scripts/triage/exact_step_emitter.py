@@ -53,6 +53,7 @@ from catpart.brep.exact_types import (
     FaceGroup,
     FaceSurface,
 )
+from catpart.brep.shell_closure import close_shells
 from catpart.brep.surface_fit import refine_face_groups
 from catpart.geometry.export import export_mesh_with_faces
 
@@ -193,6 +194,67 @@ def _surface_refusal(surface: FaceSurface | None) -> str | None:
 # ---------------------------------------------------------------------------
 
 
+def _apply_shell_closure(
+    vertices: Sequence[Sequence[float]],
+    triangles: Sequence[Sequence[int]],
+    groups: Sequence[FaceGroup],
+    *,
+    enabled: bool,
+    planar_caps: bool,
+) -> tuple[
+    list[Point],
+    list[Triangle],
+    tuple[FaceGroup, ...],
+    dict[str, Any],
+]:
+    """Run :func:`close_shells` before fitting; never raises.
+
+    Returns the (possibly repaired) pool, the *flat* triangle list the
+    repaired groups describe, the groups, and a metadata dict.  When
+    nothing changes the input lists are returned untouched, so the
+    closed-mesh fast path keeps the corpus exporter byte-identical.
+    """
+    points = [tuple(float(component) for component in vertex) for vertex in vertices]
+    flat = [tuple(int(index) for index in triangle) for triangle in triangles]
+    if not enabled:
+        return points, flat, tuple(groups), {"shell_closure": False}
+    try:
+        result = close_shells(
+            points,
+            groups,
+            allow_planar_caps=planar_caps,
+        )
+    except Exception as exc:  # noqa: BLE001 - closure is advisory
+        return (
+            points,
+            flat,
+            tuple(groups),
+            {"shell_closure": True, "shell_closure_refused": f"{type(exc).__name__}: {exc}"},
+        )
+    info: dict[str, Any] = {
+        "shell_closure": True,
+        "shell_closure_steps": list(result.steps),
+        "shell_closure_boundary_before": result.boundary_edges_before,
+        "shell_closure_boundary_after": result.boundary_edges_after,
+        "shell_closure_closed_before": result.closed_components_before,
+        "shell_closure_closed_after": result.closed_components_after,
+        "shell_closure_orientation_flips": result.orientation_flips,
+        "shell_closure_welded_vertices": result.welded_vertices,
+        "shell_closure_t_junction_splits": result.t_junction_splits,
+        "shell_closure_planar_caps": len(result.planar_caps),
+    }
+    if result.refused is not None:
+        info["shell_closure_refused"] = result.refused
+        return points, flat, tuple(groups), info
+    if result.face_groups == tuple(groups) and result.vertices == tuple(points):
+        return points, flat, tuple(groups), info
+    repaired_vertices = [tuple(vertex) for vertex in result.vertices]
+    repaired_triangles = [
+        tuple(triangle) for group in result.face_groups for triangle in group.triangles
+    ]
+    return repaired_vertices, repaired_triangles, result.face_groups, info
+
+
 def _emit_from_groups(
     vertices: Sequence[Sequence[float]],
     triangles: Sequence[Sequence[int]],
@@ -201,19 +263,34 @@ def _emit_from_groups(
     merge_cosurface: bool = True,
     tol_mm: float = 1e-3,
     header_name: str | None = None,
-) -> ExactStepExport:
+    shell_closure: bool = True,
+    planar_caps: bool = False,
+) -> tuple[ExactStepExport, list[Triangle]]:
     """Fit, re-index and render already-exported mesh geometry.
 
     This is the in-memory half of :func:`emit_exact_step`; the CLI's
     ``--selftest`` and the tests drive it directly with synthetic solids.
+    The second return value is the flat triangle list of the geometry
+    actually exported (closure may split or cap triangles), so the
+    corpus runner's mesh-volume / rule-3 cross-check sees the same
+    surface the STEP writer did.
     """
+    vertices, triangles, groups, closure = _apply_shell_closure(
+        vertices,
+        triangles,
+        groups,
+        enabled=shell_closure,
+        planar_caps=planar_caps,
+    )
     base: dict[str, Any] = {
         "vertex_count": len(vertices),
         "triangle_count": len(triangles),
         "group_count": len(groups),
         "merge_cosurface": merge_cosurface,
         "tol_mm": tol_mm,
+        **closure,
     }
+    final_triangles = [tuple(int(index) for index in triangle) for triangle in triangles]
     try:
         refined, fitted = refine_face_groups(
             vertices,
@@ -226,7 +303,7 @@ def _emit_from_groups(
         # be folded into the structured refusal taxonomy by this catch.
         raise
     except Exception as exc:  # noqa: BLE001 - a fit defect is a refusal, not a crash
-        return _refusal(f"fit-failed:{type(exc).__name__}: {exc}", base)
+        return _refusal(f"fit-failed:{type(exc).__name__}: {exc}", base), final_triangles
     base["refined_group_count"] = len(refined)
 
     rewritten, surfaces, stats = _reindex_face_keys(refined, fitted)
@@ -235,11 +312,11 @@ def _emit_from_groups(
     try:
         extraction = exact_solid.extract_closed_components(vertices, rewritten)
     except ExactSolidError as exc:
-        return _refusal(exc.refusal, {**base, "detail": exc.detail})
+        return _refusal(exc.refusal, {**base, "detail": exc.detail}), final_triangles
     except TimeoutError:
         raise
     except Exception as exc:  # noqa: BLE001 - topology defects are refusals
-        return _refusal(f"topology-failed:{type(exc).__name__}: {exc}", base)
+        return _refusal(f"topology-failed:{type(exc).__name__}: {exc}", base), final_triangles
     if not extraction.solids:
         details = "; ".join(
             f"component {item.component_id}: {item.reason} ({item.detail})"
@@ -248,7 +325,7 @@ def _emit_from_groups(
         return _refusal(
             "no-closed-shell",
             {**base, "detail": details or "no closed manifold component"},
-        )
+        ), final_triangles
 
     for solid in extraction.solids:
         for shell in (solid.outer, *solid.voids):
@@ -257,7 +334,7 @@ def _emit_from_groups(
                 if reason is not None:
                     return _refusal(
                         reason, {**base, "face_id": int(face.face_id)}
-                    )
+                    ), final_triangles
 
     try:
         export = exact_solid.render_exact_solid_step(
@@ -269,10 +346,10 @@ def _emit_from_groups(
     except TimeoutError:
         raise
     except Exception as exc:  # noqa: BLE001 - render defects are refusals
-        return _refusal(f"render-failed:{type(exc).__name__}: {exc}", base)
+        return _refusal(f"render-failed:{type(exc).__name__}: {exc}", base), final_triangles
     if export.refusal is None and not export.step_text:
-        return _refusal("render-failed:empty-step-text", base)
-    return _with_metadata(export, base)
+        return _refusal("render-failed:empty-step-text", base), final_triangles
+    return _with_metadata(export, base), final_triangles
 
 
 def emit_exact_step(
@@ -281,6 +358,8 @@ def emit_exact_step(
     merge_cosurface: bool = True,
     tol_mm: float = 1e-3,
     header_name: str | None = None,
+    shell_closure: bool = True,
+    planar_caps: bool = False,
 ) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
     """Emit one CATPart as an exact STEP solid (corpus-runner contract).
 
@@ -302,19 +381,37 @@ def emit_exact_step(
         if data is not None:
             data.close()
 
-    export = _emit_from_groups(
+    export, triangle_list = _emit_from_groups(
         vertices,
         triangles,
         groups,
         merge_cosurface=merge_cosurface,
         tol_mm=tol_mm,
         header_name=header_name,
+        shell_closure=shell_closure,
+        planar_caps=planar_caps,
     )
     vertex_list = [tuple(float(component) for component in vertex) for vertex in vertices]
-    triangle_list = [
-        tuple(int(index) for index in triangle) for triangle in triangles
-    ]
     return export, vertex_list, triangle_list
+
+
+def emit_exact_step_before(
+    path: Path,
+    **kwargs: Any,
+) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
+    """A/B 'before' arm: the pre-dyn-28 pipeline (closure disabled)."""
+    kwargs["shell_closure"] = False
+    return emit_exact_step(path, **kwargs)
+
+
+def emit_exact_step_with_closure(
+    path: Path,
+    **kwargs: Any,
+) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
+    """'After' arm: closure with the measured planar-cap step enabled."""
+    kwargs["shell_closure"] = True
+    kwargs.setdefault("planar_caps", True)
+    return emit_exact_step(path, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -455,7 +552,9 @@ def _run_selftest(occ_python: str | None) -> int:
     failures: list[str] = []
 
     vertices, triangles, groups = _box_geometry()
-    export = _emit_from_groups(vertices, triangles, groups)
+    export, _final_triangles = _emit_from_groups(
+        vertices, triangles, groups, shell_closure=False
+    )
     if export.refusal is not None:
         failures.append(f"planar box refused: {export.refusal}")
     elif not export.step_text:
