@@ -1,0 +1,535 @@
+"""Tensor-product B-spline evaluation and nearest-point helpers (cp-08c).
+
+The exact-STEP contract (``exact_types.FaceSurface``) carries a
+``B_SPLINE_SURFACE_WITH_KNOTS`` as a control net plus two knot lanes.
+This module is the stdlib-only evaluator shared by the fitter
+(``surface_fit.py``) and the emitter (``exact_solid.py``): it evaluates a
+patch and its first partials, projects a point onto a patch, and projects
+onto a B-spline curve (used by a surface-of-revolution meridian profile).
+
+Knot lanes are stored as distinct knots plus their multiplicities, exactly
+like STEP's ``B_SPLINE_SURFACE_WITH_KNOTS``.  The expanded knot vector is
+rebuilt on demand.  Endpoints are clamped by contract (the fitter and the
+decoder both use open uniform lanes), so ``t`` outside the domain is
+clamped rather than extrapolated.
+
+The nearest-point projection uses a deterministic coarse parameter scan
+followed by a Gauss-Newton refinement of the two orthogonality equations
+``(S(u,v) - p) . S_u = 0`` and ``(S(u,v) - p) . S_v = 0``.  It is the
+fallback for decoded patches, whose parameter frame is unknown; a fitted
+patch carries a ``frame`` so the emitter uses its exact graph
+parameterization instead of this search.
+"""
+
+from __future__ import annotations
+
+import math
+
+__all__ = [
+    "basis_row",
+    "curve_derivative",
+    "curve_derivative_2d",
+    "curve_evaluate",
+    "curve_evaluate_2d",
+    "curve_nearest_2d",
+    "expand_knots",
+    "greville_abscissae",
+    "open_uniform_knots",
+    "surface_derivatives",
+    "surface_evaluate",
+    "surface_nearest",
+]
+
+Point2 = tuple[float, float]
+Point3 = tuple[float, float, float]
+
+
+def _dot(a: Point3, b: Point3) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _sub(a: Point3, b: Point3) -> Point3:
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _unit(value: Point3) -> Point3 | None:
+    length = math.sqrt(_dot(value, value))
+    if length <= 1e-15:
+        return None
+    return (value[0] / length, value[1] / length, value[2] / length)
+
+
+def expand_knots(knots, multiplicities) -> tuple[float, ...]:
+    """Expand distinct knots plus multiplicities into the full lane."""
+    expanded: list[float] = []
+    for knot, multiplicity in zip(knots, multiplicities):
+        for _ in range(int(multiplicity)):
+            expanded.append(float(knot))
+    return tuple(expanded)
+
+
+def open_uniform_knots(
+    control_count: int, degree: int
+) -> tuple[tuple[float, ...], tuple[int, ...]]:
+    """Clamped open uniform knots on ``[0, 1]`` for ``control_count`` poles.
+
+    Returns ``(distinct_knots, multiplicities)``; the multiplicity sum is
+    ``control_count + degree + 1`` and every interior knot has multiplicity
+    one, which is the contract the STEP writer validates.
+    """
+    if control_count < degree + 1:
+        raise ValueError("control_count must be at least degree + 1")
+    interior = control_count - degree - 1
+    knots = [0.0]
+    multiplicities = [degree + 1]
+    for index in range(1, interior + 1):
+        knots.append(index / (interior + 1))
+        multiplicities.append(1)
+    knots.append(1.0)
+    multiplicities.append(degree + 1)
+    return tuple(knots), tuple(multiplicities)
+
+
+def greville_abscissae(
+    knots, multiplicities, degree: int
+) -> tuple[float, ...]:
+    """Greville abscissae of a knot lane (``control_count`` values)."""
+    expanded = expand_knots(knots, multiplicities)
+    control_count = len(expanded) - degree - 1
+    values: list[float] = []
+    for index in range(control_count):
+        values.append(
+            sum(expanded[index + 1 : index + degree + 1]) / float(degree)
+        )
+    return tuple(values)
+
+
+def _find_span(
+    control_count: int, degree: int, parameter: float, knots
+) -> int:
+    last = control_count - 1
+    if parameter >= knots[last + 1]:
+        return last
+    if parameter <= knots[degree]:
+        return degree
+    low = degree
+    high = last + 1
+    middle = (low + high) // 2
+    while parameter < knots[middle] or parameter >= knots[middle + 1]:
+        if parameter < knots[middle]:
+            high = middle
+        else:
+            low = middle
+        middle = (low + high) // 2
+    return middle
+
+
+def _basis(
+    span: int, parameter: float, degree: int, knots
+) -> tuple[int, list[float]]:
+    values = [0.0] * (degree + 1)
+    left = [0.0] * (degree + 1)
+    right = [0.0] * (degree + 1)
+    values[0] = 1.0
+    for order in range(1, degree + 1):
+        left[order] = parameter - knots[span + 1 - order]
+        right[order] = knots[span + order] - parameter
+        saved = 0.0
+        for index in range(order):
+            denominator = right[index + 1] + left[order - index]
+            temporary = values[index] / denominator if denominator else 0.0
+            values[index] = saved + right[index + 1] * temporary
+            saved = left[order - index] * temporary
+        values[order] = saved
+    return span - degree, values
+
+
+def basis_row(
+    knots, multiplicities, degree: int, parameter: float
+) -> tuple[int, tuple[float, ...], float]:
+    """The non-zero B-spline basis row at ``parameter``.
+
+    Returns ``(first_control_index, values, clamped_parameter)`` where
+    ``values[i]`` multiplies control point ``first_control_index + i``.
+    """
+    expanded = expand_knots(knots, multiplicities)
+    control_count = len(expanded) - degree - 1
+    low = expanded[degree]
+    high = expanded[control_count]
+    parameter = min(high, max(low, float(parameter)))
+    span = _find_span(control_count, degree, parameter, expanded)
+    start, values = _basis(span, parameter, degree, expanded)
+    return start, tuple(values), parameter
+
+
+def _curve_row(params: dict, parameter: float):
+    control = params["control_points"]
+    degree = int(params["degree"])
+    knots = expand_knots(params["knots"], params["multiplicities"])
+    control_count = len(control)
+    low = knots[degree]
+    high = knots[control_count]
+    parameter = min(high, max(low, float(parameter)))
+    span = _find_span(control_count, degree, parameter, knots)
+    start, values = _basis(span, parameter, degree, knots)
+    return start, values, knots
+
+
+def curve_evaluate(params: dict, parameter: float) -> Point3:
+    """Evaluate a 3D B-spline curve at ``parameter``."""
+    control = params["control_points"]
+    start, values, _knots = _curve_row(params, parameter)
+    point = (0.0, 0.0, 0.0)
+    for offset, value in enumerate(values):
+        if value == 0.0:
+            continue
+        pole = control[start + offset]
+        point = (
+            point[0] + value * float(pole[0]),
+            point[1] + value * float(pole[1]),
+            point[2] + value * float(pole[2]),
+        )
+    return point
+
+
+def _curve_row_generic(control, degree: int, knots, parameter: float):
+    control_count = len(control)
+    low = knots[degree]
+    high = knots[control_count]
+    parameter = min(high, max(low, float(parameter)))
+    span = _find_span(control_count, degree, parameter, knots)
+    start, values = _basis(span, parameter, degree, knots)
+    return start, values, parameter
+
+
+def curve_evaluate_2d(params: dict, parameter: float) -> tuple[float, float]:
+    """Evaluate a 2D B-spline curve at ``parameter``."""
+    control = params["control_points"]
+    start, values, _knots = _curve_row(params, parameter)
+    x = y = 0.0
+    for offset, value in enumerate(values):
+        if value == 0.0:
+            continue
+        pole = control[start + offset]
+        x += value * float(pole[0])
+        y += value * float(pole[1])
+    return x, y
+
+
+def curve_derivative(params: dict, parameter: float) -> Point3:
+    """First derivative of a 3D B-spline curve (central difference)."""
+    knots = expand_knots(params["knots"], params["multiplicities"])
+    degree = int(params["degree"])
+    control_count = len(params["control_points"])
+    low = knots[degree]
+    high = knots[control_count]
+    span = high - low
+    step = max(1e-9, 1e-6 * span)
+    center = min(high, max(low, float(parameter)))
+    left = max(low, center - step)
+    right = min(high, center + step)
+    if right <= left:
+        return (0.0, 0.0, 0.0)
+    high_point = curve_evaluate(params, right)
+    low_point = curve_evaluate(params, left)
+    inverse = 1.0 / (right - left)
+    return (
+        (high_point[0] - low_point[0]) * inverse,
+        (high_point[1] - low_point[1]) * inverse,
+        (high_point[2] - low_point[2]) * inverse,
+    )
+
+
+def curve_derivative_2d(params: dict, parameter: float) -> tuple[float, float]:
+    """First derivative of a 2D B-spline curve (central difference)."""
+    knots = expand_knots(params["knots"], params["multiplicities"])
+    degree = int(params["degree"])
+    control_count = len(params["control_points"])
+    low = knots[degree]
+    high = knots[control_count]
+    span = high - low
+    step = max(1e-9, 1e-6 * span)
+    center = min(high, max(low, float(parameter)))
+    left = max(low, center - step)
+    right = min(high, center + step)
+    if right <= left:
+        return (0.0, 0.0)
+    high_point = curve_evaluate_2d(params, right)
+    low_point = curve_evaluate_2d(params, left)
+    inverse = 1.0 / (right - left)
+    return (
+        (high_point[0] - low_point[0]) * inverse,
+        (high_point[1] - low_point[1]) * inverse,
+    )
+
+
+def _curve_nearest_2d(
+    control: list[Point2], degree: int, knots, parameter: float, point: Point2
+) -> tuple[float, Point2, Point2, float]:
+    start, values, clamped = _curve_row_generic(
+        control, degree, knots, parameter
+    )
+    qx = qy = 0.0
+    for offset, value in enumerate(values):
+        pole = control[start + offset]
+        qx += value * pole[0]
+        qy += value * pole[1]
+    distance = math.hypot(qx - point[0], qy - point[1])
+    return clamped, (qx, qy), (0.0, 0.0), distance
+
+
+def curve_nearest_2d(
+    params: dict, point: Point2, *, samples: int = 48
+) -> tuple[float, Point2, Point2, float]:
+    """Nearest point on a 2D B-spline curve.
+
+    Returns ``(parameter, point, unit_tangent, distance)``.  A coarse scan
+    locates the basin, then a golden-section search on the squared distance
+    refines it; the tangent is taken from the analytic control polygon
+    difference at the returned parameter via a central difference.
+    """
+    knots = expand_knots(params["knots"], params["multiplicities"])
+    degree = int(params["degree"])
+    control = [
+        (float(pole[0]), float(pole[1])) for pole in params["control_points"]
+    ]
+    control_count = len(control)
+    low = knots[degree]
+    high = knots[control_count]
+    if not high > low:
+        raise ValueError("curve domain is empty")
+    count = max(8, int(samples))
+    best_parameter = low
+    best_distance = math.inf
+    for index in range(count + 1):
+        parameter = low + (high - low) * index / count
+        _value, _q, _tangent, distance = _curve_nearest_2d(
+            control, degree, knots, parameter, point
+        )
+        if distance < best_distance:
+            best_distance = distance
+            best_parameter = parameter
+    step = (high - low) / count
+    left = max(low, best_parameter - step)
+    right = min(high, best_parameter + step)
+    for _ in range(40):
+        third = (right - left) / 3.0
+        first = left + third
+        second = right - third
+        _v1, _q1, _t1, d1 = _curve_nearest_2d(
+            control, degree, knots, first, point
+        )
+        _v2, _q2, _t2, d2 = _curve_nearest_2d(
+            control, degree, knots, second, point
+        )
+        if d1 <= d2:
+            right = second
+        else:
+            left = first
+    parameter = 0.5 * (left + right)
+    parameter, q, _tangent, distance = _curve_nearest_2d(
+        control, degree, knots, parameter, point
+    )
+    step = max(1e-9, 1e-6 * (high - low))
+    before = max(low, parameter - step)
+    after = min(high, parameter + step)
+    _v0, q_before, _t0, _d0 = _curve_nearest_2d(
+        control, degree, knots, before, point
+    )
+    _v1, q_after, _t1, _d1 = _curve_nearest_2d(
+        control, degree, knots, after, point
+    )
+    tx = q_after[0] - q_before[0]
+    ty = q_after[1] - q_before[1]
+    length = math.hypot(tx, ty)
+    tangent = (tx / length, ty / length) if length > 1e-15 else (1.0, 0.0)
+    return parameter, q, tangent, distance
+
+
+def _surface_row(params: dict, u: float, v: float):
+    control = params["control_points"]
+    u_degree = int(params["u_degree"])
+    v_degree = int(params["v_degree"])
+    u_knots = expand_knots(params["u_knots"], params["u_multiplicities"])
+    v_knots = expand_knots(params["v_knots"], params["v_multiplicities"])
+    u_count = len(control)
+    v_count = len(control[0])
+    u = min(u_knots[u_count], max(u_knots[u_degree], float(u)))
+    v = min(v_knots[v_count], max(v_knots[v_degree], float(v)))
+    u_span = _find_span(u_count, u_degree, u, u_knots)
+    v_span = _find_span(v_count, v_degree, v, v_knots)
+    u_start, u_values = _basis(u_span, u, u_degree, u_knots)
+    v_start, v_values = _basis(v_span, v, v_degree, v_knots)
+    return u_start, u_values, v_start, v_values, u, v
+
+
+def surface_evaluate(params: dict, u: float, v: float) -> Point3:
+    """Evaluate a tensor-product B-spline surface at ``(u, v)``.
+
+    A rational net is evaluated in homogeneous coordinates (the weight
+    grid mirrors the control grid) so decoded ``RATIONAL_B_SPLINE``
+    patches keep the same distance/orientation semantics as the fitted
+    non-rational ones.
+    """
+    control = params["control_points"]
+    weights = params.get("weights")
+    u_start, u_values, v_start, v_values, _u, _v = _surface_row(
+        params, u, v
+    )
+    point = [0.0, 0.0, 0.0]
+    denominator = 0.0
+    for i, u_value in enumerate(u_values):
+        if u_value == 0.0:
+            continue
+        row = control[u_start + i]
+        weight_row = weights[u_start + i] if weights is not None else None
+        for j, v_value in enumerate(v_values):
+            if v_value == 0.0:
+                continue
+            pole = row[v_start + j]
+            weight = u_value * v_value
+            if weight_row is not None:
+                weight *= float(weight_row[v_start + j])
+                denominator += weight
+            point[0] += weight * float(pole[0])
+            point[1] += weight * float(pole[1])
+            point[2] += weight * float(pole[2])
+    if denominator > 0.0:
+        return (
+            point[0] / denominator,
+            point[1] / denominator,
+            point[2] / denominator,
+        )
+    return (point[0], point[1], point[2])
+
+
+def surface_derivatives(
+    params: dict, u: float, v: float
+) -> tuple[Point3, Point3]:
+    """First partials ``(S_u, S_v)`` by central differences."""
+    control = params["control_points"]
+    u_knots = expand_knots(params["u_knots"], params["u_multiplicities"])
+    v_knots = expand_knots(params["v_knots"], params["v_multiplicities"])
+    u_degree = int(params["u_degree"])
+    v_degree = int(params["v_degree"])
+    u_low, u_high = u_knots[u_degree], u_knots[len(control)]
+    v_low, v_high = v_knots[v_degree], v_knots[len(control[0])]
+    u_step = max(1e-9, 1e-6 * (u_high - u_low))
+    v_step = max(1e-9, 1e-6 * (v_high - v_low))
+    u = min(u_high, max(u_low, float(u)))
+    v = min(v_high, max(v_low, float(v)))
+    u_before = max(u_low, u - u_step)
+    u_after = min(u_high, u + u_step)
+    v_before = max(v_low, v - v_step)
+    v_after = min(v_high, v + v_step)
+    if u_after <= u_before:
+        su = (0.0, 0.0, 0.0)
+    else:
+        high = surface_evaluate(params, u_after, v)
+        low = surface_evaluate(params, u_before, v)
+        inverse = 1.0 / (u_after - u_before)
+        su = (
+            (high[0] - low[0]) * inverse,
+            (high[1] - low[1]) * inverse,
+            (high[2] - low[2]) * inverse,
+        )
+    if v_after <= v_before:
+        sv = (0.0, 0.0, 0.0)
+    else:
+        high = surface_evaluate(params, u, v_after)
+        low = surface_evaluate(params, u, v_before)
+        inverse = 1.0 / (v_after - v_before)
+        sv = (
+            (high[0] - low[0]) * inverse,
+            (high[1] - low[1]) * inverse,
+            (high[2] - low[2]) * inverse,
+        )
+    return su, sv
+
+
+def _surface_nearest_once(
+    params: dict, point: Point3, u: float, v: float
+) -> tuple[float, float, float]:
+    control = params["control_points"]
+    u_knots = expand_knots(params["u_knots"], params["u_multiplicities"])
+    v_knots = expand_knots(params["v_knots"], params["v_multiplicities"])
+    u_degree = int(params["u_degree"])
+    v_degree = int(params["v_degree"])
+    u_low, u_high = u_knots[u_degree], u_knots[len(control)]
+    v_low, v_high = v_knots[v_degree], v_knots[len(control[0])]
+    for _ in range(8):
+        sample = surface_evaluate(params, u, v)
+        su, sv = surface_derivatives(params, u, v)
+        delta = _sub(sample, point)
+        f1 = _dot(delta, su)
+        f2 = _dot(delta, sv)
+        u_step = max(1e-7, 1e-6 * (u_high - u_low))
+        v_step = max(1e-7, 1e-6 * (v_high - v_low))
+        u1 = min(u_high, u + u_step)
+        u0 = max(u_low, u - u_step)
+        v1 = min(v_high, v + v_step)
+        v0 = max(v_low, v - v_step)
+        if u1 <= u0 or v1 <= v0:
+            break
+
+        def equations(uu: float, vv: float) -> tuple[float, float]:
+            sample_uu = surface_evaluate(params, uu, vv)
+            su_uu, sv_uu = surface_derivatives(params, uu, vv)
+            delta_uu = _sub(sample_uu, point)
+            return _dot(delta_uu, su_uu), _dot(delta_uu, sv_uu)
+
+        e_uu, e_uv = equations(u1, v)
+        e_lu, e_lv = equations(u0, v)
+        e_vu, e_vv = equations(u, v1)
+        e_du, e_dv = equations(u, v0)
+        j11 = (e_uu - e_lu) / (u1 - u0)
+        j21 = (e_uv - e_lv) / (u1 - u0)
+        j12 = (e_vu - e_du) / (v1 - v0)
+        j22 = (e_vv - e_dv) / (v1 - v0)
+        determinant = j11 * j22 - j12 * j21
+        if abs(determinant) <= 1e-18:
+            break
+        step_u = (-f1 * j22 + f2 * j12) / determinant
+        step_v = (-f2 * j11 + f1 * j21) / determinant
+        max_step = 0.25 * max(u_high - u_low, v_high - v_low)
+        if abs(step_u) > max_step:
+            step_u = math.copysign(max_step, step_u)
+        if abs(step_v) > max_step:
+            step_v = math.copysign(max_step, step_v)
+        u = min(u_high, max(u_low, u + step_u))
+        v = min(v_high, max(v_low, v + step_v))
+    sample = surface_evaluate(params, u, v)
+    return u, v, math.sqrt(_dot(_sub(sample, point), _sub(sample, point)))
+
+
+def surface_nearest(
+    params: dict, point: Point3, *, grid: int = 6
+) -> tuple[float, float, Point3, float]:
+    """Project ``point`` onto a patch.
+
+    Returns ``(u, v, point_on_surface, distance)``.  The coarse scan is
+    deterministic; the Gauss-Newton stage keeps the parameter inside the
+    patch domain, so a point outside the trim still projects to the
+    closest boundary parameter, never to an extrapolated sheet.
+    """
+    control = params["control_points"]
+    u_knots = expand_knots(params["u_knots"], params["u_multiplicities"])
+    v_knots = expand_knots(params["v_knots"], params["v_multiplicities"])
+    u_degree = int(params["u_degree"])
+    v_degree = int(params["v_degree"])
+    u_low, u_high = u_knots[u_degree], u_knots[len(control)]
+    v_low, v_high = v_knots[v_degree], v_knots[len(control[0])]
+    count = max(3, int(grid))
+    best = (math.inf, u_low, v_low)
+    for i in range(count + 1):
+        u = u_low + (u_high - u_low) * i / count
+        for j in range(count + 1):
+            v = v_low + (v_high - v_low) * j / count
+            sample = surface_evaluate(params, u, v)
+            delta = _sub(sample, point)
+            distance = math.sqrt(_dot(delta, delta))
+            if distance < best[0]:
+                best = (distance, u, v)
+    _distance, u, v = best
+    u, v, distance = _surface_nearest_once(params, point, u, v)
+    return u, v, surface_evaluate(params, u, v), distance
