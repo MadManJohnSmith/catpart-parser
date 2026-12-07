@@ -331,8 +331,19 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
         refined, fitted = real_refine(vertices, groups, **kwargs)
         key = next(iter(fitted))
         fitted[key] = FaceSurface(
-            entity="SPHERICAL_SURFACE",
-            params={"center": (0.0, 0.0, 0.0), "radius": 5.0},
+            entity="B_SPLINE_SURFACE_WITH_KNOTS",
+            params={
+            "u_degree": 1,
+            "v_degree": 1,
+            "control_points": [
+                [(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)],
+                [(1.0, 0.0, 0.0), (1.0, 1.0, 0.0)],
+            ],
+            "u_multiplicities": [2, 2],
+            "v_multiplicities": [2, 2],
+            "u_knots": [0.0, 1.0],
+            "v_knots": [0.0, 1.0],
+        },
             same_sense=True,
             provenance="fitted",
             rms_mm=0.0,
@@ -344,7 +355,7 @@ def test_unsupported_surface_is_refused(tmp_path: Path, monkeypatch) -> None:
 
     export, _, _ = ese.emit_exact_step(_part_file(tmp_path))
 
-    assert export.refusal == "unsupported-surface:SPHERICAL_SURFACE"
+    assert export.refusal == "unsupported-surface:B_SPLINE_SURFACE_WITH_KNOTS"
 
 
 def test_selftest_passes(monkeypatch) -> None:
@@ -359,7 +370,15 @@ def test_selftest_passes(monkeypatch) -> None:
     monkeypatch.setattr(
         ese,
         "_supported_entities",
-        lambda: frozenset({"PLANE", "CYLINDRICAL_SURFACE"}),
+        lambda: frozenset(
+            {
+                "PLANE",
+                "CYLINDRICAL_SURFACE",
+                "CONICAL_SURFACE",
+                "SPHERICAL_SURFACE",
+                "TOROIDAL_SURFACE",
+            }
+        ),
     )
     assert ese.main(["--selftest"]) == 0
 

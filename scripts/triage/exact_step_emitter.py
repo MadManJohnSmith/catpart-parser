@@ -595,13 +595,23 @@ def _run_selftest(occ_python: str | None) -> int:
     if len(surfaces) != 12:
         failures.append(f"unique surfaces: got {len(surfaces)}, want 12")
 
+    # B_SPLINE_SURFACE_WITH_KNOTS is an allowed contract entity but no
+    # production B-spline emitter exists yet, so this exercises the same
+    # refusal branch the old TOROIDAL_SURFACE fixture did before cp-08b
+    # made ring tori emittable.
     unsupported = FaceSurface(
-        entity="TOROIDAL_SURFACE",
+        entity="B_SPLINE_SURFACE_WITH_KNOTS",
         params={
-            "origin": (0.0, 0.0, 0.0),
-            "axis": (0.0, 0.0, 1.0),
-            "major_radius": 10.0,
-            "minor_radius": 2.0,
+            "u_degree": 1,
+            "v_degree": 1,
+            "control_points": [
+                [(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)],
+                [(1.0, 0.0, 0.0), (1.0, 1.0, 0.0)],
+            ],
+            "u_multiplicities": [2, 2],
+            "v_multiplicities": [2, 2],
+            "u_knots": [0.0, 1.0],
+            "v_knots": [0.0, 1.0],
         },
         same_sense=True,
         provenance="fitted",
@@ -609,8 +619,15 @@ def _run_selftest(occ_python: str | None) -> int:
         max_mm=0.0,
     )
     reason = _surface_refusal(unsupported)
-    if reason is None or not reason.startswith("unsupported-surface:"):
+    if reason != "unsupported-surface:B_SPLINE_SURFACE_WITH_KNOTS":
         failures.append(f"unsupported surface not refused: {reason}")
+    supported = _supported_entities()
+    for entity in (
+        "SPHERICAL_SURFACE",
+        "TOROIDAL_SURFACE",
+    ):
+        if entity not in supported:
+            failures.append(f"support probe omits {entity}")
     if _surface_refusal(None) != "unfitted-faces":
         failures.append("missing surface is not reported as unfitted-faces")
 
