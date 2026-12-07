@@ -1,0 +1,3825 @@
+{
+  "version": 1,
+  "description": "Structured dictionary of the CATIA V5 .CATPart/.CATProduct byte format: one entry per known structure or field, with locator, layout, plain-language meaning, semantic layer, confidence, corpus coverage with its source, evidence notes, decoder symbol and release scope. Every entry traces to a committed evidence note, format document or decoder; known gaps are explicit entries with confidence negative or unknown.",
+  "entries": [
+    {
+      "id": "header.outer",
+      "file_kind": "both",
+      "parent": null,
+      "locator": {
+        "kind": "fixed_offset",
+        "detail": "bytes 0-32 of the file"
+      },
+      "layout": [
+        {
+          "name": "magic",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "offset": "0-8",
+          "meaning": "ASCII V5_CFV2\\0"
+        },
+        {
+          "name": "dword8",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "8-12",
+          "meaning": "tail-catalog start offset (law H1)"
+        },
+        {
+          "name": "dword12",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "12-16",
+          "meaning": "tail-catalog length (law H1)"
+        },
+        {
+          "name": "ff8",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "offset": "16-24",
+          "meaning": "standard-generation marker; dual-region variant carries dword16/dword20"
+        },
+        {
+          "name": "dword16",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "16-20",
+          "meaning": "dual-region only: offset of an additional CB0001 region"
+        },
+        {
+          "name": "dword20",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "20-24",
+          "meaning": "dual-region only: semantics open"
+        },
+        {
+          "name": "zeros",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "offset": "24-32",
+          "meaning": "zero on the standard generation (24-28 scanned; 28-32 untested)"
+        }
+      ],
+      "meaning": "Outer container header: identifies a CATIA V5 document, locates the named-region catalog at the tail, and records the writer generation (standard ff x 8 or the older dual-region variant).",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "magic 1818/1818 magic-verified files",
+          "source": "docs/format/header.md"
+        },
+        {
+          "claim": "ff x 8 on 1672/1818 (92.0%); dual-region variant 146 files",
+          "source": "docs/format/header.md"
+        },
+        {
+          "claim": "bytes 24-28 zero corpus-wide; bytes 28-32 not captured by any scan",
+          "source": "docs/format/header.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/header.md",
+        "docs/evidence/2026-11-07-container-triage.md",
+        "docs/evidence/2026-11-07-container-table-and-trailer.md"
+      ],
+      "decoder": {
+        "python": "catpart.header:parse_header",
+        "rust": "port/src/header.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "version_marker",
+      "file_kind": "both",
+      "parent": null,
+      "locator": {
+        "kind": "scan",
+        "detail": "CNEXTINFOS-anchored V5RxxSPxxHFxx token in the first 8 KB, fallback first 64 KB"
+      },
+      "layout": [
+        {
+          "name": "token",
+          "type": "ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "release token V5RxxSPxxHFxx"
+        },
+        {
+          "name": "window",
+          "type": "region",
+          "size": "8 KB then 64 KB",
+          "endianness": "n/a",
+          "meaning": "primary then fallback search window"
+        }
+      ],
+      "meaning": "The CATIA release that wrote the file (detected_version). It is what a designer or AI needs to scope every other claim to a release; files without it fall in the unknown bucket.",
+      "semantic_layer": "metadata",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "1402/1818 in the first 8 KB; 1480/1818 with the 64 KB fallback; 338 unknown",
+          "source": "docs/format/header.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/header.md",
+        "docs/evidence/2026-11-07-container-triage.md"
+      ],
+      "decoder": {
+        "python": "catpart.version:detect_version",
+        "rust": "port/src/version.rs"
+      },
+      "versions": "V5R15-V5R24 observed; unknown bucket = 338 files"
+    },
+    {
+      "id": "container_table",
+      "file_kind": "both",
+      "parent": null,
+      "locator": {
+        "kind": "scan",
+        "detail": "anchor dword 02 00 81 20 (0x20810002) at record offset S+32, first 2 MB after the header"
+      },
+      "layout": [
+        {
+          "name": "stream_id",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+0",
+          "meaning": "stream-position value; join key to the directory table"
+        },
+        {
+          "name": "weight",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+4",
+          "meaning": "per-record weight (11/12/13/21 dominant); semantics unproven"
+        },
+        {
+          "name": "table_id",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+8",
+          "meaning": "one of 0x00030001 / 0x00040001 / 0x00050001"
+        },
+        {
+          "name": "index",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+12",
+          "meaning": "1-based index within the table id"
+        },
+        {
+          "name": "f5",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+16",
+          "meaning": "constant 0x006c0001"
+        },
+        {
+          "name": "f6",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+20",
+          "meaning": "constant 2"
+        },
+        {
+          "name": "f7",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+24",
+          "meaning": "small value; semantics unproven"
+        },
+        {
+          "name": "f8",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+28",
+          "meaning": "constant 0"
+        },
+        {
+          "name": "anchor",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+32",
+          "meaning": "constant 0x20810002 (f9)"
+        },
+        {
+          "name": "f10",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "S+36",
+          "meaning": "names-area 8-byte slots + 1 (law T1)"
+        },
+        {
+          "name": "name1",
+          "type": "ascii+z",
+          "size": "variable",
+          "endianness": "n/a",
+          "offset": "S+40",
+          "meaning": "container's own name"
+        },
+        {
+          "name": "name2",
+          "type": "ascii+z",
+          "size": "variable",
+          "endianness": "n/a",
+          "offset": "after name1",
+          "meaning": "base-class/secondary-name annotation"
+        },
+        {
+          "name": "tail",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "offset": "after names padding",
+          "meaning": "constant 03 00 f7 00 03 00 00 00"
+        },
+        {
+          "name": "guid",
+          "type": "bytes[16]",
+          "size": "16",
+          "endianness": "n/a",
+          "offset": "after tail",
+          "meaning": "per-record object id"
+        }
+      ],
+      "meaning": "The container inventory: one record per named container (CATProdCont, CATPrtCont, CGMGeom, ...) with its table id, weight and object GUID. It is the closest thing the format carries to a feature/container list and the source of the part/product kind.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "19300 records on 1810/1818 files, zero rejected anchor positions",
+          "source": "docs/format/container-table.md"
+        },
+        {
+          "claim": "table ids: 0x00030001 17488, 0x00040001 1441, 0x00050001 371",
+          "source": "docs/format/container-table.md"
+        },
+        {
+          "claim": "weights 11 (9455), 12 (4930), 13 (3070), 21 (1198)",
+          "source": "docs/format/container-table.md"
+        },
+        {
+          "claim": "name2 vocabulary exactly 5 values",
+          "source": "docs/format/container-table.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/container-table.md",
+        "docs/evidence/2026-11-07-container-table-and-trailer.md",
+        "docs/evidence/2026-11-08-container-tree.md"
+      ],
+      "decoder": {
+        "python": "catpart.containers:parse_container_table",
+        "rust": "port/src/containers.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "container_table.directory",
+      "file_kind": "both",
+      "parent": "container_table",
+      "locator": {
+        "kind": "container_table",
+        "detail": "40-byte records immediately before the name records, same order"
+      },
+      "layout": [
+        {
+          "name": "d0",
+          "type": "u16 pair",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "low u16 varies; high u16 0x00bf"
+        },
+        {
+          "name": "d1",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "constant 0x2e"
+        },
+        {
+          "name": "d2",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "constant 0"
+        },
+        {
+          "name": "d3",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "usually 0xe7000200; not an identification constant"
+        },
+        {
+          "name": "d4",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "0x01000000 | k"
+        },
+        {
+          "name": "d5",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "cumulative counter"
+        },
+        {
+          "name": "d6",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "join key into the name records' stream_id"
+        },
+        {
+          "name": "d7",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "usually equals d6"
+        },
+        {
+          "name": "d8",
+          "type": "u16 pair",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "two u16 values"
+        },
+        {
+          "name": "d9",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "constant 0"
+        }
+      ],
+      "meaning": "Directory row per container record. Its d6 joins the name table's stream_id and d5 is the prefix sum of weights, which is the only measured ordering law in the file. The parser skips it deliberately; no L1 field needs it.",
+      "semantic_layer": "container",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "directory count == name-record count 0.974 R19 / 0.989 R21",
+          "source": "docs/format/container-table.md"
+        },
+        {
+          "claim": "d6 join: 1702/1810 bijection (94.0%)",
+          "source": "docs/format/container-table.md"
+        },
+        {
+          "claim": "d5 == 1 + cumulative weight: 1702/1810 (94.0%)",
+          "source": "docs/format/container-table.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/container-table.md",
+        "docs/evidence/2026-11-07-container-table-and-trailer.md"
+      ],
+      "decoder": {
+        "python": "catpart.containers:parse_container_table",
+        "rust": "port/src/containers.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "container_kind_law",
+      "file_kind": "both",
+      "parent": "container_table",
+      "locator": {
+        "kind": "container_table",
+        "detail": "presence of CATPrtCont / CATProdCont / CATMechProdCont among the record names"
+      },
+      "layout": [
+        {
+          "name": "kind",
+          "type": "enum",
+          "size": "4 values",
+          "endianness": "n/a",
+          "meaning": "part | product | unknown | not-a-catpart"
+        }
+      ],
+      "meaning": "Whether the document is a .CATPart or a .CATProduct: a table naming CATPrtCont is a part; CATProdCont/CATMechProdCont without CATPrtCont is a product; no table is unknown.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "1436/1436 with-table parts and 374/374 with-table products agree; 8 files have no table",
+          "source": "docs/format/container-table.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/container-table.md",
+        "docs/evidence/2026-11-07-container-kind-law.md"
+      ],
+      "decoder": {
+        "python": "catpart.containers:detect_kind",
+        "rust": "port/src/containers.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "trailer",
+      "file_kind": "both",
+      "parent": null,
+      "locator": {
+        "kind": "fixed_offset",
+        "detail": "last 36 bytes; present only when the file ends with CB__END\\0"
+      },
+      "layout": [
+        {
+          "name": "A",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "-36",
+          "meaning": "constant 1"
+        },
+        {
+          "name": "B",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "-32",
+          "meaning": "absolute offset of the writer registration block"
+        },
+        {
+          "name": "C",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "-28",
+          "meaning": "final region length (stored twice)"
+        },
+        {
+          "name": "D",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "-24",
+          "meaning": "equals C"
+        },
+        {
+          "name": "E",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "-20",
+          "meaning": "0 on 1555/1556"
+        },
+        {
+          "name": "F",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "-16",
+          "meaning": "generation marker: 0 from R19 on; 1/2 older"
+        },
+        {
+          "name": "G",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "offset": "-12",
+          "meaning": "tail-region length == header dword12"
+        },
+        {
+          "name": "marker",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "offset": "-8",
+          "meaning": "CB__END\\0"
+        }
+      ],
+      "meaning": "File trailer: closes the named-region catalog and points at the writer registration block. G is the tail length, A/C/D/E are structural constants or final-region fields, F scopes the writer generation.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "CB__END trailer on 1556/1818 files",
+          "source": "docs/format/trailer.md"
+        },
+        {
+          "claim": "A == 1 on 1556/1556; C == D on 1556/1556; G == dword12 on 1556/1556",
+          "source": "docs/format/trailer.md"
+        },
+        {
+          "claim": "F == 0 on every file from R19 on (1004/1004)",
+          "source": "docs/format/trailer.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/trailer.md",
+        "docs/evidence/2026-11-07-container-table-and-trailer.md",
+        "docs/evidence/2026-11-08-header-tail-semantics.md"
+      ],
+      "decoder": {
+        "python": "catpart.trailer:parse_trailer",
+        "rust": "port/src/trailer.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "trailer.registration",
+      "file_kind": "both",
+      "parent": "trailer",
+      "locator": {
+        "kind": "relative_to_marker",
+        "detail": "at absolute offset B (trailer field), byte-exact 41-byte pattern"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "0x4d or 0x4e; meaning open, repo-dependent"
+        },
+        {
+          "name": "company",
+          "type": "u32le-len ascii",
+          "size": "21",
+          "endianness": "n/a",
+          "meaning": "DASSAULT-SYSTEMES"
+        },
+        {
+          "name": "product",
+          "type": "u32le-len ascii",
+          "size": "9",
+          "endianness": "n/a",
+          "meaning": "CATIA"
+        },
+        {
+          "name": "code",
+          "type": "u32le-len ascii",
+          "size": "10",
+          "endianness": "n/a",
+          "meaning": "041803; identical across versions, meaning open"
+        }
+      ],
+      "meaning": "Writer registration block: names the CAD vendor and product. It is a payload block the trailer points at, not tail content; the same 41-byte pattern occurs many times per file and what selects the B target is open.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "pattern matches on 1553/1556 CB__END files",
+          "source": "docs/format/trailer.md"
+        },
+        {
+          "claim": "identical pattern occurs 3-27 times per file, median 12",
+          "source": "docs/format/trailer.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/trailer.md",
+        "docs/evidence/2026-11-07-container-table-and-trailer.md"
+      ],
+      "decoder": {
+        "python": "catpart.trailer:parse_registration",
+        "rust": "port/src/trailer.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "tail_catalog",
+      "file_kind": "both",
+      "parent": null,
+      "locator": {
+        "kind": "fixed_offset",
+        "detail": "at header dword8; length dword12; magic CATIA_V5 CB0001\\0"
+      },
+      "layout": [
+        {
+          "name": "magic",
+          "type": "ascii",
+          "size": "16",
+          "endianness": "n/a",
+          "offset": "T+0",
+          "meaning": "CATIA_V5 CB0001\\0"
+        },
+        {
+          "name": "header",
+          "type": "mixed",
+          "size": "20",
+          "endianness": "n/a",
+          "offset": "T+16",
+          "meaning": "tag 0x4e, u16be 1000/64/12, cntA, cntB, 8 file-dependent bytes"
+        },
+        {
+          "name": "zeros",
+          "type": "bytes[28]",
+          "size": "28",
+          "endianness": "n/a",
+          "offset": "T+36",
+          "meaning": "zero"
+        },
+        {
+          "name": "entry0",
+          "type": "record",
+          "size": "variable",
+          "endianness": "n/a",
+          "offset": "T+64",
+          "meaning": "root entry [u32be M][u32be 1]"
+        }
+      ],
+      "meaning": "The named-region catalog: a list of entries each naming a file region (UTF-16 name + start/length), plus a final record that is the trailer. Together the named regions tile the file body. It is the format's own map of what every byte region is for.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "magic byte-verifies on 1516/1516 ff x 8 files and 146/146 dual-region files",
+          "source": "docs/format/tail-catalog.md"
+        },
+        {
+          "claim": "entry-0 M = 86 + 20k; length == M + 87 on 1806/1818",
+          "source": "docs/format/tail-catalog.md"
+        },
+        {
+          "claim": "cntB == cntA + 1 in the low byte on 1070/1070 walk-complete files",
+          "source": "docs/format/tail-catalog.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/tail-catalog.md",
+        "docs/evidence/2026-11-08-header-tail-semantics.md"
+      ],
+      "decoder": {
+        "python": "catpart.trailer:parse_trailer",
+        "rust": "port/src/trailer.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "tail_catalog.entry",
+      "file_kind": "both",
+      "parent": "tail_catalog",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "entry start = previous name field's end; 184-byte fixed part + UTF-16 name"
+      },
+      "layout": [
+        {
+          "name": "hdr84",
+          "type": "record",
+          "size": "84",
+          "endianness": "n/a",
+          "meaning": "[00 00][6a][000][seq u16le][space u32le][space u8][Y u32be]..."
+        },
+        {
+          "name": "xrec13",
+          "type": "record",
+          "size": "13",
+          "endianness": "n/a",
+          "meaning": "[01][X u32be][Y u32be][Y u32be] region record"
+        },
+        {
+          "name": "fil87",
+          "type": "record",
+          "size": "87",
+          "endianness": "n/a",
+          "meaning": "[11 zeros][u8][000][u8][00][Ynext u32be]..."
+        },
+        {
+          "name": "name",
+          "type": "u16le-len utf16le",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "region name; storage or property framing"
+        }
+      ],
+      "meaning": "One catalog entry: names a region and gives its absolute start (X) and length (Y). A designer/AI reads this to know which byte span is the directory table, the name records, a container payload, a property set, or a stream.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "Y copies agree (W2/W3) on 1818/1818 where entries parse",
+          "source": "docs/format/tail-catalog.md"
+        },
+        {
+          "claim": "seq runs 2,3,... on 1806/1818",
+          "source": "docs/format/tail-catalog.md"
+        },
+        {
+          "claim": "regions tile [64, dword8) on 1070/1070 walk-complete files (R1/R2)",
+          "source": "docs/format/tail-catalog.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/tail-catalog.md",
+        "docs/evidence/2026-11-08-header-tail-semantics.md"
+      ],
+      "decoder": {
+        "python": "catpart.trailer:parse_trailer",
+        "rust": "port/src/trailer.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "nested_store",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "region_rule",
+        "detail": "inside a CATStdCont block region, bounded by the next storage block / outer dword8 / EOF"
+      },
+      "layout": [
+        {
+          "name": "header",
+          "type": "record",
+          "size": "32",
+          "endianness": "n/a",
+          "meaning": "V5_CFV2\\0 + dword8 + dword12 + ff x 8 + zeros x 8"
+        },
+        {
+          "name": "body",
+          "type": "region",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "pool and facet territory"
+        },
+        {
+          "name": "catalog",
+          "type": "tail_catalog",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "inner CATIA_V5 CB0001 catalog"
+        },
+        {
+          "name": "tail",
+          "type": "region",
+          "size": "126",
+          "endianness": "n/a",
+          "meaning": "inter-block tail: registration block + zeros"
+        }
+      ],
+      "meaning": "The nested stream store: the CATIA container architecture one level down inside a part's geometry container. It is where the tessellated representation lives, so it is the gateway to all mesh data.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "present in 1068/1173 CATStdCont-carrying dev parts (0.910)",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "header variant 1056 stores; header-less variant 12 (R19)",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "126-byte inter-block tail exact on 1067/1068",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-09-nested-store.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.store:locate_store",
+        "rust": "port/src/geometry/store.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "nested_store.catalog_tail",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "relative_to_marker",
+        "detail": "CATIA_V5 CB0001 at store origin + dword8; trailer laws at its end"
+      },
+      "layout": [
+        {
+          "name": "magic",
+          "type": "ascii",
+          "size": "16",
+          "endianness": "n/a",
+          "meaning": "CATIA_V5 CB0001\\0"
+        },
+        {
+          "name": "CB__END",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "meaning": "catalog terminator"
+        },
+        {
+          "name": "C",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "meaning": "equals D"
+        },
+        {
+          "name": "D",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "meaning": "region length stored twice"
+        },
+        {
+          "name": "G",
+          "type": "u32",
+          "size": "4",
+          "endianness": "big",
+          "meaning": "tail length"
+        }
+      ],
+      "meaning": "The nested catalog tail. Validating it (CB__END, C == D, G == length) is how the exporter bounds the store body and recovers the dword8-overshoot and padded-tail variants.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "CB__END within the tail on 1068/1068; C == D and G == length on 1050/1050",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-09-nested-store.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.store:validate_catalog_tail",
+        "rust": "port/src/geometry/store.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "storage_block",
+      "file_kind": "both",
+      "parent": null,
+      "locator": {
+        "kind": "scan",
+        "detail": "every ASCII CATStorageProperty prefixed by 34 12"
+      },
+      "layout": [
+        {
+          "name": "prefix",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "offset": "+0",
+          "meaning": "34 12"
+        },
+        {
+          "name": "type_word",
+          "type": "ascii",
+          "size": "18",
+          "endianness": "n/a",
+          "offset": "+2",
+          "meaning": "CATStorageProperty"
+        },
+        {
+          "name": "framing",
+          "type": "bytes[11]",
+          "size": "11",
+          "endianness": "n/a",
+          "offset": "+20",
+          "meaning": "80 01 00 00 00 00 22 <u8> 00 00 00"
+        },
+        {
+          "name": "type_marker",
+          "type": "bytes",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "34 01 03 00 34 10 CATUnicodeString"
+        },
+        {
+          "name": "name1",
+          "type": "tag34",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "doc-type name (CATProdCont, CGMGeom, ...)"
+        },
+        {
+          "name": "name2",
+          "type": "tag34",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "secondary name; empty 34 00 9f"
+        },
+        {
+          "name": "guid_marker",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "3b 10"
+        },
+        {
+          "name": "guid",
+          "type": "bytes[16]",
+          "size": "16",
+          "endianness": "n/a",
+          "meaning": "object id, joins the container table"
+        }
+      ],
+      "meaning": "A CATStorageProperty block: the payload container header that names what a region holds (geometry, product structure, property set) and carries its GUID. Every named payload region in the file starts with one.",
+      "semantic_layer": "metadata",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "prefix 34 12 on 1082/1082 sample blocks",
+          "source": "docs/format/payload-blocks.md"
+        },
+        {
+          "claim": "name1 tag34 framing 4438/4475 = 0.992",
+          "source": "docs/format/payload-blocks.md"
+        },
+        {
+          "claim": "GUID joins a name-table record on 941/968 = 0.972 non-identity blocks",
+          "source": "docs/format/payload-blocks.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/payload-blocks.md",
+        "docs/evidence/2026-11-07-container-payload-layout.md"
+      ],
+      "decoder": {
+        "python": "catpart.identity:parse_document_name",
+        "rust": "port/src/identity.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "identity_block",
+      "file_kind": "both",
+      "parent": "storage_block",
+      "locator": {
+        "kind": "scan",
+        "detail": "the unique storage block whose name1 is CATIA; 16-zero-byte GUID slot"
+      },
+      "layout": [
+        {
+          "name": "name1",
+          "type": "tag34",
+          "size": "5",
+          "endianness": "n/a",
+          "meaning": "CATIA"
+        },
+        {
+          "name": "name2",
+          "type": "tag34",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "save-time document name or empty"
+        },
+        {
+          "name": "guid",
+          "type": "bytes[16]",
+          "size": "16",
+          "endianness": "n/a",
+          "meaning": "all zero; never joins a record"
+        }
+      ],
+      "meaning": "The CATIA identity block: one per file, names the document itself. It is the only place the save-time file name is stored.",
+      "semantic_layer": "metadata",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "exactly one identity block on 114/114 files (D1)",
+          "source": "docs/format/payload-blocks.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/payload-blocks.md",
+        "docs/evidence/2026-11-08-units-names-probe.md"
+      ],
+      "decoder": {
+        "python": "catpart.identity:parse_document_name",
+        "rust": "port/src/identity.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "document_name",
+      "file_kind": "both",
+      "parent": "identity_block",
+      "locator": {
+        "kind": "relative_to_marker",
+        "detail": "identity block name2: a0 02 00 00 00 00 34 <len> <ascii> <0x9f|type-tag>"
+      },
+      "layout": [
+        {
+          "name": "name",
+          "type": "tag34 ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "save-time .CATPart/.CATProduct file name"
+        }
+      ],
+      "meaning": "The file name at save time, with its extension. It equals the current basename on 37/40 present cases; the 3 exceptions are renamed files that keep the old name. It is metadata, never a current-name assertion.",
+      "semantic_layer": "metadata",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "present on 40/108 sample files; 0/43 on R20-R24",
+          "source": "docs/format/payload-blocks.md"
+        },
+        {
+          "claim": "always carries .CATPart/.CATProduct when present (40/40)",
+          "source": "docs/format/payload-blocks.md"
+        },
+        {
+          "claim": "equals the manifest basename on 37/40",
+          "source": "docs/format/payload-blocks.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/payload-blocks.md",
+        "docs/evidence/2026-11-08-units-names-probe.md"
+      ],
+      "decoder": {
+        "python": "catpart.identity:parse_document_name",
+        "rust": "port/src/identity.rs"
+      },
+      "versions": "R15-R19 partial (declining), null from R20 onward in this corpus"
+    },
+    {
+      "id": "string_framing",
+      "file_kind": "both",
+      "parent": "storage_block",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "inside payload regions and property sections"
+      },
+      "layout": [
+        {
+          "name": "tag34",
+          "type": "u8-len ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "34 <len> <ascii> + 0x9f/type tag"
+        },
+        {
+          "name": "u16le_ascii",
+          "type": "u16le-len ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "<u16le n> <n ascii>"
+        },
+        {
+          "name": "u32le_ascii",
+          "type": "u32le-len ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "<u32le n> <n ascii>; sub-format unproven"
+        },
+        {
+          "name": "u8_tag",
+          "type": "u8-len ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "0x30-0x3f <len> <ascii>"
+        },
+        {
+          "name": "utf16_property",
+          "type": "u16le-len utf16le",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "<u16le 2n+4> <marker u16 3|5> <n chars>"
+        },
+        {
+          "name": "utf16_storage",
+          "type": "u16le-len utf16le",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "<u16le 2n+2> <n chars>"
+        }
+      ],
+      "meaning": "The length-prefixed string framings that carry names, property keys and stream names inside payload regions. They are how an AI finds human-readable identifiers in an otherwise binary stream.",
+      "semantic_layer": "metadata",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "tag34 framing 4438/4475 = 0.992",
+          "source": "docs/format/payload-blocks.md"
+        },
+        {
+          "claim": "console u32le ASCII dominant at corpus scale (253k vs 1999 u16le rows)",
+          "source": "docs/format/payload-blocks.md"
+        },
+        {
+          "claim": "framed UTF-16 runs match the two formulas 3776/6563 = 0.575",
+          "source": "docs/format/payload-blocks.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/payload-blocks.md",
+        "docs/evidence/2026-11-07-container-payload-layout.md"
+      ],
+      "decoder": {
+        "python": "catpart.identity:parse_document_name",
+        "rust": "port/src/identity.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "unit_system",
+      "file_kind": "both",
+      "parent": null,
+      "locator": {
+        "kind": "scan",
+        "detail": "fixed vocabulary of 29 unit tokens, framed patterns only"
+      },
+      "layout": [],
+      "meaning": "The model unit system (length/mass/angle) is a documented negative: no unit-system structure exists in the decoded territories. Coordinates are plausible millimetres but no unit field was decoded, so an AI must treat units as an assumption, not a decoded fact.",
+      "semantic_layer": "metadata",
+      "confidence": "negative",
+      "coverage": [
+        {
+          "claim": "0/108 sample files carry a model unit declaration (U1/U2)",
+          "source": "docs/format/payload-blocks.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/payload-blocks.md",
+        "docs/evidence/2026-11-08-units-names-probe.md"
+      ],
+      "decoder": {
+        "python": "catpart.identity:parse_document_name",
+        "rust": null
+      },
+      "versions": "R15-R24 probe sample"
+    },
+    {
+      "id": "product_pool",
+      "file_kind": "product",
+      "parent": null,
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "record anchored at fe 7c 02; length law ln = 6 + tb + pool_span"
+      },
+      "layout": [
+        {
+          "name": "signature",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "fe 7c"
+        },
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "0x02 (structure pool)"
+        },
+        {
+          "name": "length",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "counts bytes from 0x01 through pool end"
+        },
+        {
+          "name": "tail_bytes",
+          "type": "bytes[1-2]",
+          "size": "1-2",
+          "endianness": "n/a",
+          "meaning": "high-bit set; tb in {0,1,2}"
+        },
+        {
+          "name": "items",
+          "type": "item chain",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "SHORT/LONG items tiling the pool span"
+        }
+      ],
+      "meaning": "The .CATProduct structure pool: the framed record that lists component part numbers, instance names, attributes and relation strings. It is the assembly's bill of materials as stored.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "length law 100% verified on the framed population",
+          "source": "docs/specs/phase6-assembly-viewer-spec.md"
+        },
+        {
+          "claim": "multiple fe 7c 02 records on 239/380 files; structure pool disambiguated by >= 2 assembly tokens",
+          "source": "docs/specs/phase6-assembly-viewer-spec.md"
+        }
+      ],
+      "evidence": [
+        "docs/specs/phase6-assembly-viewer-spec.md",
+        "docs/evidence/2026-11-14-p2-pool-pairing.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_structure",
+        "rust": "port/src/product/framing.rs"
+      },
+      "versions": "R18-R26 clean scope"
+    },
+    {
+      "id": "product_pool.items",
+      "file_kind": "product",
+      "parent": "product_pool",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "inside the pool span, zero padding, zero delimiters"
+      },
+      "layout": [
+        {
+          "name": "SHORT",
+          "type": "u8-len utf8",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "<u8 L> <L-1 bytes>; L=1 empty"
+        },
+        {
+          "name": "LONG",
+          "type": "00-escape utf8",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "<0x00> <u32le n> <n bytes>; relation strings"
+        }
+      ],
+      "meaning": "Pool items: the strings of the assembly structure (part numbers, instance names, _Position, _Connector tokens). SHORT items are plain strings; LONG items carry relations like CtorToProd:...",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [],
+      "evidence": [
+        "docs/specs/phase6-assembly-viewer-spec.md",
+        "docs/evidence/2026-11-14-p2-pool-pairing.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_structure",
+        "rust": "port/src/product/pool.rs"
+      },
+      "versions": "R18-R26 clean scope"
+    },
+    {
+      "id": "pairing_laws",
+      "file_kind": "product",
+      "parent": "product_pool.items",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "item order in the pool: PartNumber before _InstanceName before InstanceName"
+      },
+      "layout": [
+        {
+          "name": "identity_triple",
+          "type": "sequence",
+          "size": "3 items",
+          "endianness": "n/a",
+          "meaning": "<PN> _InstanceName <IN>"
+        },
+        {
+          "name": "description_block",
+          "type": "sequence",
+          "size": "6 items",
+          "endianness": "n/a",
+          "meaning": "<PN> _DescriptionInst <PN:1> _InstanceName <PN_1> _Position"
+        },
+        {
+          "name": "bare_pair",
+          "type": "sequence",
+          "size": "2 items",
+          "endianness": "n/a",
+          "meaning": "<PN> <IN> adjacency"
+        }
+      ],
+      "meaning": "How pool strings group into instances: the component part number and its instance name. This is what lets an AI enumerate what the assembly contains and what each instance is called.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "identity triple 216/253 framed files (FACT)",
+          "source": "docs/specs/phase6-assembly-viewer-spec.md"
+        },
+        {
+          "claim": "description block 17 files; bare pair 9 files",
+          "source": "docs/specs/phase6-assembly-viewer-spec.md"
+        }
+      ],
+      "evidence": [
+        "docs/specs/phase6-assembly-viewer-spec.md",
+        "docs/evidence/2026-11-14-p2-pool-pairing.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_structure",
+        "rust": "port/src/product/pairing.rs"
+      },
+      "versions": "R18-R26 clean scope"
+    },
+    {
+      "id": "constraint_separation",
+      "file_kind": "product",
+      "parent": "pairing_laws",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "dot-shaped names whose prefix matches the CATIA constraint vocabulary"
+      },
+      "layout": [
+        {
+          "name": "constraint_prefixes",
+          "type": "vocabulary",
+          "size": "19 tokens",
+          "endianness": "n/a",
+          "meaning": "Coincidence, Surface contact, Offset, Fix, Angle, ..."
+        }
+      ],
+      "meaning": "Assembly constraints (Coincidence.1, Offset.2, Fix.1, ...) use the same X.N naming as instances. They must be filtered out or the assembly tree gets phantom parts.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [],
+      "evidence": [
+        "docs/specs/phase6-assembly-viewer-spec.md",
+        "docs/evidence/2026-11-16-p26-binding-probe.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_structure",
+        "rust": "port/src/product/pairing.rs"
+      },
+      "versions": "R18-R26 clean scope"
+    },
+    {
+      "id": "transform_record",
+      "file_kind": "product",
+      "parent": null,
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "CATCtorProxyCont block or Cont_* tail region; 129-byte or 81-byte record"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "bytes[4]",
+          "size": "4",
+          "endianness": "n/a",
+          "meaning": "b5 13 27 79 or b5 03 27 79"
+        },
+        {
+          "name": "object_id",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "offset": "0x04-0x08",
+          "meaning": "OmbObjectTag id"
+        },
+        {
+          "name": "separator",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "invariant 0x80"
+        },
+        {
+          "name": "translation",
+          "type": "f64[3]",
+          "size": "24",
+          "endianness": "little",
+          "offset": "0x09-0x21",
+          "meaning": "tx, ty, tz in mm"
+        },
+        {
+          "name": "quaternion",
+          "type": "f64[4]",
+          "size": "32",
+          "endianness": "little",
+          "offset": "0x21-0x41",
+          "meaning": "w-first qw, qx, qy, qz"
+        },
+        {
+          "name": "flags",
+          "type": "f64[4]",
+          "size": "32",
+          "endianness": "little",
+          "offset": "0x41-0x61",
+          "meaning": "coordinate qualifiers"
+        },
+        {
+          "name": "bbox",
+          "type": "f64[4]",
+          "size": "32",
+          "endianness": "little",
+          "offset": "0x61-0x81",
+          "meaning": "bounding-box sentinels/extents"
+        }
+      ],
+      "meaning": "An instance placement: the translation and rotation that puts a component in the assembly. Decoding it is what makes a product viewable in 3D instead of a list of names.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "unit quaternion |norm^2 - 1| <= 1e-9 across the corpus",
+          "source": "docs/specs/phase6-assembly-viewer-spec.md"
+        },
+        {
+          "claim": "w-first (w,x,y,z) proven across 504 corpus contradictions",
+          "source": "docs/ROADMAP.md"
+        }
+      ],
+      "evidence": [
+        "docs/specs/phase6-assembly-viewer-spec.md",
+        "docs/evidence/2026-11-14-p25-position-encoding.md",
+        "docs/evidence/2026-11-16-p26-binding-probe.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:encode_129b_transform_record",
+        "rust": "port/src/product/transforms.rs"
+      },
+      "versions": "R18-R26 + R15 legacy"
+    },
+    {
+      "id": "instance_binding",
+      "file_kind": "product",
+      "parent": "transform_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "count relation between transform records and pool instances"
+      },
+      "layout": [
+        {
+          "name": "sequential_1to1",
+          "type": "mode",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "records == instances"
+        },
+        {
+          "name": "root_plus_sequential",
+          "type": "mode",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "records == instances + 1"
+        },
+        {
+          "name": "connector_proxy_mesh",
+          "type": "mode",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "records != instances; map by id/proxy"
+        },
+        {
+          "name": "identity_default",
+          "type": "mode",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "_Position declared but zero records"
+        },
+        {
+          "name": "legacy_unframed_carrier",
+          "type": "mode",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "R15 80...e8/e7 tags undecoded"
+        }
+      ],
+      "meaning": "How placement records map to instances. The anti-masking rule is part of the meaning: an undecodable placement is classified as such, never silently placed at the origin.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "220/260 placed files carry no override record (identity default)",
+          "source": "docs/specs/phase6-assembly-viewer-spec.md"
+        }
+      ],
+      "evidence": [
+        "docs/specs/phase6-assembly-viewer-spec.md",
+        "docs/evidence/2026-11-16-p26-binding-probe.md",
+        "docs/evidence/2026-11-16-r15-position-review.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:resolve_owned_assembly",
+        "rust": "port/src/product/binding.rs"
+      },
+      "versions": "R15-R26"
+    },
+    {
+      "id": "product_name_table_v5r26",
+      "file_kind": "product",
+      "parent": "product_pool.items",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "V5R26 interned name table: one _InstanceName item, PRDBAGREP followed by 3DIC"
+      },
+      "layout": [
+        {
+          "name": "names",
+          "type": "utf8 items",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "interned component names, each once per document"
+        },
+        {
+          "name": "_PartNumber",
+          "type": "utf8 item",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "the document's own part number"
+        }
+      ],
+      "meaning": "In V5R26 products the pool is an interned name table, not per-instance markers: names appear once and multiplicity is lost. Ownership own(D) = names(D) minus child names restores the tree.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "199 products: 48 documents 0 instances, 151 one spurious triple before the law",
+          "source": "docs/evidence/2026-11-21-product-name-table.md"
+        },
+        {
+          "claim": "1,568 names across the 199 products; 694 undecodable placements",
+          "source": "docs/evidence/2026-11-21-product-name-table.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-21-product-name-table.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_name_table",
+        "rust": "port/src/product/pairing.rs"
+      },
+      "versions": "V5R26 (2018) snapshot"
+    },
+    {
+      "id": "connector_frame_law_c",
+      "file_kind": "product",
+      "parent": "transform_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "matrix body byte-identical across >= 2 documents of the walked set"
+      },
+      "layout": [
+        {
+          "name": "classification",
+          "type": "enum",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "connector frame vs instance placement"
+        }
+      ],
+      "meaning": "A matrix body shared by several documents is a connector frame, not an instance placement. Law C prevents the assembly from being placed at connector coordinates; law R bounds it: a count-matched shared body with a non-identity rotation does bind.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "111 non-root records, 25 distinct bodies, 6 shared bodies",
+          "source": "docs/evidence/2026-11-22-w5-catprodcont-placement.md"
+        },
+        {
+          "claim": "net across five roots: placed 24 -> 5, identity 300 -> 369",
+          "source": "docs/evidence/2026-11-22-w5-catprodcont-placement.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-22-w5-catprodcont-placement.md",
+        "docs/evidence/2026-11-22-w9-step-assemblies.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:resolve_owned_assembly",
+        "rust": "port/src/product/ownership.rs"
+      },
+      "versions": "V5R26 snapshot"
+    },
+    {
+      "id": "catprodcont_object_stream",
+      "file_kind": "product",
+      "parent": "product_pool",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "objects tagged ea <oid:u32le> 00 00 00 in the CATProdCont stream"
+      },
+      "layout": [
+        {
+          "name": "oid",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "object id; matrix-bearing objects carry placements 39 B before 8d 81"
+        }
+      ],
+      "meaning": "The CATProdCont object stream: a dense object-id space where some objects carry placement matrices. It is the candidate structure that would let placements bind per object; the object type discriminator is not decoded.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "vela: 77 oids over 1-78; five matrix-bearing objects",
+          "source": "docs/evidence/2026-11-22-w5-catprodcont-placement.md"
+        },
+        {
+          "claim": "no per-document structural discriminator (negative, 2 attempts)",
+          "source": "docs/evidence/2026-11-22-w5-catprodcont-placement.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-22-w5-catprodcont-placement.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_structure",
+        "rust": "port/src/product/binding.rs"
+      },
+      "versions": "V5R26 snapshot"
+    },
+    {
+      "id": "position_layer",
+      "file_kind": "product",
+      "parent": "transform_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "_Position-adjacent run-length layer before 8d 81"
+      },
+      "layout": [
+        {
+          "name": "explicit",
+          "type": "bytes[4]",
+          "size": "4",
+          "endianness": "n/a",
+          "meaning": "e8 f4 07 37"
+        },
+        {
+          "name": "identity_frame",
+          "type": "bytes[5]",
+          "size": "5",
+          "endianness": "n/a",
+          "meaning": "e9 f4 07 04 37"
+        },
+        {
+          "name": "root",
+          "type": "bytes[4]",
+          "size": "4",
+          "endianness": "n/a",
+          "meaning": "e8 e0 07 37"
+        },
+        {
+          "name": "marker",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "8d 81"
+        },
+        {
+          "name": "values",
+          "type": "f64[12]",
+          "size": "96",
+          "endianness": "little",
+          "meaning": "3x4 run-length matrix"
+        },
+        {
+          "name": "e6_double",
+          "type": "f64[12]",
+          "size": "96",
+          "endianness": "little",
+          "meaning": "full 3x4 matrix variant"
+        }
+      ],
+      "meaning": "The _Position run-length layer: the compact matrix encoding beside the 8d 81 marker, plus the full e6-double variant. This is the layer that actually carries per-instance placement in most files.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "R15 legacy 8d 81 matrix verified on 45 R15 and 220 unoverridden files",
+          "source": "docs/ROADMAP.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-22-w5-catprodcont-placement.md",
+        "docs/evidence/2026-11-16-r15-position-review.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_structure",
+        "rust": "port/src/product/transforms.rs"
+      },
+      "versions": "R15-R26"
+    },
+    {
+      "id": "feature_name_framing",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "length byte L (4..40) followed by exactly L-1 name bytes of [A-Za-z0-9_.]"
+      },
+      "layout": [
+        {
+          "name": "length",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "L = strlen + 1"
+        },
+        {
+          "name": "name",
+          "type": "ascii",
+          "size": "L-1",
+          "endianness": "n/a",
+          "meaning": "feature type name, optional .N or N suffix"
+        }
+      ],
+      "meaning": "How the writer stores feature-type names (Sketch, Pad1, EdgeFillet, ...). This is the only decoded structure of the specification tree: the feature history as names, without parameters or hierarchy.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "56 BLANK parts audited; 38 carry a framed feature tree, 13 CATPrtCont-only, 4 none",
+          "source": "docs/evidence/2026-11-22-feature-tree.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-22-feature-tree.md",
+        "docs/format/README.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.display:scan_feature_tree",
+        "rust": "port/src/geometry/display.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "feature_type_vocabulary",
+      "file_kind": "part",
+      "parent": "feature_name_framing",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "measured type words with >= 1 framed occurrence"
+      },
+      "layout": [
+        {
+          "name": "types",
+          "type": "vocabulary",
+          "size": "17",
+          "endianness": "n/a",
+          "meaning": "Axis, Boundary, Chamfer, Circle, Curve, EdgeFillet, Hole, Line, Mirror, Offset, Pad, Pattern, Plane, Point, Pocket, Rib, Sketch"
+        }
+      ],
+      "meaning": "The measured feature-type vocabulary. It tells a designer/AI which modeling operations a part's history contains; the list is a floor (only types seen framed in the BLANK population).",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "17 types measured; Volume/Density family excluded as mass-properties headers",
+          "source": "docs/evidence/2026-11-22-feature-tree.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-22-feature-tree.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.display:scan_feature_tree",
+        "rust": "port/src/geometry/display.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "spec_tree_structure",
+      "file_kind": "part",
+      "parent": "feature_name_framing",
+      "locator": {
+        "kind": "unknown",
+        "detail": "beyond framed feature names"
+      },
+      "layout": [],
+      "meaning": "The specification tree's real structure (parent/child feature relationships, sketches inside pads, ordering) is not decoded. Only the flat framed names are readable; an AI cannot reconstruct the feature graph from the bytes today.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "negative",
+      "coverage": [
+        {
+          "claim": "no instance hierarchy in the container table; tree resolution 1699/19300 records, 0/1810 files",
+          "source": "docs/format/container-table.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/container-table.md",
+        "docs/evidence/2026-11-22-feature-tree.md",
+        "docs/ROADMAP.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.display:scan_feature_tree",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "parameters",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "unknown",
+        "detail": "parametric streams outside the named containers"
+      },
+      "layout": [],
+      "meaning": "Feature parameter values (pad length, fillet radius, hole diameter, sketch dimensions) are not decoded. Only parameter *type* names (Volume/Density/Area/Mass) frame as a mass-properties block, not as editable parameters.",
+      "semantic_layer": "parameters",
+      "confidence": "negative",
+      "coverage": [
+        {
+          "claim": "Volume frames in 51/51 files as a mass-properties block, not a feature",
+          "source": "docs/evidence/2026-11-22-feature-tree.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-22-feature-tree.md",
+        "docs/ROADMAP.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.display:scan_feature_tree",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "constraints",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "unknown",
+        "detail": "sketch/feature constraint records"
+      },
+      "layout": [],
+      "meaning": "Geometric constraints inside sketches (coincidence, distance, angle) are not decoded at all. This blocks parametric editing and diffing at the design-intent level.",
+      "semantic_layer": "parameters",
+      "confidence": "negative",
+      "coverage": [],
+      "evidence": [
+        "docs/ROADMAP.md",
+        "docs/evidence/2026-11-22-feature-tree.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "assembly_constraints",
+      "file_kind": "product",
+      "parent": "product_pool.items",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "constraint-prefixed dot names in the pool"
+      },
+      "layout": [],
+      "meaning": "Assembly constraints are only *identified by name* and filtered; their records (references to faces/axes, offsets) are not decoded. An AI can tell a constraint exists but not what it constrains.",
+      "semantic_layer": "parameters",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/specs/phase6-assembly-viewer-spec.md",
+        "docs/evidence/2026-11-16-p26-binding-probe.md"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:read_product_structure",
+        "rust": "port/src/product/pairing.rs"
+      },
+      "versions": "R18-R26"
+    },
+    {
+      "id": "cgm_geom_dictionary",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "region_rule",
+        "detail": "CGMGeom storage block region; property preamble then object dictionary"
+      },
+      "layout": [
+        {
+          "name": "preamble",
+          "type": "mixed",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "FINJPL writer id, Cont_<hex> UTF-16 identity, vendor footer"
+        },
+        {
+          "name": "id_runs",
+          "type": "records",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "object id-run records"
+        },
+        {
+          "name": "footer",
+          "type": "ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "DASSAULT-SYSTEMES / CATIA / 041803P"
+        }
+      ],
+      "meaning": "The exact-model (CGM) container: the part's precise geometry dictionary. It carries object ids and the identity of the geometry container, plus the NURBS/knot payloads of exact curves and surfaces.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "FINJPL writer id at +0x6a on all 1,089 files; release token 041803P on all 1,089",
+          "source": "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-17-br5-cgm-nurbs.md",
+        "docs/format/geometry.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.cgm_nurbs:scan_dictionary",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "cgm_identity_record",
+      "file_kind": "part",
+      "parent": "cgm_geom_dictionary",
+      "locator": {
+        "kind": "fixed_offset",
+        "detail": "block start + 0x6a writer id"
+      },
+      "layout": [
+        {
+          "name": "property",
+          "type": "utf16le",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "CATStorageProperty"
+        },
+        {
+          "name": "container_name",
+          "type": "utf16le",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "Cont_<hex>"
+        },
+        {
+          "name": "writer_id",
+          "type": "ascii",
+          "size": "8",
+          "endianness": "n/a",
+          "offset": "+0x6a",
+          "meaning": "FINJPL  "
+        },
+        {
+          "name": "footer",
+          "type": "ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "DASSAULT-SYSTEMES / CATIA / 041803P"
+        }
+      ],
+      "meaning": "The CGM container identity: which geometry container this is and which writer build produced it. The 041803P token is a writer stamp, not a version discriminator.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "106 offset on all 1,089 files",
+          "source": "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.cgm_nurbs:parse_identity",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "cgm_id_run",
+      "file_kind": "part",
+      "parent": "cgm_geom_dictionary",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "marker [u32le 0x0004000k] (k 0..15) + [u32le x][u8 flag][count] + ids + 00 00"
+      },
+      "layout": [
+        {
+          "name": "marker",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "k 00 04 00; not a type discriminator"
+        },
+        {
+          "name": "x",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "unknown"
+        },
+        {
+          "name": "flag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "unknown"
+        },
+        {
+          "name": "count",
+          "type": "u32|u16",
+          "size": "4 or 2",
+          "endianness": "little",
+          "meaning": "id count; u16le valid on all files"
+        },
+        {
+          "name": "ids",
+          "type": "u32[]",
+          "size": "4*count",
+          "endianness": "little",
+          "meaning": "object ids"
+        }
+      ],
+      "meaning": "Object id-run records: groups of geometry object ids. They index the exact-model objects but their type semantics are not decoded.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "u16le count valid in 1,089/1,089 files",
+          "source": "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.cgm_nurbs:scan_dictionary",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "nurbs_signatures",
+      "file_kind": "part",
+      "parent": "cgm_geom_dictionary",
+      "locator": {
+        "kind": "scan",
+        "detail": "runs of >= 8 f64le in the knot-array signature, or >= 4 exact 1.0 weights"
+      },
+      "layout": [
+        {
+          "name": "knot_array",
+          "type": "f64le[]",
+          "size": "8*",
+          "endianness": "little",
+          "meaning": "non-decreasing, >= 3 distinct values, >= 1 repeat"
+        },
+        {
+          "name": "weight_array",
+          "type": "f64le[]",
+          "size": "32",
+          "endianness": "little",
+          "meaning": "4 consecutive exact 1.0 (rational weights)"
+        }
+      ],
+      "meaning": "Content-based NURBS detector: knot vectors and rational weights. It flags where B-spline control data likely sits but does not prove a NURBS record, nor distinguish curve from surface knots.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-11-17-br5-cgm-nurbs.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.cgm_nurbs:nurbs_signatures",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "curve_record",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "7-byte header <u8 a><u8 b><u16le id><00><u16le len> + family 33 3X + payload"
+      },
+      "layout": [
+        {
+          "name": "header",
+          "type": "bytes[7]",
+          "size": "7",
+          "endianness": "little",
+          "meaning": "a, b, id, 00, len"
+        },
+        {
+          "name": "family",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "33 3X"
+        },
+        {
+          "name": "payload",
+          "type": "bytes[len]",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "family-specific"
+        }
+      ],
+      "meaning": "Exact curve records: lines, circles, mid-rings and conics. These are the analytic boundary curves of the B-rep, the exact-geometry counterpart to the tessellation.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "33 32 line P-rep law 51,002/508,138 = 10.04%",
+          "source": "docs/evidence/2026-11-17-br3-curves.md"
+        },
+        {
+          "claim": "33 38 conic direction law 15,757/15,768 = 99.93%",
+          "source": "docs/evidence/2026-11-17-br3-curves.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-17-br3-curves.md",
+        "docs/format/geometry.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.curves:iter_curve_records",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "curve_record.line_33_32",
+      "file_kind": "part",
+      "parent": "curve_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "family 33 32, canonical len == 2"
+      },
+      "layout": [
+        {
+          "name": "block",
+          "type": "f32le[10]",
+          "size": "40",
+          "endianness": "little",
+          "meaning": "[P][Q][P]+|Q| reading"
+        }
+      ],
+      "meaning": "Line record: first triple is point P, second is displacement Q, trailing float is |Q|. It is the one curve family whose endpoints are pinned, so it yields real segments.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "P-rep 51,002/508,138 = 10.04%; |Q| 54,775/508,138 = 10.78%",
+          "source": "docs/evidence/2026-11-17-br3-curves.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-17-br3-curves.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.curves:decode_line",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "curve_record.circle_33_37",
+      "file_kind": "part",
+      "parent": "curve_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "family 33 37, 18-byte payload"
+      },
+      "layout": [
+        {
+          "name": "centre",
+          "type": "f32be[3]",
+          "size": "12",
+          "endianness": "big",
+          "meaning": "cx, cy, cz"
+        },
+        {
+          "name": "radius",
+          "type": "f32be",
+          "size": "4",
+          "endianness": "big",
+          "meaning": "r"
+        },
+        {
+          "name": "trailer",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "unknown"
+        }
+      ],
+      "meaning": "Circle record: centre and radius, no orientation. It contributes a centre point but no polyline because the plane normal is not stored.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "confirmed",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-11-17-br3-curves.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.curves:decode_circle",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "curve_record.midring_33_33",
+      "file_kind": "part",
+      "parent": "curve_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "family 33 33, 26-byte payload"
+      },
+      "layout": [
+        {
+          "name": "centre",
+          "type": "f32be[3]",
+          "size": "12",
+          "endianness": "big",
+          "meaning": "cx, cy, cz"
+        },
+        {
+          "name": "direction",
+          "type": "f32be[2]",
+          "size": "8",
+          "endianness": "big",
+          "meaning": "cos t, sin t (in-plane unit pair)"
+        },
+        {
+          "name": "radius",
+          "type": "f32be",
+          "size": "4",
+          "endianness": "big",
+          "meaning": "r; observed negative"
+        },
+        {
+          "name": "trailer",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "unknown"
+        }
+      ],
+      "meaning": "Mid-ring circle: a centre, an in-plane direction pair and a radius. The direction pair is unit whenever mid-range, matching the conic record shape.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "mid-range direction pairs unit 10,051/10,696",
+          "source": "docs/evidence/2026-11-17-br3-curves.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-17-br3-curves.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.curves:decode_midring",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "curve_record.conic_33_38",
+      "file_kind": "part",
+      "parent": "curve_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "family 33 38, 30-byte payload"
+      },
+      "layout": [
+        {
+          "name": "centre",
+          "type": "f32be[3]",
+          "size": "12",
+          "endianness": "big",
+          "meaning": "cx, cy, cz"
+        },
+        {
+          "name": "direction",
+          "type": "f32be[2]",
+          "size": "8",
+          "endianness": "big",
+          "meaning": "cos t, sin t"
+        },
+        {
+          "name": "axes",
+          "type": "f32be[2]",
+          "size": "8",
+          "endianness": "big",
+          "meaning": "a, b"
+        },
+        {
+          "name": "trailer",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "unknown"
+        }
+      ],
+      "meaning": "Conic record: centre, in-plane direction, semi-axes a and b. Together with the circle families it covers the analytic boundary curves.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "direction unit 15,757/15,768 = 99.93%; b > 0 on 15,757/15,757",
+          "source": "docs/evidence/2026-11-17-br3-curves.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-17-br3-curves.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.curves:decode_conic",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "edge_group",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "wrapper 10 24 04 ff ff 00 00 00 + 01 02 + P1g count + 02 <n> <n refs>"
+      },
+      "layout": [
+        {
+          "name": "wrapper",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "meaning": "10 24 04 ff ff 00 00 00"
+        },
+        {
+          "name": "subkind",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "01 02"
+        },
+        {
+          "name": "count",
+          "type": "P1g",
+          "size": "1 or 5",
+          "endianness": "n/a",
+          "meaning": "record count"
+        },
+        {
+          "name": "records",
+          "type": "records",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "02 <n> <n refs>; width u8/u16be"
+        }
+      ],
+      "meaning": "The edge/rim table of the composite index space: polylines connecting element indices. It is the topological skeleton the facet loops and the B-rep graph both reference.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "walk lands exactly on 812/899 = 0.903 edge-carrying stores",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-17-br3-curves.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.curves:scan_edge_groups",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "unwrapped_edge_list",
+      "file_kind": "part",
+      "parent": "edge_group",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "01 01 <count> + the same record grammar, strict end-alignment"
+      },
+      "layout": [
+        {
+          "name": "header",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "01 01"
+        },
+        {
+          "name": "count",
+          "type": "P1g",
+          "size": "1 or 5",
+          "endianness": "n/a",
+          "meaning": "record count"
+        },
+        {
+          "name": "records",
+          "type": "records",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "02 <n> <n refs>"
+        }
+      ],
+      "meaning": "Edge lists that appear without the wrapper. They are the same polyline records, located by exact end-alignment, and they enlarge the measurable edge territory.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "680/939 = 0.724 composite stores; 64,143 records",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.curves:scan_polyline_lists",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "quadric_recognition",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "per ty strip loop of an accepted strip record, in the facet tessellation"
+      },
+      "layout": [
+        {
+          "name": "planar",
+          "type": "test",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "normals parallel"
+        },
+        {
+          "name": "cylinder",
+          "type": "test",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "common null normal direction + LSQ axis fit"
+        },
+        {
+          "name": "cone",
+          "type": "test",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "constant normal angle + affine radius"
+        },
+        {
+          "name": "sphere",
+          "type": "test",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "Kasa algebraic fit"
+        },
+        {
+          "name": "curved_unclassified",
+          "type": "test",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "torus/non-quadric revolution/extrusion/NURBS"
+        }
+      ],
+      "meaning": "Tessellation-level quadric recognition: classifies a face patch as plane, cylinder, cone or sphere from its triangles and normals. It recovers surface type without exact B-rep, useful for AI comparison and for STEP hints.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-11-17-br4-quadrics.md",
+        "docs/ROADMAP.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.quadrics:classify_strip_patch",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "exact_solid_graph",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "B-rep topology graph assembled from facet loops, edge groups and surfaces"
+      },
+      "layout": [
+        {
+          "name": "body",
+          "type": "graph",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "lumps -> shells -> faces -> loops -> edges -> vertices"
+        },
+        {
+          "name": "surfaces",
+          "type": "readings",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "planar/quadric/NURBS fit per face"
+        }
+      ],
+      "meaning": "The exact B-rep graph: topology (faces, edges, vertices) plus fitted surface readings, feeding the STEP exporter. It refuses rather than invents: 0/76 closed shells satisfy the pairing law and exact STEP exports are 0/1,442 parts.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "23/23 constructs resolved at L3 (14 decoded, 3 negative, 6 open)",
+          "source": "docs/ROADMAP.md"
+        },
+        {
+          "claim": "exact STEP exports 0/1,442 parts; facet mode 53/1,442",
+          "source": "docs/ROADMAP.md"
+        }
+      ],
+      "evidence": [
+        "docs/ROADMAP.md",
+        "docs/evidence/2026-11-18-phase7-close.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.graph:build_part_graph",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "surface_patch",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "a5 03 34 surface frame / E5 dialect in the store body"
+      },
+      "layout": [
+        {
+          "name": "head",
+          "type": "record",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "degree, poles, knots"
+        },
+        {
+          "name": "poles",
+          "type": "f32/f64le",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "control points"
+        },
+        {
+          "name": "knots",
+          "type": "floats",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "knot vector"
+        }
+      ],
+      "meaning": "Exact B-spline surface patches (NURBS/Bezier) stored as pole nets and knot vectors. This is the precise surface geometry, the highest-value target for exact export and for AI-driven modification.",
+      "semantic_layer": "exact-geometry",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-11-19-e5-dialect.md",
+        "docs/evidence/2026-11-19-surface-head.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.surface:parse_surface_head",
+        "rust": "port/src/geometry/surface.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "vertex_pool",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "wrapper 10 24 04 ff ff 00 00 00 + 01 06 + vertex count"
+      },
+      "layout": [
+        {
+          "name": "wrapper",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "meaning": "10 24 04 ff ff 00 00 00"
+        },
+        {
+          "name": "subkind",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "01 06"
+        },
+        {
+          "name": "count",
+          "type": "u8|u32le",
+          "size": "1 or 4",
+          "endianness": "n/a",
+          "meaning": "vertex count; ff escapes"
+        },
+        {
+          "name": "vertices",
+          "type": "vertex records",
+          "size": "15*count",
+          "endianness": "n/a",
+          "meaning": "[05 08 01][f32le x][f32le y][f32le z]"
+        }
+      ],
+      "meaning": "The vertex pool: the mesh's coordinate table. Every tessellated face references into it, so it is the geometric substrate of the displayed part.",
+      "semantic_layer": "tessellation",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "995/1377 dev parts carry pool groups; 2,090 groups; 493,775 vertices",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "count law 2,090/2,090; coordinates finite f32le xyz",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-09-vertex-pool.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.pool:scan_pool_groups",
+        "rust": "port/src/geometry/pool.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "vertex_record",
+      "file_kind": "part",
+      "parent": "vertex_pool",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "inside a pool group after the count"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "bytes[3]",
+          "size": "3",
+          "endianness": "n/a",
+          "meaning": "05 08 01"
+        },
+        {
+          "name": "x",
+          "type": "f32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "coordinate"
+        },
+        {
+          "name": "y",
+          "type": "f32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "coordinate"
+        },
+        {
+          "name": "z",
+          "type": "f32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "coordinate"
+        }
+      ],
+      "meaning": "One vertex: an interleaved f32 xyz triplet. The 15-byte stride is exact, so the pool is a plain coordinate array.",
+      "semantic_layer": "tessellation",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "2,090/2,090 groups finite f32le xyz",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-09-vertex-pool.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.pool:scan_pool_groups",
+        "rust": "port/src/geometry/pool.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "facet_record",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "01 <marker 0x41-0x4f> [<ty>] [b3] ff [u32le n][12B normal][k u8 counts][n refs]"
+      },
+      "layout": [
+        {
+          "name": "header",
+          "type": "bytes[4-6]",
+          "size": "4-6",
+          "endianness": "n/a",
+          "meaning": "01, marker, optional ty/b3, ff"
+        },
+        {
+          "name": "n",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "reference count"
+        },
+        {
+          "name": "normal",
+          "type": "f32[3]",
+          "size": "12",
+          "endianness": "little",
+          "meaning": "unit normal on 0x49/0x4a/0x4c/0x4b/0x4e"
+        },
+        {
+          "name": "counts",
+          "type": "u8[]",
+          "size": "k",
+          "endianness": "n/a",
+          "meaning": "k loop counts summing to n"
+        },
+        {
+          "name": "refs",
+          "type": "u8|u16be[]",
+          "size": "n or 2n",
+          "endianness": "n/a",
+          "meaning": "index references"
+        }
+      ],
+      "meaning": "A facet record: one face patch as loops of indices into the element space, with an optional stored normal. It is the actual surface description of the tessellated part.",
+      "semantic_layer": "tessellation",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "516/1068 = 0.483 stores tile completely",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "612/1377 = 0.444 parts strict-parse in-bounds",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-09-facet-semantics.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.facets:parse_facet_record",
+        "rust": "port/src/geometry/facets.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "facet_markers",
+      "file_kind": "part",
+      "parent": "facet_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "marker byte after 01"
+      },
+      "layout": [
+        {
+          "name": "0x41",
+          "type": "triangle list",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "n == 3*type; no normal; primitive reading not established"
+        },
+        {
+          "name": "0x42",
+          "type": "strip",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "triangle strip without normal"
+        },
+        {
+          "name": "0x49",
+          "type": "triangle list",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "n == 3*type with 12B normal; composite path emits 3-ref strips"
+        },
+        {
+          "name": "0x4a",
+          "type": "strip",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "triangle-strip segment with normal"
+        },
+        {
+          "name": "0x4c",
+          "type": "polygon",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "closed polygon ring with normal"
+        },
+        {
+          "name": "0x44/0x4b/0x4e",
+          "type": "open",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "primitive semantics open"
+        }
+      ],
+      "meaning": "The facet marker families and their primitive readings. Knowing which marker is a strip, a polygon or a triangle list is what turns raw indices into oriented triangles.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "0x41 n == 3*type on 59/59; 0x49 on 3,722/3,722",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "0x4a strip triangles parallel 1,274/1,284; 0x4c polygon 16/16",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-09-facet-semantics.md",
+        "docs/evidence/2026-11-18-composite-0x49.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.facets:decode_soup",
+        "rust": "port/src/geometry/facets.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "facet_index_space",
+      "file_kind": "part",
+      "parent": "facet_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "reference width per record; index meaning per store class"
+      },
+      "layout": [
+        {
+          "name": "width",
+          "type": "u8|u16be",
+          "size": "1 or 2",
+          "endianness": "big",
+          "meaning": "per-record, tiling-law chosen (u16 is big-endian)"
+        },
+        {
+          "name": "lex_rank",
+          "type": "mapping",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "pool-only stores: lexicographic rank of (x,y,z)"
+        },
+        {
+          "name": "element_index",
+          "type": "mapping",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "composite stores: 0-based element index in region order"
+        }
+      ],
+      "meaning": "What a facet reference points at. On pool-only stores it is the lexicographic rank of the pool coordinate; on composite stores it is an identity element index. Getting this wrong corrupts the mesh silently.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "lex rank reproduces stored normals 1,290/1,300 = 0.9923 vs 0.2746 walk order",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "composite: refs exceed the pool on 793/889 stores",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-09-facet-semantics.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.facets:lex_rank_map",
+        "rust": "port/src/geometry/facets.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "facet_count_p1g",
+      "file_kind": "part",
+      "parent": "facet_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "count table entries; u8 with ff escaping to u32le"
+      },
+      "layout": [
+        {
+          "name": "u8",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "plain count"
+        },
+        {
+          "name": "escape",
+          "type": "ff + u32le",
+          "size": "5",
+          "endianness": "little",
+          "meaning": "P1g escaped count"
+        }
+      ],
+      "meaning": "The P1g count encoding: a one-byte count that escapes to a 32-bit value on ff. It is reused by facet counts, edge-group counts and list-node counts, so it is a shared primitive of the geometry grammar.",
+      "semantic_layer": "tessellation",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "528-ref 0x42 records carry the escaped first count",
+          "source": "docs/evidence/2026-11-18-extended-header-family.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-18-extended-header-family.md",
+        "docs/format/geometry.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.facets:read_count",
+        "rust": "port/src/geometry/facets.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "composite_list_node",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "list node: header + token ff ff 02 00 01 + counts + zero block + 2-bit table + point region"
+      },
+      "layout": [
+        {
+          "name": "token",
+          "type": "bytes[5]",
+          "size": "5",
+          "endianness": "n/a",
+          "meaning": "ff ff 02 00 01"
+        },
+        {
+          "name": "element_count",
+          "type": "P1g",
+          "size": "1 or 5",
+          "endianness": "n/a",
+          "meaning": "declared element-space size"
+        },
+        {
+          "name": "edge_ref_bound",
+          "type": "P1g",
+          "size": "1 or 5",
+          "endianness": "n/a",
+          "meaning": "edge reference bound"
+        },
+        {
+          "name": "table",
+          "type": "2-bit slots",
+          "size": "ceil(element_count/4)",
+          "endianness": "n/a",
+          "meaning": "write shape per element"
+        },
+        {
+          "name": "write_count",
+          "type": "P1g",
+          "size": "1 or 5",
+          "endianness": "n/a",
+          "meaning": "f32 words in the point region"
+        },
+        {
+          "name": "points",
+          "type": "f32[]",
+          "size": "4*write_count",
+          "endianness": "little",
+          "meaning": "LCP-encoded coordinates"
+        }
+      ],
+      "meaning": "The scene-graph list node: the composite element space that facet and edge references index. Its 2-bit table is a prefix-compressed coordinate encoding, the heart of the composite decode.",
+      "semantic_layer": "tessellation",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "token 939/939 = 1.000 composite stores",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "walk-exact 557/661 big (0.843) + 272/289 small (0.941)",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-10-node-streams.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.composite:find_list_node",
+        "rust": "port/src/geometry/composite.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "composite_element_table",
+      "file_kind": "part",
+      "parent": "composite_list_node",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "after the zero block: ceil(element_count/4) bytes, LSB-first 2-bit slots"
+      },
+      "layout": [
+        {
+          "name": "0",
+          "type": "slot",
+          "size": "2 bits",
+          "endianness": "n/a",
+          "meaning": "[x][y][z] (3 words)"
+        },
+        {
+          "name": "1",
+          "type": "slot",
+          "size": "2 bits",
+          "endianness": "n/a",
+          "meaning": "skip (curve entry)"
+        },
+        {
+          "name": "2",
+          "type": "slot",
+          "size": "2 bits",
+          "endianness": "n/a",
+          "meaning": "[z] (1 word)"
+        },
+        {
+          "name": "3",
+          "type": "slot",
+          "size": "2 bits",
+          "endianness": "n/a",
+          "meaning": "[y][z] (2 words)"
+        }
+      ],
+      "meaning": "The per-element write-shape table. It says which coordinates each element writes, which is how the point region stays compressed while remaining randomly indexable.",
+      "semantic_layer": "tessellation",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "deterministic walk consumes the declared count on 557/661 big + 272/289 small audited stores",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-10-node-streams.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.composite:decode_region",
+        "rust": "port/src/geometry/composite.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "composite_edge_table",
+      "file_kind": "part",
+      "parent": "composite_list_node",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "10 24 04 ff ff 00 00 00 + 01 02 group"
+      },
+      "layout": [
+        {
+          "name": "wrapper",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "meaning": "10 24 04 ff ff 00 00 00"
+        },
+        {
+          "name": "subkind",
+          "type": "bytes[2]",
+          "size": "2",
+          "endianness": "n/a",
+          "meaning": "01 02"
+        },
+        {
+          "name": "count",
+          "type": "P1g",
+          "size": "1 or 5",
+          "endianness": "n/a",
+          "meaning": "polyline record count"
+        },
+        {
+          "name": "records",
+          "type": "02 <n> <n refs>",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "n = point count; width u8/u16be"
+        }
+      ],
+      "meaning": "The composite edge/rim table: polylines whose endpoints index the full composite element space. It is the topological wiring of the mesh.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "walk lands exactly on 812/899 = 0.903 edge-carrying stores",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-10-composite-space.md"
+      ],
+      "decoder": {
+        "python": "catpart.brep.curves:scan_edge_groups",
+        "rust": "port/src/geometry/composite.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "composite_global_numbering",
+      "file_kind": "part",
+      "parent": "composite_list_node",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "element space = pool vertices + node point lists + curve entries"
+      },
+      "layout": [
+        {
+          "name": "law",
+          "type": "mapping",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "references are 0-based element indices in region order (identity)"
+        }
+      ],
+      "meaning": "The global numbering law of the composite space. The identity reading is established on two anchors and measured corpus-wide (coplanar + skip-ref + multi-plane = 0.957 of testable loops), but it stays below the 0.98 house bar, so it is candidate.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "coplanar + skip-ref + multi-plane 31,153/32,541 = 0.957 of testable loops",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "element_count >= max ref + 1 on 854/916 = 0.932; strict == on 748/916 = 0.817",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-10-node-streams.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.composite:decode_region",
+        "rust": "port/src/geometry/composite.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "curve_entries",
+      "file_kind": "part",
+      "parent": "composite_list_node",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "7-byte header + family 33 3X in the 00 00-group bodies"
+      },
+      "layout": [
+        {
+          "name": "header",
+          "type": "bytes[7]",
+          "size": "7",
+          "endianness": "little",
+          "meaning": "<u8 a><u8 b><u16le id><00><u16le len>"
+        },
+        {
+          "name": "33 32",
+          "type": "f32le[3]",
+          "size": "12",
+          "endianness": "little",
+          "meaning": "[P][Q][P] + trailing |Q|"
+        },
+        {
+          "name": "33 37/33 38",
+          "type": "f32be",
+          "size": "variable",
+          "endianness": "big",
+          "meaning": "big-endian payloads"
+        },
+        {
+          "name": "33 33",
+          "type": "f32be",
+          "size": "variable",
+          "endianness": "big",
+          "meaning": "mid-ring"
+        }
+      ],
+      "meaning": "Curve entries: the skip slots of the composite point region. A skip slot has no coordinates in the region; its coordinates are the bit-exact copy of the preceding written element (dup-prev law).",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "presence census 1,807,070 hits across 939/939 stores",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "skip-referencing loops coplanar under the dup pin: Motor 669/669, Audi R8 8,992/8,992",
+          "source": "docs/evidence/2026-11-12-curve-entry-analysis.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-12-curve-entry-analysis.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.curves:parse_curve_records",
+        "rust": "port/src/geometry/curves.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "grid_e5",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "e5 0d record payload or content-prefix f64 allocation"
+      },
+      "layout": [
+        {
+          "name": "points",
+          "type": "f64le[]",
+          "size": "variable",
+          "endianness": "little",
+          "meaning": "row-major stations x cols"
+        },
+        {
+          "name": "shape",
+          "type": "rows x cols",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "largest divisor with near-constant rows"
+        }
+      ],
+      "meaning": "Structured point grids: a rectangular lattice of f64 points fitted from a numeric run. The grid is decoded; the triangulation is an inference (candidate), never a decoded surface.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "98 rectangular grids measured",
+          "source": "docs/evidence/2026-11-19-e5-dialect.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-19-grid-meshing.md",
+        "docs/evidence/2026-11-19-e5-dialect.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.grid:fit_shape",
+        "rust": "port/src/geometry/grid.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "face_gp_51",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "CATSurfacicRep span: 30 04 04 ff ff ff d2 d2 + flag 0x51"
+      },
+      "layout": [
+        {
+          "name": "header",
+          "type": "u32le[4]",
+          "size": "16",
+          "endianness": "little",
+          "offset": "start+57",
+          "meaning": "kind 3, N_tris, N_strips, N_fans"
+        },
+        {
+          "name": "indices",
+          "type": "u16be[]",
+          "size": "variable",
+          "endianness": "big",
+          "meaning": "3*N_tris then strip/fan tables; v = idx//3"
+        }
+      ],
+      "meaning": "The CAT3DFaceGP patch sub-record: an indexed triangle/strip/fan patch over the record's declared f32 point array. It is the remaining geometry carrier of the bag-rep family.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "40/604 exact closures on the anchors",
+          "source": "docs/evidence/2026-11-21-bagrep-face-gp.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-21-bagrep-face-gp.md",
+        "docs/evidence/2026-11-29-facegp-extra-variant.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.face_gp:scan_part",
+        "rust": "port/src/geometry/face_gp.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "face_gp_50",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "CATSurfacicRep span with flag 0x50"
+      },
+      "layout": [
+        {
+          "name": "header",
+          "type": "u32le[4]",
+          "size": "16",
+          "endianness": "little",
+          "offset": "start+57",
+          "meaning": "kind 0, N_tris, N_strips, N_fans"
+        },
+        {
+          "name": "stream",
+          "type": "u16be[]",
+          "size": "variable",
+          "endianness": "big",
+          "offset": "start+74",
+          "meaning": "3*N_tris values, then a count table, then concatenated values"
+        }
+      ],
+      "meaning": "The counter-table framing of the same patch: the same triangles with an explicit count table. It is the variant that opened 8 no-facet parts and is decoded 100/100 on the 44-carrier population.",
+      "semantic_layer": "tessellation",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "100/100 closed sub-records on the 44-carrier population",
+          "source": "docs/evidence/2026-11-22-face-gp-counter-table.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-22-face-gp-counter-table.md",
+        "docs/evidence/2026-11-29-facegp-extra-variant.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.face_gp:decode_sub_record",
+        "rust": "port/src/geometry/face_gp.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "seebody_compact_lcp",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "inside CATSeeBodyCont/CATBRepModeContainer: 04 04 fd ff node with ff ff 02 00 <P1g>"
+      },
+      "layout": [
+        {
+          "name": "n_floats",
+          "type": "P1g",
+          "size": "1 or 5",
+          "endianness": "n/a",
+          "meaning": "n_verts = n_floats // 3"
+        },
+        {
+          "name": "header",
+          "type": "bytes",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "sag=0.2f, angle=pi/4, a5 d4 68 53"
+        },
+        {
+          "name": "lcp_table",
+          "type": "2-bit slots",
+          "size": "ceil(n_verts/4)",
+          "endianness": "n/a",
+          "meaning": "SHAPES {0:3, 1:0, 2:1, 3:2}"
+        },
+        {
+          "name": "write_count",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "must equal sum(SHAPES[v])"
+        },
+        {
+          "name": "coordinates",
+          "type": "f32le[]",
+          "size": "4*write_count",
+          "endianness": "little",
+          "meaning": "changed coordinates only"
+        }
+      ],
+      "meaning": "The compact see-body face-GP stream of the official empty-mesh parts: a 2-bit LCP table writes only changed coordinates, then 0x51/0x50 records reference that node's own element space. It is the only geometry in those parts.",
+      "semantic_layer": "tessellation",
+      "confidence": "candidate",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-11-24-seebody-compact-face-gp.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.seebody_gp:scan_part",
+        "rust": "port/src/geometry/seebody_gp.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "strip_records",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "inside the CATStdCont store body: 01 <marker 0x41-0x4f> <type> ff [u32le n][n x u16be]"
+      },
+      "layout": [
+        {
+          "name": "marker",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "0x41..0x4f"
+        },
+        {
+          "name": "type",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "0x01..0x0a"
+        },
+        {
+          "name": "n",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "index count"
+        },
+        {
+          "name": "indices",
+          "type": "u16be[]",
+          "size": "2*n",
+          "endianness": "big",
+          "meaning": "pool/element references"
+        }
+      ],
+      "meaning": "The strip-index records: the raw connectivity list inside the store. Verified on 36/44 parts; density scales with model content (177,061 records in one 237.9 MB part).",
+      "semantic_layer": "tessellation",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "36/44 parts = 0.818 carry verified strip records",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "177,061 verified records in the 237.9 MB R24 part",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-08-geometry-payloads.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.facets:scan_facets",
+        "rust": "port/src/geometry/facets.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "catcgrcont",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "region_rule",
+        "detail": "CATCGRCont storage block region"
+      },
+      "layout": [],
+      "meaning": "The graphical-representation container. It is declared in every part but carries no bulk payload (max 31,982 B, median ~265 B), so it is not where the tessellation lives. A documented negative that prevents wasted decoding effort.",
+      "semantic_layer": "display/attributes",
+      "confidence": "negative",
+      "coverage": [
+        {
+          "claim": "empty of bulk payload on 44/44 parts; max 31,982 B",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-20-display-container-gate.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.display:scan_part",
+        "rust": "port/src/geometry/display.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "display_carriers",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "scan",
+        "detail": "3-divisible f64 point runs, 33 3X curve records, bag-rep f32 arrays"
+      },
+      "layout": [
+        {
+          "name": "points",
+          "type": "f64le/f32le",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "decoded carrier coordinates"
+        },
+        {
+          "name": "segments",
+          "type": "curve law",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "only 33 32 pins two endpoints"
+        }
+      ],
+      "meaning": "Display carriers for a part with no surface: a faithful point cloud plus the segments a curve law actually pins. It never reconstructs a surface; it shows exactly what the bytes decode.",
+      "semantic_layer": "display/attributes",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "P+Q lands on a pool vertex 3,503/5,531 = 0.6333 at 5e-3 mm",
+          "source": "docs/evidence/2026-11-19-no-surface-fallback.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-19-no-surface-fallback.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.display:scan_part",
+        "rust": "port/src/geometry/display.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "graphic_attributes",
+      "file_kind": "part",
+      "parent": "face_gp_51",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "8-byte header [0x20|0x30] 04 04 ff ff <B> <G> <R> before a face-GP record"
+      },
+      "layout": [
+        {
+          "name": "flags",
+          "type": "bytes[4]",
+          "size": "4",
+          "endianness": "n/a",
+          "meaning": "0x20 open surface / 0x30 solid, 04 04 ff ff"
+        },
+        {
+          "name": "color",
+          "type": "BGR",
+          "size": "3",
+          "endianness": "n/a",
+          "meaning": "native BGR color; ff d2 d2 is default lavender-gray"
+        }
+      ],
+      "meaning": "Per-face graphic attributes: solid vs open surface and the native BGR color. It is display data attached to geometry, useful for rendering fidelity but not for shape.",
+      "semantic_layer": "display/attributes",
+      "confidence": "confirmed",
+      "coverage": [],
+      "evidence": [
+        "docs/evidence/2026-11-21-bagrep-face-gp.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.face_gp:scan_part",
+        "rust": "port/src/geometry/face_gp.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "feature_tree_panel",
+      "file_kind": "part",
+      "parent": "feature_name_framing",
+      "locator": {
+        "kind": "ui",
+        "detail": "Feature / Spec Tree panel in the viewer"
+      },
+      "layout": [],
+      "meaning": "The viewer panel that renders framed feature names as a tree with a feature-tree-only label and a no-geometry badge. It is the human-facing surface of the feature-history layer; it never credits geometry.",
+      "semantic_layer": "display/attributes",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "viewer JS = Python reference on 16/16 sampled files",
+          "source": "docs/evidence/2026-11-22-feature-tree.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-11-22-feature-tree.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.display:scan_feature_tree",
+        "rust": "port/src/geometry/display.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "unnamed_stream_bulk",
+      "file_kind": "part",
+      "parent": null,
+      "locator": {
+        "kind": "region_rule",
+        "detail": "stream territory between property sections; claimed by no tail-catalog entry"
+      },
+      "layout": [
+        {
+          "name": "record_family",
+          "type": "b2 03 marked",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "record-structured stream"
+        },
+        {
+          "name": "floats",
+          "type": "f64le",
+          "size": "variable",
+          "endianness": "little",
+          "meaning": "embedded coordinate values"
+        }
+      ],
+      "meaning": "The unnamed stream bulk: the largest undecoded territory (up to 172 MB per file), high entropy but record-structured, plausibly dense coordinates. Its codec and record semantics are open.",
+      "semantic_layer": "unknown",
+      "confidence": "unknown",
+      "coverage": [
+        {
+          "claim": "84-100% of high-entropy bytes are unnamed on the four files with large shares",
+          "source": "docs/format/geometry.md"
+        },
+        {
+          "claim": "1,473 b2 03 record occurrences in a 256 KB window at entropy 7.5",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-19-bulk-stream.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.grid:e5_records",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "osmx_header",
+      "file_kind": "both",
+      "parent": null,
+      "locator": {
+        "kind": "scan",
+        "detail": "OSMX stream headers inside payload regions"
+      },
+      "layout": [],
+      "meaning": "OSMX stream headers. The payload region rule treats an OSMX match as a region boundary, but whether every match is a real stream header is unproven.",
+      "semantic_layer": "unknown",
+      "confidence": "unknown",
+      "coverage": [],
+      "evidence": [
+        "docs/format/payload-blocks.md",
+        "docs/format/validation.md"
+      ],
+      "decoder": {
+        "python": "catpart.identity:parse_document_name",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "u32le_subformat",
+      "file_kind": "both",
+      "parent": "string_framing",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "<u32le n> <n ascii> inside stream regions"
+      },
+      "layout": [
+        {
+          "name": "length",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "ascii byte count"
+        },
+        {
+          "name": "text",
+          "type": "ascii",
+          "size": "n",
+          "endianness": "n/a",
+          "meaning": "attribute string"
+        }
+      ],
+      "meaning": "The u32le attribute-string sub-format. It is dominant at corpus scale but its own grammar is unproven, so an AI reading stream strings cannot fully trust the length field.",
+      "semantic_layer": "unknown",
+      "confidence": "unknown",
+      "coverage": [
+        {
+          "claim": "253k u32le rows vs 1999 u16le rows corpus-wide",
+          "source": "docs/format/payload-blocks.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/payload-blocks.md",
+        "docs/format/validation.md"
+      ],
+      "decoder": {
+        "python": "catpart.identity:parse_document_name",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "tail_open_fields",
+      "file_kind": "both",
+      "parent": "tail_catalog",
+      "locator": {
+        "kind": "fixed_offset",
+        "detail": "tail header slots and unusual generations"
+      },
+      "layout": [
+        {
+          "name": "cntB_high_byte",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "nonzero on 33 large parts; semantics open"
+        },
+        {
+          "name": "var8",
+          "type": "bytes[8]",
+          "size": "8",
+          "endianness": "n/a",
+          "meaning": "file-dependent tail header bytes"
+        },
+        {
+          "name": "tag_0x55",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "8 no-trailer unknown files"
+        },
+        {
+          "name": "M_driver",
+          "type": "u32",
+          "size": "4",
+          "endianness": "n/a",
+          "meaning": "what sets entry-0 M = 86 + 20k"
+        }
+      ],
+      "meaning": "Open fields of the tail catalog: the count high byte, the file-dependent header bytes, the 0x55 tag generation and the entry-0 quantum driver. They are recorded so a future decode does not re-discover them.",
+      "semantic_layer": "unknown",
+      "confidence": "unknown",
+      "coverage": [
+        {
+          "claim": "cntB high byte nonzero on 33 parts >= 18.6 MB",
+          "source": "docs/format/tail-catalog.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/tail-catalog.md",
+        "docs/format/validation.md"
+      ],
+      "decoder": {
+        "python": "catpart.trailer:parse_trailer",
+        "rust": null
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "facet_open_families",
+      "file_kind": "part",
+      "parent": "facet_markers",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "markers 0x44, 0x4b, 0x4e and the 5-byte header variant"
+      },
+      "layout": [],
+      "meaning": "Facet families whose primitive reading is still open: 0x44 (649 records), the 5-byte 0x4b/0x4e variant, and the no-normal 0x41. Their byte laws hold but what they mean geometrically is unproven.",
+      "semantic_layer": "unknown",
+      "confidence": "unknown",
+      "coverage": [
+        {
+          "claim": "0x44: 649 records, semantics open",
+          "source": "docs/format/geometry.md"
+        }
+      ],
+      "evidence": [
+        "docs/format/geometry.md",
+        "docs/evidence/2026-11-09-facet-semantics.md"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.facets:parse_facet_record",
+        "rust": "port/src/geometry/facets.rs"
+      },
+      "versions": "V5R15-V5R32 + unknown"
+    }
+  ]
+}
