@@ -47,6 +47,10 @@ echo "check: w12 CSV quoting"
 # W20 evidence-data family (Dodge routing verdict): docs/evidence/data/w20-*.csv.
 echo "check: w20 CSV quoting"
 "$PY" scripts/triage/check_w20_csvs.py
+# dyn-18 corner-refit evidence family: diag + before/after CSVs.
+echo "check: corner-refit CSVs"
+"$PY" scripts/triage/check_corner_refit_csvs.py
+
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
