@@ -126,6 +126,10 @@ echo "check: parameter-gap CSVs"
 echo "check: constraint-targets CSVs"
 "$PY" scripts/triage/check_constraint_targets_csvs.py
 
+# dyn-42 spaced-names family: classes, per-file before/after and regression sample.
+echo "check: spaced-names CSVs"
+"$PY" scripts/triage/check_spaced_names_csvs.py
+
 # dyn-26 Issue #83 verdict CSVs: per-step arithmetic and taxonomy.
 echo "check: issue83 verdict CSVs"
 "$PY" scripts/triage/check_issue83_verdict_csvs.py

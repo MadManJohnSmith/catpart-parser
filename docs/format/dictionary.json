@@ -1795,7 +1795,7 @@
       "parent": null,
       "locator": {
         "kind": "framing_rule",
-        "detail": "length byte L = strlen + 1 (L 4..40) followed by L-1 name bytes of [A-Za-z0-9_.-]"
+        "detail": "length byte L = strlen + 1 (L 4..40) followed by L-1 name bytes of [A-Za-z0-9_.-]; the widened law (widened_name_framing) additionally admits printable UTF-8 runs with space, parentheses and bytes >= 0x80"
       },
       "layout": [
         {
@@ -1810,10 +1810,10 @@
           "type": "ascii",
           "size": "L-1",
           "endianness": "n/a",
-          "meaning": "feature type name, optional .N or N suffix"
+          "meaning": "feature type name, optional .N or N suffix (widened names are UTF-8 text)"
         }
       ],
-      "meaning": "How the writer stores framed names (feature types Sketch, Pad1, EdgeFillet, ... and parameter names). Confirmed corpus-wide: 539,329 names on 1,378 of 1,381 dev parts; parameter items carry an fe marker. It is the confirmed framing law of the specification tree, without hierarchy.",
+      "meaning": "How the writer stores framed names (feature types Sketch, Pad1, EdgeFillet, ... and parameter names). Confirmed corpus-wide: 539,329 names on 1,378 of 1,381 dev parts; parameter items carry an fe marker. It is the confirmed framing law of the specification tree, without hierarchy. The widened law (dyn-42) adds names outside the identifier charset without changing any identifier frame: 539,329 -> 542,401 names on the dev parts.",
       "semantic_layer": "feature-history/spec-tree",
       "confidence": "confirmed",
       "coverage": [
@@ -1828,19 +1828,68 @@
         {
           "claim": "parameter items carry fe at rel -2: 2,269/2,269",
           "source": "docs/evidence/data/spec-tree-record-headers.csv"
+        },
+        {
+          "claim": "identifier frames on the 80-part regression sample: 32,108/32,108 identical, 0 removed, 0 changed",
+          "source": "docs/evidence/data/spaced-names-regression.csv"
         }
       ],
       "evidence": [
         "docs/evidence/2026-11-22-feature-tree.md",
         "docs/format/README.md",
         "docs/evidence/2026-12-06-spec-tree-forensics.md",
+        "docs/evidence/2026-12-07-spaced-names.md",
+        "docs/evidence/data/spaced-names-regression.csv",
         "docs/format/parametric-records.md"
       ],
       "decoder": {
         "python": "catpart.parametric.spec_tree:scan_spec_tree",
-        "rust": null
+        "rust": "port/src/parametric/spec_tree.rs"
       },
       "versions": "V5R15-V5R32 + unknown"
+    },
+    {
+      "id": "widened_name_framing",
+      "file_kind": "both",
+      "parent": "feature_name_framing",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "length byte L = strlen + 1 (L 4..40) followed by L-1 printable UTF-8 name bytes: [A-Za-z0-9_.-] plus space, parentheses and bytes >= 0x80, with >= 4 identifier bytes and a name-table neighbour"
+      },
+      "layout": [],
+      "meaning": "The identifier framing law cannot express names the writer stores with a space (Shape 1, Surface contact.N), parentheses (Face_generated(BCP1)) or UTF-8 letters (Pi\u00e8ce1, Co\u00efncidence.N). The widened pass keeps the same length-byte law but requires printable UTF-8, balanced parentheses, at least four identifier bytes and a measured name-table context (adjacent framed item, or an fe marker); it never replaces an identifier frame. Measured on 1,751 dev files: 586,648 -> 592,786 framed names (6,138 widened), and the describe-visible constraint items go from 664 to 1,572 on products. On 7,172,096 uniform random bytes the widened law fires 0 times against 422 identifier frames. The identifier bytes remain the confirmed law; the widened charset is a candidate extension.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "widened names admitted: 6,138 (586,648 -> 592,786 framed names on 1,751 dev files)",
+          "source": "docs/evidence/data/spaced-names-before-after.csv"
+        },
+        {
+          "claim": "by class: space 4,779, paren 536, non-ascii 609, space+paren 98, space+non-ascii 88, space+paren+non-ascii 28, paren+non-ascii 0",
+          "source": "docs/evidence/data/spaced-names-classes.csv"
+        },
+        {
+          "claim": "uniform-window control: 0 widened frames vs 422 identifier frames on 7,172,096 random bytes",
+          "source": "docs/evidence/data/spaced-names-classes.csv"
+        },
+        {
+          "claim": "seeded 60-part precision sample: 136 admitted names, 61 distinct, 0 periodic flags",
+          "source": "docs/evidence/data/spaced-names-classes.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-spaced-names.md",
+        "docs/evidence/data/spaced-names-classes.csv",
+        "docs/evidence/data/spaced-names-before-after.csv",
+        "docs/evidence/data/spaced-names-regression.csv",
+        "docs/format/parametric-records.md"
+      ],
+      "decoder": {
+        "python": "catpart.parametric.spec_tree:scan_spec_tree",
+        "rust": "port/src/parametric/spec_tree.rs"
+      },
+      "versions": "all observed"
     },
     {
       "id": "feature_type_vocabulary",
@@ -4642,19 +4691,25 @@
         "detail": "structure-pool chain item length (walk_chain)"
       },
       "layout": [],
-      "meaning": "The spec-tree name framing law (maximal run of [A-Za-z0-9_.-]) cannot match constraint names that contain a space (Surface contact.N, Contact linéique.N): 565 of 1,849 pool-carried constraint occurrences. The pool chain frames items by length and carries them, so a constraint census must read the pool, not only framed names.",
+      "meaning": "The spec-tree identifier framing law (maximal run of [A-Za-z0-9_.-]) cannot match constraint names that contain a space (Surface contact.N, Contact linéique.N): 565 of 1,849 pool-carried constraint occurrences. The pool chain frames items by length and carries them, so a constraint census must read the pool, not only framed names. The widened name law (widened_name_framing, dyn-42) now also frames them when they sit in a name table: the describe-visible constraint items go from 664 to 1,572 on the dev products, while the pool stays the complete operand census.",
       "semantic_layer": "assembly-structure",
       "confidence": "confirmed",
       "coverage": [
         {
           "claim": "565 of 1,849 constraint occurrences have a space in the name",
           "source": "docs/evidence/data/constraint-targets-per-constraint.csv"
+        },
+        {
+          "claim": "describe-visible constraint items 664 -> 1,572 on dev products (88 -> 110 products with one)",
+          "source": "docs/evidence/data/spaced-names-before-after.csv"
         }
       ],
       "evidence": [
         "docs/evidence/2026-12-07-constraint-targets.md",
         "docs/evidence/data/constraint-targets-per-constraint.csv",
-        "docs/evidence/2026-12-07-spec-tree-product-vocab.md"
+        "docs/evidence/2026-12-07-spec-tree-product-vocab.md",
+        "docs/evidence/2026-12-07-spaced-names.md",
+        "docs/evidence/data/spaced-names-before-after.csv"
       ],
       "decoder": {
         "python": null,
