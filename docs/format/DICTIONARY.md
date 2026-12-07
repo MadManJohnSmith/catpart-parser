@@ -125,7 +125,7 @@ Ranked by what blocks the AI-copilot goal (compare, modify and create CAD). Each
 
 | Entry | File kind | Confidence | Locator | Meaning |
 |---|---|---|---|---|
-| `cgm_geom_dictionary` | part | confirmed | region_rule: CGMGeom storage block region; property preamble then object dictionary | The exact-model (CGM) container: the part's precise geometry dictionary. It carries object ids and the identity of the geometry container, plus the NURBS/knot payloads of exact curves and surfaces. |
+| `cgm_geom_dictionary` | part | confirmed | region_rule: CGMGeom storage block region; property preamble then object dictionary | The exact-model (CGM) container's object dictionary: object ids, the identity of the geometry container and a serialized object stream. It carries no coordinate, knot or weight payload in the measured population; exact curves and surfaces are not decoded from it. |
 | `cgm_id_run` | part | candidate | framing_rule: marker [u32le 0x0004000k] (k 0..15) + [u32le x][u8 flag][count] + ids + 00 00 | Object id-run records: groups of geometry object ids. They index the exact-model objects but their type semantics are not decoded. |
 | `cgm_identity_record` | part | confirmed | fixed_offset: block start + 0x6a writer id | The CGM container identity: which geometry container this is and which writer build produced it. The 041803P token is a writer stamp, not a version discriminator. |
 | `curve_record` | part | confirmed | framing_rule: 7-byte header <u8 a><u8 b><u16le id><00><u16le len> + family 33 3X + payload | Exact curve records: lines, circles, mid-rings and conics. These are the analytic boundary curves of the B-rep, the exact-geometry counterpart to the tessellation. |
