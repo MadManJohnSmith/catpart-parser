@@ -1,0 +1,101 @@
+test,subject,observations,matches,baseline,verdict,detail
+instance-ordering,Axis,1,1,,confirmed,
+instance-ordering,Curve,9,9,,confirmed,
+instance-ordering,Hole,1,1,,confirmed,
+instance-ordering,Line,48,30,,candidate,"Line2,Line1;Line2,Line1;Line2,Line1"
+instance-ordering,Offset,24,23,,candidate,"Offset.2,Offset.1,Offset.25,Offset.26,Offset.27,Offset.28,Offset.29,Offset.30,Offset.31,Offset.32,Offset.33,Offset.34,Offset.35,Offset.36,Offset.37,Offset.38"
+instance-ordering,Pad,4,4,,confirmed,
+instance-ordering,Plane,2,0,,candidate,"Plane.3,Plane.1;Plane.3,Plane.1"
+instance-ordering,Point,72,65,,candidate,"Point.1,Point.2,Point.16,Point.18,Point.20,Point.21,Point.43,Point.45,Point.3,Point.4;Point.1,Point.2,Point.16,Point.18,Point.20,Point.21,Point.43,Point.45,Point.3,Point.4;Point.1,Point.2,Point.4,Point.5,Point.6,Point.7,Point.8,Point.9,Point.10,Point.11,Point.3"
+instance-ordering,Pocket,1,0,,candidate,"Pocket11,Pocket1"
+instance-ordering,Sketch,5,4,,candidate,"Sketch.11,Sketch.14,Sketch.13,Sketch.20,Sketch.21"
+u32-counter-slot,Axis,10,5,1.667,candidate,best rel -8: strictly increasing across instance order in 5/10 files (chance 1.667); distinct values 9/10
+u32-counter-slot,Curve,2,2,0.333,weak-sample,best rel -8: strictly increasing across instance order in 2/2 files (chance 0.333); distinct values 2/2
+u32-counter-slot,Hole,1,1,0.167,weak-sample,best rel +2: strictly increasing across instance order in 1/1 files (chance 0.167); distinct values 1/1
+u32-counter-slot,Line,46,24,6.859,candidate,best rel +1: strictly increasing across instance order in 24/46 files (chance 6.859); distinct values 41/46
+u32-counter-slot,Offset,25,2,1.211,negative,best rel +4: strictly increasing across instance order in 2/25 files (chance 1.211); distinct values 22/25
+u32-counter-slot,Pad,4,4,0.292,confirmed,best rel +4: strictly increasing across instance order in 4/4 files (chance 0.292); distinct values 4/4
+u32-counter-slot,Point,49,23,2.521,negative,best rel +2: strictly increasing across instance order in 23/49 files (chance 2.521); distinct values 27/49
+u32-counter-slot,Rib,1,0,0.000,weak-sample,best rel -8: strictly increasing across instance order in 0/1 files (chance 0.000); distinct values 0/1
+u32-counter-slot,Sketch,5,2,0.210,negative,best rel -7: strictly increasing across instance order in 2/5 files (chance 0.210); distinct values 3/5
+feature-adjacency,Sketch->Point,684,684,577,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Sketch->Line,611,611,488,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Point->Line,454,454,365,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Pad->Axis1,391,391,327,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Point->Offset,383,383,236,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Sketch->Circle,367,367,307,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Line->Offset,363,363,229,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Point->Pad,357,357,145,candidate,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Line->Axis1,343,343,106,candidate,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Line->Pad,332,332,187,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Sketch->Pad,289,289,127,candidate,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Offset->Axis1,285,285,163,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Point->Axis1,253,253,95,candidate,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Circle->Pad,243,243,131,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Sketch->Offset,235,235,145,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Circle->Axis1,234,234,86,candidate,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Line->Point,234,234,186,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Circle->Offset,203,203,129,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Point->Circle,198,198,143,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Circle->Point,192,192,206,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Line->Circle,182,182,146,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Offset->Pad,169,169,107,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Axis1->Circle,154,154,205,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Axis1->Pocket,141,141,117,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Line->Axis,137,137,44,candidate,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Point->Axis,135,135,59,candidate,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Sketch->Axis1,132,132,59,candidate,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Axis1->Offset,131,131,100,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Pad->Circle,131,131,126,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Offset->Axis,127,127,104,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Offset->Circle,119,119,101,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Circle->Line,117,117,117,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Axis->Axis1,117,117,93,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Pad->Pocket,115,115,85,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Axis1->EdgeFillet,115,115,106,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Point->Pocket,101,101,67,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Offset->Pocket,100,100,88,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Circle->Pocket,97,97,70,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Pad->Point,95,95,129,weak,observed vs rotation-null within the next 3 feature names
+feature-adjacency,Pocket->EdgeFillet,91,91,77,weak,observed vs rotation-null within the next 3 feature names
+id-coreference,Mass|Volume|WetArea,241,241,,candidate,"ids: 0x17c8,0x17c8,0x1708"
+id-coreference,focus|viewAngle|zoom,197,197,,candidate,"ids: 0x07c0,0x07c0,0x07c0"
+id-coreference,Position|yz-plane|zx-plane,161,161,,candidate,"ids: 0x07f4,0x07f4,0x07f4"
+id-coreference,_Component|_Connectors|_FtrList|_RepresentedBy,134,134,,candidate,"ids: 0x1af4,0x1af4,0x1af4"
+id-coreference,Constraints|ContourList|Geometries|ImportedGeometries|ProfileList,90,90,,candidate,"ids: 0x1734,0x1734,0x1734"
+id-coreference,_Name|comment,73,73,,candidate,"ids: 0x1200,0x1200,0x1200"
+id-coreference,GenerSense|Rev|Sym|Version,72,72,,candidate,"ids: 0x1c14,0x1c14,0x1c14"
+id-coreference,DataBloc|matrix,64,64,,candidate,"ids: 0x07e0,0x07e0,0x07e0"
+id-coreference,AbsoluteAxis|CurrentAxis|SymRel|active,61,61,,candidate,"ids: 0x1700,0x1700,0x1700"
+id-coreference,FromExternalSpecification|TypeObject|yz-plane|zx-plane,58,58,,candidate,"ids: 0x1ad4,0x1ad4,0x1ad4"
+id-coreference,LastReportName|_PrdVersion|_Version|synchrone,57,57,,candidate,"ids: 0x1c00,0x1c00,0x1c00"
+id-coreference,GSMPlane|Position|yz-plane|zx-plane,52,52,,candidate,"ids: 0x07f4,0x07f4,0x07f4"
+id-coreference,Type|yz-plane|zx-plane,50,50,,candidate,"ids: 0x1cd4,0x1cd4,0x1cd4"
+id-coreference,LastReportName|_PrdVersion|synchrone,50,50,,candidate,"ids: 0x1c00,0x1c00,0x1c00"
+id-coreference,_ReferencePlanes|bloc_children|blocs|elts,49,49,,candidate,"ids: 0x1720,0x17e0,0x17e0"
+id-coreference,Activity2|NewActivity,49,49,,candidate,"ids: 0x08d4,0x08d4,0x08d4"
+id-coreference,InvOrientElts|ReportName,43,43,,candidate,"ids: 0x1ce0,0x1ce0,0x1ce0"
+id-coreference,Direction|EndLimit|GenerElts|ImportedGeometries|Init|Length|Profile|SecondLimit|SolveManager|StartLimit,43,43,,candidate,"ids: 0x1714,0x1714,0x1714"
+id-coreference,_CtxRepos|_Inputs,43,43,,candidate,"ids: 0x1720,0x1720,0x1720"
+id-coreference,_ElecJointReferences|catalogLinks,42,42,,candidate,"ids: 0x18e0,0x18e0,0x18e0"
+id-coreference,InfoNames|InfoValues,40,40,,candidate,"ids: 0x12e0,0x12e0,0x12e0"
+id-coreference,FromExternalSpecification|Label|TypeObject|yz-plane|zx-plane,38,38,,candidate,"ids: 0x1ad4,0x1ad4,0x1ad4"
+id-coreference,_PrdVersion|_Version,36,36,,candidate,"ids: 0x1c00,0x1c00,0x1c00"
+id-coreference,2005-09-22-14.22.07|Env|Name|_ENOType|_PDMType|_applString|_link|_ts,32,32,,candidate,"ids: 0x12c0,0x12c0,0x12c0"
+id-coreference,ListOfExtensions|SYNCHRO,32,32,,candidate,"ids: 0x1ae0,0x1ae0,0x1ae0"
+id-coreference,DocPDMUuid|_PDMUUId|v5UuidRef,32,32,,candidate,"ids: 0x0ae0,0x0ae0,0x0ae0"
+id-coreference,Rev|Sym,31,31,,candidate,"ids: 0x1c14,0x1c14,0x1c14"
+id-coreference,Prism_EndLimit_Length|focus|viewAngle|zoom,29,29,,candidate,"ids: 0x07c0,0x07c0,0x07c0"
+id-coreference,OrientElts|OriginElts|SupportElts|_ReferencePlanes|bloc_children|blocs|elts,29,29,,candidate,"ids: 0x17e0,0x17e0,0x17e0"
+id-coreference,MergeThin|NeutralFiber|SupportMode|Thin|Type|yz-plane|zx-plane,28,28,,candidate,"ids: 0x1cd4,0x1cd4,0x1cd4"
+id-coreference,_Name|_PubName|comment,25,25,,candidate,"ids: 0x1200,0x1200,0x1200"
+id-coreference,CurrentFeature|_DefaultValuesObject|_PartProperties,24,24,,candidate,"ids: 0x17c0,0x17c0,0x17c0"
+id-coreference,ApplicativeSpecList|Hatching,24,24,,candidate,"ids: 0x1ae4,0x1ae4,0x1ae4"
+id-coreference,Boolean|_Component|_Connectors|_FtrList|_RepresentedBy,22,22,,candidate,"ids: 0x1af4,0x1af4,0x1af4"
+id-coreference,AbsoluteAxis|SymRel|active,21,21,,candidate,"ids: 0x1700,0x1700,0x1700"
+id-coreference,Prism_EndLimit_Length|Prism_ThickThin1|Prism_ThickThin2|focus|viewAngle|zoom,21,21,,candidate,"ids: 0x07c0,0x07c0,0x07c0"
+id-coreference,ExternalPartInputs|OperBReps|OutputGeometries|values,20,20,,candidate,"ids: 0x17f4,0x17f4,0x17f4"
+id-coreference,Comment|Label|Texture,20,20,,candidate,"ids: 0x12d4,0x12d4,0x12d4"
+id-coreference,_Ctx|active,20,20,,candidate,"ids: 0x1700,0x1700,0x1700"
+id-coreference,GenerSense|Version,19,19,,candidate,"ids: 0x1c14,0x1c14,0x1c14"
+id-collision,e8/e9 u16 ids,51540,10240,83.20,confirmed (structured),"multi-owner ids: 6415 (groups sizes {2: 1053, 3: 1326, 4: 951, 5: 583, 6: 315, 7: 268, 8: 301, 9: 188, 10: 208, 11: 186, 12: 168, 13: 116, 14: 109, 15: 125, 16: 68, 17: 82, 18: 49, 19: 47, 20: 38, 21: 18, 22: 11, 23: 15, 24: 16, 25: 21, 26: 15, 27: 17, 28: 20, 29: 19, 30: 14, 31: 13, 32: 2, 33: 8, 34: 5, 35: 4, 36: 5, 37: 1, 38: 1, 40: 2, 41: 1, 42: 2, 43: 7, 44: 1, 45: 1, 48: 1, 52: 3, 55: 2, 64: 1, 66: 2, 70: 1, 71: 1, 80: 1, 123: 1, 130: 2}) vs birthday-expected collisions 83.20"
