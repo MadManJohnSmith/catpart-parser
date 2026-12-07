@@ -1,0 +1,629 @@
+"""cp-07b: exact_step_corpus_run.py harness tests (CI-safe).
+
+No real corpus, no OCCT: every in-process run injects a scripted
+emitter and a scripted worker-facts validator through
+``CorpusRunConfig``.  The CLI paths run as subprocesses, mirroring
+``test_step_oracle_catalog``.  The heldout-v2 structural guard is
+exercised against a ``tmp_path`` file *named* like the v2 manifest —
+the real ``manifests/heldout-v2-manifest.csv`` is never opened.
+"""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNNER = ROOT / "scripts" / "triage" / "exact_step_corpus_run.py"
+
+_RUNNER_MODULE = None
+
+
+def _load_runner():
+    global _RUNNER_MODULE
+    if _RUNNER_MODULE is None:
+        spec = importlib.util.spec_from_file_location(
+            "exact_step_corpus_run_under_test", RUNNER
+        )
+        module = importlib.util.module_from_spec(spec)
+        # Registered before exec: dataclasses resolve annotations through
+        # sys.modules[cls.__module__] during class creation.
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        _RUNNER_MODULE = module
+    return _RUNNER_MODULE
+
+
+# ---------------------------------------------------------------------------
+# Scripted corpus plumbing (duck-typed: no catpart, no OCCT)
+# ---------------------------------------------------------------------------
+
+
+class _FakeFace:
+    def __init__(self, entity="PLANE", provenance="fitted", rms_mm=0.0, max_mm=0.0):
+        self.entity = entity
+        self.provenance = provenance
+        self.rms_mm = rms_mm
+        self.max_mm = max_mm
+
+
+class _FakeExport:
+    """Duck-typed ExactStepExport (the runner reads attributes only)."""
+
+    def __init__(self, step_text, faces=(), refusal=None, chord_vol_tol_rel=1e-6):
+        self.step_text = step_text
+        self.faces = tuple(faces)
+        self.refusal = refusal
+        self.chord_vol_tol_rel = chord_vol_tol_rel
+
+
+class _ScriptedValidator:
+    """Worker-facts-level fake: PersistentOCCTValidator's request shape."""
+
+    def __init__(self, respond):
+        self.respond = respond
+        self.calls = []
+        self.closed = False
+
+    def validate(
+        self,
+        step_path,
+        vertices=None,
+        triangles=None,
+        mesh_volume_mm3=None,
+    ):
+        self.calls.append(
+            {
+                "step_path": str(step_path),
+                "vertices": vertices,
+                "triangles": triangles,
+                "mesh_volume_mm3": mesh_volume_mm3,
+            }
+        )
+        text = Path(step_path).read_text(encoding="utf-8")
+        return self.respond(text, mesh_volume_mm3)
+
+    def close(self):
+        self.closed = True
+
+
+def _marker_for(stem: str) -> str:
+    return f"@@marker:{stem}@@"
+
+
+def _write_mini_corpus(tmp_path, stems):
+    """Manifest + dummy part files; returns (config, corpus paths)."""
+    module = _load_runner()
+    corpus_root = tmp_path / "corpus"
+    corpus_root.mkdir(parents=True, exist_ok=True)
+    manifest = tmp_path / "manifest.csv"
+    header = (
+        "sha256,kind,size_bytes,split,reported_version,detected_version,repo,"
+        "path,local_path,source_url,copies,magic_ok"
+    )
+    lines = [header]
+    for index, stem in enumerate(stems):
+        rel_path = f"corpus/{stem}.CATPart"
+        (corpus_root / f"{stem}.CATPart").write_bytes(b"stub\n")
+        lines.append(
+            f"{index:064x},part,4,dev,,V5R19SP0HF0,mini/repo,"
+            f"mini/{stem}.CATPart,{rel_path},https://example.invalid/{stem},1,yes"
+        )
+    manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    cfg = module.CorpusRunConfig(
+        manifest=manifest,
+        corpus_root=corpus_root,
+        split="dev",
+        out_jsonl=tmp_path / "out.jsonl",
+        progress=False,
+    )
+    return cfg, corpus_root
+
+
+def _scripted_emitter(refuse_on=None, fail_on=None, tuple_form=True):
+    """Emitter scripted per part stem: ok / refusal / exception."""
+
+    def emit(path):
+        stem = path.stem
+        if fail_on is not None and stem == fail_on:
+            raise ValueError(f"boom {stem}")
+        if refuse_on is not None and stem == refuse_on:
+            return _FakeExport(step_text="", refusal="no-closed-shell")
+        # Positively oriented tetrahedron (mesh volume +1/6 > 0).
+        vertices = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+        triangles = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
+        export = _FakeExport(
+            step_text=f"stub {_marker_for(stem)}\nISO-10303-21;\n",
+            faces=tuple(_FakeFace() for _ in range(2)),
+        )
+        if tuple_form:
+            return (export, vertices, triangles)
+        return export
+
+    return emit
+
+
+def _ok_facts(mesh_volume_mm3, measured=None):
+    """Worker facts: ``measured`` is the kernel solid volume; the
+    ``mesh_volume_mm3`` field only echoes what the runner supplied."""
+    if measured is None:
+        measured = mesh_volume_mm3
+    return {
+        "n_solids": 1,
+        "is_valid": True,
+        "free_edges": 0,
+        "volume_mm3": measured,
+        "per_solid_volumes": [measured],
+        "occt_statuses": [],
+        "mesh_volume_mm3": mesh_volume_mm3,
+        "max_vertex_dist_mm": 0.0,
+    }
+
+
+def _respond_ok(text, mesh_volume_mm3):
+    # A real OCCT worker measures the solid volume itself, so the
+    # kernel facts stay positive even when the runner supplies no mesh
+    # volume (export-only emitters).
+    measured = mesh_volume_mm3 if mesh_volume_mm3 is not None else 1.0 / 6.0
+    return _ok_facts(mesh_volume_mm3, measured)
+
+
+def _make_validator(respond):
+    """Factory recording every instance for per-batch assertions."""
+    instances = []
+
+    def factory():
+        validator = _ScriptedValidator(respond)
+        instances.append(validator)
+        return validator
+
+    return factory, instances
+
+
+def _read_rows(out_jsonl):
+    return [
+        json.loads(line)
+        for line in out_jsonl.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def _run_cli(*args):
+    return subprocess.run(
+        [sys.executable, str(RUNNER), *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Selftest (the synthetic mini-corpus lives inside the runner)
+# ---------------------------------------------------------------------------
+
+
+def test_cli_selftest():
+    proc = _run_cli("--selftest")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "selftest ok" in proc.stdout
+
+
+# ---------------------------------------------------------------------------
+# Streaming + resume
+# ---------------------------------------------------------------------------
+
+
+def test_streaming_resume_is_idempotent(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1", "p2", "p3"])
+    factory, instances = _make_validator(_respond_ok)
+    run = module.run_corpus
+
+    summary1 = run(module.replace(cfg, limit=2, emitter=_scripted_emitter(),
+                                 validator_factory=factory))
+    rows = _read_rows(cfg.out_jsonl)
+    assert [row["rel_path"] for row in rows] == [
+        "corpus/p1.CATPart",
+        "corpus/p2.CATPart",
+    ]
+    assert [row["status"] for row in rows] == ["exact_ok", "exact_ok"]
+    assert summary1["parts_total"] == 2
+    assert len(instances) == 1 and instances[0].closed
+
+    resume_cfg = module.replace(cfg, limit=3, resume=True,
+                               emitter=_scripted_emitter(),
+                               validator_factory=factory)
+    summary2 = run(resume_cfg)
+    rows = _read_rows(cfg.out_jsonl)
+    assert len(rows) == 3
+    assert len({row["part_id"] for row in rows}) == 3
+    assert [row["rel_path"] for row in rows[-1:]] == ["corpus/p3.CATPart"]
+    assert summary2["parts_total"] == 3
+    assert abs(summary2["exact_ok_rate"] - 1.0) < 1e-9
+    assert len(instances) == 2
+
+    run(resume_cfg)
+    assert len(_read_rows(cfg.out_jsonl)) == 3
+    assert len(instances) == 2, "a fully resumed run must not spawn a batch validator"
+
+
+def test_validator_factory_runs_once_per_batch(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["b1", "b2", "b3", "b4", "b5"])
+    factory, instances = _make_validator(_respond_ok)
+    module.run_corpus(
+        module.replace(
+            cfg,
+            batch_size=2,
+            emitter=_scripted_emitter(),
+            validator_factory=factory,
+        )
+    )
+    assert [len(item.calls) for item in instances] == [2, 2, 1]
+    assert all(item.closed for item in instances)
+
+
+def test_out_jsonl_without_resume_is_refused(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+    cfg.out_jsonl.write_text("stale\n", encoding="utf-8")
+    with pytest.raises(module.UsageError, match="--resume"):
+        module.run_corpus(
+            module.replace(cfg, emitter=_scripted_emitter(),
+                           validator_factory=_make_validator(_respond_ok)[0])
+        )
+
+
+# ---------------------------------------------------------------------------
+# Failure isolation
+# ---------------------------------------------------------------------------
+
+
+def test_emitter_exception_does_not_abort_the_batch(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1", "p2", "p3"])
+    factory, instances = _make_validator(_respond_ok)
+    summary = module.run_corpus(
+        module.replace(cfg, emitter=_scripted_emitter(fail_on="p2"),
+                       validator_factory=factory)
+    )
+    rows = _read_rows(cfg.out_jsonl)
+    assert [row["status"] for row in rows] == ["exact_ok", "error", "exact_ok"]
+    assert "ValueError" in rows[1]["refusal"]
+    assert summary["by_status"]["error"] == 1
+    assert len(instances) == 1, "one batch, one validator despite the emitter error"
+
+
+def test_rule3_failure_row_and_taxonomy_cause(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+
+    def respond(text, mesh_volume_mm3):
+        facts = _ok_facts(mesh_volume_mm3)
+        facts["max_vertex_dist_mm"] = 0.5
+        return facts
+
+    module.run_corpus(
+        module.replace(cfg, emitter=_scripted_emitter(),
+                       validator_factory=_make_validator(respond)[0])
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "validation_failed"
+    assert row["refusal"].startswith("rule3:")
+    assert row["max_vertex_dist_mm"] == 0.5
+    assert row["rule3_ok"] is False and row["rule2_ok"] is True
+
+
+def test_validation_failed_row_carries_occt_status(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+
+    def respond(text, mesh_volume_mm3):
+        facts = _ok_facts(mesh_volume_mm3)
+        facts["is_valid"] = False
+        facts["occt_statuses"] = ["BRepCheck_UnorientableShape"]
+        return facts
+
+    module.run_corpus(
+        module.replace(cfg, emitter=_scripted_emitter(),
+                       validator_factory=_make_validator(respond)[0])
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "validation_failed"
+    assert row["occt_statuses"] == ["BRepCheck_UnorientableShape"]
+
+
+def test_export_only_emitter_skips_rule3_numbers(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+    module.run_corpus(
+        module.replace(
+            cfg,
+            emitter=_scripted_emitter(tuple_form=False),
+            validator_factory=_make_validator(_respond_ok)[0],
+        )
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "exact_ok"
+    assert row["mesh_volume_mm3"] is None
+    assert row["rel_volume_err"] is None
+
+
+# ---------------------------------------------------------------------------
+# Manifest filtering
+# ---------------------------------------------------------------------------
+
+
+def test_manifest_filters_split_and_kind(tmp_path):
+    module = _load_runner()
+    corpus_root = tmp_path / "corpus"
+    corpus_root.mkdir(parents=True)
+    manifest = tmp_path / "manifest.csv"
+    header = (
+        "sha256,kind,size_bytes,split,reported_version,detected_version,repo,"
+        "path,local_path,source_url,copies,magic_ok"
+    )
+    rows = [
+        f"{i:064x},{kind},4,{split},,V5R19SP0HF0,mini/repo,mini/x.CATPart,"
+        f"corpus/{stem}.CATPart,https://example.invalid/,1,yes"
+        for i, (stem, kind, split) in enumerate(
+            [
+                ("keep1", "part", "dev"),
+                ("skip-product", "product", "dev"),
+                ("skip-heldout", "part", "held-out"),
+                ("keep2", "part", "dev"),
+            ]
+        )
+    ]
+    for stem in ("keep1", "keep2", "skip-product", "skip-heldout"):
+        (corpus_root / f"{stem}.CATPart").write_bytes(b"stub\n")
+    manifest.write_text("\n".join([header, *rows]) + "\n", encoding="utf-8")
+    cfg = module.CorpusRunConfig(
+        manifest=manifest,
+        corpus_root=corpus_root,
+        split="dev",
+        out_jsonl=tmp_path / "out.jsonl",
+        emitter=_scripted_emitter(),
+        validator_factory=_make_validator(_respond_ok)[0],
+        progress=False,
+    )
+    module.run_corpus(cfg)
+    kept = [Path(row["rel_path"]).stem for row in _read_rows(cfg.out_jsonl)]
+    assert kept == ["keep1", "keep2"]
+
+
+# ---------------------------------------------------------------------------
+# Taxonomy CSV + summary JSON
+# ---------------------------------------------------------------------------
+
+
+def test_taxonomy_csv_arithmetic(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["ok1", "ok2", "refused", "bad"])
+
+    def respond(text, mesh_volume_mm3):
+        if _marker_for("bad") in text:
+            facts = _ok_facts(mesh_volume_mm3)
+            facts["is_valid"] = False
+            facts["occt_statuses"] = ["BRepCheck_UnorientableShape"]
+            return facts
+        return _ok_facts(mesh_volume_mm3)
+
+    taxonomy_csv = tmp_path / "taxonomy.csv"
+    module.run_corpus(
+        module.replace(
+            cfg,
+            emitter=_scripted_emitter(refuse_on="refused"),
+            validator_factory=_make_validator(respond)[0],
+            taxonomy_csv=taxonomy_csv,
+        )
+    )
+    with taxonomy_csv.open(newline="", encoding="utf-8") as handle:
+        table = list(csv.reader(handle))
+    assert table[0] == ["status", "primary_cause", "count", "pct", "sample_part_ids"]
+    got = [(row[0], row[1], int(row[2]), float(row[3])) for row in table[1:]]
+    # Sorted by count descending; ties broken by (status, primary_cause).
+    assert got == [
+        ("exact_ok", "exact_ok", 2, 50.0),
+        ("emitter_refused", "no-closed-shell", 1, 25.0),
+        ("validation_failed", "BRepCheck_UnorientableShape", 1, 25.0),
+    ]
+    assert sum(item[2] for item in got) == 4
+    for row, source in zip(table[1:], got):
+        assert abs(source[3] - source[2] / 4 * 100.0) < 1e-4
+        assert all(part_id for part_id in row[4].split(";"))
+
+
+def test_summary_json_content(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1", "p2"])
+    summary_json = tmp_path / "summary.json"
+    summary = module.run_corpus(
+        module.replace(cfg, emitter=_scripted_emitter(),
+                       validator_factory=_make_validator(_respond_ok)[0],
+                       summary_json=summary_json)
+    )
+    stored = json.loads(summary_json.read_text(encoding="utf-8"))
+    assert stored == summary
+    assert stored["parts_total"] == 2
+    assert stored["by_status"]["exact_ok"] == 2
+    assert stored["rates"]["exact_ok"] == 1.0
+    assert stored["by_surface"] == {"PLANE": 4}
+    assert stored["by_provenance"] == {"fitted": 4}
+    assert stored["config"]["split"] == "dev"
+    assert stored["wall_ms"] > 0
+
+
+# ---------------------------------------------------------------------------
+# Structural guard (heldout-v2 must never be opened)
+# ---------------------------------------------------------------------------
+
+
+def test_guard_rejects_heldout_v2_markers():
+    module = _load_runner()
+    for probe in ("heldout-v2", "heldout_v2", "/data/heldout_v2_backup/m.csv"):
+        with pytest.raises(module.GuardRefused):
+            module._ensure_no_heldout_v2(probe)
+    with pytest.raises(module.GuardRefused):
+        module._ensure_split_allowed("heldout-v2")
+    with pytest.raises(module.GuardRefused):
+        module._ensure_split_allowed("heldout_v2")
+    assert module._ensure_split_allowed("dev") == "dev"
+    assert module._ensure_split_allowed("heldout-v1") == "held-out"
+
+
+def test_cli_rejects_heldout_v2_split(tmp_path):
+    out_jsonl = tmp_path / "out.jsonl"
+    proc = _run_cli("--split", "heldout-v2", "--out-jsonl", str(out_jsonl))
+    assert proc.returncode == 2
+    assert "structural guard" in proc.stderr
+
+
+def test_cli_rejects_heldout_v2_manifest_path(tmp_path):
+    # A tmp_path file *named* like the v2 manifest: the guard must fire
+    # before the filesystem is ever touched (the real heldout-v2
+    # manifest is never referenced by these tests).
+    decoy = tmp_path / "heldout-v2-manifest.csv"
+    decoy.write_text("sha256,kind,size_bytes,split,reported_version,"
+                     "detected_version,repo,path,local_path,source_url,copies,magic_ok\n",
+                     encoding="utf-8")
+    out_jsonl = tmp_path / "out.jsonl"
+    proc = _run_cli("--manifest", str(decoy), "--out-jsonl", str(out_jsonl))
+    assert proc.returncode == 2
+    assert "structural guard" in proc.stderr
+
+
+# ---------------------------------------------------------------------------
+# CLI usage errors
+# ---------------------------------------------------------------------------
+
+
+def test_cli_requires_out_jsonl():
+    proc = _run_cli()
+    assert proc.returncode == 2
+    assert "--out-jsonl" in proc.stderr
+
+
+def test_cli_rejects_multiple_workers(tmp_path):
+    module = _load_runner()
+    out_jsonl = tmp_path / "out.jsonl"
+    proc = _run_cli("--workers", "4", "--out-jsonl", str(out_jsonl))
+    assert proc.returncode == 2
+    assert "sequential" in proc.stderr
+    cfg, _ = _write_mini_corpus(tmp_path / "w", ["p1"])
+    with pytest.raises(module.UsageError, match="sequential"):
+        module.run_corpus(
+            module.replace(cfg, workers=4, emitter=_scripted_emitter(),
+                           validator_factory=_make_validator(_respond_ok)[0])
+        )
+
+
+# ---------------------------------------------------------------------------
+# Delegation to the cp-00 metric module
+# ---------------------------------------------------------------------------
+
+
+class _StubValidation:
+    def __init__(self, payload):
+        self._payload = payload
+
+    def to_dict(self):
+        return dict(self._payload)
+
+
+def test_delegation_normalizes_solid_validation(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1", "p2"])
+    factory, instances = _make_validator(_respond_ok)
+    calls = []
+
+    def stub(validator, step_path, vertices=None, triangles=None,
+             mesh_volume_mm3=None, chord_tol=1e-4):
+        calls.append(
+            {
+                "validator": validator,
+                "step_path": step_path,
+                "vertices": vertices,
+                "mesh_volume_mm3": mesh_volume_mm3,
+                "chord_tol": chord_tol,
+            }
+        )
+        payload = {
+            "ok": True,
+            "rule1_ok": True,
+            "rule2_ok": True,
+            "rule3_ok": True,
+            "n_solids": 1,
+            "n_faces": 2,
+            "by_surface": {"PLANE": 2},
+            "by_provenance": {"fitted": 2},
+            "is_valid": True,
+            "free_edges": 0,
+            "volume_mm3": mesh_volume_mm3,
+            "mesh_volume_mm3": mesh_volume_mm3,
+            "rel_volume_err": 0.0,
+            "max_vertex_dist_mm": 0.0,
+            "occt_statuses": ["BRepCheck_NoError"],
+            "refusal": None,
+            "elapsed_ms": 5.0,
+        }
+        return _StubValidation(payload)
+
+    stub_module = SimpleNamespace(validate_exact_step=stub)
+    summary = module.run_corpus(
+        module.replace(cfg, emitter=_scripted_emitter(),
+                       validator_factory=factory, validate_module=stub_module)
+    )
+    assert len(calls) == 2
+    assert calls[0]["validator"] is instances[0]
+    assert calls[0]["mesh_volume_mm3"] is not None
+    assert calls[0]["chord_tol"] == pytest.approx(1e-6)
+    rows = _read_rows(cfg.out_jsonl)
+    assert [row["status"] for row in rows] == ["exact_ok", "exact_ok"]
+    assert rows[0]["occt_statuses"] == ["BRepCheck_NoError"]
+    assert rows[0]["validate_ms"] == 5.0
+    assert rows[0]["n_faces"] == 2
+    assert summary["by_surface"] == {"PLANE": 4}
+
+    def failing_stub(validator, step_path, **kwargs):
+        payload = {
+            "ok": False,
+            "rule1_ok": True,
+            "rule2_ok": False,
+            "rule3_ok": False,
+            "n_solids": 0,
+            "n_faces": 2,
+            "by_surface": {},
+            "by_provenance": {},
+            "is_valid": False,
+            "free_edges": 2,
+            "volume_mm3": None,
+            "mesh_volume_mm3": None,
+            "rel_volume_err": None,
+            "max_vertex_dist_mm": None,
+            "occt_statuses": [],
+            "refusal": "rule2: solids=0 valid=False free_edges=2 "
+                       "volume=None statuses=[]",
+            "elapsed_ms": 1.0,
+        }
+        return _StubValidation(payload)
+
+    cfg2, _ = _write_mini_corpus(tmp_path / "second", ["q1"])
+    module.run_corpus(
+        module.replace(
+            cfg2,
+            emitter=_scripted_emitter(),
+            validator_factory=_make_validator(_respond_ok)[0],
+            validate_module=SimpleNamespace(validate_exact_step=failing_stub),
+        )
+    )
+    row = _read_rows(cfg2.out_jsonl)[0]
+    assert row["status"] == "validation_failed"
+    assert row["refusal"].startswith("rule2:")
