@@ -94,9 +94,18 @@ echo "check: cap/crack CSVs"
 echo "check: cone CSVs"
 "$PY" scripts/triage/check_cone_csvs.py
 
+# cp-08c revolution/B-spline evidence family: before/after, classes,
+# regression sample.
+echo "check: revolution/B-spline CSVs"
+"$PY" scripts/triage/check_revolution_bspline_csvs.py
+
 # cp-07f wave-5 full-dev CSVs: parts, taxonomy, summary and wave-4 delta.
 echo "check: exact-step wave-5 CSVs"
 "$PY" scripts/triage/check_exact_step_wave5_csvs.py
+
+# dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
+echo "check: emitter timeout CSVs"
+"$PY" scripts/triage/check_emitter_timeouts_csvs.py
 
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
@@ -104,6 +113,10 @@ echo "check: spec-tree CSV width"
 # dyn-32 feature-kind semantics: table, per-part inventory and cross-checks.
 echo "check: feature-kind semantics CSVs"
 "$PY" scripts/triage/check_feature_kinds_csvs.py
+
+# dyn-44 name-run value grammar: per-part, candidates and before/after CSVs.
+echo "check: name-run value CSVs"
+"$PY" scripts/triage/check_name_run_values_csvs.py
 
 # dyn-36 assembly-graph evidence family: products, TR-1700 poses, summary.
 echo "check: assembly-graph CSVs"
@@ -122,9 +135,17 @@ echo "check: describe CSVs"
 echo "check: parameter-gap CSVs"
 "$PY" scripts/triage/check_parameter_gap_csvs.py
 
+# dyn-47 brep audit: findings + twin-fuzz evidence CSVs.
+echo "check: brep-audit CSVs"
+"$PY" scripts/triage/check_brep_audit_csvs.py
+
 # dyn-33 constraint-targets family: per-constraint, hypotheses, offset diagnosis.
 echo "check: constraint-targets CSVs"
 "$PY" scripts/triage/check_constraint_targets_csvs.py
+
+# dyn-42 spaced-names family: classes, per-file before/after and regression sample.
+echo "check: spaced-names CSVs"
+"$PY" scripts/triage/check_spaced_names_csvs.py
 
 # dyn-26 Issue #83 verdict CSVs: per-step arithmetic and taxonomy.
 echo "check: issue83 verdict CSVs"

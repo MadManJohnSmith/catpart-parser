@@ -74,6 +74,7 @@ except ImportError:  # pragma: no cover - the fallback is the isolated path
             "CONICAL_SURFACE",
             "SPHERICAL_SURFACE",
             "TOROIDAL_SURFACE",
+            "SURFACE_OF_REVOLUTION",
             "B_SPLINE_SURFACE_WITH_KNOTS",
         }
     )
@@ -128,6 +129,18 @@ except ImportError:  # pragma: no cover - isolated exact-types fallback path
     _quadric_unit_gradient = None
     _solve_corner_svd = None
 
+from catpart.brep.revolution import (
+    meridian_coordinates as _meridian_coordinates,
+    profile_evaluate as _profile_evaluate,
+    profile_world_control_points as _profile_world_control_points,
+    surface_signed_distance_gradient as _revolution_distance_gradient,
+)
+from catpart.brep.spline_geometry import (
+    surface_derivatives as _spline_surface_derivatives,
+    surface_evaluate as _spline_surface_evaluate,
+    surface_nearest as _spline_surface_nearest,
+)
+
 
 Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]
@@ -177,6 +190,8 @@ _SUPPORTED_ENTITIES = frozenset(
         "CONICAL_SURFACE",
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
+        "SURFACE_OF_REVOLUTION",
+        "B_SPLINE_SURFACE_WITH_KNOTS",
     }
 )
 
@@ -602,6 +617,53 @@ def _radial_vector(
     return _sub(direction, _scale(axis, axial))
 
 
+def _bspline_signed_distance_gradient(
+    params: Mapping[str, Any], point: Point
+) -> tuple[float, Point]:
+    """Signed distance and unit gradient of a B-spline patch.
+
+    A fitted patch carries a ``frame`` whose Greville-spaced control net
+    makes ``(u, v)`` the exact planar coordinate: the point's own
+    parameters are read directly from the frame, so no projection search
+    is needed.  A decoded patch (no frame) falls back to the deterministic
+    nearest-parameter search shared with :mod:`catpart.brep.spline_geometry`.
+    """
+    frame = params.get("frame") if params.get("weights") is None else None
+    if isinstance(frame, Mapping):
+        origin = tuple(float(value) for value in frame["origin"])
+        u_dir = tuple(float(value) for value in frame["u_dir"])
+        v_dir = tuple(float(value) for value in frame["v_dir"])
+        u_span = float(frame["u_span"])
+        v_span = float(frame["v_span"])
+        u_min = float(frame["u_min"])
+        v_min = float(frame["v_min"])
+        delta = _sub(point, origin)
+        u = (_dot(delta, u_dir) - u_min) / u_span
+        v = (_dot(delta, v_dir) - v_min) / v_span
+        sample = _spline_surface_evaluate(params, u, v)
+        derivative_u, derivative_v = _spline_surface_derivatives(
+            params, u, v
+        )
+        gradient = _unit(_cross(derivative_u, derivative_v))
+        if gradient is None:
+            raise ExactSolidError(
+                "bspline-degenerate",
+                "B-spline patch has a singular parameterization",
+            )
+        return _dot(_sub(point, sample), gradient), gradient
+    _u, _v, sample, _distance = _spline_surface_nearest(params, point)
+    derivative_u, derivative_v = _spline_surface_derivatives(
+        params, _u, _v
+    )
+    gradient = _unit(_cross(derivative_u, derivative_v))
+    if gradient is None:
+        raise ExactSolidError(
+            "bspline-degenerate",
+            "B-spline patch has a singular parameterization",
+        )
+    return _dot(_sub(point, sample), gradient), gradient
+
+
 def _signed_distance_gradient(
     surface: FaceSurface, point: Point
 ) -> tuple[float, Point]:
@@ -620,10 +682,16 @@ def _signed_distance_gradient(
             )
         gradient = _scale(radial, 1.0 / length)
         return length - radius, gradient
+    if surface.entity == "SURFACE_OF_REVOLUTION":
+        return _revolution_distance_gradient(surface.params, point)
+    if surface.entity == "B_SPLINE_SURFACE_WITH_KNOTS":
+        return _bspline_signed_distance_gradient(surface.params, point)
     if surface.entity in {
         "CONICAL_SURFACE",
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
+        "SURFACE_OF_REVOLUTION",
+        "B_SPLINE_SURFACE_WITH_KNOTS",
     }:
         if surface.entity == "TOROIDAL_SURFACE":
             _torus_equation(surface)
@@ -682,6 +750,8 @@ def _face_orientation(
         "CONICAL_SURFACE",
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
+        "SURFACE_OF_REVOLUTION",
+        "B_SPLINE_SURFACE_WITH_KNOTS",
     }:
         total = 0.0
         hint: Point | None = None
@@ -3827,6 +3897,19 @@ def build_shell_topology(
             classified = _classify_torus_loops(
                 loop_topologies, points, face.surface, face.face_id
             )
+        elif face.surface.entity == "SURFACE_OF_REVOLUTION":
+            params = face.surface.params
+            origin = tuple(float(value) for value in params["origin"])
+            axis = tuple(float(value) for value in params["axis"])
+            classified = _classify_axisymmetric_loops(
+                loop_topologies,
+                points,
+                origin,
+                axis,
+                face.face_id,
+                "revolution",
+            )
+
         else:
             positive = [loop for loop in loop_topologies if loop.signed_area > 0.0]
             if not positive:
@@ -3957,6 +4040,95 @@ def _emit_placement(
     )
 
 
+def _emit_revolution_profile(
+    writer: _Writer, profile: Mapping[str, Any], origin: Point, axis: Point
+) -> str:
+    """Emit the meridian generatrix in world coordinates."""
+    reference = _ref_direction(axis)
+    kind = profile.get("kind")
+    if kind == "line":
+        local_origin = profile["origin"]
+        local_direction = profile["direction"]
+        start = _add(
+            _add(origin, _scale(axis, float(local_origin[0]))),
+            _scale(reference, float(local_origin[1])),
+        )
+        direction = _add(
+            _scale(axis, float(local_direction[0])),
+            _scale(reference, float(local_direction[1])),
+        )
+        length = _norm(direction)
+        unit_direction = _unit(direction)
+        if unit_direction is None or length <= 0.0:
+            raise ExactSolidError(
+                "revolution-profile-degenerate",
+                "revolution line profile has a zero direction",
+            )
+        point_ref = _emit_point(writer, start)
+        direction_ref = _emit_direction(writer, unit_direction)
+        vector_ref = writer.add(
+            "VECTOR", f"VECTOR('',{direction_ref},{_real(length)})"
+        )
+        return writer.add("LINE", f"LINE('',{point_ref},{vector_ref})")
+    if kind == "circle":
+        local_center = profile["center"]
+        radius = float(profile["radius"])
+        center = _add(
+            _add(origin, _scale(axis, float(local_center[0]))),
+            _scale(reference, float(local_center[1])),
+        )
+        normal = _unit(_cross(axis, reference))
+        if normal is None:
+            raise ExactSolidError(
+                "revolution-profile-degenerate",
+                "revolution profile plane is degenerate",
+            )
+        placement = _emit_placement(writer, center, normal, reference)
+        return writer.add(
+            "CIRCLE", f"CIRCLE('',{placement},{_real(radius)})"
+        )
+    if kind == "bspline":
+        points = _profile_world_control_points(profile, origin, axis)
+        point_refs = [_emit_point(writer, point) for point in points]
+        multiplicities = ",".join(
+            str(int(value)) for value in profile["multiplicities"]
+        )
+        knots = ",".join(_real(float(value)) for value in profile["knots"])
+        return writer.add(
+            "B_SPLINE_CURVE_WITH_KNOTS",
+            f"B_SPLINE_CURVE_WITH_KNOTS('',{int(profile['degree'])},"
+            f"({','.join(point_refs)}),.UNSPECIFIED.,.F.,.F.,"
+            f"({multiplicities}),({knots}),.UNSPECIFIED.)",
+        )
+    raise ExactSolidError(
+        "revolution-profile-degenerate",
+        f"unsupported revolution profile kind {kind!r}",
+    )
+
+
+_SURFACE_FORM_ENUM = {
+    "planar": ".PLANAR.",
+    "cylindrical": ".CYLINDRICAL.",
+    "conical": ".CONICAL.",
+    "spherical": ".SPHERICAL.",
+    "toroidal": ".TOROIDAL.",
+    "general": ".UNSPECIFIED.",
+    "unspecified": ".UNSPECIFIED.",
+}
+
+
+def _emit_axis1_placement(
+    writer: _Writer, origin: Point, axis: Point
+) -> str:
+    """Emit the ``AXIS1_PLACEMENT`` STEP requires for a revolution axis."""
+    point_ref = _emit_point(writer, origin)
+    axis_ref = _emit_direction(writer, axis)
+    return writer.add(
+        "AXIS1_PLACEMENT",
+        f"AXIS1_PLACEMENT('',{point_ref},{axis_ref})",
+    )
+
+
 def _emit_surface(writer: _Writer, surface: FaceSurface) -> str:
     """Emit the surface of one ``ADVANCED_FACE``."""
     if surface.entity == "PLANE":
@@ -4006,6 +4178,71 @@ def _emit_surface(writer: _Writer, surface: FaceSurface) -> str:
             "TOROIDAL_SURFACE",
             f"TOROIDAL_SURFACE('',{placement},{_real(major)},"
             f"{_real(minor)})",
+        )
+    if surface.entity == "SURFACE_OF_REVOLUTION":
+        params = surface.params
+        origin = tuple(float(value) for value in params["origin"])
+        axis = tuple(float(value) for value in params["axis"])
+        profile = params["profile"]
+        placement = _emit_axis1_placement(writer, origin, axis)
+        curve = _emit_revolution_profile(writer, profile, origin, axis)
+        # Part 21 lists the inherited ``swept_curve`` before the
+        # subtype's own ``axis_position`` (the order CATIA writes).
+        return writer.add(
+            "SURFACE_OF_REVOLUTION",
+            f"SURFACE_OF_REVOLUTION('',{curve},{placement})",
+        )
+    if surface.entity == "B_SPLINE_SURFACE_WITH_KNOTS":
+        params = surface.params
+        u_degree = int(params["u_degree"])
+        v_degree = int(params["v_degree"])
+        grid = [
+            [_emit_point(writer, tuple(float(value) for value in point)) for point in row]
+            for row in params["control_points"]
+        ]
+        grid_text = "(" + ",".join(
+            "(" + ",".join(point for point in row) + ")" for row in grid
+        ) + ")"
+        u_mults = "(" + ",".join(
+            str(int(value)) for value in params["u_multiplicities"]
+        ) + ")"
+        v_mults = "(" + ",".join(
+            str(int(value)) for value in params["v_multiplicities"]
+        ) + ")"
+        u_knots = "(" + ",".join(
+            _real(float(value)) for value in params["u_knots"]
+        ) + ")"
+        v_knots = "(" + ",".join(
+            _real(float(value)) for value in params["v_knots"]
+        ) + ")"
+        form_name = params.get("surface_form")
+        form = _SURFACE_FORM_ENUM.get(
+            str(form_name).lower() if form_name else "", ".UNSPECIFIED."
+        )
+        u_closed = ".T." if params.get("u_closed") else ".F."
+        v_closed = ".T." if params.get("v_closed") else ".F."
+        weights = params.get("weights")
+        if weights is None:
+            return writer.add(
+                "B_SPLINE_SURFACE_WITH_KNOTS",
+                f"B_SPLINE_SURFACE_WITH_KNOTS('',{u_degree},{v_degree},"
+                f"{grid_text},{form},{u_closed},{v_closed},.F.,"
+                f"{u_mults},{v_mults},{u_knots},{v_knots},.UNSPECIFIED.)",
+            )
+        weights_text = "(" + ",".join(
+            "(" + ",".join(_real(float(value)) for value in row) + ")"
+            for row in weights
+        ) + ")"
+        return writer.add(
+            "B_SPLINE_SURFACE_WITH_KNOTS",
+            "( BOUNDED_SURFACE() "
+            f"B_SPLINE_SURFACE({u_degree},{v_degree},{grid_text},"
+            f"{form},{u_closed},{v_closed},.F.) "
+            f"B_SPLINE_SURFACE_WITH_KNOTS({u_mults},{v_mults},"
+            f"{u_knots},{v_knots},.UNSPECIFIED.) "
+            "GEOMETRIC_REPRESENTATION_ITEM() "
+            f"RATIONAL_B_SPLINE_SURFACE({weights_text}) "
+            "REPRESENTATION_ITEM('') SURFACE() )",
         )
     raise ExactSolidError(
         "unsupported-surface",
@@ -4323,6 +4560,221 @@ def _validate_torus_fit(
         )
 
 
+def _validate_curved_fit(
+    points: Sequence[Point],
+    face: ShellFaceGroup,
+    surface: FaceSurface,
+) -> None:
+    """Refuse a fitted revolution/B-spline that misses its own vertices."""
+    tolerance = EDGE_REFIT_TOLERANCE_MM + 2.0 * max(0.0, surface.max_mm)
+    worst = 0.0
+    for triangle in face.triangles:
+        for vertex in triangle:
+            worst = max(worst, abs(_surface_distance(points[vertex], surface)))
+    if worst > tolerance:
+        raise ExactSolidError(
+            "unsupported-surface",
+            f"face[{face.face_id}] {surface.entity} does not contain "
+            f"its decoded vertices (max residual {worst:.6g} mm, "
+            f"tolerance {tolerance:.6g} mm)",
+        )
+
+
+def _profile_curvature(profile: Mapping[str, Any]) -> float:
+    """Maximum meridian curvature of a revolution profile."""
+    kind = profile.get("kind")
+    if kind == "line":
+        return 0.0
+    if kind == "circle":
+        radius = float(profile["radius"])
+        return 1.0 / radius if radius > 0.0 else 0.0
+    samples: list[tuple[float, float]] = []
+    for index in range(65):
+        height, radius = _profile_evaluate(profile, index / 64.0)
+        samples.append((height, radius))
+    curvature = 0.0
+    for index in range(1, len(samples) - 1):
+        dh0 = samples[index][0] - samples[index - 1][0]
+        dr0 = samples[index][1] - samples[index - 1][1]
+        dh1 = samples[index + 1][0] - samples[index][0]
+        dr1 = samples[index + 1][1] - samples[index][1]
+        cross = dh0 * dr1 - dr0 * dh1
+        scale = (dh0 * dh0 + dr0 * dr0) ** 1.5
+        if scale > 1e-18:
+            curvature = max(curvature, abs(cross) / scale)
+    return curvature
+
+
+def _bspline_graph_hessian(
+    params: Mapping[str, Any],
+) -> tuple[float, float, float, float, float] | None:
+    """Physical Hessian and gradient of a fitted graph at the patch centre."""
+    frame = params.get("frame") if params.get("weights") is None else None
+    if not isinstance(frame, Mapping):
+        return None
+    origin = tuple(float(value) for value in frame["origin"])
+    normal = tuple(float(value) for value in frame["normal"])
+    u_span = max(1e-9, float(frame["u_span"]))
+    v_span = max(1e-9, float(frame["v_span"]))
+    u_center = float(frame["u_min"]) / u_span + 0.5
+    v_center = float(frame["v_min"]) / v_span + 0.5
+    step = 0.02
+
+    def height(uu: float, vv: float) -> float:
+        sample = _spline_surface_evaluate(params, uu, vv)
+        return _dot(_sub(sample, origin), normal)
+
+    values = {
+        "c": height(u_center, v_center),
+        "u+": height(u_center + step, v_center),
+        "u-": height(u_center - step, v_center),
+        "v+": height(u_center, v_center + step),
+        "v-": height(u_center, v_center - step),
+        "uv": height(u_center + step, v_center + step),
+        "u-v-": height(u_center - step, v_center - step),
+        "u+v-": height(u_center + step, v_center - step),
+        "u-v+": height(u_center - step, v_center + step),
+    }
+    z_uu = (
+        values["u+"] - 2.0 * values["c"] + values["u-"]
+    ) / (step * step * u_span * u_span)
+    z_vv = (
+        values["v+"] - 2.0 * values["c"] + values["v-"]
+    ) / (step * step * v_span * v_span)
+    z_uv = (
+        values["uv"] - values["u+v-"] - values["u-v+"] + values["u-v-"]
+    ) / (4.0 * step * step * u_span * v_span)
+    z_u = (values["u+"] - values["u-"]) / (2.0 * step * u_span)
+    z_v = (values["v+"] - values["v-"]) / (2.0 * step * v_span)
+    return z_uu, z_vv, z_uv, z_u, z_v
+
+
+def _surface_curvature_bound(
+    surface: FaceSurface, points: Sequence[Point]
+) -> float:
+    """A conservative maximum normal curvature for the chord bound.
+
+    The bound is only used to declare a volume-error envelope; it is not
+    part of the exactness claim.  A fitted B-spline carries its graph
+    frame, so the Hessian is evaluated in that frame; a revolution uses
+    the meridian profile curvature plus the azimuthal ``1/r``.  Anything
+    that cannot be measured falls back to half the inverse bbox
+    diagonal.
+    """
+    diagonal = 1.0
+    if points:
+        low = [min(point[index] for point in points) for index in range(3)]
+        high = [max(point[index] for point in points) for index in range(3)]
+        diagonal = max(1e-3, _norm(_sub(high, low)))
+    if surface.entity == "B_SPLINE_SURFACE_WITH_KNOTS":
+        frame = surface.params.get("frame")
+        if isinstance(frame, Mapping):
+            origin = tuple(float(value) for value in frame["origin"])
+            normal = tuple(float(value) for value in frame["normal"])
+            u_span = max(1e-9, float(frame["u_span"]))
+            v_span = max(1e-9, float(frame["v_span"]))
+            u_min = float(frame["u_min"])
+            v_min = float(frame["v_min"])
+            u = 0.5
+            v = 0.5
+
+            def height(uu: float, vv: float) -> float:
+                sample = _spline_surface_evaluate(
+                    surface.params,
+                    u_min / u_span + uu,
+                    v_min / v_span + vv,
+                )
+                return _dot(_sub(sample, origin), normal)
+
+            step = 0.02
+            values = {
+                "c": height(u, v),
+                "u+": height(u + step, v),
+                "u-": height(u - step, v),
+                "v+": height(u, v + step),
+                "v-": height(u, v - step),
+                "uv": height(u + step, v + step),
+                "u-v-": height(u - step, v - step),
+                "u+v-": height(u + step, v - step),
+                "u-v+": height(u - step, v + step),
+            }
+            z_uu = (
+                values["u+"] - 2.0 * values["c"] + values["u-"]
+            ) / (step * step * u_span * u_span)
+            z_vv = (
+                values["v+"] - 2.0 * values["c"] + values["v-"]
+            ) / (step * step * v_span * v_span)
+            z_uv = (
+                values["uv"] - values["u+v-"] - values["u-v+"] + values["u-v-"]
+            ) / (4.0 * step * step * u_span * v_span)
+            z_u = (values["u+"] - values["u-"]) / (2.0 * step * u_span)
+            z_v = (values["v+"] - values["v-"]) / (2.0 * step * v_span)
+            denominator = (1.0 + z_u * z_u + z_v * z_v) ** 1.5
+            curvature = max(
+                abs(z_uu), abs(z_vv), 2.0 * abs(z_uv)
+            ) / max(denominator, 1e-12)
+            if math.isfinite(curvature) and curvature > 0.0:
+                return curvature
+        return 2.0 / diagonal
+    if surface.entity == "SURFACE_OF_REVOLUTION":
+        params = surface.params
+        profile = params["profile"]
+        heights: list[float] = []
+        radii: list[float] = []
+        # Sample the profile densely enough to estimate its curvature.
+        for index in range(65):
+            parameter = index / 64.0
+            kind = profile["kind"]
+            if kind == "line":
+                height = float(profile["origin"][0]) + parameter * float(
+                    profile["direction"][0]
+                )
+                radius = float(profile["origin"][1]) + parameter * float(
+                    profile["direction"][1]
+                )
+            elif kind == "circle":
+                center = profile["center"]
+                circle_radius = float(profile["radius"])
+                height = float(center[0]) + circle_radius * math.sin(parameter)
+                radius = float(center[1]) + circle_radius * math.cos(parameter)
+            else:
+                from catpart.brep.spline_geometry import (
+                    curve_evaluate_2d as _curve_evaluate_2d,
+                )
+
+                height, radius = _curve_evaluate_2d(
+                    {
+                        "degree": int(profile["degree"]),
+                        "control_points": [
+                            (float(point[0]), float(point[1]))
+                            for point in profile["control_points"]
+                        ],
+                        "knots": profile["knots"],
+                        "multiplicities": profile["multiplicities"],
+                    },
+                    parameter,
+                )
+            heights.append(height)
+            radii.append(radius)
+        curvature = 0.0
+        for index in range(1, len(heights) - 1):
+            dh0 = heights[index] - heights[index - 1]
+            dr0 = radii[index] - radii[index - 1]
+            dh1 = heights[index + 1] - heights[index]
+            dr1 = radii[index + 1] - radii[index]
+            cross = dh0 * dr1 - dr0 * dh1
+            scale = (dh0 * dh0 + dr0 * dr0) ** 1.5
+            if scale > 1e-18:
+                curvature = max(curvature, abs(cross) / scale)
+        positive = [radius for radius in radii if radius > 1e-6]
+        if positive:
+            curvature = max(curvature, 1.0 / min(positive))
+        if curvature > 0.0:
+            return curvature
+        return 2.0 / diagonal
+    return 2.0 / diagonal
+
+
 def _chord_volume_tolerance(
     solids: Sequence[SolidComponent],
     points: Sequence[Point],
@@ -4351,6 +4803,8 @@ def _chord_volume_tolerance(
                     "CONICAL_SURFACE",
                     "SPHERICAL_SURFACE",
                     "TOROIDAL_SURFACE",
+                    "SURFACE_OF_REVOLUTION",
+                    "B_SPLINE_SURFACE_WITH_KNOTS",
                 }:
                     continue
                 has_curved = True
@@ -4398,6 +4852,152 @@ def _chord_volume_tolerance(
                         sagitta = min(
                             cap, curvature * circumradius * circumradius
                         )
+                        bound += area * (sagitta + 2.0 * residual)
+                    continue
+                if surface.entity == "SURFACE_OF_REVOLUTION":
+                    residual = 0.0
+                    for triangle in face.triangles:
+                        for vertex in triangle:
+                            residual = max(
+                                residual,
+                                abs(_surface_distance(points[vertex], surface)),
+                            )
+                    params = surface.params
+                    origin = tuple(float(value) for value in params["origin"])
+                    axis = tuple(float(value) for value in params["axis"])
+                    reference = _ref_direction(axis)
+                    second = _cross(axis, reference)
+                    meridian_curvature = _profile_curvature(params["profile"])
+                    for triangle in face.triangles:
+                        a, b, c = (
+                            points[triangle[0]],
+                            points[triangle[1]],
+                            points[triangle[2]],
+                        )
+                        cross = _cross(_sub(b, a), _sub(c, a))
+                        area = 0.5 * _norm(cross)
+                        if area == 0.0:
+                            continue
+                        radial_units: list[Point] = []
+                        radii: list[float] = []
+                        angles: list[float] = []
+                        for point in (a, b, c):
+                            height, radius, radial = _meridian_coordinates(
+                                point, origin, axis
+                            )
+                            del height
+                            radii.append(radius)
+                            if radial is not None:
+                                radial_units.append(radial)
+                            planar = _sub(point, origin)
+                            angles.append(
+                                math.atan2(
+                                    _dot(planar, second),
+                                    _dot(planar, reference),
+                                )
+                            )
+                        angular_span = 0.0
+                        for left in range(3):
+                            for right in range(left + 1, 3):
+                                difference = abs(
+                                    _wrap_angle(angles[left] - angles[right])
+                                )
+                                angular_span = max(
+                                    angular_span,
+                                    min(
+                                        difference,
+                                        2.0 * math.pi - difference,
+                                    ),
+                                )
+                        radial_unit = (
+                            radial_units[0]
+                            if radial_units
+                            else reference
+                        )
+                        meridian_span = 0.0
+                        for edge in (
+                            _sub(b, a),
+                            _sub(c, b),
+                            _sub(a, c),
+                        ):
+                            meridian_span = max(
+                                meridian_span,
+                                math.hypot(
+                                    _dot(edge, axis),
+                                    _dot(edge, radial_unit),
+                                ),
+                            )
+                        sagitta = max(radii) * (
+                            1.0
+                            - math.cos(0.5 * min(angular_span, math.pi))
+                        )
+                        sagitta += meridian_curvature * (
+                            0.5 * meridian_span
+                        ) ** 2
+                        bound += area * (sagitta + 2.0 * residual)
+                    continue
+                if surface.entity == "B_SPLINE_SURFACE_WITH_KNOTS":
+                    residual = 0.0
+                    for triangle in face.triangles:
+                        for vertex in triangle:
+                            residual = max(
+                                residual,
+                                abs(_surface_distance(points[vertex], surface)),
+                            )
+                    frame = surface.params.get("frame")
+                    hessian = _bspline_graph_hessian(surface.params)
+                    if isinstance(frame, Mapping) and hessian is not None:
+                        u_dir = tuple(float(value) for value in frame["u_dir"])
+                        v_dir = tuple(float(value) for value in frame["v_dir"])
+                        z_uu, z_vv, z_uv, z_u, z_v = hessian
+                        denominator = (
+                            1.0 + z_u * z_u + z_v * z_v
+                        ) ** 1.5
+                        k_uu = abs(z_uu) / denominator
+                        k_vv = abs(z_vv) / denominator
+                        k_uv = abs(z_uv) / denominator
+                        for triangle in face.triangles:
+                            a, b, c = (
+                                points[triangle[0]],
+                                points[triangle[1]],
+                                points[triangle[2]],
+                            )
+                            cross = _cross(_sub(b, a), _sub(c, a))
+                            area = 0.5 * _norm(cross)
+                            if area == 0.0:
+                                continue
+                            u_values = [
+                                _dot(point, u_dir) for point in (a, b, c)
+                            ]
+                            v_values = [
+                                _dot(point, v_dir) for point in (a, b, c)
+                            ]
+                            du = max(u_values) - min(u_values)
+                            dv = max(v_values) - min(v_values)
+                            sagitta = (
+                                k_uu * (0.5 * du) ** 2
+                                + k_vv * (0.5 * dv) ** 2
+                                + k_uv * 0.5 * du * dv
+                            )
+                            bound += area * (sagitta + 2.0 * residual)
+                        continue
+                    curvature = _surface_curvature_bound(surface, points)
+                    for triangle in face.triangles:
+                        a, b, c = (
+                            points[triangle[0]],
+                            points[triangle[1]],
+                            points[triangle[2]],
+                        )
+                        cross = _cross(_sub(b, a), _sub(c, a))
+                        area = 0.5 * _norm(cross)
+                        if area == 0.0:
+                            continue
+                        longest = max(
+                            _norm(_sub(b, c)),
+                            _norm(_sub(c, a)),
+                            _norm(_sub(a, b)),
+                        )
+                        sagitta = curvature * (0.5 * longest) ** 2
                         bound += area * (sagitta + 2.0 * residual)
                     continue
                 if surface.entity == "CYLINDRICAL_SURFACE":
@@ -4520,21 +5120,31 @@ def _render_data(
     has_cone = False
     has_sphere = False
     has_torus = False
+    has_revolution = False
+    has_bspline = False
     for solid in solids:
         for shell in (solid.outer, *solid.voids):
             for face in shell.faces:
                 surface = surface_map.get(int(face.face_id))
-                if surface is not None and surface.entity == "CYLINDRICAL_SURFACE":
+                if surface is None:
+                    continue
+                if surface.entity == "CYLINDRICAL_SURFACE":
                     _validate_cylinder_fit(points, face, surface)
-                elif surface is not None and surface.entity == "CONICAL_SURFACE":
+                elif surface.entity == "CONICAL_SURFACE":
                     has_cone = True
                     _validate_cone_fit(points, face, surface)
-                elif surface is not None and surface.entity == "SPHERICAL_SURFACE":
+                elif surface.entity == "SPHERICAL_SURFACE":
                     has_sphere = True
                     _validate_sphere_fit(points, face, surface)
-                elif surface is not None and surface.entity == "TOROIDAL_SURFACE":
+                elif surface.entity == "TOROIDAL_SURFACE":
                     has_torus = True
                     _validate_torus_fit(points, face, surface)
+                elif surface.entity == "SURFACE_OF_REVOLUTION":
+                    has_revolution = True
+                    _validate_curved_fit(points, face, surface)
+                elif surface.entity == "B_SPLINE_SURFACE_WITH_KNOTS":
+                    has_bspline = True
+                    _validate_curved_fit(points, face, surface)
     chord_tol = _chord_volume_tolerance(solids, points, surface_map)
     has_curved = chord_tol > 1e-6
     writer = _Writer()
@@ -4666,7 +5276,21 @@ def _render_data(
         f"SHAPE_DEFINITION_REPRESENTATION({definition_shape},{representation})",
     )
 
-    if has_sphere or has_torus:
+    if has_revolution or has_bspline:
+        surfaces = ["PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE"]
+        if has_sphere:
+            surfaces.append("SPHERICAL_SURFACE")
+        if has_torus:
+            surfaces.append("TOROIDAL_SURFACE")
+        if has_revolution:
+            surfaces.append("SURFACE_OF_REVOLUTION")
+        if has_bspline:
+            surfaces.append("B_SPLINE_SURFACE_WITH_KNOTS")
+        description = (
+            f"catpart exact solid; length_unit={length_unit} is caller-supplied "
+            f"(U2 0/108); {'+'.join(surfaces)} B-Rep emitted by cp-08c"
+        )
+    elif has_sphere or has_torus:
         quadrics = ["PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE"]
         if has_sphere:
             quadrics.append("SPHERICAL_SURFACE")

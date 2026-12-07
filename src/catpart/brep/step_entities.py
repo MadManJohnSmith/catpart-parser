@@ -381,6 +381,28 @@ class StepEntityArena:
             f"{_real(float(minor_radius))})",
         )
 
+    def axis1_placement(
+        self, origin: Sequence[float], axis: Sequence[float]
+    ) -> int:
+        """An ``AXIS1_PLACEMENT`` for a revolution axis."""
+        point_ref = self.cartesian_point(origin)
+        axis_ref = self.direction(axis)
+        return self._add(
+            f"AXIS1_PLACEMENT('',#{point_ref},#{axis_ref})",
+        )
+
+    def surface_of_revolution(
+        self,
+        origin: Sequence[float],
+        axis: Sequence[float],
+        swept_curve: int,
+    ) -> int:
+        """``SURFACE_OF_REVOLUTION`` with Part-21's curve/axis order."""
+        placement = self.axis1_placement(origin, axis)
+        return self._add(
+            f"SURFACE_OF_REVOLUTION('',#{swept_curve},#{placement})",
+        )
+
     def b_spline_surface_with_knots(self, params: dict[str, Any]) -> int:
         """``B_SPLINE_SURFACE_WITH_KNOTS`` (rational form when weighted)."""
         validate_surface_params("B_SPLINE_SURFACE_WITH_KNOTS", params)

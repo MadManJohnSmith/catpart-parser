@@ -1,0 +1,424 @@
+part_id,selection,profiler,status,refusal,timed_out,timeout_stage,stage,calls,total_ms
+13bb5c0c49616ade04195bfe65e94473ef0e28eb8d3106a58dab8ada465b0e6f,timeouts,pyspy,timeout,,1,,mesh-export,1,279399.764428
+13bb5c0c49616ade04195bfe65e94473ef0e28eb8d3106a58dab8ada465b0e6f,timeouts,pyspy,timeout,,1,,shell-closure,1,23426.867692
+13bb5c0c49616ade04195bfe65e94473ef0e28eb8d3106a58dab8ada465b0e6f,timeouts,pyspy,timeout,,1,,refine-face-groups,1,1806.975005
+13bb5c0c49616ade04195bfe65e94473ef0e28eb8d3106a58dab8ada465b0e6f,timeouts,pyspy,timeout,,1,,fit:plane,17797,1784.916530
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,refine-face-groups,1,197612.780657
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,fit:torus,224,91930.328975
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,shell-closure,1,76810.642619
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,fit:cylinder,2433,74881.082370
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,mesh-export,1,24767.352500
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,fit:plane,2666,12063.955781
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,split-components,1165,3700.790302
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,fit:cone,224,3474.471384
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts,pyspy,timeout,,1,,fit:sphere,224,2497.259869
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts,pyspy,timeout,,1,,shell-closure,1,210055.271953
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts,pyspy,timeout,,1,,refine-face-groups,1,44459.459450
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts,pyspy,timeout,,1,,mesh-export,1,44151.903832
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts,pyspy,timeout,,1,,fit:cylinder,1421,28524.844667
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts,pyspy,timeout,,1,,fit:plane,3106,10399.106195
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,refine-face-groups,1,165519.346354
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,shell-closure,1,108089.654525
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,fit:cylinder,4218,106750.546135
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,fit:torus,98,32074.159232
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,mesh-export,1,25435.411250
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,fit:plane,4668,12251.243258
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,split-components,2027,3114.532801
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,fit:cone,98,1298.749151
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts,pyspy,timeout,,1,,fit:sphere,98,964.348150
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,refine-face-groups,1,2816.278791
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,step-render,1,2292.334785
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:cylinder,54,1753.857087
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,shell-closure,1,1036.509049
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,mesh-export,1,1019.328183
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,merge-groups,2,882.717333
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,exact-solid-build,2,628.473697
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:plane,38,412.020032
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,occt-validate,1,60573.399586
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,refine-face-groups,1,9073.697403
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:cylinder,79,7311.690028
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,step-render,1,4523.146856
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,merge-groups,2,2506.240050
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,mesh-export,1,2106.497028
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,shell-closure,1,1951.745439
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,exact-solid-build,2,1302.570297
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:plane,106,661.229416
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,occt-validate,1,60773.489781
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,refine-face-groups,1,3611.926783
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:cylinder,42,2731.765769
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,step-render,1,2162.583624
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,merge-groups,2,1131.149815
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,mesh-export,1,953.071400
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,shell-closure,1,904.594184
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,exact-solid-build,2,554.394318
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:plane,37,348.450420
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts,cprofile,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,occt-validate,1,60544.121676
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,76373.122715
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,682,35603.758520
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,79,28078.340021
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,11236.321408
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,9661.170519
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,162,9645.025298
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,5934.225625
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,1042,2699.524923
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,1397.443092
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,116,1299.288575
+02ff71f5b7a33d13eea4006a4e36121f205d40b6e6a4899e3f240525e774792f,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,98,207.988835
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,refine-face-groups,1,364553.585684
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,fit:torus,815,277871.465220
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,shell-closure,1,68348.438066
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,fit:cylinder,1679,54063.609723
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,mesh-export,1,14927.990118
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,fit:cone,816,8862.638373
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,fit:plane,1820,8341.201093
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,fit:sphere,815,6161.960810
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,exact-solid-build,1,3138.512983
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,split-components,783,2075.741324
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,slow-sample,pyspy,emitter_refused,no-closed-shell,0,,merge-groups,1,0.495808
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,shell-closure,1,33355.067099
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,mesh-export,1,23848.174258
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,refine-face-groups,1,23145.044947
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,fit:plane,67414,14457.233615
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,merge-groups,2,2480.523776
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,exact-solid-build,1,1145.926518
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,fit:torus,2,589.698623
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,fit:cylinder,5,476.055127
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,fit:cone,2,256.734728
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,fit:sphere,2,27.268025
+17930babf0fd01a87acebf6df973221bd828f36558849c52f0aa8f85382b5535,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,split-components,2,8.238564
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,77966.696371
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,2977,52409.737536
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,41017.828686
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,139,18924.984221
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,5675.027711
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,4509.487774
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,4032.364414
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,142,2988.663297
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,3526,1218.047104
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,139,471.444516
+25aeb5a0fa3de669515fd8209f9a496557eb9611718a58c56652150a276133da,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,169,183.926424
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,19996.461015
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,19969.006129
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,146,8091.309589
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,6775.165994
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,20,5811.394208
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,2632.898461
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,22253,2204.434066
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,22,1971.388385
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,1420.609956
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,20,176.074752
+341bd488e61d60614151b93605607abcc87134a3d8712730712f2f15658639d1,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,22,121.377435
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,76960.224774
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,435,62835.112626
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,910,11142.629275
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,447,1142.870030
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,948.887457
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,908.676739
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,435,859.427582
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,791.162749
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,1026,502.497752
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,396.012852
+3458e6b5fc8eaace9f367eff99a3a58f7c61759c496e78011b4795e98181f60b,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,410,143.768527
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,186276.699067
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,1737,106091.924048
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,3920,64701.506554
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,1773,10879.564628
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,1737,5501.332401
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,2915.005161
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,1838.639153
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,1463.525023
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,1448.599174
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,8608,1004.435953
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,548,162.281297
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,77501.935617
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,2708,52207.967126
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,45165.119187
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,100,18433.786521
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,4146.103739
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,2670.973966
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,2362.567186
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,103,2059.796465
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,2013,1134.362729
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,100,882.201273
+4429e5a8dfc650cdbde4e1685d0193b5e696fcd513ef992722961627bf020175,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,112,206.528080
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,50780.564644
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,469,25145.485519
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,46,17775.353132
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,6569.644538
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,5512.418320
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,62,4133.231690
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,3371.914269
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,814,1705.732067
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,1697.250587
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,50,635.583309
+4558990e1366d55ab55369e038cab04e81c87ddb705ad5ea0de024dff5bc6e15,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,60,126.506438
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,268066.278822
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,1615,179641.504113
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,4514,70927.567792
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,1648,8162.130686
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,1615,6464.462639
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,3799.572168
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,2916.866311
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,2457.609857
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,2043.111366
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,11479,1593.197169
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,1023,244.942617
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,50608.162752
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,599,39153.945851
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,35189.281854
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,6,3751.345837
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,2496.919334
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,6,2365.030744
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,2356.928083
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,351,1250.202493
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,431.098458
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,6,380.716862
+4ff7b61bf8c693205a8e5cce44d4da0ffa9a205ccd480fb52383746eb13f0432,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,6,243.626170
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,55390.628246
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,258,38274.391988
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,1402,11507.869836
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,3037.033982
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,2641.534713
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,271,2169.615120
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,7649,1253.271716
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,1067.035290
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,802.777380
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,263,651.118013
+5689954c867a0f707c5fb0721979c29f669ef06697db220c49d8e14e31a0a9e1,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,555,164.135308
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,36629.280450
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,164,25163.305788
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,922,7760.481890
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,177,1735.759412
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,1389.733319
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,1335.797942
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,4870,773.866569
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,655.688615
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,495.610982
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,168,440.662924
+70f0c98180972462c6ddc70cb6f59bf62b47fae5986bbc8f2c6690d1d7ed0cd7,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,363,100.555580
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,112080.704798
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,1872,48435.490847
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,192,38509.567773
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,384,38347.631203
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,710.585371
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,544.272858
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,477.657598
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,3792,469.113213
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,192,440.776690
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,220.639182
+8269ca4e5257ff8c7fd42975b48eaefd9ae7d535952ef045d158561d4b48b8ac,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,576,86.886205
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,53150.409526
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,61,18774.016689
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,26,17431.387366
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,6502.266538
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,5917.478126
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,26,5270.375911
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,116,3881.169821
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,26,2245.932549
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,1560.417473
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,28,1312.844166
+839fb40ca8ec27ecaba275dce782d1c03f5a4902ad9d07f400e409fd83b18846,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,120.975307
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,41265.273851
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,299,20745.221112
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,916,16269.744186
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,307,2267.709006
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,299,1142.810751
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,1124.332525
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,749.514408
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,2492,594.034003
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,574.421850
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,467.392767
+8c4f570454f533f3c1571e9e7cd5be03250533d5a7f9f1adf13862c4992dc3a6,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,174,97.912172
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,12274.649606
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,62,10975.096041
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,113,953.678105
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,65,310.772033
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,300.499235
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,235.892892
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,164.068235
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,62,125.592513
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,51.072594
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,118,38.013146
+8e8500b1c0627bcb9caaa38e7a89de89b085b20adeb2c41257a734a08e228ad2,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,64,12.247568
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,116739.680941
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,551,64723.798085
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,2566,43654.732032
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,609,10032.414789
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,1534.830251
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,645.946115
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,551,499.478960
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,4872,480.286962
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,247.655247
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,696,62.069090
+97a0a420923c5c67c6108ef5149f7ebb3ac10806d2c807eb7e4e6ded39bc0306,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,1,13.725211
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,38605.440618
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,1212,21247.808121
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,77,10932.267380
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,7808.507001
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,201,6597.495034
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,2430.542137
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,1695.901560
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,1663,988.263092
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,838.839477
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,100,563.977022
+b4629da168fceae6d505d3f9cc50ac659e32accdaef69f9c4b1a86db4d26f1bd,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,117,118.767025
+bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,mesh-export,1,24754.782715
+bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,refine-face-groups,1,0.032350
+bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,shell-closure,1,0.024751
+bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,slow-sample,cprofile,emitter_refused,no-closed-shell,0,,exact-solid-build,1,0.018620
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,53432.626547
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,26,20103.930037
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,61,16769.937229
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,26,6163.941197
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,4690.836063
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,4662.589217
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,116,3042.754352
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,26,2752.707608
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,1499.352809
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,28,986.094859
+e30385fe62d918a25410bdd1007d6a5a897d1da7a0aa90b0222c20102b1319d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,110.274973
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,60734.939706
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,484,43937.072163
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,12464.585453
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,2523,11974.539245
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,2,3778.520999
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,2002.450312
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,495,1766.634686
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,14090,1184.780244
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,986.837078
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,484,584.010659
+e48e2ee05ca58825c9e49f587adc0cab1731f3f7c6859abac802cacfedd52085,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,1003,95.858947
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,61025.181415
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,108,38082.951701
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,435,17716.441744
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,10005.158220
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,199,8456.552478
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,1406.302695
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,140,1207.838475
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,990.366492
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,403,620.571899
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,476.066539
+e9e06a925d7994be5005cf4467a86f984b3d5b013d2ff5d15af266e632cf4589,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,112,143.697455
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,refine-face-groups,1,44908.866907
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cylinder,2941,32450.517813
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:torus,34,5978.536278
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,mesh-export,1,3411.886869
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:plane,11481,2617.130297
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,shell-closure,1,2029.902607
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,merge-groups,2,1390.235582
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,exact-solid-build,1,845.610763
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:cone,36,740.259878
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,split-components,813,216.267681
+eb536f05f70283f88e84fe155f39524b3d3f5a49016183ad0aac97635bec90d9,slow-sample,cprofile,emitter_refused,unfitted-faces,0,,fit:sphere,34,143.128584
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,refine-face-groups,1,132089.031131
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:torus,986,73239.964520
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cylinder,4092,52621.231225
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,merge-groups,3,34422.570933
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,exact-solid-build,1,9504.112002
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,shell-closure,1,3030.783958
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,mesh-export,1,2474.873931
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:cone,990,1963.975522
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:plane,6513,1080.882723
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,fit:sphere,990,1007.304680
+f4a5df2adceb68cc28629916afb9b8608c48724b98db876cf7a5f9c21c7f2d14,slow-sample,pyspy,emitter_refused,unfitted-faces,0,,split-components,279,144.915894
+13bb5c0c49616ade04195bfe65e94473ef0e28eb8d3106a58dab8ada465b0e6f,timeouts-after,stages,timeout,,1,,mesh-export,1,300000.782483
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-after,stages,emitter_refused,fit-budget-exceeded,0,,mesh-export,1,18578.955134
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-after,stages,emitter_refused,fit-budget-exceeded,0,,mesh-export,1,28310.081420
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-after,stages,emitter_refused,fit-budget-exceeded,0,,mesh-export,1,16772.396930
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,refine-face-groups,1,721.109665
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,step-render,1,603.948655
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,mesh-export,1,532.677143
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:cylinder,54,455.653069
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,merge-groups,2,224.901513
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,exact-solid-build,2,163.471775
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:plane,38,100.009604
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,shell-closure,1,77.182967
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,occt-validate,1,60379.655999
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,refine-face-groups,1,3924.066690
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:cylinder,79,3270.589899
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,step-render,1,1605.484070
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,mesh-export,1,1184.388723
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,merge-groups,2,1027.635123
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,exact-solid-build,2,573.038010
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:plane,106,265.459904
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,shell-closure,1,193.323614
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,occt-validate,1,60683.370309
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,refine-face-groups,1,1583.196572
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:cylinder,42,1262.002494
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,step-render,1,747.855003
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,merge-groups,2,506.567615
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,mesh-export,1,447.747903
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,exact-solid-build,2,241.897179
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,fit:plane,37,123.317085
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,shell-closure,1,69.470223
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-after,stages,validation_failed,worker: worker restart after timeout/crash; stderr tail: <none>,0,,occt-validate,1,60389.835989
+13bb5c0c49616ade04195bfe65e94473ef0e28eb8d3106a58dab8ada465b0e6f,timeouts-patch,pyspy,timeout,,1,,mesh-export,1,300014.805243
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,refine-face-groups,1,223870.258712
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,fit:torus,425,133047.530493
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,fit:cylinder,2433,56537.458494
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,shell-closure,1,53941.522091
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,mesh-export,1,21439.429547
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,fit:plane,2666,12174.017434
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,fit:cone,425,5647.447026
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,split-components,1165,3866.387617
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-patch,pyspy,timeout,,1,,fit:sphere,425,2907.832797
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-patch,pyspy,timeout,,1,,shell-closure,1,169304.092100
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-patch,pyspy,timeout,,1,,refine-face-groups,1,101629.459882
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-patch,pyspy,timeout,,1,,fit:cylinder,3088,67344.236322
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-patch,pyspy,timeout,,1,,mesh-export,1,27690.823148
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-patch,pyspy,timeout,,1,,fit:plane,7542,15240.176894
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-patch,pyspy,timeout,,1,,split-components,3041,4143.852906
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,refine-face-groups,1,161239.944824
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,shell-closure,1,108977.881198
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,fit:cylinder,4218,93735.319580
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,fit:torus,130,38338.724301
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,mesh-export,1,28518.239724
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,fit:plane,4668,12961.415270
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,split-components,2027,3547.564505
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,fit:cone,130,1724.789594
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-patch,pyspy,timeout,,1,,fit:sphere,130,949.159692
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-patch,cprofile,exact_ok,,0,,refine-face-groups,1,3695.218116
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-patch,cprofile,exact_ok,,0,,shell-closure,1,2713.285157
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-patch,cprofile,exact_ok,,0,,mesh-export,1,2703.331286
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-patch,cprofile,exact_ok,,0,,step-render,1,2499.054439
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-patch,cprofile,exact_ok,,0,,fit:cylinder,54,2262.475876
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-patch,cprofile,exact_ok,,0,,merge-groups,2,1010.604142
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-patch,cprofile,exact_ok,,0,,exact-solid-build,2,607.250915
+b00df314a597de2a058aa3c1d2e0eeaa6616c36833df1e79ddc797ea24fd93cf,timeouts-patch,cprofile,exact_ok,,0,,fit:plane,38,594.222715
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-patch,cprofile,exact_ok,,0,,refine-face-groups,1,8981.420062
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-patch,cprofile,exact_ok,,0,,fit:cylinder,79,7141.774067
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-patch,cprofile,exact_ok,,0,,step-render,1,4699.730551
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-patch,cprofile,exact_ok,,0,,merge-groups,2,2482.755710
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-patch,cprofile,exact_ok,,0,,mesh-export,1,2292.167496
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-patch,cprofile,exact_ok,,0,,shell-closure,1,1992.413498
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-patch,cprofile,exact_ok,,0,,exact-solid-build,2,1252.630615
+b5e5546d27e6cb815701c8446a4ea528e232f1bd95b35da22c61e71109355f11,timeouts-patch,cprofile,exact_ok,,0,,fit:plane,106,737.798457
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-patch,cprofile,exact_ok,,0,,refine-face-groups,1,3625.909556
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-patch,cprofile,exact_ok,,0,,fit:cylinder,42,2783.617018
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-patch,cprofile,exact_ok,,0,,step-render,1,2160.062862
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-patch,cprofile,exact_ok,,0,,merge-groups,2,1208.780884
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-patch,cprofile,exact_ok,,0,,mesh-export,1,908.620101
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-patch,cprofile,exact_ok,,0,,shell-closure,1,898.248402
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-patch,cprofile,exact_ok,,0,,exact-solid-build,2,660.338803
+f8b23586a2d041dd20c65dc3490d982abb183fc036e5fb3b0c9e88921ed1c051,timeouts-patch,cprofile,exact_ok,,0,,fit:plane,37,343.633494
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,refine-face-groups,1,138264.935593
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,fit:torus,337,83643.690281
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,fit:cylinder,2433,37110.132434
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,shell-closure,1,28874.871486
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,mesh-export,1,12407.851271
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,fit:plane,2666,6203.278559
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,fit:cone,337,3151.261935
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,fit:sphere,337,2098.547805
+ab1c7b09f52a9658831c4bcba18fa8c6ff2cfc90997f060f22cca2bf4fd546c0,timeouts-nobudget,stages,timeout,,1,,split-components,1165,1746.123263
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-nobudget,stages,timeout,,1,,refine-face-groups,1,95910.227976
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-nobudget,stages,timeout,,1,,fit:cylinder,4667,71686.532618
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-nobudget,stages,timeout,,1,,shell-closure,1,61844.387797
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-nobudget,stages,timeout,,1,,mesh-export,1,21559.956334
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-nobudget,stages,timeout,,1,,fit:plane,7542,11595.763469
+ae85fae7b1e69dbd88f1ae1b2f4f416aa0fdbc4f1f9a13bbe2b47b39ab352195,timeouts-nobudget,stages,timeout,,1,,split-components,3041,3338.867945
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-nobudget,stages,timeout,,1,,refine-face-groups,1,90821.220979
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-nobudget,stages,timeout,,1,,shell-closure,1,69623.734197
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-nobudget,stages,timeout,,1,,fit:cylinder,3825,69444.128674
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-nobudget,stages,timeout,,1,,mesh-export,1,18783.496770
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-nobudget,stages,timeout,,1,,fit:plane,4668,10951.419855
+ccbb7862d8b280b5781a3365d430ee8140595b81f2e61312e04e913af516c64e,timeouts-nobudget,stages,timeout,,1,,split-components,2027,2890.687678

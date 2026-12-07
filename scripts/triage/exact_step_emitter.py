@@ -43,7 +43,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any, Iterable, Sequence
 
 from catpart.brep import exact_solid
@@ -69,6 +69,16 @@ DEFAULT_HEADER_NAME = "catpart_exact_solid"
 #: Opt-in sliver absorption (dyn-45): CLI ``--absorb-slivers`` or this env
 #: variable set to ``1``.  Off by default.
 ABSORB_SLIVERS_ENV = "CATPART_ABSORB_SLIVERS"
+
+#: Deterministic cap on the fit work one part may request, in decoded
+#: triangles.  It is a fail-closed budget, not a timeout: no clock is read,
+#: so the same mesh always refuses at the same point.  Calibration from the
+#: committed evidence: the largest completed non-timeout part in the dyn-28
+#: census is 465,526 triangles, the slowest exact wave-5 part emits in
+#: 2.59 s, and the three new wave-5 emitter timeouts are 484,980, 487,214
+#: and 658,972 triangles.  475,000 sits between the completed population
+#: and the new timeouts.  ``<= 0`` disables the cap.
+FIT_BUDGET_TRIANGLES = 475_000
 
 
 # ---------------------------------------------------------------------------
@@ -289,6 +299,7 @@ def _emit_from_groups(
     shell_closure: bool = True,
     planar_caps: bool = False,
     absorb_slivers_enabled: bool = False,
+    fit_budget_triangles: int | None = None,
 ) -> tuple[ExactStepExport, list[Triangle]]:
     """Fit, re-index and render already-exported mesh geometry.
 
@@ -298,7 +309,33 @@ def _emit_from_groups(
     actually exported (closure may split or cap triangles), so the
     corpus runner's mesh-volume / rule-3 cross-check sees the same
     surface the STEP writer did.
+
+    ``fit_budget_triangles`` is the deterministic work cap described by
+    :data:`FIT_BUDGET_TRIANGLES`; ``None`` uses the module constant and a
+    value ``<= 0`` disables it.  A mesh over the cap refuses before shell
+    closure or any fit is attempted.
     """
+    budget = (
+        FIT_BUDGET_TRIANGLES
+        if fit_budget_triangles is None
+        else int(fit_budget_triangles)
+    )
+    fit_triangles = sum(len(group.triangles) for group in groups)
+    if budget > 0 and fit_triangles > budget:
+        return (
+            _refusal(
+                "fit-budget-exceeded",
+                {
+                    "vertex_count": len(vertices),
+                    "triangle_count": len(triangles),
+                    "group_count": len(groups),
+                    "fit_triangles": fit_triangles,
+                    "fit_budget_triangles": budget,
+                    "shell_closure_skipped": "fit-budget-exceeded",
+                },
+            ),
+            [tuple(int(index) for index in triangle) for triangle in triangles],
+        )
     vertices, triangles, groups, closure = _apply_shell_closure(
         vertices,
         triangles,
@@ -404,6 +441,7 @@ def emit_exact_step(
     shell_closure: bool = True,
     planar_caps: bool = False,
     absorb_slivers: bool | None = None,
+    fit_budget_triangles: int | None = None,
 ) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
     """Emit one CATPart as an exact STEP solid (corpus-runner contract).
 
@@ -411,6 +449,8 @@ def emit_exact_step(
     never raise: they come back as an ``ExactStepExport`` with an empty
     ``step_text`` and a named ``refusal`` (see the module docstring).
     ``absorb_slivers`` defaults to ``CATPART_ABSORB_SLIVERS=1``.
+    ``fit_budget_triangles`` is forwarded to :func:`_emit_from_groups`
+    (``None`` uses :data:`FIT_BUDGET_TRIANGLES`, ``<= 0`` disables it).
     """
     if absorb_slivers is None:
         absorb_slivers = _env_absorb_slivers()
@@ -438,6 +478,7 @@ def emit_exact_step(
         shell_closure=shell_closure,
         planar_caps=planar_caps,
         absorb_slivers_enabled=absorb_slivers,
+        fit_budget_triangles=fit_budget_triangles,
     )
     vertex_list = [tuple(float(component) for component in vertex) for vertex in vertices]
     return export, vertex_list, triangle_list
@@ -643,36 +684,19 @@ def _run_selftest(occ_python: str | None) -> int:
     if len(surfaces) != 12:
         failures.append(f"unique surfaces: got {len(surfaces)}, want 12")
 
-    # B_SPLINE_SURFACE_WITH_KNOTS is an allowed contract entity but no
-    # production B-spline emitter exists yet, so this exercises the same
-    # refusal branch the old TOROIDAL_SURFACE fixture did before cp-08b
-    # made ring tori emittable.
-    unsupported = FaceSurface(
-        entity="B_SPLINE_SURFACE_WITH_KNOTS",
-        params={
-            "u_degree": 1,
-            "v_degree": 1,
-            "control_points": [
-                [(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)],
-                [(1.0, 0.0, 0.0), (1.0, 1.0, 0.0)],
-            ],
-            "u_multiplicities": [2, 2],
-            "v_multiplicities": [2, 2],
-            "u_knots": [0.0, 1.0],
-            "v_knots": [0.0, 1.0],
-        },
-        same_sense=True,
-        provenance="fitted",
-        rms_mm=0.0,
-        max_mm=0.0,
-    )
+    # OFFSET_SURFACE is outside the cp-00 contract and has no emitter:
+    # this exercises the same refusal branch the old B-spline fixture did
+    # before cp-08c made fitted B-spline patches emittable.
+    unsupported = SimpleNamespace(entity="OFFSET_SURFACE")
     reason = _surface_refusal(unsupported)
-    if reason != "unsupported-surface:B_SPLINE_SURFACE_WITH_KNOTS":
+    if reason != "unsupported-surface:OFFSET_SURFACE":
         failures.append(f"unsupported surface not refused: {reason}")
     supported = _supported_entities()
     for entity in (
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
+        "SURFACE_OF_REVOLUTION",
+        "B_SPLINE_SURFACE_WITH_KNOTS",
     ):
         if entity not in supported:
             failures.append(f"support probe omits {entity}")
