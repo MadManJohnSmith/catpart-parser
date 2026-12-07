@@ -158,3 +158,14 @@ def test_write_csv_roundtrip():
         module.write_csv(path, ("a", "b"), rows)
         with path.open(newline="", encoding="utf-8") as handle:
             assert list(csv.DictReader(handle)) == rows
+
+
+def test_committed_summary_matches_recomputation():
+    module = _load()
+    data = ROOT / "docs" / "evidence" / "data"
+    with (data / "exact-step-wave3-forensics-by-part.csv").open(newline="", encoding="utf-8") as handle:
+        parts = list(csv.DictReader(handle))
+    with (data / "exact-step-wave3-forensics-summary.csv").open(newline="", encoding="utf-8") as handle:
+        committed = list(csv.DictReader(handle))
+    recomputed = module.build_summary_rows(parts, data / "catia-step-oracle-join.csv")
+    assert recomputed == committed
