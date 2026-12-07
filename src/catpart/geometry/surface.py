@@ -1369,3 +1369,192 @@ def scan_part(data, tolerance_factor: float = TOLERANCE_FRACTION) -> SurfaceScan
         untrimmed_domain=untrimmed_domain,
         untrimmed_tail_bytes=untrimmed_tail_bytes,
     )
+
+
+# --------------------------------------------------------------------------
+# Decoded exact B-spline surfaces (cp-05)
+# --------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class DecodedBSplineSurface:
+    """A read-only view of one decoded tensor-product B-spline surface.
+
+    ``decode_exact_surfaces`` normalizes every grammar (two-lane, patch,
+    compact and E5) to this record: distinct knots plus one multiplicity
+    per knot, the control-point grid (u-major rows of ``(x, y, z)``), the
+    parallel rational weights when the record is rational and not all
+    ones, the control-point bounding box and the byte provenance.  The
+    reader is deliberately dumb: it never fits, trims or evaluates here.
+
+    Every instance satisfies the closed ``exact_types`` B-spline contract:
+    ``sum(u_multiplicities) == len(control_points) + u_degree + 1`` and
+    ``sum(v_multiplicities) == len(control_points[0]) + v_degree + 1``.
+    """
+
+    u_degree: int
+    v_degree: int
+    control_points: tuple[tuple[tuple[float, float, float], ...], ...]
+    u_knots: tuple[float, ...]
+    v_knots: tuple[float, ...]
+    u_multiplicities: tuple[int, ...]
+    v_multiplicities: tuple[int, ...]
+    weights: tuple[tuple[float, ...], ...] | None
+    bbox: tuple[float, float, float, float, float, float]
+    source_family: str
+    source_offset: int
+
+    @property
+    def u_knot_vector(self) -> tuple[float, ...]:
+        """The full u knot vector (each distinct value repeated by its mult)."""
+        return tuple(
+            value
+            for value, count in zip(self.u_knots, self.u_multiplicities)
+            for _ in range(count)
+        )
+
+    @property
+    def v_knot_vector(self) -> tuple[float, ...]:
+        """The full v knot vector (each distinct value repeated by its mult)."""
+        return tuple(
+            value
+            for value, count in zip(self.v_knots, self.v_multiplicities)
+            for _ in range(count)
+        )
+
+    @property
+    def u_domain(self) -> tuple[float, float]:
+        """The valid u parameter interval, clamped or not."""
+        return _lane_domain(self.u_knot_vector, self.u_degree)
+
+    @property
+    def v_domain(self) -> tuple[float, float]:
+        """The valid v parameter interval, clamped or not."""
+        return _lane_domain(self.v_knot_vector, self.v_degree)
+
+
+def _lane_domain(knots: tuple[float, ...], degree: int) -> tuple[float, float]:
+    """The standard B-spline domain ``[U[p], U[m-p]]``."""
+
+    if len(knots) > 2 * degree:
+        return (knots[degree], knots[-1 - degree])
+    return (knots[0], knots[-1])
+
+
+def _lane_multiplicities(
+    head: SurfaceHead, axis: str
+) -> tuple[tuple[float, ...], tuple[int, ...]] | None:
+    """Distinct knots and multiplicities of one head direction.
+
+    The compact and E5 grammars store the multiplicities; the two-lane and
+    patch grammars store only distinct knots and are clamped with the
+    ``3`` interior law, so their multiplicities are reconstructed here.
+    """
+
+    if axis == "u":
+        distinct, stored, degree = head.knots_u, head.mult_u, head.degree_u
+    else:
+        distinct, stored, degree = head.knots_v, head.mult_v, head.degree_v
+    if stored:
+        multiplicities = tuple(int(count) for count in stored)
+    elif head.subtype == SUBTYPE_COMPACT:
+        return None
+    else:
+        multiplicities = (
+            (degree + 1,) + (MULTIPLICITY,) * (len(distinct) - 2) + (degree + 1,)
+        )
+    if len(multiplicities) != len(distinct):
+        return None
+    return tuple(float(value) for value in distinct), multiplicities
+
+
+def _decoded_surface(
+    head: SurfaceHead,
+    poles,
+    weights,
+    source_family: str,
+    source_offset: int,
+) -> DecodedBSplineSurface | None:
+    """Normalize one decoded pole net, failing closed on any contract break."""
+
+    if not poles or not poles[0]:
+        return None
+    rows = len(poles)
+    columns = len(poles[0])
+    if rows < 2 or columns < 2:
+        return None
+    if any(len(row) != columns for row in poles):
+        return None
+    lanes = (_lane_multiplicities(head, "u"), _lane_multiplicities(head, "v"))
+    if lanes[0] is None or lanes[1] is None:
+        return None
+    (u_knots, u_mult), (v_knots, v_mult) = lanes
+    if rows != head.poles_u or columns != head.poles_v:
+        return None
+    if sum(u_mult) != rows + head.degree_u + 1:
+        return None
+    if sum(v_mult) != columns + head.degree_v + 1:
+        return None
+    if not _strictly_increasing(u_knots) or not _strictly_increasing(v_knots):
+        return None
+    if not plausible_net(poles):
+        return None
+    if not plausible_weights(weights):
+        return None
+    grid = tuple(
+        tuple((float(point[0]), float(point[1]), float(point[2])) for point in row)
+        for row in poles
+    )
+    normalized_weights = None
+    if weights is not None:
+        matrix = tuple(
+            tuple(float(value) for value in row) for row in weights
+        )
+        if len(matrix) != rows or any(len(row) != columns for row in matrix):
+            return None
+        if any(value != 1.0 for row in matrix for value in row):
+            normalized_weights = matrix
+    return DecodedBSplineSurface(
+        u_degree=int(head.degree_u),
+        v_degree=int(head.degree_v),
+        control_points=grid,
+        u_knots=u_knots,
+        v_knots=v_knots,
+        u_multiplicities=u_mult,
+        v_multiplicities=v_mult,
+        weights=normalized_weights,
+        bbox=_bbox([point for row in grid for point in row]),
+        source_family=source_family,
+        source_offset=int(source_offset),
+    )
+
+
+def decode_exact_surfaces(data) -> tuple[DecodedBSplineSurface, ...]:
+    """Every decodable exact B-spline surface of a part, fail-closed.
+
+    Both surface families are walked in their shipped order: the
+    ``a5 03 34`` marker frames (two-lane, patch and compact grammars) and
+    then the E5 ``0x00e7`` records.  A record whose head does not close,
+    whose pole net is implausible, whose weights are not positive, or
+    whose multiplicities disagree with the pole law is discarded; the
+    tuple never carries a partially decoded surface.
+    """
+
+    decoded: list[DecodedBSplineSurface] = []
+    for start, payload, end in candidate_frames(data):
+        head = parse_surface_head(data, payload, end)
+        if head is None:
+            continue
+        poles, weights = pole_data(data, head)
+        surface = _decoded_surface(head, poles, weights, "a5-03-34", start)
+        if surface is not None:
+            decoded.append(surface)
+    for payload, end in e5_surface_frames(data):
+        head = parse_e5_surface(data, payload, end)
+        if head is None:
+            continue
+        poles, weights = e5_pole_data(data, head)
+        surface = _decoded_surface(head, poles, weights, "e5-0xe7", payload)
+        if surface is not None:
+            decoded.append(surface)
+    return tuple(decoded)

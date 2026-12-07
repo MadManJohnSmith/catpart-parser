@@ -3845,6 +3845,8 @@ fn decode_store_once(
         ));
     };
     let payload = &data[plo..phi];
+    let mut payload = payload;
+    let mut recovered_stage = "identity-table-walk";
     let (elements, region_info) = match decode_region(payload, elem_decl) {
         Ok(ok) => ok,
         Err(exc) => {
@@ -3858,46 +3860,68 @@ fn decode_store_once(
             // reading does not cover the store either, the stage-9
             // mixed-write composition runs, and only when that
             // declines too do both gaps join the failure (fail-closed).
-            if walk_mismatch(payload, elem_decl).is_none() {
-                return Err(exc);
-            }
-            match decode_raw_array_path(
-                data,
-                lo,
-                hi,
-                groups,
-                payload,
-                elem_decl,
-                seam_area,
-                relist_skip,
-            ) {
-                Ok(ok) => return Ok(ok),
-                Err(raw_exc) => {
-                    let raw_detail = raw_exc.detail;
-                    // Stage-9 (2026-11-12, #34): the stage-8 mixed-write
-                    // composition — the per-rep decomposition over ALL
-                    // token nodes on the FULL-body window (the stage-8
-                    // locator), each node under the table/raw/flat laws
-                    // (the zero-block extent candidates; the flat law's
-                    // counts_end-pinned start), runs before the store
-                    // fails closed.
-                    match decode_mixedwrite(data, lo, hi, groups, seam_area, relist_skip) {
-                        Ok(ok) => return Ok(ok),
-                        Err(reps_exc) => {
-                            return Err(ExportError::new(
-                                UNDECODED_VARIANT,
-                                format!(
-                                    "{}; the stage-4a raw-array law does not \
-                                     cover the store either ({}); the stage-8 \
-                                     mixed-write per-rep composition does not \
-                                     export it either ({})",
-                                    exc.detail, raw_detail, reps_exc.detail
-                                ),
-                            ));
-                        }
-                    }
+            let mut raw_detail: Option<String> = None;
+            let mut reps_detail: Option<String> = None;
+            if walk_mismatch(payload, elem_decl).is_some() {
+                match decode_raw_array_path(
+                    data,
+                    lo,
+                    hi,
+                    groups,
+                    payload,
+                    elem_decl,
+                    seam_area,
+                    relist_skip,
+                ) {
+                    Ok(ok) => return Ok(ok),
+                    Err(raw_exc) => raw_detail = Some(raw_exc.detail),
+                }
+                // Stage-9 (2026-11-12, #34): the stage-8 mixed-write
+                // composition — the per-rep decomposition over ALL
+                // token nodes on the FULL-body window (the stage-8
+                // locator), each node under the table/raw/flat laws
+                // (the zero-block extent candidates; the flat law's
+                // counts_end-pinned start), runs before the store
+                // fails closed.
+                match decode_mixedwrite(data, lo, hi, groups, seam_area, relist_skip) {
+                    Ok(ok) => return Ok(ok),
+                    Err(reps_exc) => reps_detail = Some(reps_exc.detail),
                 }
             }
+            // dyn-30: the committed extent law (a zero block that
+            // overshoots INTO a table starting with zero bytes) and the
+            // attribute-header law, on the bounded payload then on the
+            // full-body node (the first strip header can sit inside the
+            // declared point region).  The same unique walk-exact and
+            // refs gates apply.
+            let mut recovered = extent_or_attribute(payload, elem_decl, &poolv);
+            if recovered.is_none()
+                && node_hi < hi
+                && let Some((fplo, fphi, felem, _edge)) = find_list_node(data, lo, hi)
+                && felem == elem_decl
+                && (fplo, fphi) != (plo, phi)
+            {
+                payload = &data[fplo..fphi];
+                recovered = extent_or_attribute(payload, elem_decl, &poolv);
+            }
+            let Some((elements, region_info, stage)) = recovered else {
+                let mut detail = exc.detail;
+                if let Some(raw) = raw_detail {
+                    detail.push_str(&format!(
+                        "; the stage-4a raw-array law does not cover the \
+                         store either ({raw})"
+                    ));
+                }
+                if let Some(reps) = reps_detail {
+                    detail.push_str(&format!(
+                        "; the stage-8 mixed-write per-rep composition does \
+                         not export it either ({reps})"
+                    ));
+                }
+                return Err(ExportError::new(UNDECODED_VARIANT, detail));
+            };
+            recovered_stage = stage;
+            (elements, region_info)
         }
     };
     let points: Vec<(f64, f64, f64)> = elements.iter().filter_map(|e| e.1).collect();
@@ -3989,7 +4013,7 @@ fn decode_store_once(
     let mut info = CompositeInfo {
         primary_loop_relist_skips: None,
         primary_loop_relist_boundary: None,
-        stage: "identity-table-walk",
+        stage: recovered_stage,
         element_decl: elem_decl as usize,
         node_points: points.len(),
         curve_entries: skip_slots,
@@ -4001,7 +4025,7 @@ fn decode_store_once(
         // stage-5 fold-in (reconciliation note section 5): the list
         // node's payload byte length — lets big/small form be derived
         // from summaries/CSVs (big > 4096 B).
-        node_bytes: phi - plo,
+        node_bytes: payload.len(),
         reps_decoded: None,
         reps_exported: None,
         reps_unexported: None,
@@ -4555,86 +4579,159 @@ fn table_decode_extents(
     while is_zero4(payload, counts_end + 4 * ext) {
         ext += 1;
     }
-    let table_len = (element_count as usize + 3) / 4;
     let mut results: Vec<TableExtent> = Vec::new();
     for e in 1..=ext {
         let table_start = counts_end + 4 * e;
-        let count_pos = table_start + table_len;
-        if count_pos >= payload.len() {
-            continue;
-        }
-        let Some((wc, region_start)) = read_count_checked(payload, count_pos) else {
+        let Some((elements, skips, region_end_rel, write_count)) =
+            walk_table_region(payload, table_start, element_count)
+        else {
             continue;
         };
-        if wc > 3 * element_count {
-            continue;
-        }
-        let region_end = region_start + 4 * wc as usize;
-        if region_end > payload.len() {
-            continue;
-        }
-        let mut pos = region_start;
-        let mut elements: Vec<Element> = Vec::with_capacity(element_count as usize);
-        let mut skips = 0u32;
-        let mut ok = true;
-        // the initial LCP state is the origin (P1i)
-        #[allow(unused_assignments)]
-        let (mut x, mut y, mut z) = (0.0f64, 0.0f64, 0.0f64);
-        for i in 0..element_count as usize {
-            let v = (payload[table_start + i / 4] >> (2 * (i % 4))) & 3;
-            let shape = SHAPES[v as usize];
-            if shape == 0 {
-                skips += 1;
-                elements.push((v, None));
-                continue;
-            }
-            if pos + 4 * shape > region_end {
-                ok = false;
-                break;
-            }
-            match shape {
-                3 => {
-                    x = f32_widen(payload, pos);
-                    y = f32_widen(payload, pos + 4);
-                    z = f32_widen(payload, pos + 8);
-                }
-                2 => {
-                    y = f32_widen(payload, pos);
-                    z = f32_widen(payload, pos + 4);
-                }
-                _ => {
-                    z = f32_widen(payload, pos);
-                }
-            }
-            // the written values only (the twin's vals construction)
-            let vals = [x, y, z];
-            let written = match shape {
-                3 => &vals[..],
-                2 => &vals[1..],
-                _ => &vals[2..],
-            };
-            if !written.iter().all(|c| nice(*c)) {
-                ok = false;
-                break;
-            }
-            pos += 4 * shape;
-            elements.push((v, Some((x, y, z))));
-        }
-        if ok && pos == region_end {
-            results.push(TableExtent {
-                extent: e,
-                elements,
-                skips,
-                region_end_rel: region_end,
-                write_count: wc,
-            });
-        }
+        results.push(TableExtent {
+            extent: e,
+            elements,
+            skips,
+            region_end_rel,
+            write_count,
+        });
     }
     match results.len() {
         1 => Some(Ok(results.pop().expect("len 1"))),
         0 => None,
         _ => Some(Err(())),
     }
+}
+
+/// One exact 2-bit-table walk: the shared gate of the extent law and the
+/// attribute-header recovery (the twin of :fn:`_walk_table_region`).
+///
+/// Returns ``(elements, skips, region_end_rel, write_count)`` when the
+/// walk consumes exactly the declared region and every coordinate is
+/// finite and plausible, else ``None``.
+fn walk_table_region(
+    payload: &[u8],
+    table_start: usize,
+    element_count: u32,
+) -> Option<(Vec<Element>, u32, usize, u32)> {
+    let table_len = (element_count as usize).div_ceil(4);
+    if table_start + table_len >= payload.len() {
+        return None;
+    }
+    let (write_count, region_start) = read_count_checked(payload, table_start + table_len)?;
+    if write_count > 3 * element_count {
+        return None;
+    }
+    let region_end = region_start + 4 * write_count as usize;
+    if region_end > payload.len() {
+        return None;
+    }
+    let mut pos = region_start;
+    let mut elements: Vec<Element> = Vec::with_capacity(element_count as usize);
+    let mut skips = 0u32;
+    // the initial LCP state is the origin (P1i)
+    #[allow(unused_assignments)]
+    let (mut x, mut y, mut z) = (0.0f64, 0.0f64, 0.0f64);
+    for i in 0..element_count as usize {
+        let v = (payload[table_start + i / 4] >> (2 * (i % 4))) & 3;
+        let shape = SHAPES[v as usize];
+        if shape == 0 {
+            skips += 1;
+            elements.push((v, None));
+            continue;
+        }
+        if pos + 4 * shape > region_end {
+            return None;
+        }
+        match shape {
+            3 => {
+                x = f32_widen(payload, pos);
+                y = f32_widen(payload, pos + 4);
+                z = f32_widen(payload, pos + 8);
+            }
+            2 => {
+                y = f32_widen(payload, pos);
+                z = f32_widen(payload, pos + 4);
+            }
+            _ => {
+                z = f32_widen(payload, pos);
+            }
+        }
+        // the written values only (the twin's vals construction)
+        let vals = [x, y, z];
+        let written = match shape {
+            3 => &vals[..],
+            2 => &vals[1..],
+            _ => &vals[2..],
+        };
+        if !written.iter().all(|c| nice(*c)) {
+            return None;
+        }
+        pos += 4 * shape;
+        elements.push((v, Some((x, y, z))));
+    }
+    if pos != region_end {
+        return None;
+    }
+    Some((elements, skips, region_end, write_count))
+}
+
+/// The dyn-30 single-rep layout recoveries on one payload, in order (the
+/// twin of :fn:`_extent_or_attribute`): the committed extent law first,
+/// then the attribute-header law.  Returns the decoded space, its region
+/// info and the stage name.
+fn extent_or_attribute(
+    payload: &[u8],
+    element_count: u32,
+    poolv: &[(f64, f64, f64)],
+) -> Option<(Vec<Element>, RegionInfo, &'static str)> {
+    if let Ok((elements, region_info, _extent)) = region_decode_with_extent(payload, element_count)
+    {
+        return Some((elements, region_info, "identity-extent-recovery"));
+    }
+    attribute_table_decode(payload, element_count, poolv)
+        .map(|(elements, info)| (elements, info, "identity-attribute-table"))
+}
+
+/// The post-count attribute header of the U3-variant family (dyn-30,
+/// candidate) — the twin of :data:`ATTRIBUTE_HEADER`.
+const ATTRIBUTE_HEADER: &[u8; 3] = b"\x01\x00\x01";
+
+/// The attribute-header layout (dyn-30, candidate) — the twin of
+/// :fn:`_attribute_table_decode`.
+///
+/// ``01 00 01 0k`` (k = 1..2 f32 components per element), the
+/// ``element_count * k`` f32 attribute array, one ``00`` byte, then the
+/// P1t table + P1g write count + point region.  Fail-closed: the header
+/// must match, the walk must be exact and the pool (when any) absorbed.
+fn attribute_table_decode(
+    payload: &[u8],
+    element_count: u32,
+    poolv: &[(f64, f64, f64)],
+) -> Option<(Vec<Element>, RegionInfo)> {
+    let counts_end = token_counts_end(payload)?;
+    let hdr = payload.get(counts_end..counts_end + 4)?;
+    if hdr[..3] != *ATTRIBUTE_HEADER || !(1..=2).contains(&hdr[3]) {
+        return None;
+    }
+    let k = hdr[3] as usize;
+    let table_start = counts_end + 4 + 4 * element_count as usize * k + 1;
+    if table_start >= payload.len() || payload[table_start - 1] != 0 {
+        return None;
+    }
+    let (elements, _skips, region_end, write_count) =
+        walk_table_region(payload, table_start, element_count)?;
+    let points: Vec<(f64, f64, f64)> = elements.iter().filter_map(|e| e.1).collect();
+    if !poolv.is_empty() && !region_absorbs(&points, poolv) {
+        return None;
+    }
+    let info = RegionInfo {
+        table_bytes: (element_count as usize).div_ceil(4),
+        write_count,
+        region_bytes: 4 * write_count as usize,
+        walk_end: region_end,
+        container_window_end: None,
+    };
+    Some((elements, info))
 }
 
 /// The twin's 4-byte zero-group test at ``at``: a short slice at the
@@ -5404,6 +5501,94 @@ mod tests {
         assert_eq!(elements[0], (0, Some((1.0, 2.0, 3.0))));
         assert_eq!(elements[1], (1, None));
         assert_eq!(elements[2], (2, Some((1.0, 2.0, 7.0))));
+    }
+
+    /// dyn-30: the zero block is a LOWER bound, not a terminator.  A
+    /// region whose first elements are full writes starts its 2-bit
+    /// table with zero bytes and the greedy skip walks past them; the
+    /// extent law recovers the unique walk-exact extent (e = 1).
+    #[test]
+    fn extent_recovery_recovers_a_table_starting_with_zero_bytes() {
+        let point_count = 16usize;
+        let mut payload = Vec::new();
+        payload.extend_from_slice(LIST_TOKEN);
+        payload.push(point_count as u8);
+        payload.push(point_count as u8);
+        payload.extend_from_slice(&[0x00; 4]); // zero block
+        payload.extend(std::iter::repeat_n(0u8, point_count.div_ceil(4)));
+        payload.push(3 * point_count as u8); // write count (words)
+        for i in 0..point_count {
+            for v in [1.0 + 3.0 * i as f32, 10.0, 20.0] {
+                payload.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        assert!(decode_region(&payload, point_count as u32).is_err());
+        let counts_end = token_counts_end(&payload).unwrap();
+        let extent = table_decode_extents(&payload, point_count as u32, counts_end)
+            .unwrap()
+            .unwrap();
+        assert_eq!(extent.extent, 1);
+        assert_eq!(extent.elements.len(), point_count);
+        assert!(extent.elements.iter().all(|e| e.1.is_some()));
+    }
+
+    /// dyn-30: the attribute-header layout ``01 00 01 0k`` + the k f32
+    /// per element + ``00`` + the P1t table.  The walk must be exact and
+    /// the pool absorbed; either failure declines.
+    #[test]
+    fn attribute_header_table_decodes_and_stays_fail_closed() {
+        let points: [(f64, f64, f64); 6] = [
+            (1.0, 10.0, 20.0),
+            (1.0, 12.0, 20.0),
+            (2.0, 12.0, 20.0),
+            (2.0, 12.0, 25.0),
+            (3.0, 12.0, 25.0),
+            (3.0, 12.0, 30.0),
+        ];
+        let slots = [0usize, 3, 0, 2, 0, 2];
+        let shapes = [3usize, 2, 3, 1, 3, 1];
+        let mut payload = Vec::new();
+        payload.extend_from_slice(LIST_TOKEN);
+        payload.push(points.len() as u8);
+        payload.push(points.len() as u8);
+        payload.extend_from_slice(b"\x01\x00\x01\x01");
+        for _ in &points {
+            payload.extend_from_slice(&0.5f32.to_le_bytes());
+        }
+        payload.push(0);
+        let mut table = vec![0u8; points.len().div_ceil(4)];
+        for (i, &slot) in slots.iter().enumerate() {
+            table[i / 4] |= (slot as u8) << (2 * (i % 4));
+        }
+        payload.extend_from_slice(&table);
+        let words: usize = shapes.iter().sum();
+        payload.push(words as u8);
+        for (pt, &shape) in points.iter().zip(shapes.iter()) {
+            match shape {
+                3 => {
+                    for v in [pt.0, pt.1, pt.2] {
+                        payload.extend_from_slice(&(v as f32).to_le_bytes());
+                    }
+                }
+                2 => {
+                    for v in [pt.1, pt.2] {
+                        payload.extend_from_slice(&(v as f32).to_le_bytes());
+                    }
+                }
+                _ => payload.extend_from_slice(&(pt.2 as f32).to_le_bytes()),
+            }
+        }
+        let poolv = points.to_vec();
+        let (elements, info) =
+            attribute_table_decode(&payload, points.len() as u32, &poolv).unwrap();
+        assert_eq!(info.write_count as usize, words);
+        assert_eq!(
+            elements.iter().filter_map(|e| e.1).collect::<Vec<_>>(),
+            points.to_vec()
+        );
+        let mut extra = poolv.clone();
+        extra.push((99.0, 99.0, 99.0));
+        assert!(attribute_table_decode(&payload, points.len() as u32, &extra).is_none());
     }
 
     /// The per-loop dup-pin weld: a loop-referenced skip slot welds to

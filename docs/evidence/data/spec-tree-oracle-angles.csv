@@ -1,0 +1,17 @@
+name,occurrences,value_min,value_max,max_abs,deg_feasible,rad_feasible,reading
+Angle,23,30,135,135,yes,no,deg
+AnnAngle,1,40,40,40,yes,no,deg
+Chamfer_Angle,9,45,45,45,yes,no,deg
+Draft_Angle,6,2,25,25,yes,no,deg
+EndAngle,15,360,360,360,yes,no,deg
+GSMCircleAngle,8,180,180,180,yes,no,deg
+GSMPlaneAngle,1,30,30,30,yes,no,deg
+GSMRevolAngle,3,180,360,360,yes,no,deg
+GSMRotateAngle,4,-30,180,180,yes,no,deg
+GSMSweepAngle,7,0.5,2,2,yes,yes,ambiguous
+GSMSweepCircleAngle,2,45,45,45,yes,no,deg
+GSMSweepSegmentAngle,3,45,45,45,yes,no,deg
+Hole_BottomAngle,3,120,120,120,yes,no,deg
+Hole_CSAngle,4,30,90,90,yes,no,deg
+LineAngle,50,45,90,90,yes,no,deg
+viewAngle,314,13.4999905,32.6369705,32.6369705,yes,no,deg

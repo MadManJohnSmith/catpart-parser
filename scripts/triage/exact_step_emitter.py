@@ -1,0 +1,713 @@
+"""Production exact-STEP emitter adapter (dyn-09).
+
+Connects the decoded mesh pipeline to the exact STEP writer::
+
+    export_mesh_with_faces -> refine_face_groups -> render_exact_solid_step
+
+and exposes it under the cp-07b corpus-runner contract
+(``--emitter MODULE:FUNC``)::
+
+    emit_exact_step(path) -> (ExactStepExport, vertices, triangles)
+
+The tuple form lets the runner apply the cp-00 metric (rules 1-3) to the
+mesh the export came from.
+
+Two design points this module owns:
+
+* **Never raise for an expected file defect.**  A part that cannot be
+  read/exported, has no closed shell, or carries a face without a fitted
+  (or supported) surface returns an ``ExactStepExport`` whose
+  ``step_text`` is empty and whose ``refusal`` names the reason
+  (``export-failed:<err>``, ``no-closed-shell``, ``unfitted-faces``,
+  ``unsupported-surface:<entity>``, ``render-failed:<err>``).
+* **Face-key collision safety (dyn-scout-01).**  ``refine_face_groups``
+  keys its surface map by ``(face_id, component_id)`` while the current
+  ``exact_solid`` writer looks surfaces up by ``int`` face id.  When one
+  ``face_id`` is split across several connected components the tuples
+  collide after an ``int`` cast and the writer can pair a face with
+  another component's surface.  This adapter re-indexes every distinct
+  ``(face_id, component_id)`` pair to a deterministic unique integer
+  (identity when there is no collision), rewrites the groups with
+  ``dataclasses.replace`` and reports how many faces were re-indexed in
+  the export metadata.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import importlib.util
+import json
+import mmap
+import sys
+import tempfile
+from pathlib import Path
+from types import ModuleType
+from typing import Any, Iterable, Sequence
+
+from catpart.brep import exact_solid
+from catpart.brep.exact_solid import ExactSolidError
+from catpart.brep.exact_types import (
+    ALLOWED_ENTITIES,
+    ExactStepExport,
+    FaceGroup,
+    FaceSurface,
+)
+from catpart.brep.shell_closure import close_shells
+from catpart.brep.surface_fit import refine_face_groups
+from catpart.geometry.export import export_mesh_with_faces
+
+__all__ = ["emit_exact_step", "main"]
+
+Point = tuple[float, float, float]
+Triangle = tuple[int, int, int]
+
+DEFAULT_HEADER_NAME = "catpart_exact_solid"
+
+
+# ---------------------------------------------------------------------------
+# Refusal / metadata helpers
+# ---------------------------------------------------------------------------
+
+
+def _refusal(reason: str, metadata: dict[str, Any] | None = None) -> ExactStepExport:
+    """A fail-closed export: empty STEP text, a named refusal, no faces."""
+    return ExactStepExport(
+        step_text="",
+        faces=(),
+        shell_count=0,
+        chord_vol_tol_rel=1e-6,
+        refusal=reason,
+        metadata=dict(metadata or {}),
+    )
+
+
+def _with_metadata(export: ExactStepExport, extra: dict[str, Any]) -> ExactStepExport:
+    merged = dict(export.metadata)
+    merged.update(extra)
+    return dataclasses.replace(export, metadata=merged)
+
+
+# ---------------------------------------------------------------------------
+# Face-key re-indexing (dyn-scout-01)
+# ---------------------------------------------------------------------------
+
+
+def _lookup_fitted(
+    fitted: dict[Any, FaceSurface | None], key: tuple[Any, Any]
+) -> FaceSurface | None:
+    """Fetch a fitted surface for ``(face_id, component_id)``.
+
+    The contract key is the tuple; an int-keyed map (an older or future
+    ``refine_face_groups`` shape) is accepted as a compatibility fallback.
+    """
+    if key in fitted:
+        return fitted[key]
+    return fitted.get(key[0])
+
+
+def _reindex_face_keys(
+    groups: Sequence[FaceGroup],
+    fitted: dict[Any, FaceSurface | None],
+) -> tuple[tuple[FaceGroup, ...], dict[int, FaceSurface | None], dict[str, Any]]:
+    """Give every distinct ``(face_id, component_id)`` pair a unique int id.
+
+    Without a collision the id is the original ``face_id`` (identity).
+    With a collision (one face id split across components) the colliding
+    pairs get fresh ids above the largest existing face id, in first
+    appearance order, so the mapping is deterministic.  The returned
+    surface map is keyed by the same unique ids the rewritten groups
+    carry, which is exactly what ``exact_solid._surface_lookup`` expects.
+    """
+    ordered: list[tuple[Any, Any]] = []
+    seen: set[tuple[Any, Any]] = set()
+    components_by_face: dict[Any, set[Any]] = {}
+    for group in groups:
+        key = (group.face_id, group.component_id)
+        if key not in seen:
+            seen.add(key)
+            ordered.append(key)
+        components_by_face.setdefault(group.face_id, set()).add(group.component_id)
+
+    colliding = {
+        face_id
+        for face_id, components in components_by_face.items()
+        if len(components) > 1
+    }
+    integer_ids = [
+        group.face_id for group in groups if isinstance(group.face_id, int)
+    ]
+    next_id = max(integer_ids, default=-1) + 1
+
+    unique_for: dict[tuple[Any, Any], Any] = {}
+    for key in ordered:
+        if key[0] in colliding:
+            unique_for[key] = next_id
+            next_id += 1
+        else:
+            unique_for[key] = key[0]
+
+    rewritten = tuple(
+        dataclasses.replace(group, face_id=unique_for[(group.face_id, group.component_id)])
+        for group in groups
+    )
+    surfaces: dict[int, FaceSurface | None] = {}
+    for key in ordered:
+        surfaces[unique_for[key]] = _lookup_fitted(fitted, key)
+
+    reindexed = sum(1 for key in ordered if unique_for[key] != key[0])
+    stats = {
+        "face_id_collisions": len(colliding),
+        "reindexed_faces": reindexed,
+        "face_key_mode": "unique-int",
+        "surface_count": len(surfaces),
+    }
+    return rewritten, surfaces, stats
+
+
+# ---------------------------------------------------------------------------
+# Surface support pre-check
+# ---------------------------------------------------------------------------
+
+
+def _supported_entities() -> frozenset[str]:
+    """Entities the installed ``render_exact_solid_step`` can emit."""
+    return frozenset(
+        getattr(exact_solid, "_SUPPORTED_ENTITIES", frozenset({"PLANE"}))
+    )
+
+
+def _surface_refusal(surface: FaceSurface | None) -> str | None:
+    """The refusal class for one face surface, or ``None`` when emittable."""
+    if surface is None:
+        return "unfitted-faces"
+    if (
+        surface.entity not in ALLOWED_ENTITIES
+        or surface.entity not in _supported_entities()
+    ):
+        return f"unsupported-surface:{surface.entity}"
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Core pipeline
+# ---------------------------------------------------------------------------
+
+
+def _apply_shell_closure(
+    vertices: Sequence[Sequence[float]],
+    triangles: Sequence[Sequence[int]],
+    groups: Sequence[FaceGroup],
+    *,
+    enabled: bool,
+    planar_caps: bool,
+) -> tuple[
+    list[Point],
+    list[Triangle],
+    tuple[FaceGroup, ...],
+    dict[str, Any],
+]:
+    """Run :func:`close_shells` before fitting; never raises.
+
+    Returns the (possibly repaired) pool, the *flat* triangle list the
+    repaired groups describe, the groups, and a metadata dict.  When
+    nothing changes the input lists are returned untouched, so the
+    closed-mesh fast path keeps the corpus exporter byte-identical.
+    """
+    points = [tuple(float(component) for component in vertex) for vertex in vertices]
+    flat = [tuple(int(index) for index in triangle) for triangle in triangles]
+    if not enabled:
+        return points, flat, tuple(groups), {"shell_closure": False}
+    try:
+        result = close_shells(
+            points,
+            groups,
+            allow_planar_caps=planar_caps,
+        )
+    except Exception as exc:  # noqa: BLE001 - closure is advisory
+        return (
+            points,
+            flat,
+            tuple(groups),
+            {"shell_closure": True, "shell_closure_refused": f"{type(exc).__name__}: {exc}"},
+        )
+    info: dict[str, Any] = {
+        "shell_closure": True,
+        "shell_closure_steps": list(result.steps),
+        "shell_closure_boundary_before": result.boundary_edges_before,
+        "shell_closure_boundary_after": result.boundary_edges_after,
+        "shell_closure_closed_before": result.closed_components_before,
+        "shell_closure_closed_after": result.closed_components_after,
+        "shell_closure_orientation_flips": result.orientation_flips,
+        "shell_closure_welded_vertices": result.welded_vertices,
+        "shell_closure_t_junction_splits": result.t_junction_splits,
+        "shell_closure_planar_caps": len(result.planar_caps),
+    }
+    if result.refused is not None:
+        info["shell_closure_refused"] = result.refused
+        return points, flat, tuple(groups), info
+    if result.face_groups == tuple(groups) and result.vertices == tuple(points):
+        return points, flat, tuple(groups), info
+    repaired_vertices = [tuple(vertex) for vertex in result.vertices]
+    repaired_triangles = [
+        tuple(triangle) for group in result.face_groups for triangle in group.triangles
+    ]
+    return repaired_vertices, repaired_triangles, result.face_groups, info
+
+
+def _emit_from_groups(
+    vertices: Sequence[Sequence[float]],
+    triangles: Sequence[Sequence[int]],
+    groups: Sequence[FaceGroup],
+    *,
+    merge_cosurface: bool = True,
+    tol_mm: float = 1e-3,
+    header_name: str | None = None,
+    shell_closure: bool = True,
+    planar_caps: bool = False,
+) -> tuple[ExactStepExport, list[Triangle]]:
+    """Fit, re-index and render already-exported mesh geometry.
+
+    This is the in-memory half of :func:`emit_exact_step`; the CLI's
+    ``--selftest`` and the tests drive it directly with synthetic solids.
+    The second return value is the flat triangle list of the geometry
+    actually exported (closure may split or cap triangles), so the
+    corpus runner's mesh-volume / rule-3 cross-check sees the same
+    surface the STEP writer did.
+    """
+    vertices, triangles, groups, closure = _apply_shell_closure(
+        vertices,
+        triangles,
+        groups,
+        enabled=shell_closure,
+        planar_caps=planar_caps,
+    )
+    base: dict[str, Any] = {
+        "vertex_count": len(vertices),
+        "triangle_count": len(triangles),
+        "group_count": len(groups),
+        "merge_cosurface": merge_cosurface,
+        "tol_mm": tol_mm,
+        **closure,
+    }
+    final_triangles = [tuple(int(index) for index in triangle) for triangle in triangles]
+    try:
+        refined, fitted = refine_face_groups(
+            vertices,
+            groups,
+            tol_mm=tol_mm,
+            merge_cosurface=merge_cosurface,
+        )
+    except TimeoutError:
+        # The runner's per-part cap (cp-07c) must stay a timeout row, not
+        # be folded into the structured refusal taxonomy by this catch.
+        raise
+    except Exception as exc:  # noqa: BLE001 - a fit defect is a refusal, not a crash
+        return _refusal(f"fit-failed:{type(exc).__name__}: {exc}", base), final_triangles
+    base["refined_group_count"] = len(refined)
+
+    rewritten, surfaces, stats = _reindex_face_keys(refined, fitted)
+    base.update(stats)
+
+    try:
+        extraction = exact_solid.extract_closed_components(vertices, rewritten)
+    except ExactSolidError as exc:
+        return _refusal(exc.refusal, {**base, "detail": exc.detail}), final_triangles
+    except TimeoutError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - topology defects are refusals
+        return _refusal(f"topology-failed:{type(exc).__name__}: {exc}", base), final_triangles
+    if not extraction.solids:
+        details = "; ".join(
+            f"component {item.component_id}: {item.reason} ({item.detail})"
+            for item in extraction.excluded
+        )
+        return _refusal(
+            "no-closed-shell",
+            {**base, "detail": details or "no closed manifold component"},
+        ), final_triangles
+
+    for solid in extraction.solids:
+        for shell in (solid.outer, *solid.voids):
+            for face in shell.faces:
+                reason = _surface_refusal(surfaces.get(int(face.face_id)))
+                if reason is not None:
+                    return _refusal(
+                        reason, {**base, "face_id": int(face.face_id)}
+                    ), final_triangles
+
+    try:
+        export = exact_solid.render_exact_solid_step(
+            vertices,
+            rewritten,
+            surfaces,
+            part_name=header_name or DEFAULT_HEADER_NAME,
+        )
+    except TimeoutError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - render defects are refusals
+        return _refusal(f"render-failed:{type(exc).__name__}: {exc}", base), final_triangles
+    if export.refusal is None and not export.step_text:
+        return _refusal("render-failed:empty-step-text", base), final_triangles
+    return _with_metadata(export, base), final_triangles
+
+
+def emit_exact_step(
+    path: Path,
+    *,
+    merge_cosurface: bool = True,
+    tol_mm: float = 1e-3,
+    header_name: str | None = None,
+    shell_closure: bool = True,
+    planar_caps: bool = False,
+) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
+    """Emit one CATPart as an exact STEP solid (corpus-runner contract).
+
+    Returns ``(export, vertices, triangles)``.  Expected file defects
+    never raise: they come back as an ``ExactStepExport`` with an empty
+    ``step_text`` and a named ``refusal`` (see the module docstring).
+    """
+    data = None
+    try:
+        with open(path, "rb") as handle:
+            data = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
+        _summary, vertices, triangles, groups = export_mesh_with_faces(data)
+    except TimeoutError:
+        # SIGALRM raised by the runner's per-part cap: let it through.
+        raise
+    except Exception as exc:  # noqa: BLE001 - unreadable/undecodable part
+        return _refusal(f"export-failed:{type(exc).__name__}: {exc}"), [], []
+    finally:
+        if data is not None:
+            data.close()
+
+    export, triangle_list = _emit_from_groups(
+        vertices,
+        triangles,
+        groups,
+        merge_cosurface=merge_cosurface,
+        tol_mm=tol_mm,
+        header_name=header_name,
+        shell_closure=shell_closure,
+        planar_caps=planar_caps,
+    )
+    vertex_list = [tuple(float(component) for component in vertex) for vertex in vertices]
+    return export, vertex_list, triangle_list
+
+
+def emit_exact_step_before(
+    path: Path,
+    **kwargs: Any,
+) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
+    """A/B 'before' arm: the pre-dyn-28 pipeline (closure disabled)."""
+    kwargs["shell_closure"] = False
+    return emit_exact_step(path, **kwargs)
+
+
+def emit_exact_step_with_closure(
+    path: Path,
+    **kwargs: Any,
+) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
+    """'After' arm: closure with the measured planar-cap step enabled."""
+    kwargs["shell_closure"] = True
+    kwargs.setdefault("planar_caps", True)
+    return emit_exact_step(path, **kwargs)
+
+
+# ---------------------------------------------------------------------------
+# Validator bridge (scripts/triage is not a package)
+# ---------------------------------------------------------------------------
+
+
+def _load_validate_module() -> ModuleType:
+    path = Path(__file__).with_name("exact_step_validate.py")
+    spec = importlib.util.spec_from_file_location("exact_step_validate", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load validator module from {path}")
+    module = importlib.util.module_from_spec(spec)
+    # dataclasses resolves annotations through sys.modules on 3.14; a
+    # module executed without being registered breaks @dataclass.
+    sys.modules.setdefault(spec.name, module)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _validate_export(
+    export: ExactStepExport,
+    vertices: Sequence[Sequence[float]],
+    triangles: Sequence[Sequence[int]],
+    occ_python: str | None,
+) -> dict[str, Any]:
+    """Run the cp-00 metric on an emitted export; never raises."""
+    if export.refusal is not None or not export.step_text:
+        return {"ok": False, "refusal": export.refusal or "empty-step-text"}
+    validate = _load_validate_module()
+    try:
+        validator = validate.PersistentOCCTValidator(occ_python=occ_python)
+    except Exception as exc:  # noqa: BLE001 - missing OCCT is a reported skip
+        return {"ok": False, "refusal": f"occt-unavailable: {exc}"}
+    try:
+        with tempfile.TemporaryDirectory(prefix="exact-step-emitter-") as directory:
+            step_path = Path(directory) / "part.stp"
+            step_path.write_text(export.step_text, encoding="utf-8")
+            with validator:
+                result = validate.validate_exact_step(
+                    validator,
+                    step_path,
+                    vertices=[list(vertex) for vertex in vertices],
+                    triangles=[list(triangle) for triangle in triangles],
+                )
+    except Exception as exc:  # noqa: BLE001 - validation defects are reported
+        return {"ok": False, "refusal": f"validation-failed:{type(exc).__name__}: {exc}"}
+    finally:
+        validator.close()
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# Synthetic selftest solid
+# ---------------------------------------------------------------------------
+
+
+def _cross(a: Point, b: Point) -> Point:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
+def _sub(a: Point, b: Point) -> Point:
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _dot(a: Point, b: Point) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _quad_triangles(
+    quad: Sequence[Point], normal: Point
+) -> tuple[Triangle, Triangle]:
+    """Triangulate a planar quad with winding aligned to ``normal``."""
+    points = list(quad)
+    if _dot(_cross(_sub(points[1], points[0]), _sub(points[2], points[0])), normal) < 0:
+        points = [points[0], points[3], points[2], points[1]]
+    return (
+        (points[0], points[1], points[2]),
+        (points[0], points[2], points[3]),
+    )
+
+
+def _box_geometry(
+    origin: Point = (0.0, 0.0, 0.0),
+    size: Point = (10.0, 10.0, 10.0),
+    *,
+    face_id_offset: int = 0,
+    component_id: int = 0,
+) -> tuple[list[Point], list[Triangle], list[FaceGroup]]:
+    """A planar box as ``(vertices, triangles, groups)``, one group per face."""
+    x0, y0, z0 = origin
+    x1, y1, z1 = x0 + size[0], y0 + size[1], z0 + size[2]
+    faces: list[tuple[list[Point], Point]] = [
+        ([(x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0)], (0.0, 0.0, -1.0)),
+        ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0.0, 0.0, 1.0)),
+        ([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0.0, -1.0, 0.0)),
+        ([(x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0)], (0.0, 1.0, 0.0)),
+        ([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], (-1.0, 0.0, 0.0)),
+        ([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], (1.0, 0.0, 0.0)),
+    ]
+    vertices: list[Point] = []
+    index: dict[Point, int] = {}
+
+    def vertex(point: Point) -> int:
+        if point not in index:
+            index[point] = len(vertices)
+            vertices.append(point)
+        return index[point]
+
+    groups: list[FaceGroup] = []
+    for face_index, (quad, normal) in enumerate(faces):
+        triangles = tuple(
+            (vertex(a), vertex(b), vertex(c))
+            for a, b, c in _quad_triangles(quad, normal)
+        )
+        groups.append(
+            FaceGroup(
+                face_id=face_id_offset + face_index,
+                component_id=component_id,
+                triangles=triangles,
+                provenance="record",
+            )
+        )
+    flat = [triangle for group in groups for triangle in group.triangles]
+    return vertices, flat, groups
+
+
+# ---------------------------------------------------------------------------
+# Selftest
+# ---------------------------------------------------------------------------
+
+
+def _run_selftest(occ_python: str | None) -> int:
+    failures: list[str] = []
+
+    vertices, triangles, groups = _box_geometry()
+    export, _final_triangles = _emit_from_groups(
+        vertices, triangles, groups, shell_closure=False
+    )
+    if export.refusal is not None:
+        failures.append(f"planar box refused: {export.refusal}")
+    elif not export.step_text:
+        failures.append("planar box produced empty STEP text")
+
+    try:
+        validate = _load_validate_module()
+        rule1 = validate.analyze_rule1(export.step_text)
+        if not rule1.ok:
+            failures.append(f"rule 1 failed: {rule1.refusal}")
+        elif rule1.by_surface != {"PLANE": 6}:
+            failures.append(f"rule 1 surfaces: got {rule1.by_surface}, want PLANE x6")
+    except Exception as exc:  # noqa: BLE001 - selftest reports, never raises
+        failures.append(f"validator load failed: {type(exc).__name__}: {exc}")
+
+    # Collision: two boxes sharing the same face_id sequence.
+    vertices_a, triangles_a, groups_a = _box_geometry(component_id=0)
+    vertices_b, triangles_b, groups_b = _box_geometry(
+        origin=(20.0, 0.0, 0.0), component_id=1
+    )
+    combined_groups = groups_a + groups_b
+    fitted: dict[Any, FaceSurface | None] = {}
+    for group in combined_groups:
+        normal = (0.0, 0.0, 1.0)
+        fitted[(group.face_id, group.component_id)] = FaceSurface(
+            entity="PLANE",
+            params={"origin": (0.0, 0.0, 0.0), "normal": normal},
+            same_sense=True,
+            provenance="fitted",
+            rms_mm=0.0,
+            max_mm=0.0,
+        )
+    _rewritten, surfaces, stats = _reindex_face_keys(combined_groups, fitted)
+    if stats["face_id_collisions"] != 6:
+        failures.append(f"collision count: got {stats['face_id_collisions']}, want 6")
+    if stats["reindexed_faces"] != 12:
+        failures.append(f"reindexed faces: got {stats['reindexed_faces']}, want 12")
+    if len(surfaces) != 12:
+        failures.append(f"unique surfaces: got {len(surfaces)}, want 12")
+
+    # B_SPLINE_SURFACE_WITH_KNOTS is an allowed contract entity but no
+    # production B-spline emitter exists yet, so this exercises the same
+    # refusal branch the old TOROIDAL_SURFACE fixture did before cp-08b
+    # made ring tori emittable.
+    unsupported = FaceSurface(
+        entity="B_SPLINE_SURFACE_WITH_KNOTS",
+        params={
+            "u_degree": 1,
+            "v_degree": 1,
+            "control_points": [
+                [(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)],
+                [(1.0, 0.0, 0.0), (1.0, 1.0, 0.0)],
+            ],
+            "u_multiplicities": [2, 2],
+            "v_multiplicities": [2, 2],
+            "u_knots": [0.0, 1.0],
+            "v_knots": [0.0, 1.0],
+        },
+        same_sense=True,
+        provenance="fitted",
+        rms_mm=0.0,
+        max_mm=0.0,
+    )
+    reason = _surface_refusal(unsupported)
+    if reason != "unsupported-surface:B_SPLINE_SURFACE_WITH_KNOTS":
+        failures.append(f"unsupported surface not refused: {reason}")
+    supported = _supported_entities()
+    for entity in (
+        "SPHERICAL_SURFACE",
+        "TOROIDAL_SURFACE",
+    ):
+        if entity not in supported:
+            failures.append(f"support probe omits {entity}")
+    if _surface_refusal(None) != "unfitted-faces":
+        failures.append("missing surface is not reported as unfitted-faces")
+
+    if occ_python is not None or (
+        Path.home() / ".local/share/catpart-occ/bin/python"
+    ).is_file():
+        validation = _validate_export(export, vertices, triangles, occ_python)
+        if not validation.get("ok"):
+            failures.append(f"OCCT validation failed: {validation.get('refusal')}")
+
+    if failures:
+        for failure in failures:
+            print(f"selftest FAIL: {failure}", file=sys.stderr)
+        return 1
+    suffix = " (+ OCCT rules 2/3)" if occ_python is not None else ""
+    print(
+        "selftest OK: planar box emission, rule 1, face_id collision "
+        f"re-indexing, unsupported-surface refusal{suffix}"
+    )
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def main(argv: Iterable[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Exact STEP emitter adapter (dyn-09): decoded mesh -> "
+        "fitted surfaces -> exact AP214 solid."
+    )
+    parser.add_argument("--part", help="CATPart file to emit")
+    parser.add_argument("--out-stp", help="write the emitted STEP text here")
+    parser.add_argument(
+        "--validate", action="store_true", help="run the cp-00 OCCT metric"
+    )
+    parser.add_argument(
+        "--occ-python", help="OCCT venv interpreter (see exact_step_validate.py)"
+    )
+    parser.add_argument("--json", action="store_true", help="emit JSON")
+    parser.add_argument(
+        "--selftest", action="store_true", help="synthetic self-test, no part needed"
+    )
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    if args.selftest:
+        return _run_selftest(args.occ_python)
+    if not args.part:
+        parser.print_help()
+        return 2
+
+    export, vertices, triangles = emit_exact_step(Path(args.part))
+    if export.step_text and args.out_stp:
+        Path(args.out_stp).write_text(export.step_text, encoding="utf-8")
+
+    validation = None
+    if args.validate:
+        validation = _validate_export(export, vertices, triangles, args.occ_python)
+
+    payload = {
+        "part": str(args.part),
+        "refusal": export.refusal,
+        "shell_count": export.shell_count,
+        "faces": len(export.faces),
+        "metadata": export.metadata,
+        "validation": validation,
+    }
+    if args.json:
+        print(json.dumps(payload))
+    else:
+        print(f"part: {payload['part']}")
+        print(f"refusal: {export.refusal}")
+        print(f"shells: {export.shell_count}  faces: {len(export.faces)}")
+        if export.metadata:
+            print(f"metadata: {json.dumps(export.metadata, sort_keys=True)}")
+        if validation is not None:
+            print(f"validation: {json.dumps(validation, sort_keys=True)}")
+    return 0 if export.refusal is None else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

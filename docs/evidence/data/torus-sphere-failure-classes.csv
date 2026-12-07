@@ -1,0 +1,10 @@
+failure_class,parts,torus_parts,sphere_parts,note
+unfitted-faces,201,160,91,at least one face group still has no supported analytic surface
+edge-spline-exceeded,30,10,23,projected B-spline did not converge
+exact_ok,16,4,12,adapter emitted; rules 1/2/3 clean
+corner-refit-shift-exceeded,3,3,0,corner refit moved a decoded corner past 2e-3 mm
+sphere-pole-degenerate,2,0,2,full sphere face with no seam wire
+face-degenerate-triangle,1,1,1,face normals cancel against the analytic normal
+rule2,1,0,1,OCCT BRepCheck rejected the solid
+shell-non-manifold,1,1,0,decoded triangle component is not a two-manifold shell
+corner-refit-residual-exceeded,1,0,1,corner refit could not reach the fit envelope

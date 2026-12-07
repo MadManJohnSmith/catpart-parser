@@ -1,0 +1,9 @@
+family,class,n_faces,n_parts,parts_unlocked_alone,marginal_unlocked,area_mm2,area_share_pct
+plane,baseline,7,6,41,0,7.305013,0.0000
+cylinder,baseline,31,13,41,0,3543751.719471,0.0336
+cone,analytic,2740,265,95,54,1564259.957567,0.0148
+sphere,analytic,2112,131,48,7,450102.174136,0.0043
+torus,analytic,2208,179,57,16,1127769.759121,0.0107
+revolution,bspline-class,796,116,56,15,180268736.767863,1.7068
+bspline,bspline-class,5177,180,49,8,71055390.221561,0.6727
+none,unclassified,8305,254,0,0,10303997386.835066,97.5572

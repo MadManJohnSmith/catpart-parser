@@ -85,6 +85,7 @@ _OF_INTEREST = {
     "ORIENTED_EDGE",
     "EDGE_CURVE",
     "CIRCLE",
+    "VERTEX_POINT",
     "CLOSED_SHELL",
     "OPEN_SHELL",
     "MANIFOLD_SOLID_BREP",
@@ -200,9 +201,10 @@ def catalog_step(path: Path) -> dict:
     faces: dict[int, tuple] = {}             # fid -> (surface, [bounds])
     bounds: dict[int, int] = {}
     loops: dict[int, list] = {}
-    oriented: dict[int, int] = {}
-    edge_curves: dict[int, tuple] = {}       # ec -> (v1, v2, curve)
-    circles: set[int] = set()
+    oriented: dict[int, tuple] = {}          # oe -> (edge, orientation)
+    edge_curves: dict[int, tuple] = {}       # ec -> (v1, v2, curve, same_sense)
+    circles: dict[int, int] = {}             # circle -> placement ref
+    vertices: dict[int, int] = {}            # vertex -> point ref
     shells: dict[int, list] = {}
     solids: dict[int, dict] = {}
     absr: dict[int, list] = {}
@@ -265,11 +267,15 @@ def catalog_step(path: Path) -> dict:
                 loops[eid] = [r for r in (_ref(x) for x in args[1].strip(b"() ").split(b","))
                               if r is not None]
             elif etype == "ORIENTED_EDGE":
-                oriented[eid] = _ref(args[3])
+                oriented[eid] = (_ref(args[3]),
+                                 len(args) > 4 and args[4].strip() == b".T.")
             elif etype == "EDGE_CURVE":
-                edge_curves[eid] = (_ref(args[1]), _ref(args[2]), _ref(args[3]))
+                edge_curves[eid] = (_ref(args[1]), _ref(args[2]), _ref(args[3]),
+                                    len(args) > 4 and args[4].strip() == b".T.")
             elif etype == "CIRCLE":
-                circles.add(eid)
+                circles[eid] = _ref(args[1])
+            elif etype == "VERTEX_POINT":
+                vertices[eid] = _ref(args[1])
             elif etype in ("CLOSED_SHELL", "OPEN_SHELL"):
                 shells[eid] = [r for r in (_ref(x) for x in args[1].strip(b"() ").split(b","))
                                if r is not None]
@@ -339,7 +345,8 @@ def catalog_step(path: Path) -> dict:
 
     # --- resolve placements -------------------------------------------------
     def origin_axis(pid):
-        axis_ref, loc_ref, ref_ref = placements.get(pid, (None, None, None))
+        # AXIS2_PLACEMENT_3D(name, location, axis, ref_direction)
+        loc_ref, axis_ref, ref_ref = placements.get(pid, (None, None, None))
         origin = points.get(loc_ref, (0.0, 0.0, 0.0))
         axis = directions.get(axis_ref, (0.0, 0.0, 1.0))
         return origin, axis
@@ -424,7 +431,7 @@ def catalog_step(path: Path) -> dict:
         circle_edges = []
         for b in faces[fid][1]:
             for oe in loops.get(bounds.get(b), ()):
-                ec = edge_curves.get(oriented.get(oe))
+                ec = edge_curves.get(oriented.get(oe, (None, None))[0])
                 if ec is not None and ec[2] in circles:
                     circle_edges.append((ec[0], ec[1]))
         if any(v1 == v2 for v1, v2 in circle_edges):
@@ -449,6 +456,17 @@ def catalog_step(path: Path) -> dict:
             cat = category(sid) if sid is not None else "other_surface"
             counts[cat] += 1
             prm = surface_params(sid) if sid is not None else {"entity": "UNKNOWN"}
+            if cat == "cylindrical":
+                axial, angular = cylinder_face_extent(
+                    fid, prm["origin"], prm["axis"],
+                    faces=faces, bounds=bounds, loops=loops,
+                    oriented=oriented, edge_curves=edge_curves,
+                    circles=circles, placements=placements, points=points,
+                    directions=directions, vertices=vertices)
+                if axial is not None:
+                    prm["axial_range"] = list(axial)
+                if angular is not None:
+                    prm["angular_range"] = list(angular)
             params_faces.append(prm)
             if cat == "cylindrical":
                 key = (
@@ -502,6 +520,115 @@ def catalog_step(path: Path) -> dict:
         "solid_rows": solid_rows,
         "instances": instances,
     }
+
+
+# ---------------------------------------------------------------------------
+# Cylindrical face extents (axial range + angular interval)
+# ---------------------------------------------------------------------------
+
+def _dot3(a, b) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _cross3(a, b) -> tuple[float, float, float]:
+    return (a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0])
+
+
+def _norm3(a) -> float:
+    return math.sqrt(_dot3(a, a))
+
+
+def _normalize3(a) -> tuple[float, float, float]:
+    n = _norm3(a)
+    return (a[0] / n, a[1] / n, a[2] / n) if n else (0.0, 0.0, 1.0)
+
+
+def canonical_basis(axis) -> tuple[tuple, tuple]:
+    """Deterministic perpendicular basis for an axis (stable across files)."""
+    a = _normalize3(axis)
+    helper = (1.0, 0.0, 0.0) if abs(a[0]) < 0.9 else (0.0, 1.0, 0.0)
+    e1 = _normalize3(_cross3(helper, a))
+    e2 = _cross3(a, e1)
+    return e1, e2
+
+
+def _angle_deg(point, center, e1, e2) -> float:
+    v = (point[0] - center[0], point[1] - center[1], point[2] - center[2])
+    return math.degrees(math.atan2(_dot3(v, e2), _dot3(v, e1))) % 360.0
+
+
+def cylinder_face_extent(
+    fid: int, origin, axis, *,
+    faces: dict, bounds: dict, loops: dict, oriented: dict,
+    edge_curves: dict, circles: dict, placements: dict,
+    points: dict, directions: dict, vertices: dict,
+) -> tuple[tuple[float, float] | None, tuple[float, float] | None]:
+    """``(axial_range, angular_interval)`` of one cylindrical face.
+
+    ``axial_range`` is relative to ``origin`` along ``axis`` (projection of
+    every boundary vertex). ``angular_interval`` is ``(start_deg, span_deg)``
+    in ``canonical_basis(axis)``, taken from the widest circular boundary arc
+    in its true traversal direction (EDGE_CURVE.same_sense XOR
+    ORIENTED_EDGE.orientation, relative to the circle's own axis): the top
+    and bottom arcs of one cylindrical face bound the same interval traversed
+    in opposite directions, so the widest arc is the face's interval.
+    """
+    a = _normalize3(axis)
+    e1, e2 = canonical_basis(a)
+    axial: list[float] = []
+    arcs: list[tuple[float, float]] = []
+    for b in faces[fid][1]:
+        for oe in loops.get(bounds.get(b), ()):
+            edge_ref, orient = oriented.get(oe, (None, None))
+            ec = edge_curves.get(edge_ref)
+            if ec is None:
+                continue
+            v1, v2, curve, same = ec
+            for v in (v1, v2):
+                pid = vertices.get(v)
+                if pid in points:
+                    axial.append(_dot3(points[pid], a))
+            if curve not in circles:
+                continue
+            p1, p2 = points.get(vertices.get(v1)), points.get(vertices.get(v2))
+            if p1 is None or p2 is None:
+                continue
+            circ = placements.get(circles[curve], (None, None, None))
+            center = points.get(circ[0])
+            caxis = directions.get(circ[1])
+            xref = directions.get(circ[2])
+            if center is None or caxis is None or xref is None:
+                continue
+            if v1 == v2:
+                arcs.append((_angle_deg(p1, center, e1, e2), 360.0))
+                continue
+            yref = _cross3(caxis, xref)
+            a1 = math.degrees(math.atan2(
+                _dot3((p1[0] - center[0], p1[1] - center[1], p1[2] - center[2]), yref),
+                _dot3((p1[0] - center[0], p1[1] - center[1], p1[2] - center[2]), xref)))
+            a2 = math.degrees(math.atan2(
+                _dot3((p2[0] - center[0], p2[1] - center[1], p2[2] - center[2]), yref),
+                _dot3((p2[0] - center[0], p2[1] - center[1], p2[2] - center[2]), xref)))
+            ccw = bool(orient) == bool(same)
+            # the oriented edge starts at v1 only when orientation is true
+            a_start, a_end = (a1, a2) if orient else (a2, a1)
+            if ccw:
+                span = (a_end - a_start) % 360.0
+            else:
+                span = (a_start - a_end) % 360.0
+            start = _angle_deg(p1 if orient else p2, origin, e1, e2)
+            if _dot3(caxis, a) < 0:
+                ccw = not ccw
+            arcs.append((start if ccw else start - span, span))
+    axial_range = ((min(axial) - _dot3(origin, a),
+                    max(axial) - _dot3(origin, a)) if axial else None)
+    angular = None
+    if arcs:
+        start, span = max(arcs, key=lambda arc: arc[1])
+        angular = (start % 360.0, span)
+    return axial_range, angular
 
 
 def ceiling_band(counts: Counter, n_faces: int) -> str:
@@ -735,12 +862,12 @@ DATA;
 #31=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-05),#32,'','');
 #32=(NAMED_UNIT(#33)LENGTH_UNIT()SI_UNIT(.MILLI.,.METRE.));
 #33=DIMENSIONAL_EXPONENTS(1.0,0.0,0.0,0.0,0.0,0.0,0.0);
-#40=CARTESIAN_POINT('',(0.0,0.0,0.0));
-#41=DIRECTION('',(0.0,0.0,1.0));
+#40=CARTESIAN_POINT('',(3.0,-2.0,5.0));
+#41=DIRECTION('',(0.0,1.0,0.0));
 #42=DIRECTION('',(1.0,0.0,0.0));
-#43=AXIS2_PLACEMENT_3D('',#41,#40,#42);
+#43=AXIS2_PLACEMENT_3D('',#40,#41,#42);
 #44=CARTESIAN_POINT('',(10.0,0.0,0.0));
-#45=AXIS2_PLACEMENT_3D('',#41,#44,#42);
+#45=AXIS2_PLACEMENT_3D('',#44,#41,#42);
 #50=PLANE('',#43);
 #51=PLANE('',#45);
 #52=CYLINDRICAL_SURFACE('',#43,5.0);
@@ -788,6 +915,13 @@ def selftest() -> int:
     assert set(by_name) == {"planar", "full-360", "paired-180", "negative-half"}, by_name
     assert by_name["planar"]["ceiling_class"] == "planar_only", by_name["planar"]
     assert by_name["planar"]["product_name"] == "Widget", by_name["planar"]
+    # AXIS2_PLACEMENT_3D is (name, location, axis, ref): a swapped parse
+    # would read the origin from the DIRECTION and the normal from the point.
+    assert [(tuple(f["origin"]), tuple(f["normal"]))
+            for f in by_name["planar"]["faces"]] == [
+        ((3.0, -2.0, 5.0), (0.0, 1.0, 0.0)),
+        ((10.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    ], by_name["planar"]["faces"]
     assert by_name["full-360"]["cyl_single_360_faces"] == 1, by_name["full-360"]
     assert by_name["full-360"]["cyl_paired_180_groups"] == 0
     assert by_name["paired-180"]["cyl_single_360_faces"] == 0, by_name["paired-180"]

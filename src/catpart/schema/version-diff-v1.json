@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/MadManJohnSmith/catpart-parser/main/src/catpart/schema/version-diff-v1.json",
+  "title": "catpart version diff, schema v1",
+  "description": "Output of catpart.diff.diff_versions: a structured, fail-closed comparison of two CATIA V5 documents. Every semantic entry carries a confidence inherited from the docs/format/dictionary.json entry it relies on (confirmed | candidate | inference). Sections only ever restate a known decoder's output; bytes no decoder explains stay in unexplained_bytes. Geometric measures come from the stored tessellation (never the B-Rep) and are labelled by their own confidence.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Version of this schema. Bumped only by a breaking output change."
+    },
+    "inputs": {
+      "type": "object",
+      "description": "Identity of the two documents, as read (no file path is part of the document).",
+      "properties": {
+        "a": {
+          "type": "object",
+          "properties": {
+            "size": {"type": "integer", "minimum": 0},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "kind": {"enum": ["part", "product", "unknown", "not-a-catpart"]},
+            "detected_version": {"type": ["string", "null"], "maxLength": 64}
+          },
+          "required": ["size", "sha256", "kind", "detected_version"],
+          "additionalProperties": false
+        },
+        "b": {
+          "type": "object",
+          "properties": {
+            "size": {"type": "integer", "minimum": 0},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "kind": {"enum": ["part", "product", "unknown", "not-a-catpart"]},
+            "detected_version": {"type": ["string", "null"], "maxLength": 64}
+          },
+          "required": ["size", "sha256", "kind", "detected_version"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["a", "b"],
+      "additionalProperties": false
+    },
+    "file": {
+      "type": "object",
+      "description": "Byte-level accounting. changed_bytes is the aligned changed size (a replacement counts its larger side); a byte is explained only when a semantic entry carries a covering span on the needed side(s).",
+      "properties": {
+        "identical": {"type": "boolean"},
+        "changed_bytes": {"type": "integer", "minimum": 0},
+        "explained_bytes": {"type": "integer", "minimum": 0},
+        "explained_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+        "unexplained_bytes": {"type": "integer", "minimum": 0}
+      },
+      "required": ["identical", "changed_bytes", "explained_bytes", "explained_fraction", "unexplained_bytes"],
+      "additionalProperties": false
+    },
+    "features": {
+      "type": "object",
+      "description": "Feature-instance names (the measured feature vocabulary). Added/removed are the exact multiset difference (confirmed framing); a rename pairs same-type leftovers and is an inference.",
+      "properties": {
+        "status": {"enum": ["ok"]},
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "type": {"type": "string", "minLength": 1, "maxLength": 39},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["name", "type", "confidence"],
+            "additionalProperties": false
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "type": {"type": "string", "minLength": 1, "maxLength": 39},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["name", "type", "confidence"],
+            "additionalProperties": false
+          }
+        },
+        "renamed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {"type": "string", "minLength": 1, "maxLength": 39},
+              "old_name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "new_name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["type", "old_name", "new_name", "confidence"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["status", "added", "removed", "renamed"],
+      "additionalProperties": false
+    },
+    "parameters": {
+      "type": "object",
+      "description": "fe-marked parameter names with their e6 little-endian float64 value. The value slot is confirmed, the item is candidate. unit is a name-suffix reading (deg per dyn-21, mm as an assumption), never a decoded field; unit_confidence carries that reading's own strength.",
+      "properties": {
+        "status": {"enum": ["ok"]},
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "value": {"type": "number"},
+              "unit": {"enum": ["mm", "deg", null]},
+              "unit_confidence": {"enum": ["confirmed", "candidate", "inference", null]},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["name", "value", "unit", "unit_confidence", "confidence"],
+            "additionalProperties": false
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "value": {"type": "number"},
+              "unit": {"enum": ["mm", "deg", null]},
+              "unit_confidence": {"enum": ["confirmed", "candidate", "inference", null]},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["name", "value", "unit", "unit_confidence", "confidence"],
+            "additionalProperties": false
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "old": {"type": "number"},
+              "new": {"type": "number"},
+              "unit": {"enum": ["mm", "deg", null]},
+              "unit_confidence": {"enum": ["confirmed", "candidate", "inference", null]},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["name", "old", "new", "unit", "unit_confidence", "confidence"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["status", "added", "removed", "changed"],
+      "additionalProperties": false
+    },
+    "constraints": {
+      "type": "object",
+      "description": "Assembly constraint occurrences (constraint-prefixed pool names) on products. On parts the dictionary records constraints as a documented negative, so the section is empty with status negative.",
+      "properties": {
+        "status": {"enum": ["ok", "negative"]},
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "type": {"type": "string", "minLength": 1, "maxLength": 39},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["name", "type", "confidence"],
+            "additionalProperties": false
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 3, "maxLength": 39},
+              "type": {"type": "string", "minLength": 1, "maxLength": 39},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["name", "type", "confidence"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["status", "added", "removed"],
+      "additionalProperties": false
+    },
+    "product_instances": {
+      "type": "object",
+      "description": "The committed product-instance walk, matched by instance name. A moved instance carries the translation delta and the rotation angle of its transform; placement_changed records a status change without a decodable pose delta.",
+      "properties": {
+        "status": {"enum": ["ok", "unavailable"]},
+        "reason": {"type": ["string", "null"], "maxLength": 200},
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "instance_name": {"type": "string", "minLength": 1, "maxLength": 200},
+              "part_number": {"type": ["string", "null"], "maxLength": 200},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["instance_name", "part_number", "confidence"],
+            "additionalProperties": false
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "instance_name": {"type": "string", "minLength": 1, "maxLength": 200},
+              "part_number": {"type": ["string", "null"], "maxLength": 200},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["instance_name", "part_number", "confidence"],
+            "additionalProperties": false
+          }
+        },
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "instance_name": {"type": "string", "minLength": 1, "maxLength": 200},
+              "translation_delta": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation_delta_deg": {"type": ["number", "null"]},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["instance_name", "translation_delta", "rotation_delta_deg", "confidence"],
+            "additionalProperties": false
+          }
+        },
+        "placement_changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "instance_name": {"type": "string", "minLength": 1, "maxLength": 200},
+              "old_status": {"type": ["string", "null"], "maxLength": 64},
+              "new_status": {"type": ["string", "null"], "maxLength": 64},
+              "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+            },
+            "required": ["instance_name", "old_status", "new_status", "confidence"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["status", "reason", "added", "removed", "moved", "placement_changed"],
+      "additionalProperties": false
+    },
+    "geometry": {
+      "type": "object",
+      "description": "Deltas from the stored tessellation (not the B-Rep): bbox, signed tetra volume, triangle and face-group counts, and how many face groups changed by area or area-weighted normal. skipped/unavailable always carries a reason.",
+      "properties": {
+        "status": {"enum": ["ok", "skipped", "unavailable"]},
+        "reason": {"type": ["string", "null"], "maxLength": 200},
+        "mesh_a": {
+          "type": ["object", "null"],
+          "properties": {
+            "vertex_count": {"type": "integer", "minimum": 0},
+            "triangle_count": {"type": "integer", "minimum": 0},
+            "face_group_count": {"type": "integer", "minimum": 0},
+            "bbox_min": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "bbox_max": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "volume": {"type": ["number", "null"]}
+          },
+          "required": ["vertex_count", "triangle_count", "face_group_count", "bbox_min", "bbox_max", "volume"],
+          "additionalProperties": false
+        },
+        "mesh_b": {
+          "type": ["object", "null"],
+          "properties": {
+            "vertex_count": {"type": "integer", "minimum": 0},
+            "triangle_count": {"type": "integer", "minimum": 0},
+            "face_group_count": {"type": "integer", "minimum": 0},
+            "bbox_min": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "bbox_max": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "volume": {"type": ["number", "null"]}
+          },
+          "required": ["vertex_count", "triangle_count", "face_group_count", "bbox_min", "bbox_max", "volume"],
+          "additionalProperties": false
+        },
+        "bbox_delta": {
+          "type": ["object", "null"],
+          "properties": {
+            "min": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "max": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "extent": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+          },
+          "required": ["min", "max", "extent"],
+          "additionalProperties": false
+        },
+        "volume_delta": {"type": ["number", "null"]},
+        "triangle_count_delta": {"type": ["integer", "null"]},
+        "face_group_count_delta": {"type": ["integer", "null"]},
+        "face_groups_changed": {"type": ["integer", "null"], "minimum": 0},
+        "face_groups_added": {"type": ["integer", "null"], "minimum": 0},
+        "face_groups_removed": {"type": ["integer", "null"], "minimum": 0},
+        "face_groups_changed_sample": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Bounded sample of the changed face groups (sorted by face/component id); face_groups_changed is the exact count.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "face_id": {"type": "integer", "minimum": 0},
+              "component_id": {"type": "integer", "minimum": 0},
+              "area_delta": {"type": "number"},
+              "normal_dot": {"type": "number", "minimum": -1, "maximum": 1}
+            },
+            "required": ["face_id", "component_id", "area_delta", "normal_dot"],
+            "additionalProperties": false
+          }
+        },
+        "confidence": {"enum": ["confirmed", "candidate", "inference"]}
+      },
+      "required": ["status", "reason", "mesh_a", "mesh_b", "bbox_delta", "volume_delta", "triangle_count_delta", "face_group_count_delta", "face_groups_changed", "face_groups_added", "face_groups_removed", "face_groups_changed_sample", "confidence"],
+      "additionalProperties": false
+    },
+    "unexplained_bytes": {
+      "type": "object",
+      "description": "Changed regions no semantic entry explains. The list is capped; total and fraction stay exact even when truncated.",
+      "properties": {
+        "total": {"type": "integer", "minimum": 0},
+        "fraction": {"type": "number", "minimum": 0, "maximum": 1},
+        "regions_listed": {"type": "integer", "minimum": 0},
+        "truncated": {"type": "boolean"},
+        "regions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "structure": {"enum": ["header", "geometry-store", "spec-tree", "trailer", "payload"]},
+              "offset_a": {"type": "integer", "minimum": 0},
+              "offset_b": {"type": "integer", "minimum": 0},
+              "length": {"type": "integer", "minimum": 1},
+              "explained": {"type": "integer", "minimum": 0}
+            },
+            "required": ["structure", "offset_a", "offset_b", "length", "explained"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["total", "fraction", "regions_listed", "truncated", "regions"],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "array",
+      "description": "Bounded reasons the diff cannot go further (empty sections, derived units, mesh-only geometry).",
+      "items": {"type": "string", "minLength": 1, "maxLength": 200}
+    }
+  },
+  "required": ["schema_version", "inputs", "file", "features", "parameters", "constraints", "product_instances", "geometry", "unexplained_bytes", "limits"],
+  "additionalProperties": false
+}
