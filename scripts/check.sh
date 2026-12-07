@@ -87,6 +87,10 @@ echo "check: exact-step wave-5 CSVs"
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
 
+# dyn-34 version-diff evidence family: per-pair + summary CSVs.
+echo "check: version-diff CSVs"
+"$PY" scripts/triage/check_version_diff_csvs.py
+
 # dyn-35 describe coverage CSVs: width, dev-only rows and a summary that
 # reproduces from the coverage rows.
 echo "check: describe CSVs"

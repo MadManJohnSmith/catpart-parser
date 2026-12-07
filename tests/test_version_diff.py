@@ -1,0 +1,329 @@
+"""Tests for the version differ (dyn-34) and its CSV checker.
+
+Corpus-free: synthetic spec-tree bytes built from the documented dyn-14
+skeleton (the same helpers ``tests/test_spec_tree.py`` uses), and the
+geometry-bearing fixture generator for the mesh path.  The schema test
+validates every produced document against the committed
+``version-diff-v1`` schema; the checker test runs the triage checker on
+synthetic CSVs.
+"""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import json
+import struct
+from pathlib import Path
+
+from catpart.diff import SCHEMA_NAME, VersionDiff, diff_versions, summarize
+from catpart.diff.__main__ import main as diff_main
+from catpart.schema import load_schema
+from catpart.schema.validate import validate
+from fixtures_gen import build_fixture
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CHECKER = REPO_ROOT / "scripts" / "triage" / "check_version_diff_csvs.py"
+
+#: The dominant measured prefix (dyn-14 V-02): 80 <u16> <enum> 00 e8 <u8> 07 01.
+SKELETON = bytes.fromhex("80000000e8c00701")
+
+
+def framed(name: str) -> bytes:
+    raw = name.encode("ascii")
+    return bytes((len(raw) + 1,)) + raw
+
+
+def value_record(value: float, prefix: bytes = SKELETON) -> bytes:
+    return prefix + b"\xe6" + struct.pack("<d", value)
+
+
+def parameter(name: str, value: float, prefix: bytes = SKELETON) -> bytes:
+    return b"\xfe" + framed(name) + value_record(value, prefix)
+
+
+def _validate(diff: VersionDiff) -> None:
+    validate(diff.to_dict(), load_schema(SCHEMA_NAME))
+
+
+# --------------------------------------------------------------------------
+# semantic cases
+
+
+def test_identical_documents():
+    blob = b"\x00\x07Sketch" + parameter("Hole_Depth", 10.0)
+    diff = diff_versions(blob, blob)
+    _validate(diff)
+    document = diff.to_dict()
+    assert document["file"]["identical"] is True
+    assert document["file"]["changed_bytes"] == 0
+    assert document["file"]["explained_fraction"] == 1.0
+    assert document["features"]["added"] == []
+    assert document["parameters"]["changed"] == []
+    assert document["geometry"]["status"] == "skipped"
+    assert "byte-identical" in summarize(diff)
+
+
+def test_parameter_changed():
+    a = b"\x00\x07Sketch" + parameter("Hole_Depth", 10.0)
+    b = b"\x00\x07Sketch" + parameter("Hole_Depth", 12.5)
+    diff = diff_versions(a, b)
+    _validate(diff)
+    (change,) = diff["parameters"]["changed"]
+    assert change["name"] == "Hole_Depth"
+    assert change["old"] == 10.0
+    assert change["new"] == 12.5
+    assert change["unit"] == "mm"
+    assert change["unit_confidence"] == "inference"
+    assert change["confidence"] == "candidate"
+    assert diff["parameters"]["added"] == []
+    assert diff["parameters"]["removed"] == []
+    assert diff["file"]["explained_bytes"] > 0
+
+
+def test_angle_unit_family_is_degrees_candidate():
+    a = parameter("LineAngle", 45.0)
+    b = parameter("LineAngle", 90.0)
+    (change,) = diff_versions(a, b)["parameters"]["changed"]
+    assert change["unit"] == "deg"
+    assert change["unit_confidence"] == "candidate"
+
+
+def test_non_dimensional_name_has_no_unit():
+    a = parameter("focus", 10.0)
+    b = parameter("focus", 20.0)
+    (change,) = diff_versions(a, b)["parameters"]["changed"]
+    assert change["unit"] is None
+    assert change["unit_confidence"] is None
+
+
+def test_parameter_occurrences_align_on_equal_values():
+    a = parameter("Hole_Depth", 10.0) + parameter("Hole_Depth", 20.0)
+    b = parameter("Hole_Depth", 20.0)
+    diff = diff_versions(a, b)
+    _validate(diff)
+    assert diff["parameters"]["changed"] == []
+    assert [entry["value"] for entry in diff["parameters"]["removed"]] == [10.0]
+
+
+def test_parameter_added_and_removed():
+    a = parameter("Hole_Depth", 10.0)
+    b = parameter("Hole_Diameter", 4.0)
+    diff = diff_versions(a, b)
+    _validate(diff)
+    assert [entry["name"] for entry in diff["parameters"]["removed"]] == ["Hole_Depth"]
+    assert [entry["name"] for entry in diff["parameters"]["added"]] == ["Hole_Diameter"]
+
+
+def test_feature_added():
+    a = b"\x00\x07Sketch"
+    b = b"\x00\x07Sketch\x05Pad1"
+    diff = diff_versions(a, b)
+    _validate(diff)
+    (added,) = diff["features"]["added"]
+    assert added == {"name": "Pad1", "type": "Pad", "confidence": "confirmed"}
+    assert diff["features"]["removed"] == []
+
+
+def test_feature_removed_and_renamed():
+    a = b"\x00\x07Sketch\x09Sketch.1"
+    b = b"\x00\x07Sketch\x09Sketch.2"
+    diff = diff_versions(a, b)
+    _validate(diff)
+    assert diff["features"]["added"] == []
+    assert diff["features"]["removed"] == []
+    (renamed,) = diff["features"]["renamed"]
+    assert renamed["type"] == "Sketch"
+    assert renamed["old_name"] == "Sketch.1"
+    assert renamed["new_name"] == "Sketch.2"
+    assert renamed["confidence"] == "inference"
+
+
+def test_garbage_input_fail_closed():
+    a = b"\x00\x01\x02\x03garbage"
+    b = b"\x00\x01\x02\x03garbage!"
+    diff = diff_versions(a, b)
+    _validate(diff)
+    document = diff.to_dict()
+    assert document["inputs"]["a"]["kind"] == "not-a-catpart"
+    assert document["features"]["added"] == []
+    assert document["features"]["removed"] == []
+    assert document["parameters"]["changed"] == []
+    assert document["constraints"]["status"] == "negative"
+    assert document["product_instances"]["status"] == "unavailable"
+    assert document["geometry"]["status"] == "unavailable"
+    assert document["file"]["explained_bytes"] == 0
+    assert document["unexplained_bytes"]["total"] > 0
+
+
+def test_truncated_header_is_not_a_catpart():
+    diff = diff_versions(b"short", b"short!")
+    assert diff["inputs"]["a"]["kind"] == "not-a-catpart"
+    assert diff["file"]["identical"] is False
+
+
+# --------------------------------------------------------------------------
+# geometry
+
+
+def test_mesh_delta_on_geometry_fixtures():
+    a = build_fixture("part", seed=3, variant="geometry")
+    b = build_fixture("part", seed=3, variant="geometry-open-shell")
+    diff = diff_versions(a, b, mesh=True)
+    _validate(diff)
+    geometry = diff["geometry"]
+    assert geometry["status"] == "ok"
+    assert geometry["mesh_a"] is not None and geometry["mesh_b"] is not None
+    assert geometry["bbox_delta"] is not None
+    assert geometry["confidence"] == "inference"
+    assert isinstance(geometry["face_groups_changed_sample"], list)
+    assert len(geometry["face_groups_changed_sample"]) <= 16
+    assert diff["inputs"]["a"]["kind"] == "part"
+
+
+def test_mesh_false_skips_geometry():
+    a = build_fixture("part", seed=1, variant="geometry")
+    b = build_fixture("part", seed=2, variant="geometry")
+    diff = diff_versions(a, b, mesh=False)
+    _validate(diff)
+    assert diff["geometry"]["status"] == "skipped"
+    assert diff["geometry"]["reason"] == "mesh not requested"
+
+
+def test_product_kind_decodes_instances():
+    a = build_fixture("product", seed=1)
+    b = build_fixture("product", seed=2)
+    diff = diff_versions(a, b)
+    _validate(diff)
+    assert diff["inputs"]["a"]["kind"] == "product"
+    assert diff["constraints"]["status"] == "ok"
+    assert diff["product_instances"]["status"] == "ok"
+
+
+# --------------------------------------------------------------------------
+# schema, purity, summary
+
+
+def test_document_is_a_deep_copy_and_json_serialisable():
+    diff = diff_versions(parameter("Hole_Depth", 1.0), parameter("Hole_Depth", 2.0))
+    copy = diff.to_dict()
+    copy["parameters"]["changed"].clear()
+    assert diff["parameters"]["changed"]  # the document itself is untouched
+    json.loads(diff.to_json())
+
+
+def test_summarize_is_deterministic_and_field_only():
+    a = b"\x00\x07Sketch" + parameter("Hole_Depth", 10.0)
+    b = b"\x00\x07Sketch" + parameter("Hole_Depth", 12.5) + b"\x05Pad1"
+    diff = diff_versions(a, b)
+    first = summarize(diff)
+    assert first == summarize(diff)
+    assert "Hole_Depth 10 -> 12.5" in first
+    assert "1 added" in first
+    assert "1 changed" in first
+
+
+# --------------------------------------------------------------------------
+# CLI
+
+
+def test_cli_summary_and_json(tmp_path, capsys):
+    a = tmp_path / "a.CATPart"
+    b = tmp_path / "b.CATPart"
+    a.write_bytes(parameter("Hole_Depth", 10.0))
+    b.write_bytes(parameter("Hole_Depth", 11.0))
+    assert diff_main([str(a), str(b)]) == 0
+    out = capsys.readouterr().out
+    assert "Version diff of" in out
+    assert "Hole_Depth 10 -> 11" in out
+    assert diff_main([str(a), str(b), "--json"]) == 0
+    document = json.loads(capsys.readouterr().out)
+    validate(document, load_schema(SCHEMA_NAME))
+
+
+def test_cli_missing_file_exits_1(tmp_path, capsys):
+    assert diff_main([str(tmp_path / "nope"), str(tmp_path / "nope2")]) == 1
+    assert "catpart-diff: error:" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------
+# the CSV checker
+
+
+def _load_checker():
+    spec = importlib.util.spec_from_file_location("check_version_diff_csvs", CHECKER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _write_pair_csvs(directory: Path, *, bad_row: bool = False) -> None:
+    pairs = directory / "version-diff-pairs.csv"
+    with pairs.open("w", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(
+            [
+                "pair_id", "repo", "path", "kind", "size_a", "size_b", "status",
+                "runtime_s", "features_added", "features_removed",
+                "features_renamed", "params_added", "params_removed",
+                "params_changed", "constraints_added", "constraints_removed",
+                "instances_added", "instances_removed", "instances_moved",
+                "bbox_extent_delta_max", "volume_delta", "triangle_count_delta",
+                "face_group_count_delta", "face_groups_changed", "mesh_status",
+                "changed_bytes", "explained_bytes", "unexplained_bytes",
+                "explained_fraction", "semantic_items", "nonempty_explained",
+                "param_geom_checked", "param_geom_agree", "param_geom_disagree",
+            ]
+        )
+        writer.writerow(
+            ["vd-0001", "r/p", "a.CATPart", "part", "10", "12", "ok", "0.1",
+             "1", "0", "0", "0", "0", "1", "0", "0", "0", "0", "0",
+             "0", "0", "0", "0", "0", "ok", "20", "5", "15", "0.25", "2",
+             "yes", "1", "1", "0"]
+        )
+        if bad_row:
+            writer.writerow(["vd-0002", "shifted"])
+    summary = directory / "version-diff-summary.csv"
+    with summary.open("w", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["metric", "value", "detail"])
+        writer.writerow(["pairs_total", "1", "one pair"])
+        writer.writerow(["pairs_evaluated", "1", "ok"])
+        writer.writerow(["pairs_timeout", "0", "none"])
+        writer.writerow(["pairs_error", "0", "none"])
+        writer.writerow(["pairs_identical", "0", "none"])
+        writer.writerow(["pairs_mesh_exported", "1", "one"])
+        writer.writerow(["pairs_mesh_unavailable", "0", "none"])
+        writer.writerow(["pairs_with_explained_diff", "1", "count"])
+        writer.writerow(["pairs_with_explained_bytes", "1", "count"])
+        writer.writerow(["pairs_with_parameter_change", "1", "count"])
+        writer.writerow(["pairs_with_geometry_change", "0", "count"])
+        writer.writerow(["changed_bytes_total", "20", "sum"])
+        writer.writerow(["explained_bytes_total", "5", "sum"])
+        writer.writerow(["unexplained_bytes_total", "15", "sum"])
+        writer.writerow(["param_geom_checked", "1", "sum"])
+        writer.writerow(["param_geom_agree", "1", "sum"])
+        writer.writerow(["param_geom_disagree", "0", "sum"])
+
+
+def test_checker_accepts_consistent_csvs(tmp_path):
+    checker = _load_checker()
+    _write_pair_csvs(tmp_path)
+    assert checker.main(["--dir", str(tmp_path)]) == 0
+
+
+def test_checker_rejects_short_row(tmp_path):
+    checker = _load_checker()
+    _write_pair_csvs(tmp_path, bad_row=True)
+    assert checker.main(["--dir", str(tmp_path)]) == 1
+
+
+def test_checker_rejects_summary_drift(tmp_path):
+    checker = _load_checker()
+    _write_pair_csvs(tmp_path)
+    summary = tmp_path / "version-diff-summary.csv"
+    rows = list(csv.reader(summary.open()))
+    rows[1][1] = "2"  # pairs_total no longer matches the one pair row
+    with summary.open("w", newline="") as fh:
+        csv.writer(fh).writerows(rows)
+    assert checker.main(["--dir", str(tmp_path)]) == 1
