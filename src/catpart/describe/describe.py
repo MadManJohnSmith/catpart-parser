@@ -207,11 +207,13 @@ KNOWN_UNKNOWN_ENTRIES: tuple[dict, ...] = (
     {
         "id": "feature_type_semantics",
         "layer": "feature-history/spec-tree",
-        "confidence": CONFIDENCE_UNKNOWN,
+        "confidence": CONFIDENCE_CANDIDATE,
         "detail": (
-            "what each feature type's record means (which parameters and "
-            "geometry it owns) is not decoded; the dictionary knows the "
-            "type names only"
+            "a feature kind is name-derived from its tree type token and "
+            "parameter-name stem (56 of 1,158 stems measured, Hole, "
+            "EdgeFillet and Chamfer confirmed); no feature record is bound "
+            "to its parameter record, so the per-type record layout is not "
+            "decoded"
         ),
     },
     {
