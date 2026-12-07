@@ -1,0 +1,410 @@
+"""Corpus-free tests for the assembly graph (``catpart.assembly``).
+
+Every fixture is synthetic, built with the ``fixtures_assembly`` byte
+primitives (the same discipline as the dyn-22 product tests): a product is a
+genuine-shaped CATIA container whose structure pool lists instances and
+whose ``_Position`` records carry the placements.  No corpus file is read.
+
+Pinned here:
+
+- composed transforms: a nested ``root -> sub -> part`` world pose is the
+  matrix product of the local poses, and the world bbox is the composed
+  bbox of the part mesh;
+- instance counts: a part referenced N times appears N times in the
+  flattened assembly;
+- the V5R26 name-table ownership law (``own(D) = names(D) - union names(P)``)
+  drives the hierarchy;
+- cycle detection (recorded, cut, never recursed);
+- the unresolved taxonomy (missing file, empty mesh, shared part);
+- constraint records (typed, parameters candidate, operands null);
+- ``diff_graphs``: added/removed/moved instances, replaced parts,
+  constraint changes;
+- schema validation and deterministic output.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import struct
+
+import pytest
+
+import catpart.fixtures_assembly as fa
+from catpart.assembly import (
+    AssemblyGraph,
+    AssemblyGraphError,
+    build_assembly_graph,
+    diff_graphs,
+    flatten,
+    summarize,
+)
+from catpart.assembly.cli import main as cli_main
+from catpart.assembly.transforms import (
+    matmul,
+    pose_to_matrix,
+    transform_bbox,
+)
+
+# The synthetic box part is 20 x 100 x 60 at the origin (fixtures_assembly).
+BOX = {"min": [0.0, 0.0, 0.0], "max": [20.0, 100.0, 60.0]}
+_RZ90 = (math.cos(math.pi / 4), 0.0, 0.0, math.sin(math.pi / 4))
+
+
+def _product(name: str, items: list, payload: bytes = b"") -> bytes:
+    """A CATProduct whose structure pool is ``items`` plus ``payload``.
+
+    ``items`` entries are strings (short items) or already-encoded bytes.
+    """
+    chain = b"".join(
+        fa.encode_short_item(item) if isinstance(item, str) else item
+        for item in items
+    )
+    pool = fa.encode_structure_pool_record(chain)
+    return fa.build_catfile(
+        records=fa.KIND_RECORDS["product"], identity_name2=name,
+        payload=pool + payload,
+    )
+
+
+def _record(t: tuple, q: tuple = (1.0, 0.0, 0.0, 0.0), oid: int = 1) -> bytes:
+    return fa.encode_129b_transform_record(t, q, object_id=oid)
+
+
+def _write(directory, name: str, data: bytes):
+    path = directory / name
+    path.write_bytes(data)
+    return path
+
+
+def _nested_product(name: str, child: str, t: tuple) -> bytes:
+    """A product with one placed child (identity triple + one record)."""
+    return _product(
+        name,
+        ["ASMPRODUCT", name, "_Component", child, "_InstanceName",
+         f"{child}.1", "_Position", "IsRoot"],
+        _record(t),
+    )
+
+
+def _bbox_close(got: dict, want: dict) -> bool:
+    return all(
+        math.isclose(got[side][i], want[side][i], abs_tol=1e-9)
+        for side in ("min", "max")
+        for i in range(3)
+    )
+
+
+# ---------------------------------------------------------------------------
+# composed transforms and instance counts
+
+
+def test_canonical_composed_world_transform(tmp_path):
+    fixture = fa.fixture_assembly_canonical()
+    fa.write_to_directory(fixture, tmp_path)
+    graph = build_assembly_graph(tmp_path / fixture.product_filename)
+
+    leaves = {leaf["part_name"]: leaf for leaf in flatten(graph)}
+    assert set(leaves) == {"Base", "Arm", "Bolt"}
+
+    expected = pose_to_matrix([10.0, 20.0, 30.0, *_RZ90])
+    assert leaves["Arm"]["world_transform"] == pytest.approx(expected)
+    assert _bbox_close(
+        leaves["Arm"]["world_bbox"], transform_bbox(expected, BOX)
+    )
+
+    # The part node carries its local bbox; the assembly is a single product.
+    nodes = {node["id"]: node for node in graph.nodes}
+    arm = nodes[leaves["Arm"]["part"]]
+    assert arm["bbox"] == BOX
+    assert arm["instances"] == 1
+    assert graph.stats["products"] == 1
+    assert graph.stats["parts"] == 3
+    assert graph.cycles == []
+
+
+def test_nested_world_transform_is_the_matrix_product(tmp_path):
+    t_root = (1.0, 2.0, 3.0)
+    t_sub = (10.0, 0.0, 0.0)
+    _write(tmp_path, "Sub.CATProduct", _nested_product("Sub", "Widget", t_sub))
+    _write(tmp_path, "Widget.CATPart", fa.generate_synthetic_part("Widget"))
+    root = _write(tmp_path, "Root.CATProduct", _nested_product("Root", "Sub", t_root))
+
+    graph = build_assembly_graph(root)
+    leaves = flatten(graph)
+    assert [leaf["part_name"] for leaf in leaves] == ["Widget"]
+    expected = matmul(pose_to_matrix([*t_root, 1, 0, 0, 0]),
+                      pose_to_matrix([*t_sub, 1, 0, 0, 0]))
+    assert leaves[0]["world_transform"] == pytest.approx(expected)
+    assert _bbox_close(leaves[0]["world_bbox"], transform_bbox(expected, BOX))
+    # The product node's world bbox is the union of its occurrences.
+    nodes = {node["id"]: node for node in graph.nodes}
+    assert _bbox_close(nodes[graph.root]["world_bbox"], transform_bbox(expected, BOX))
+
+
+def test_part_used_twice_counts_twice(tmp_path):
+    product = _product(
+        "Twice",
+        ["ASMPRODUCT", "Twice", "_Component", "Widget", "_InstanceName",
+         "Widget.1", "_Position", "_Component", "Widget", "_InstanceName",
+         "Widget.2", "_Position", "IsRoot"],
+        _record((0.0, 0.0, 0.0), oid=1) + _record((50.0, 0.0, 0.0), oid=2),
+    )
+    _write(tmp_path, "Twice.CATProduct", product)
+    _write(tmp_path, "Widget.CATPart", fa.generate_synthetic_part("Widget"))
+
+    graph = build_assembly_graph(tmp_path / "Twice.CATProduct")
+    leaves = flatten(graph)
+    assert [leaf["instance_path"] for leaf in leaves] == ["Widget.1", "Widget.2"]
+    counts = {row["node"]: row["count"] for row in graph.instance_counts}
+    assert counts["part:Widget.CATPart"] == 2
+    assert graph.stats["instance_total"] == 3  # root + two widget instances
+
+
+def test_name_table_ownership_law(tmp_path):
+    # A lists Sub and Widget; Sub lists Widget too.  own(A) = [Sub],
+    # own(Sub) = [Widget]: the hierarchy comes from the subtraction, not
+    # from a guessed ordinal.
+    def name_table(name: str, names: list[str]) -> bytes:
+        items = ["ASMPRODUCT", name, "PRDBAGREP", "3DIC", "_PartNumber", name]
+        items += names
+        return _product(name, items)
+
+    _write(tmp_path, "A.CATProduct", name_table("A", ["Sub", "Widget"]))
+    _write(tmp_path, "Sub.CATProduct", name_table("Sub", ["Widget"]))
+    _write(tmp_path, "Widget.CATPart", fa.generate_synthetic_part("Widget"))
+
+    graph = build_assembly_graph(tmp_path / "A.CATProduct")
+    edges = [(edge["parent"], edge["child"]) for edge in graph.edges]
+    assert ("product:A.CATProduct", "product:Sub.CATProduct") in edges
+    assert ("product:Sub.CATProduct", "part:Widget.CATPart") in edges
+    counts = {row["node"]: row["count"] for row in graph.instance_counts}
+    assert counts["part:Widget.CATPart"] == 1
+
+
+# ---------------------------------------------------------------------------
+# cycles and unresolved references
+
+
+def test_cycle_is_recorded_and_cut(tmp_path):
+    _write(tmp_path, "A.CATProduct", _nested_product("A", "B", (0.0, 0.0, 0.0)))
+    _write(tmp_path, "B.CATProduct", _nested_product("B", "A", (1.0, 0.0, 0.0)))
+
+    graph = build_assembly_graph(tmp_path / "A.CATProduct")
+    assert graph.cycles == [
+        {"nodes": ["product:A.CATProduct", "product:B.CATProduct",
+                   "product:A.CATProduct"]}
+    ]
+    kinds = [record["kind"] for record in graph.unresolved]
+    assert "cycle-reference" in kinds
+    assert flatten(graph) == []
+
+
+def test_missing_part_is_listed_not_dropped(tmp_path):
+    root = _write(
+        tmp_path, "Root.CATProduct",
+        _nested_product("Root", "Ghost", (0.0, 0.0, 0.0)),
+    )
+    graph = build_assembly_graph(root)
+    assert [edge["child"] for edge in graph.edges] == [None]
+    assert graph.unresolved == [{
+        "kind": "missing-file",
+        "parent": "product:Root.CATProduct",
+        "reference": "Ghost.1",
+        "detail": "no file named 'Ghost'",
+    }]
+
+
+def test_empty_mesh_part_is_listed(tmp_path):
+    _write(tmp_path, "Root.CATProduct", _nested_product("Root", "Hollow", (0.0, 0.0, 0.0)))
+    _write(
+        tmp_path, "Hollow.CATPart",
+        fa.build_catfile(records=fa.KIND_RECORDS["part"], identity_name2="Hollow"),
+    )
+    graph = build_assembly_graph(tmp_path / "Root.CATProduct")
+    kinds = [record["kind"] for record in graph.unresolved]
+    assert "empty-mesh" in kinds
+    node = next(n for n in graph.nodes if n["id"] == "part:Hollow.CATPart")
+    assert node["mesh"]["status"] == "empty"
+    assert node["bbox"] is None
+
+
+def test_shared_catpart_is_flagged_and_counted(tmp_path):
+    _write(tmp_path, "SubA.CATProduct", _nested_product("SubA", "Widget", (0.0, 0.0, 0.0)))
+    _write(tmp_path, "SubB.CATProduct", _nested_product("SubB", "Widget", (5.0, 0.0, 0.0)))
+    _write(tmp_path, "Widget.CATPart", fa.generate_synthetic_part("Widget"))
+    root = _write(
+        tmp_path, "Root.CATProduct",
+        _product(
+            "Root",
+            ["ASMPRODUCT", "Root", "_Component", "SubA", "_InstanceName", "SubA.1",
+             "_Position", "_Component", "SubB", "_InstanceName", "SubB.1",
+             "_Position", "IsRoot"],
+            _record((0.0, 0.0, 0.0), oid=1) + _record((0.0, 10.0, 0.0), oid=2),
+        ),
+    )
+    graph = build_assembly_graph(root)
+    shared = [record for record in graph.unresolved if record["kind"] == "shared-part"]
+    assert len(shared) == 1
+    assert shared[0]["parent"] == "product:SubB.CATProduct"
+    counts = {row["node"]: row["count"] for row in graph.instance_counts}
+    assert counts["part:Widget.CATPart"] == 2
+    assert graph.stats["leaves"] == 1  # one part file, two instances
+
+
+# ---------------------------------------------------------------------------
+# constraints
+
+
+def _offset_product(value: float | None) -> bytes:
+    items: list = ["ASMPRODUCT", "Cst", "Coincidence.1", "Offset.2"]
+    if value is not None:
+        items.append(fa.encode_long_item(b"\xe6" + struct.pack("<d", value)))
+    items.append("IsRoot")
+    return _product("Cst", items)
+
+
+def test_constraints_are_typed_with_candidate_parameters(tmp_path):
+    root = _write(tmp_path, "Cst.CATProduct", _offset_product(45.0))
+    graph = build_assembly_graph(root)
+    kinds = {(c["name"], c["kind"]) for c in graph.constraints}
+    assert ("Coincidence.1", "coincidence") in kinds
+    assert ("Offset.2", "offset") in kinds
+    offset = next(c for c in graph.constraints if c["name"] == "Offset.2")
+    assert offset["parameters"] == [{
+        "name": "value",
+        "value": 45.0,
+        "unit": "mm",
+        "source": "e6-f64-adjacent",
+        "confidence": "candidate",
+    }]
+    assert offset["operands"] is None
+    assert "operand" in offset["operands_reason"]
+    assert offset["dictionary_id"] == "assembly_constraints"
+
+    no_value = build_assembly_graph(_write(tmp_path, "Cst2.CATProduct", _offset_product(None)))
+    assert all(not c["parameters"] for c in no_value.constraints)
+
+
+# ---------------------------------------------------------------------------
+# diff_graphs
+
+
+def _version_dir(tmp_path, name: str, *, widget_x: float, bolt: str, extra: bool,
+                 offset: float):
+    directory = tmp_path / name
+    directory.mkdir()
+    items = ["ASMPRODUCT", "Asm", "_Component", "Widget", "_InstanceName", "Widget.1",
+             "_Position", "_Component", bolt, "_InstanceName", "Bolt.1", "_Position",
+             "Offset.2", fa.encode_long_item(b"\xe6" + struct.pack("<d", offset))]
+    if extra:
+        items += ["_Component", "Extra", "_InstanceName", "Extra.1", "_Position"]
+    items.append("IsRoot")
+    records = _record((widget_x, 0.0, 0.0), oid=1) + _record((0.0, 0.0, 0.0), oid=2)
+    if extra:
+        records += _record((0.0, 30.0, 0.0), oid=3)
+    _write(directory, "Asm.CATProduct", _product("Asm", items, records))
+    _write(directory, "Widget.CATPart", fa.generate_synthetic_part("Widget"))
+    _write(directory, bolt + ".CATPart", fa.generate_synthetic_part(bolt))
+    if extra:
+        _write(directory, "Extra.CATPart", fa.generate_synthetic_part("Extra"))
+    return directory / "Asm.CATProduct"
+
+
+def test_diff_graphs_reports_changes(tmp_path):
+    old = build_assembly_graph(_version_dir(
+        tmp_path, "v1", widget_x=10.0, bolt="Bolt", extra=False, offset=45.0))
+    new = build_assembly_graph(_version_dir(
+        tmp_path, "v2", widget_x=15.0, bolt="Nut", extra=True, offset=50.0))
+
+    diff = diff_graphs(old, new)
+    summary = diff["summary"]
+    assert summary["instances_added"] == 1      # Extra.1
+    assert summary["instances_removed"] == 0
+    assert summary["instances_moved"] == 1      # Widget.1: 10 -> 15 mm
+    assert summary["parts_replaced"] == 1       # Bolt.1: Bolt -> Nut
+    assert summary["constraints_changed"] == 1  # Offset.2 value 45 -> 50
+    assert summary["identical"] is False
+
+    moved = diff["instances"]["moved"][0]
+    assert moved["instance_path"] == "Widget.1"
+    assert moved["distance_mm"] == pytest.approx(5.0)
+    assert moved["rotation_deg"] == pytest.approx(0.0, abs=1e-9)
+    replaced = diff["parts_replaced"][0]
+    assert (replaced["from"], replaced["to"]) == ("Bolt", "Nut")
+    changed = diff["constraints"]["changed"][0]
+    assert changed["name"] == "Offset.2"
+    assert changed["parameters"][0][0]["value"] == 45.0
+    assert changed["parameters"][1][0]["value"] == 50.0
+
+    assert diff_graphs(old, old)["summary"]["identical"] is True
+
+
+# ---------------------------------------------------------------------------
+# schema, determinism, CLI
+
+
+def test_document_validates_and_tampering_fails(tmp_path):
+    fixture = fa.fixture_assembly_canonical()
+    fa.write_to_directory(fixture, tmp_path)
+    graph = build_assembly_graph(tmp_path / fixture.product_filename)
+    document = graph.to_dict()
+    AssemblyGraph.from_dict(document)  # no raise
+
+    del document["stats"]
+    with pytest.raises(AssemblyGraphError):
+        AssemblyGraph.from_dict(document)
+
+    document = graph.to_dict()
+    document["nodes"][0]["kind"] = "assembly"
+    with pytest.raises(AssemblyGraphError):
+        AssemblyGraph.from_dict(document)
+
+
+def test_deterministic_output(tmp_path):
+    fixture = fa.fixture_assembly_canonical()
+    fa.write_to_directory(fixture, tmp_path)
+    root = tmp_path / fixture.product_filename
+    first = build_assembly_graph(root).to_json()
+    second = build_assembly_graph(root).to_json()
+    assert first == second
+    assert json.loads(first)["schema_version"] == 1
+
+
+def test_resolve_parts_false_keeps_structure_without_bbox(tmp_path):
+    fixture = fa.fixture_assembly_canonical()
+    fa.write_to_directory(fixture, tmp_path)
+    graph = build_assembly_graph(
+        tmp_path / fixture.product_filename, resolve_parts=False
+    )
+    nodes = {node["id"]: node for node in graph.nodes}
+    part = next(node for node in nodes.values() if node["kind"] == "part")
+    assert part["bbox"] is None
+    assert part["mesh"]["status"] == "not-resolved"
+    leaves = flatten(graph)
+    assert leaves and all(leaf["world_bbox"] is None for leaf in leaves)
+
+
+def test_cli_json_output(tmp_path, capsys):
+    fixture = fa.fixture_assembly_canonical()
+    fa.write_to_directory(fixture, tmp_path)
+    code = cli_main([str(tmp_path / fixture.product_filename), "--json"])
+    assert code == 0
+    document = json.loads(capsys.readouterr().out)
+    assert document["schema_version"] == 1
+    assert document["stats"]["parts"] == 3
+
+
+def test_cli_missing_file_is_exit_1(tmp_path, capsys):
+    code = cli_main([str(tmp_path / "Nope.CATProduct")])
+    assert code == 1
+    assert "error:" in capsys.readouterr().err
+
+
+def test_summarize_shape(tmp_path):
+    fixture = fa.fixture_assembly_canonical()
+    fa.write_to_directory(fixture, tmp_path)
+    summary = summarize(build_assembly_graph(tmp_path / fixture.product_filename))
+    assert summary["leaves"] == 3
+    assert summary["unresolved"] == {}
+    assert summary["root"] == "product:CanonicalAssembly.CATProduct"
