@@ -1,0 +1,11 @@
+step_file,walk_root,join_scale,unit_clause,uncertainty_value,n_solids,n_brep_with_voids,n_faces,n_plane,n_cylindrical,n_conical,n_spherical,n_toroidal,n_bspline,n_other_surface,solids_planar_only,solids_planar_cyl,solids_five_analytic,solids_analytic_bspline,solids_other,cyl_single_360_faces,cyl_paired_180_groups,occt_volume_status
+BW-Flooding-compartment-sup,BW-Flooding-compartment-sup,,"SI_UNIT(.MILLI.,.METRE.)",0.005,276,1,8547,4311,3306,268,47,382,135,98,4,164,74,14,20,0,476,occt_unavailable
+BW-section-bow,BW-section-bow,,"SI_UNIT(.CENTI.,.METRE.);SI_UNIT(.MILLI.,.METRE.)",0.01,580,0,10018,4876,2998,105,45,1416,565,13,3,133,302,132,10,1485,98,occt_unavailable
+MD-Compart-02A-mtu,MD-Compart-02A-mtu,1.0,"SI_UNIT(.MILLI.,.METRE.)",0.005,3828,2,58206,43756,14450,0,0,0,0,0,1138,2690,0,0,0,0,5376,occt_unavailable
+MD-Control-power-room,MD-Control-power-room,1.0,"SI_UNIT(.MILLI.,.METRE.)",0.005,2857,8,73468,62258,10743,396,62,8,1,0,1188,1603,65,1,0,0,2192,occt_unavailable
+MD-MTU-16V-652-MB81,MD-MTU-16V-652-MB81,1000.0,"SI_UNIT($,.METRE.)",1.0E-08,1093,0,68319,34163,30036,2224,144,1592,160,0,264,477,332,20,0,0,2911,occt_unavailable
+MD-Medio-Stern,MD-Medio-Stern,1.0,"SI_UNIT(.CENTI.,.METRE.);SI_UNIT(.MILLI.,.METRE.)",0.01,10995,14,196231,168144,27652,266,36,109,24,0,3699,7187,103,6,0,17215,232,skipped_size
+MD-swbd-panel-0A1w,MD-swbd-panel-0A1w,1000.0,"SI_UNIT($,.METRE.)",1.0E-08,647,0,16510,13818,2552,120,20,0,0,0,301,326,20,0,0,0,471,occt_unavailable
+VM-vela-Mast,VM-vela-Mast,1.0,"SI_UNIT($,.METRE.)",1.0E-08,263,0,8222,4067,3011,146,5,288,396,309,2,76,56,72,57,0,262,occt_unavailable
+submarine-Tr-1700-S42-vela-Mast,VM-vela-Mast,,"SI_UNIT($,.METRE.)",1.0E-08,155,0,3147,1282,735,30,0,236,605,259,2,30,9,88,26,0,124,occt_unavailable
+TOTAL,nine-step-exports,mixed,mixed,mixed,20694,25,442668,336675,95483,3555,359,4031,1886,679,6601,12686,961,333,113,18700,12142,occt_unavailable;skipped_size
