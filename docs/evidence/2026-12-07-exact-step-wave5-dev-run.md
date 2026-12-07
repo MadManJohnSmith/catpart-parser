@@ -46,6 +46,14 @@ taxonomy, the dyn-28 shell diagnosis and the manifest `size_bytes` where
 a part size is quoted); `check_exact_step_wave5_csvs.py --summary`
 prints the same numbers.
 
+The measured tree was `origin/main` at **6fb4d93** (the cp-08b merge),
+which contains the four tickets above. While the run was in progress,
+`origin/main` advanced to **461ba8c** with the unrelated dyn-30
+mesh-gap decoder/composite work; the branch merged that tip so it does
+not revert the newer work, but the counts in this note are the 6fb4d93
+measurement. dyn-30 is outside this ticket's four merges and is not
+measured here.
+
 ## Scope and split hygiene
 
 Only `--split dev` was opened: all 1,381 `dev` `kind=part` rows of
