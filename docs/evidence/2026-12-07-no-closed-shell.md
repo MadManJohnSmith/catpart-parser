@@ -1,7 +1,7 @@
 # Why decoded meshes have no closed shell, and what closes them (dyn-28, 2026-12-07)
 
-Follow-up to the Issue #83 verdict
-([2026-12-07](2026-12-07-issue83-verdict.md)) and the wave-4 full-dev
+Follow-up to the Issue #83 verdict (dyn-26,
+`docs/evidence/2026-12-07-issue83-verdict.md`) and the wave-4 full-dev
 run ([2026-12-07](2026-12-07-exact-step-wave4-dev-run.md)).  Those
 measurements put `no-closed-shell` at 301 of 527 non-exported TR-1700
 assignments and 359 of 1,381 `dev` parts, the largest structural
