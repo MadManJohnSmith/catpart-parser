@@ -425,3 +425,24 @@ def test_count_first_token_node_fails_closed_on_a_wrong_count():
     node = count_first_node(TETRA, [0, 0, 0, 0])
     corrupt = node.replace(struct.pack("<I", 12), struct.pack("<I", 13), 1)
     assert seebody_gp._find_cgr_nodes(corrupt) == []
+
+
+def test_a_leading_keep_resolves_to_the_origin():
+    """dyn-37: slot 0 is a keep (shape 0), so the LCP state is the
+    initial origin; a record referencing it exports the origin vertex."""
+    node = lcp_node(TETRA, [1, 0, 0, 0])
+    scan = seebody_gp.scan_part(node + face_record(TETRA_TRIS, len(TETRA)))
+    assert scan is not None
+    assert len(scan.vertices) == len(TETRA)  # 3 written + the origin
+    assert (0.0, 0.0, 0.0) in scan.vertices
+    assert len(scan.triangles) == len(TETRA_TRIS)
+    assert scan.records_accepted == 1
+    assert mesh.mesh_stats(list(scan.triangles)).closed is True
+
+
+def test_the_origin_is_not_added_when_no_record_uses_it():
+    node = lcp_node(TETRA, [1, 0, 0, 0])
+    scan = seebody_gp.scan_part(node + face_record([(1, 2, 3)], len(TETRA)))
+    assert scan is not None
+    assert len(scan.vertices) == len(TETRA) - 1  # the origin stays out
+    assert (0.0, 0.0, 0.0) not in scan.vertices
