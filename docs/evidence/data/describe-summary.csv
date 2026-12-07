@@ -1,0 +1,26 @@
+metric,value,detail
+files_total,330,coverage rows
+files_ok,327,ok=1
+files_error,3,ok=0
+error_class:not-a-catia-container,1,ok=0 rows
+error_class:timeout,2,ok=0 rows
+section:file_rate,1.000000,n_ok=327
+section:units_rate,1.000000,n_ok=327
+section:bbox_rate,0.831804,n_ok=327
+section:mesh_rate,0.831804,n_ok=327
+section:features_rate,0.755352,n_ok=327
+section:parameters_rate,0.262997,n_ok=327
+section:constraints_rate,0.021407,n_ok=327
+section:instances_rate,0.058104,n_ok=327
+section:geometry_rate,0.831804,n_ok=327
+section:exact_step_rate,0.000000,n_ok=327
+section:known_unknowns_rate,1.000000,n_ok=327
+runtime_s_median,0.578615,n=330
+runtime_s_p95,25.066200,n=330
+runtime_s_max,120.137505,n=330
+feature_count_median,5.000000,n_ok=327
+parameter_count_median,0.000000,n_ok=327
+constraint_count_median,0.000000,n_ok=327
+instance_count_median,0.000000,n_ok=327
+face_group_count_median,15.000000,n_ok=327
+known_unknown_byte_fraction_median,0.929355,n_ok=327
