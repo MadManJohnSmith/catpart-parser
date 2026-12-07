@@ -1,0 +1,6 @@
+row,parts,parts_with_closed_shell,planar_only,planar_cyl,unfit_with_bspline_bytes,unfit_other,unfit_with_a5_03_34,unfit_with_e5_e7,unfit_with_33_37,closed_shells
+dev_parts_scanned,1381,0,0,0,0,0,0,0,0,0
+dev_export_errors,29,0,0,0,0,0,0,0,0,0
+dev_closed,924,924,88,376,165,295,42,123,436,1687
+dev_open_rescued_components,68,68,4,9,41,14,10,31,54,307
+dev_total,992,992,92,385,206,309,52,154,490,1994
