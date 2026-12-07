@@ -66,6 +66,7 @@ from catpart.assembly.constraints import (
     constraint_unit,
     operands_reason,
 )
+from catpart.assembly.resolve import EXACT, Resolver
 from catpart.assembly.transforms import (
     IDENTITY,
     matmul,
@@ -219,13 +220,16 @@ class _FileIndex:
     """Case-insensitive stem index of the products and parts under one root.
 
     The scan is sorted, so the candidate lists (and the ambiguity verdicts)
-    are deterministic.  Resolution is exact-stem only: an alias the walk does
-    not enumerate is reported ``missing-file``, never guessed.
+    are deterministic.  Resolution is exact-stem first; a mismatch goes
+    through the documented normalisation ladder of
+    :mod:`catpart.assembly.resolve`, which resolves only a unique candidate
+    and never guesses.
     """
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, max_stage: int = 4) -> None:
         self.root = root
         self.by_stem: dict[str, list[_Candidate]] = collections.defaultdict(list)
+        paths: list[str] = []
         for path in sorted(root.rglob("*")):
             if not path.is_file():
                 continue
@@ -237,38 +241,28 @@ class _FileIndex:
             else:
                 continue
             self.by_stem[path.stem.lower()].append(_Candidate(path, kind))
+            paths.append(path.relative_to(root).as_posix())
+        self._resolver = Resolver(paths, max_stage=max_stage)
 
     def rel(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
 
     def resolve(self, reference: str) -> _Resolution:
-        key = (reference or "").replace("\\", "/").strip()
-        if not key:
-            return _Resolution("missing-file", detail="empty reference")
-        lowered = key.lower()
-        for suffix in (".catproduct", ".catpart"):
-            if lowered.endswith(suffix):
-                lowered = lowered[: -len(suffix)]
-                break
-        if "/" in lowered:
-            for candidates in self.by_stem.values():
-                for candidate in candidates:
-                    rel = self.rel(candidate.path).lower()
-                    stem_rel = rel.rsplit(".", 1)[0]
-                    if stem_rel == lowered or rel == lowered:
-                        return _Resolution("resolved", candidate, "")
-            return _Resolution(
-                "missing-file", detail=f"no file at relative path {key!r}"
+        resolution = self._resolver.resolve(reference)
+        if resolution.candidate is not None:
+            path = self.root / resolution.candidate
+            kind = NODE_PRODUCT if path.suffix.lower() == ".catproduct" else NODE_PART
+            detail = (
+                ""
+                if resolution.status == EXACT
+                else f"normalised by {resolution.rule}: "
+                     f"{reference!r} -> {resolution.candidate!r}"
             )
-        candidates = self.by_stem.get(lowered, [])
-        if not candidates:
-            return _Resolution("missing-file", detail=f"no file named {key!r}")
-        if len(candidates) > 1:
-            names = ", ".join(self.rel(c.path) for c in candidates)
-            return _Resolution(
-                "ambiguous-file", detail=f"{len(candidates)} candidates: {names}"
-            )
-        return _Resolution("resolved", candidates[0], "")
+            return _Resolution("resolved", _Candidate(path, kind), detail)
+        status = (
+            "ambiguous-file" if resolution.status == "ambiguous" else "missing-file"
+        )
+        return _Resolution(status, detail=resolution.detail)
 
 
 # ---------------------------------------------------------------------------
@@ -822,6 +816,7 @@ def build_assembly_graph(
     *,
     resolve_parts: bool = True,
     max_depth: int = DEFAULT_MAX_DEPTH,
+    resolution: str = "normalised",
 ) -> AssemblyGraph:
     """Build the assembly graph of one ``.CATProduct``.
 
@@ -831,13 +826,21 @@ def build_assembly_graph(
     record).  With ``resolve_parts`` false the part meshes are not decoded
     (no bbox), which keeps the walk cheap for structure-only questions.
 
+    ``resolution`` selects the file-resolution ladder of
+    :mod:`catpart.assembly.resolve`: ``"normalised"`` (default) applies the
+    documented normalisation stages and resolves only a unique candidate;
+    ``"exact"`` reproduces the pre-dyn-46 stem-exact behaviour (used by the
+    triage evaluation to measure before/after on the same walk).
+
     Raises :class:`AssemblyGraphError` when the built document violates the
     committed schema, and ``OSError`` for an unreadable root path.
     """
+    if resolution not in ("exact", "normalised"):
+        raise ValueError(f"resolution must be 'exact' or 'normalised', got {resolution!r}")
     root = Path(product_path)
     if not root.is_file():
         raise FileNotFoundError(f"product file not found: {root}")
-    index = _FileIndex(root.parent)
+    index = _FileIndex(root.parent, max_stage=4 if resolution == "normalised" else 0)
     builder = _Builder(index, resolve_parts=resolve_parts, max_depth=max_depth)
     builder.build(root)
     source = {

@@ -122,6 +122,10 @@ echo "check: name-run value CSVs"
 echo "check: assembly-graph CSVs"
 "$PY" scripts/triage/check_assembly_graph_csvs.py
 
+# dyn-46 assembly-resolution family: missing-file, placements, TR-1700 before/after.
+echo "check: assembly-resolution CSVs"
+"$PY" scripts/triage/check_assembly_resolution_csvs.py
+
 # dyn-34 version-diff evidence family: per-pair + summary CSVs.
 echo "check: version-diff CSVs"
 "$PY" scripts/triage/check_version_diff_csvs.py
