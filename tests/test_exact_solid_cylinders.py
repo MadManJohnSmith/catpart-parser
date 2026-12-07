@@ -954,7 +954,7 @@ def test_negative_tangent_corner_moved_0_01_mm_is_refused() -> None:
     x, y, z = mesh.vertices[index]
     mesh.vertices[index] = (x, y + 0.01, z)
     export = render_exact_solid_step(mesh.vertices, mesh.groups, mesh.surfaces)
-    assert export.refusal == "corner-refit-exceeded"
+    assert export.refusal == "corner-refit-residual-exceeded"
     assert export.step_text == ""
 
 

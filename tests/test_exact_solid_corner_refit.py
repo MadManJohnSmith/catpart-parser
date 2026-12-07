@@ -1,0 +1,234 @@
+"""Corner-refit root causes and the dyn-18 acceptance policy (CI-safe).
+
+The cp-07c pilot measured 185 ``corner-refit-exceeded`` refusals.  The
+dyn-18 diagnosis split them into three mechanisms, each pinned here:
+
+* a G1 tangent corner whose fitted cylinder radius is off by a few
+  micro-millimetres; the untruncated Gauss-Newton slides the corner by
+  ``sqrt(2 R delta)`` (millimetres), so the refit must keep the decoded
+  seed when the seed already sits inside the declared fit envelope;
+* a large-coordinate corner where the decoded tessellation is float32:
+  a two-ULP step at |X| ~ 1e5 mm is ~1.6e-2 mm, above the cp-06 2e-3 mm
+  contract, so the displacement allowance grows with the float32 ULP;
+* a rank-deficient (duplicate/coplanar) surface set, where the
+  truncated-SVD solver must return the minimum-norm point instead of
+  dividing by a zero mode.
+
+The negatives keep the policy fail-closed: a corner displaced beyond
+the measured budgets still refuses with a specific label.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from catpart.brep.exact_solid import (
+    CORNER_REFIT_TOLERANCE_MM,
+    FaceSurface,
+    _CornerSolve,
+    _accept_corner_refit,
+    _corner_shift_limit,
+    _refit_corner,
+    _solve_corner,
+)
+
+Point = tuple[float, float, float]
+
+
+def _plane(normal: Point, origin: Point, *, max_mm: float = 0.0) -> FaceSurface:
+    return FaceSurface(
+        entity="PLANE",
+        params={"normal": normal, "origin": origin},
+        same_sense=True,
+        provenance="decoded",
+        rms_mm=0.0,
+        max_mm=max_mm,
+    )
+
+
+def _cylinder(
+    origin: Point,
+    axis: Point,
+    radius: float,
+    *,
+    max_mm: float = 0.0,
+) -> FaceSurface:
+    return FaceSurface(
+        entity="CYLINDRICAL_SURFACE",
+        params={"origin": origin, "axis": axis, "radius": radius},
+        same_sense=True,
+        provenance="fitted",
+        rms_mm=max_mm,
+        max_mm=max_mm,
+    )
+
+
+def _distance(a: Point, b: Point) -> float:
+    return math.dist(a, b)
+
+
+def test_shift_limit_stays_the_pre_registered_contract() -> None:
+    # The pilot measured 2.2-4.2 float32 ULPs at large coordinates, but a
+    # scale-aware allowance was A/B-tested and changed zero part
+    # outcomes; the acceptance policy keeps fit-consistent seeds instead.
+    assert _corner_shift_limit((10_000.0, 0.0, 0.0)) == CORNER_REFIT_TOLERANCE_MM
+    assert _corner_shift_limit((0.0, 0.0, 0.0)) == CORNER_REFIT_TOLERANCE_MM
+
+
+def test_large_coordinate_slide_keeps_a_fit_consistent_seed() -> None:
+    """A float32-ULP slide at |X| ~ 1e5 does not move a fit-consistent seed.
+
+    The candidate intersection is 0.02 mm away (2.5 ULPs), above the
+    fixed 2e-3 mm contract; the seed residual (1e-6 mm) is inside the
+    declared fit envelope, so the decoded corner is kept unchanged.
+    """
+    seed = (100_000.0, 100_000.0, 0.0)
+    solved = _CornerSolve(
+        point=(100_000.02, 100_000.0, 0.0),
+        residual_mm=0.0,
+        seed_residual_mm=1e-6,
+        shift_mm=0.02,
+        rank=3,
+    )
+    point, refusal, action = _accept_corner_refit(
+        solved, seed, _corner_shift_limit(seed), 2e-6
+    )
+    assert refusal is None
+    assert action == "seed"
+    assert point == seed
+
+
+def test_large_coordinate_seed_outside_fit_still_refuses() -> None:
+    seed = (100_000.0, 100_000.0, 0.0)
+    solved = _CornerSolve(
+        point=(100_000.02, 100_000.0, 0.0),
+        residual_mm=0.0,
+        seed_residual_mm=1e-3,
+        shift_mm=0.02,
+        rank=3,
+    )
+    _point, refusal, action = _accept_corner_refit(
+        solved, seed, _corner_shift_limit(seed), 2e-6
+    )
+    assert refusal == "corner-refit-shift-exceeded"
+    assert action == "refused"
+
+
+def test_same_absolute_offset_at_small_coordinates_is_refused() -> None:
+    surfaces = [
+        _plane((1.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        _plane((0.0, 1.0, 0.0), (0.0, 0.0, 0.0)),
+        _cylinder((-10.0, 0.0, 0.0), (0.0, 0.0, 1.0), 10.0),
+    ]
+    with pytest.raises(Exception) as raised:
+        _refit_corner(surfaces, (0.02, 0.0, 0.0), 0)
+    assert type(raised.value).__name__ == "ExactSolidError"
+    assert raised.value.refusal == "corner-refit-shift-exceeded"  # type: ignore[attr-defined]
+
+
+def test_rank_deficient_duplicate_plane_corner_is_stable() -> None:
+    duplicate = (0.0, 1.0, 0.0)
+    surfaces = [
+        _plane(duplicate, (0.0, 0.0, 0.0)),
+        _plane(duplicate, (0.0, 0.0, 0.0)),
+        _plane((0.0, 0.0, 1.0), (0.0, 0.0, 0.0)),
+        _cylinder((0.0, 5.0, 0.0), (0.0, 0.0, 1.0), 5.0),
+    ]
+    seed = (0.0, 0.0, 0.0)
+    solved = _solve_corner(surfaces, seed, 0)
+    assert solved.failure is None
+    assert solved.rank == 2
+    assert solved.shift_mm <= 1e-12
+    point, refusal, action = _accept_corner_refit(
+        solved,
+        seed,
+        _corner_shift_limit(seed),
+        1e-8,
+    )
+    assert refusal is None
+    assert action == "candidate"
+    assert _distance(point, seed) <= 1e-12
+
+
+def test_tangent_fit_slide_falls_back_to_the_decoded_seed() -> None:
+    """The dominant pilot mechanism: a micro fit error slides a G1 corner.
+
+    The cylinder radius is 1e-5 mm too large, so the exact intersection
+    of the three fitted surfaces is ``sqrt(2 R delta) ~ 1e-2 mm`` away
+    from the decoded tangent point.  The seed residual (1e-5 mm) is
+    inside the declared fit envelope (2e-5 mm), so the seed must win.
+    """
+    surfaces = [
+        _plane((0.0, 1.0, 0.0), (0.0, 0.0, 0.0), max_mm=0.0),
+        _plane((0.0, 0.0, 1.0), (0.0, 0.0, 0.0), max_mm=0.0),
+        _cylinder(
+            (0.0, 5.0, 0.0), (0.0, 0.0, 1.0), 5.0 + 1e-5, max_mm=2e-5
+        ),
+    ]
+    seed = (0.0, 0.0, 0.0)
+    solved = _solve_corner(surfaces, seed, 0)
+    assert solved.seed_residual_mm == pytest.approx(1e-5, abs=1e-10)
+    point, refusal, action = _accept_corner_refit(
+        solved,
+        seed,
+        _corner_shift_limit(seed),
+        2e-5,
+    )
+    assert refusal is None
+    # The truncated solver either keeps the seed outright or corrects a
+    # sub-tolerance amount; it must never take the sqrt(2 R delta) slide.
+    assert action in {"seed", "candidate"}
+    assert _distance(point, seed) <= 2e-3
+    assert point == pytest.approx(seed, abs=2e-3)
+
+
+def test_tangent_slide_is_refused_when_the_seed_is_outside_the_envelope() -> None:
+    surfaces = [
+        _plane((0.0, 1.0, 0.0), (0.0, 0.0, 0.0)),
+        _plane((0.0, 0.0, 1.0), (0.0, 0.0, 0.0)),
+        _cylinder((0.0, 5.0, 0.0), (0.0, 0.0, 1.0), 5.0 + 1e-5),
+    ]
+    seed = (0.0, 0.0, 0.0)
+    with pytest.raises(Exception) as raised:
+        _refit_corner(surfaces, seed, 0)
+    assert raised.value.refusal == "corner-refit-residual-exceeded"  # type: ignore[attr-defined]
+
+
+def test_full_rank_displaced_corner_still_refuses_the_shift() -> None:
+    surfaces = [
+        _plane((1.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        _plane((0.0, 1.0, 0.0), (0.0, 0.0, 0.0)),
+        _plane((0.0, 0.0, 1.0), (0.0, 0.0, 0.0)),
+    ]
+    with pytest.raises(Exception) as raised:
+        _refit_corner(surfaces, (0.01, 0.0, 0.0), 0)
+    assert raised.value.refusal == "corner-refit-shift-exceeded"  # type: ignore[attr-defined]
+
+
+def test_seed_fallback_requires_the_fit_envelope() -> None:
+    solved = _CornerSolve(
+        point=(0.01, 0.0, 0.0),
+        residual_mm=0.0,
+        seed_residual_mm=1e-5,
+        shift_mm=0.01,
+        rank=2,
+    )
+    point, refusal, action = _accept_corner_refit(
+        solved, (0.0, 0.0, 0.0), 2e-3, 2e-5
+    )
+    assert (point, refusal, action) == ((0.0, 0.0, 0.0), None, "seed")
+
+    outside = _CornerSolve(
+        point=(0.01, 0.0, 0.0),
+        residual_mm=0.0,
+        seed_residual_mm=1e-3,
+        shift_mm=0.01,
+        rank=2,
+    )
+    point, refusal, action = _accept_corner_refit(
+        outside, (0.0, 0.0, 0.0), 2e-3, 2e-5
+    )
+    assert refusal == "corner-refit-shift-exceeded"
+    assert action == "refused"

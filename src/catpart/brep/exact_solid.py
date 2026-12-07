@@ -113,6 +113,14 @@ except ImportError:  # pragma: no cover - the fallback is the isolated path
         metadata: dict[str, Any] = dataclasses.field(default_factory=dict)
 
 
+try:  # pragma: no cover - the merged tree always carries dyn-10
+    from catpart.brep.quadric_intersections import (
+        solve_corner_svd as _solve_corner_svd,
+    )
+except ImportError:  # pragma: no cover - isolated exact-types fallback path
+    _solve_corner_svd = None
+
+
 Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]
 
@@ -406,7 +414,7 @@ def _signed_distance_gradient(
         length = _norm(radial)
         if length <= 1e-12:
             raise ExactSolidError(
-                "corner-refit-exceeded",
+                "corner-refit-degenerate",
                 "cylinder signed distance is undefined on the axis",
             )
         gradient = _scale(radial, 1.0 / length)
@@ -469,77 +477,182 @@ def _face_orientation(
 # ---------------------------------------------------------------------------
 
 
+#: Modes of the corner Jacobian whose singular value is below this
+#: fraction of the largest are tangency/near-tangency (G1) directions.
+#: Taking their correction is what slides a tangent corner by
+#: ``sqrt(2 R delta)`` for a micro-fit residual ``delta``; the cp-07c
+#: pilot (dyn-18) measured 0.002-0.035 mm slides on 1e-6..1e-4 mm
+#: residuals, so those modes are discarded and the seed position is kept
+#: when it already lies inside the declared fit envelope.
+CORNER_REFIT_RANK_TOL = 1e-2
+
+#: Absolute residual floor (mm) for the corner refit.  Five orders of
+#: magnitude below the 1e-3 mm surface-fit budget and above float64
+#: arithmetic noise over the corpus coordinate range.
+CORNER_REFIT_RESIDUAL_FLOOR_MM = 1e-8
+
+#: Arithmetic residual floor: 32 double-precision ulps of the largest
+#: coordinate involved (covers the radial-distance cancellation).
+_CORNER_ARITHMETIC_ULPS = 32.0
+
+
+def _corner_shift_limit(seed: Point) -> float:
+    """The pre-registered cp-06 displacement allowance for one corner.
+
+    The cp-07c pilot's large-coordinate corners need 2.2-4.2 float32
+    ULPs (measured by ``scripts/triage/diag_corner_refit.py``).  A
+    scale-aware allowance ``max(2e-3, 8 * float32_ulp)`` was implemented
+    and A/B-tested over the 185 pilot failures; it changed zero part
+    outcomes, because a seed inside its declared fit envelope is kept by
+    :func:`_accept_corner_refit` instead of being moved.  The metric's
+    fixed 2e-3 mm threshold therefore stays unchanged.
+    """
+    return CORNER_REFIT_TOLERANCE_MM
+
+
+def _corner_residual_limit(
+    surfaces: Sequence[FaceSurface], seed: Point
+) -> float:
+    """The residual a refit must reach: fit accuracy plus arithmetic floor.
+
+    ``FaceSurface.max_mm`` is the declared worst residual of the fitted
+    surface over its own vertices; a corner vertex belongs to every
+    incident face, so its seed residual is at most that envelope.  A
+    refit point is only accepted when all incident distances stay inside
+    the same envelope, never against a fixed 1e-9 mm idealization.
+    """
+    magnitude = max(1.0, *(abs(component) for component in seed))
+    arithmetic = _CORNER_ARITHMETIC_ULPS * math.ulp(1.0) * magnitude
+    fit = max((surface.max_mm for surface in surfaces), default=0.0)
+    return max(CORNER_REFIT_RESIDUAL_FLOOR_MM, arithmetic, fit)
+
+
+@dataclasses.dataclass(frozen=True)
+class _CornerSolve:
+    """One truncated-SVD corner solve before the acceptance policy."""
+
+    point: Point
+    residual_mm: float
+    seed_residual_mm: float
+    shift_mm: float
+    rank: int
+    failure: str | None = None
+
+
+def _surface_residuals(
+    surfaces: Sequence[FaceSurface], point: Point
+) -> list[float]:
+    return [
+        _signed_distance_gradient(surface, point)[0] for surface in surfaces
+    ]
+
+
+def _solve_corner(
+    surfaces: Sequence[FaceSurface], seed: Point, corner: int
+) -> _CornerSolve:
+    """Solve one corner with the dyn-10 truncated-SVD Gauss-Newton.
+
+    Returns the candidate and the seed diagnostics; it never raises for
+    a merely unattained residual, because the acceptance policy needs
+    both the candidate and the seed to decide.
+    """
+    del corner  # the caller names the vertex in its refusal detail
+    try:
+        seed_values = _surface_residuals(surfaces, seed)
+    except ExactSolidError:
+        return _CornerSolve(seed, math.inf, math.inf, 0.0, 0, "non-finite")
+    seed_residual = max((abs(value) for value in seed_values), default=0.0)
+    if _solve_corner_svd is None:  # pragma: no cover - merged tree only
+        return _CornerSolve(
+            seed, seed_residual, seed_residual, 0.0, 0, "degenerate"
+        )
+    try:
+        candidate = _solve_corner_svd(
+            surfaces,
+            seed,
+            max_shift_mm=1.0e9,
+            rank_tol=CORNER_REFIT_RANK_TOL,
+            max_iters=_CORNER_GN_MAX_ITERATIONS,
+            residual_tol_mm=CORNER_GN_RESIDUAL_MM,
+        )
+    except (ValueError, ExactSolidError):
+        return _CornerSolve(
+            seed, seed_residual, seed_residual, 0.0, 0, "degenerate"
+        )
+    if candidate.refusal == "non-finite":
+        return _CornerSolve(
+            seed, seed_residual, seed_residual, 0.0, 0, "non-finite"
+        )
+    try:
+        values = _surface_residuals(surfaces, candidate.point)
+    except ExactSolidError:
+        return _CornerSolve(
+            seed, seed_residual, seed_residual, 0.0, 0, "non-finite"
+        )
+    residual = max((abs(value) for value in values), default=0.0)
+    shift = _norm(_sub(candidate.point, seed))
+    return _CornerSolve(
+        candidate.point, residual, seed_residual, shift, candidate.rank
+    )
+
+
+def _accept_corner_refit(
+    solved: _CornerSolve,
+    seed: Point,
+    shift_limit: float,
+    residual_limit: float,
+) -> tuple[Point, str | None, str]:
+    """Apply the fail-closed acceptance policy to one corner solve.
+
+    The candidate wins when it satisfies both measured budgets.  When it
+    does not, a seed that already sits inside the declared surface-fit
+    envelope is kept instead: on a G1 tangent corner the candidate is a
+    spurious ``sqrt(2 R delta)`` slide caused by a micro-fit radius
+    error, while the seed is the decoded corner.  Anything else is a
+    refusal.
+    """
+    if (
+        solved.failure is None
+        and solved.residual_mm <= residual_limit
+        and solved.shift_mm <= shift_limit
+    ):
+        return solved.point, None, "candidate"
+    if solved.seed_residual_mm <= residual_limit:
+        return seed, None, "seed"
+    if solved.failure is not None:
+        return seed, f"corner-refit-{solved.failure}", "refused"
+    if solved.shift_mm > shift_limit:
+        return seed, "corner-refit-shift-exceeded", "refused"
+    return seed, "corner-refit-residual-exceeded", "refused"
+
+
 def _refit_corner(
     surfaces: Sequence[FaceSurface], seed: Point, corner: int
 ) -> tuple[Point, float]:
     """Project ``seed`` onto the intersection of the incident surfaces.
 
-    Damped normal equations keep tangency (G1) corners stable: for a
-    rank-deficient Jacobian the update stays in the row space instead of
-    blowing up along the null space.  Returns the refit point and its
-    largest residual.
+    Kept as the unit-test seam (the cp-07a tests import it): it returns
+    the accepted point and its largest residual, or raises the specific
+    refusal class the renderer would use.
     """
-    point = seed
-    scale = max(1.0, _norm(point))
-    residual = math.inf
-    for _ in range(_CORNER_GN_MAX_ITERATIONS):
-        values: list[float] = []
-        rows: list[Point] = []
-        for surface in surfaces:
-            value, gradient = _signed_distance_gradient(surface, point)
-            values.append(value)
-            rows.append(gradient)
-        residual = max((abs(value) for value in values), default=0.0)
-        if residual < CORNER_GN_RESIDUAL_MM:
-            break
-        jjt = [
-            [_dot(rows[i], rows[j]) for j in range(len(rows))]
-            for i in range(len(rows))
-        ]
-        damping = 1e-12 * scale * scale
-        step: Point | None = None
-        for _attempt in range(10):
-            damped = [
-                [
-                    jjt[i][j] + (damping if i == j else 0.0)
-                    for j in range(len(rows))
-                ]
-                for i in range(len(rows))
-            ]
-            multiplier = _solve_square(damped, values)
-            if multiplier is not None:
-                step = (0.0, 0.0, 0.0)
-                for coefficient, row in zip(multiplier, rows):
-                    step = _sub(step, _scale(row, coefficient))
-                if all(math.isfinite(component) for component in step):
-                    break
-                step = None
-            damping = max(damping * 10.0, 1e-18)
-        if step is None:
-            raise ExactSolidError(
-                "corner-refit-exceeded",
-                f"vertex {corner}: incident surfaces are singular",
-            )
-        point = _add(point, step)
-        if not all(math.isfinite(component) for component in point):
-            raise ExactSolidError(
-                "corner-refit-exceeded",
-                f"vertex {corner}: refit is not finite",
-            )
-        if _norm(step) <= 1e-14:
-            break
+    solved = _solve_corner(surfaces, seed, corner)
+    point, refusal, action = _accept_corner_refit(
+        solved,
+        seed,
+        _corner_shift_limit(seed),
+        _corner_residual_limit(surfaces, seed),
+    )
+    if refusal is not None:
+        raise ExactSolidError(
+            refusal,
+            f"vertex {corner}: refit {action} "
+            f"(shift {solved.shift_mm:.6g} mm, "
+            f"residual {solved.residual_mm:.6g} mm)",
+        )
     residual = max(
-        (
-            abs(_signed_distance_gradient(surface, point)[0])
-            for surface in surfaces
-        ),
+        (abs(value) for value in _surface_residuals(surfaces, point)),
         default=0.0,
     )
-    if residual > 1e-9:
-        raise ExactSolidError(
-            "corner-refit-exceeded",
-            f"vertex {corner}: residual {residual:.6g} mm after refit",
-        )
     return point, residual
 
 
@@ -2250,9 +2363,9 @@ def build_shell_topology(
             incident[endpoint].update(pair)
 
     # Refit corners to the analytic intersection of their incident
-    # surfaces.  Planes reproduce the cp-06 3x3 solve exactly; cylinders
-    # (and tangent G1 plane/cylinder seams whose Jacobian is rank
-    # deficient) go through the damped Gauss-Newton in `_refit_corner`.
+    # surfaces.  Planes keep the cp-06 exact 3x3 solve; mixed corners go
+    # through the dyn-10 truncated-SVD Gauss-Newton so a G1 tangent
+    # corner does not slide along its ill-conditioned null direction.
     positions: dict[int, Point] = {
         index: point for index, point in enumerate(points)
     }
@@ -2270,6 +2383,9 @@ def build_shell_topology(
                     f"face[{faces[face_index].face_id}] is {surface.entity!r}; "
                     "cp-07a emits PLANE and CYLINDRICAL_SURFACE only",
                 )
+        seed = points[corner]
+        shift_limit = _corner_shift_limit(seed)
+        residual_limit = _corner_residual_limit(surfaces, seed)
         if all(surface.entity == "PLANE" for surface in surfaces):
             # cp-06's exact linear 3x3 path stays byte-compatible: the
             # oblique-cube precision test observes its non-zero ulp
@@ -2287,22 +2403,46 @@ def build_shell_topology(
             solution = _least_squares_planes(rows, rhs)
             if solution is None:
                 raise ExactSolidError(
-                    "corner-refit-exceeded",
+                    "corner-refit-degenerate",
                     f"vertex {corner}: incident planes are singular",
                 )
+            solved = _CornerSolve(
+                point=solution,
+                residual_mm=max(
+                    (
+                        abs(_signed_distance_gradient(surface, solution)[0])
+                        for surface in surfaces
+                    ),
+                    default=0.0,
+                ),
+                seed_residual_mm=max(
+                    (
+                        abs(_signed_distance_gradient(surface, seed)[0])
+                        for surface in surfaces
+                    ),
+                    default=0.0,
+                ),
+                shift_mm=_norm(_sub(solution, seed)),
+                rank=len(rows),
+            )
         else:
-            solution, _residual = _refit_corner(surfaces, points[corner], corner)
-        displacement = _norm(_sub(solution, points[corner]))
+            solved = _solve_corner(surfaces, seed, corner)
+        solution, refusal, action = _accept_corner_refit(
+            solved, seed, shift_limit, residual_limit
+        )
+        if refusal is not None:
+            raise ExactSolidError(
+                refusal,
+                f"vertex {corner}: refit {action} "
+                f"(shift {solved.shift_mm:.6g} mm, "
+                f"residual {solved.residual_mm:.6g} mm; limits "
+                f"{shift_limit:.6g}/{residual_limit:.6g} mm)",
+            )
+        displacement = _norm(_sub(solution, seed))
         if not math.isfinite(displacement):
             raise ExactSolidError(
-                "corner-refit-exceeded",
+                "corner-refit-non-finite",
                 f"vertex {corner}: refit is not finite",
-            )
-        if displacement > CORNER_REFIT_TOLERANCE_MM:
-            raise ExactSolidError(
-                "corner-refit-exceeded",
-                f"vertex {corner}: refit moved {displacement:.6g} mm "
-                f"(limit {CORNER_REFIT_TOLERANCE_MM:g} mm)",
             )
         positions[corner] = solution
         max_refit = max(max_refit, displacement)
@@ -2320,19 +2460,43 @@ def build_shell_topology(
         for endpoint in endpoints:
             if len(incident[endpoint]) != 2:
                 continue
-            projected = _project_to_intersection(
-                positions[endpoint], surface_a, surface_b
+            seed = positions[endpoint]
+            projected = _project_to_intersection(seed, surface_a, surface_b)
+            pair = (surface_a, surface_b)
+            solved = _CornerSolve(
+                point=projected,
+                residual_mm=max(
+                    (
+                        abs(_signed_distance_gradient(surface, projected)[0])
+                        for surface in pair
+                    ),
+                    default=0.0,
+                ),
+                seed_residual_mm=max(
+                    (
+                        abs(_signed_distance_gradient(surface, seed)[0])
+                        for surface in pair
+                    ),
+                    default=0.0,
+                ),
+                shift_mm=_norm(_sub(projected, seed)),
+                rank=2,
             )
-            displacement = _norm(_sub(projected, positions[endpoint]))
-            if displacement > CORNER_REFIT_TOLERANCE_MM:
+            solution, refusal, action = _accept_corner_refit(
+                solved,
+                seed,
+                _corner_shift_limit(seed),
+                _corner_residual_limit(pair, seed),
+            )
+            if refusal is not None:
                 raise ExactSolidError(
-                    "corner-refit-exceeded",
-                    f"edge anchor {endpoint}: projection moved "
-                    f"{displacement:.6g} mm (limit "
-                    f"{CORNER_REFIT_TOLERANCE_MM:g} mm)",
+                    refusal,
+                    f"edge anchor {endpoint}: projection {action} "
+                    f"(shift {solved.shift_mm:.6g} mm, "
+                    f"residual {solved.residual_mm:.6g} mm)",
                 )
-            positions[endpoint] = projected
-            max_refit = max(max_refit, displacement)
+            positions[endpoint] = solution
+            max_refit = max(max_refit, _norm(_sub(solution, seed)))
 
     max_edge_deviation = 0.0
     refit_edges: list[EdgeTopology] = []
@@ -2877,7 +3041,7 @@ def _render_data(
         "uncertainty: "
         f"{uncertainty_mm:g} {length_unit} (caller-supplied accuracy)",
         "topology: canonical shared edges; fan-walk boundary loops; "
-        f"corner refit tolerance {CORNER_REFIT_TOLERANCE_MM:g} {length_unit}",
+        f"corner refit shift limit {CORNER_REFIT_TOLERANCE_MM:g} {length_unit}",
     ]
     if has_cylinders:
         annotations.append(
@@ -3124,6 +3288,8 @@ def render_exact_solid_step(
 __all__ = [
     "ALLOWED_ENTITIES",
     "ANALYTIC_EDGE_TOLERANCE_MM",
+    "CORNER_REFIT_RANK_TOL",
+    "CORNER_REFIT_RESIDUAL_FLOOR_MM",
     "CORNER_REFIT_TOLERANCE_MM",
     "ComponentExtraction",
     "EdgeCurveGeometry",
