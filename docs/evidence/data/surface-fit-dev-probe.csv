@@ -1,0 +1,67 @@
+section,key,value
+summary,parts_total,1381
+summary,parts_exported,1348
+summary,parts_closed,924
+summary,parts_open,424
+summary,parts_export_failed,33
+summary,parts_closed_manifold,924
+summary,parts_closed_oriented,924
+summary,parts_with_triangle_loss,0
+summary,parts_with_triangle_duplication,0
+summary,triangles_lost,0
+summary,triangles_duplicated,0
+faces,plane_decoded,60615
+faces,plane_fitted,91134
+faces,cylinder_decoded,0
+faces,cylinder_fitted,34317
+faces,other,3064
+faces,unfitted,9878
+faces,total,199008
+faces,fitted_total,189130
+faces,fitted_pct,95.0364
+faces,plane_total,151749
+faces,plane_decoded_pct,39.9443
+faces,plane_fitted_pct,60.0557
+faces,cylinder_total,34317
+faces,cylinder_decoded_pct,0
+faces,cylinder_fitted_pct,100
+distribution,rms_mm_p50,2.62791e-15
+distribution,rms_mm_p95,5.31792e-05
+distribution,rms_mm_p99,0.000439169
+distribution,rms_mm_max,0.000921861
+distribution,max_mm_p50,3.56775e-15
+distribution,max_mm_p95,6.89147e-05
+distribution,max_mm_p99,0.000674465
+distribution,max_mm_max,0.000999924
+distribution,rms_mm_samples,189130
+distribution,max_mm_samples,189130
+distribution,rms_mm_mean,1.46631e-05
+splits,parts_record_subsplit,308
+splits,parts_record_merged,702
+splits,groups_in,112503
+splits,groups_out,199008
+timing,total_s,4226.77
+timing,export_total_s,587.898
+timing,refine_total_s,3631.26
+timing,part_s_p50,0.171989
+timing,part_s_p95,11.6987
+timing,part_s_p99,56.9282
+timing,part_s_max,176.181
+timing,export_s_p50,0.0626244
+timing,export_s_p95,1.41481
+timing,export_s_p99,5.45983
+timing,export_s_max,47.9234
+timing,refine_s_p50,0.266256
+timing,refine_s_p95,15.9017
+timing,refine_s_p99,68.3826
+timing,refine_s_max,176.087
+worst_unfitted,1,64d646b1dbf71e4c unfitted=888 faces=5061 path=corpus/povdoigt/SP-02/CATIA/CATIA_vol/SP02_BETA5_SEPA2_PRINCIPALE.CATPart
+worst_unfitted,2,97a0a420923c5c67 unfitted=551 faces=4176 path=corpus/hssnadr/HTBX_01Ressources/02_MakingRessources/_CAO/ExternalFoam_Main.CATPart
+worst_unfitted,3,19a3c1ccac917e55 unfitted=460 faces=664 path=corpus/Apoloo13/ASE_III/diseño_3d/modelos_originales/mandibula_original.CATPart
+worst_unfitted,4,3458e6b5fc8eaace unfitted=426 faces=613 path=corpus/Apoloo13/ASE_III/diseño_3d/moldes/head/head.CATPart
+worst_unfitted,5,cd88ae9d4d51a439 unfitted=387 faces=2368 path=corpus/hssnadr/HTBX_01Ressources/02_MakingRessources/_CAO/SYSTEM/TouchRows_Wires.CATPart
+worst_unfitted,6,3f10e1687b02ded0 unfitted=359 faces=2415 path=corpus/hssnadr/HTBX_01Ressources/02_MakingRessources/_CAO/STRUCTURE/Base.CATPart
+worst_unfitted,7,6dc601c83817d6a9 unfitted=323 faces=8727 path=corpus/hssnadr/HTBX_01Ressources/02_MakingRessources/_CAO/_standard/M3x20_CHC.CATPart
+worst_unfitted,8,5689954c867a0f70 unfitted=257 faces=7027 path=corpus/hssnadr/HTBX_01Ressources/02_MakingRessources/_CAO/_standard/M3x16_CHC.CATPart
+worst_unfitted,9,8269ca4e5257ff8c unfitted=192 faces=3168 path=corpus/hssnadr/HTBX_01Ressources/02_MakingRessources/_CAO/SYSTEM/TouchRows_Strips.CATPart
+worst_unfitted,10,5d60f707f853397d unfitted=169 faces=225 path=corpus/Apoloo13/ASE_III/diseño_3d/mandibula/mandibula.CATPart

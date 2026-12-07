@@ -113,6 +113,9 @@ echo "check: constraint-targets CSVs"
 # dyn-26 Issue #83 verdict CSVs: per-step arithmetic and taxonomy.
 echo "check: issue83 verdict CSVs"
 "$PY" scripts/triage/check_issue83_verdict_csvs.py
+# cp-04b surface-fit dev probe CSV: width, numeric metrics, required keys.
+echo "check: surface-fit dev probe CSV"
+"$PY" scripts/triage/probe_surface_fit_dev.py --check-csv
 
 # Format dictionary (docs/format/dictionary.json): schema/evidence health
 # and the coverage CSV must reproduce from the dictionary.
