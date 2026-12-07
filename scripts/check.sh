@@ -94,6 +94,10 @@ echo "check: cone CSVs"
 echo "check: exact-step wave-5 CSVs"
 "$PY" scripts/triage/check_exact_step_wave5_csvs.py
 
+# dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
+echo "check: emitter timeout CSVs"
+"$PY" scripts/triage/check_emitter_timeouts_csvs.py
+
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
