@@ -87,6 +87,11 @@ echo "check: exact-step wave-5 CSVs"
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py
 
+# dyn-35 describe coverage CSVs: width, dev-only rows and a summary that
+# reproduces from the coverage rows.
+echo "check: describe CSVs"
+"$PY" scripts/triage/check_describe_csvs.py
+
 # dyn-33 constraint-targets family: per-constraint, hypotheses, offset diagnosis.
 echo "check: constraint-targets CSVs"
 "$PY" scripts/triage/check_constraint_targets_csvs.py
