@@ -72,6 +72,10 @@ echo "check: no-closed-shell CSVs"
 echo "check: cone CSVs"
 "$PY" scripts/triage/check_cone_csvs.py
 
+# cp-07f wave-5 full-dev CSVs: parts, taxonomy, summary and wave-4 delta.
+echo "check: exact-step wave-5 CSVs"
+"$PY" scripts/triage/check_exact_step_wave5_csvs.py
+
 # spec-tree evidence-data family (dyn-14): docs/evidence/data/spec-tree-*.csv.
 echo "check: spec-tree CSV width"
 "$PY" scripts/triage/check_spec_tree_csvs.py

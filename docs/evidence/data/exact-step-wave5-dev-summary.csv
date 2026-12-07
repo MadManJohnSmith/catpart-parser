@@ -1,0 +1,11 @@
+row,denominator,attempted,exact_ok,pct,wave4_exact_ok,wave4_pct,delta,definition
+all_dev_parts,1381,1381,502,36.3505,409,29.6162,93,all manifest rows with split=dev and kind=part
+h1_closed_shell_population,992,992,499,50.3024,409,41.2298,90,dev parts with >=1 closed manifold shell (cp-03 dev_total)
+pilot_planar_ceiling_slice,477,477,425,89.0985,407,85.3249,18,cp-07c 477-part pilot slice (planar_only + planar_cyl)
+band_planar_only,92,92,87,94.5652,87,94.5652,0,cp-03 ceiling band planar_only
+band_planar_cyl,385,385,338,87.7922,320,83.1169,18,cp-03 ceiling band planar_cyl
+band_unfit_with_bspline_bytes,206,206,3,1.4563,0,0.0000,3,cp-03 ceiling band unfit_with_bspline_bytes
+band_unfit_other,309,309,71,22.9773,2,0.6472,69,cp-03 ceiling band unfit_other
+band_no_closed_shell,389,389,3,0.7712,0,0.0000,3,dev parts with no closed manifold shell (incl. H1 export errors)
+open_shell_rescue_candidates,68,68,2,2.9412,1,1.4706,1,open-mesh dev parts contributing >=1 closed component (cp-03 rescued)
+h1_export_errors,29,29,0,0.0000,0,0.0000,0,dev parts whose cp-03 H1 census export failed
