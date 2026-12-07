@@ -54,6 +54,10 @@ echo "check: corner-refit CSVs"
 echo "check: unfitted-face taxonomy CSVs"
 "$PY" scripts/triage/check_unfitted_faces_csvs.py
 
+# dyn-29 empty-mesh triage: per-part, class and sheet-sample CSVs.
+echo "check: empty-mesh triage CSVs"
+"$PY" scripts/triage/check_empty_mesh_csvs.py
+
 # dyn-23 edge-spline / rule-2 evidence family: diagnosis + before/after.
 echo "check: edge/rule-2 CSVs"
 "$PY" scripts/triage/check_edge_rule2_csvs.py
