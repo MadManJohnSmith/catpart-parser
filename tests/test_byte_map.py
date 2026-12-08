@@ -1,0 +1,343 @@
+"""Tests for the semantic byte map and diff attribution (dyn-65).
+
+Corpus-free: synthetic CATIA-shaped fixtures from ``fixtures_gen``, the
+assembly fixture generator and hand-built framed records.  The central
+invariants -- exact total partition, non-overlap, and
+``attributed + unexplained == changed`` -- are checked on genuine-shaped
+documents and on garbage of every size.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import struct
+
+import pytest
+
+from catpart.byte_map import (
+    LAYER_ASSEMBLY,
+    LAYER_CONTAINER_TABLE,
+    LAYER_GEOMETRY,
+    LAYER_HEADER,
+    LAYER_SPEC_TREE,
+    LAYER_STORAGE,
+    LAYER_TRAILER,
+    LAYER_UNMAPPED,
+    ByteSpan,
+    DocumentByteMap,
+    map_document_bytes,
+    summary,
+)
+from catpart.diff.byte_attribution import (
+    ByteDiffAttribution,
+    attribute_diff_regions,
+)
+from catpart.fixtures_assembly import fixture_assembly_canonical
+from fixtures_gen import build_catpart, build_fixture
+
+
+def _samples() -> list[tuple[str, bytes]]:
+    return [
+        ("empty", b""),
+        ("one-byte", b"\x01"),
+        ("short", b"\x00" * 31),
+        ("header-only", b"\x00" * 32),
+        ("zeros", b"\x00" * 500),
+        ("garbage", bytes(range(256)) * 3),
+        ("random", random.Random(7).randbytes(4096)),
+        ("part", build_fixture("part", seed=1)),
+        ("product", build_fixture("product", seed=2)),
+        ("geometry", build_fixture("part", seed=3, variant="geometry")),
+        ("dual-region", build_fixture("part", seed=4, variant="dual-region")),
+        ("truncated-table", build_fixture("part", seed=5, variant="truncated-table")),
+        ("missing-trailer", build_fixture("part", seed=6, variant="missing-trailer")),
+    ]
+
+
+def _assert_exact(document: DocumentByteMap) -> None:
+    assert isinstance(document, DocumentByteMap)
+    assert document.is_exact()
+    spans = document.spans
+    if document.size == 0:
+        assert spans == ()
+        assert summary(document)["covered_bytes"] == 0
+        return
+    assert spans
+    assert spans[0].start == 0
+    assert spans[-1].end == document.size
+    position = 0
+    for span in spans:
+        assert isinstance(span, ByteSpan)
+        assert span.start == position
+        assert span.end > span.start
+        position = span.end
+    assert position == document.size
+    assert sum(span.length for span in spans) == document.size
+    assert document.covered() == document.size
+
+
+@pytest.mark.parametrize(
+    "name,data", _samples(), ids=[name for name, _ in _samples()]
+)
+def test_exact_partition_on_any_bytes(name: str, data: bytes) -> None:
+    _assert_exact(map_document_bytes(data))
+
+
+@pytest.mark.parametrize(
+    "name,data", _samples(), ids=[name for name, _ in _samples()]
+)
+def test_summary_accounts_for_every_byte(name: str, data: bytes) -> None:
+    document = map_document_bytes(data)
+    reported = document.summary()
+    assert sum(reported["by_layer"].values()) == len(data)
+    assert reported["covered_bytes"] == len(data)
+    assert reported["mapped_bytes"] + reported["unmapped_bytes"] == len(data)
+
+
+def test_deterministic() -> None:
+    data = build_fixture("part", seed=9, variant="geometry")
+    assert map_document_bytes(data) == map_document_bytes(data)
+    assert map_document_bytes(bytes(data)) == map_document_bytes(bytearray(data))
+
+
+def test_input_not_mutated() -> None:
+    data = bytearray(build_fixture("part", seed=1))
+    before = bytes(data)
+    map_document_bytes(data)
+    assert bytes(data) == before
+
+
+def test_json_serialisable() -> None:
+    document = map_document_bytes(build_fixture("part", seed=1, variant="geometry"))
+    json.dumps(document.to_dict())
+
+
+def test_children_stay_inside_parent() -> None:
+    document = map_document_bytes(build_fixture("part", seed=3, variant="geometry"))
+    seen = 0
+    for span in document.spans:
+        for child in span.children:
+            seen += 1
+            assert span.start <= child.start < child.end <= span.end
+    assert seen > 0
+
+
+def test_header_span() -> None:
+    document = map_document_bytes(build_fixture("part", seed=1))
+    first = document.spans[0]
+    assert (first.start, first.end) == (0, 32)
+    assert first.semantic_layer == LAYER_HEADER
+    assert first.kind == "outer_header"
+    assert first.confidence == "confirmed"
+
+
+def test_container_records_are_mapped() -> None:
+    data = build_catpart(records=(("CATPrtCont", "CATContainer"),))
+    document = map_document_bytes(data)
+    records = [
+        span
+        for span in document.spans
+        if span.semantic_layer == LAYER_CONTAINER_TABLE
+        and span.kind == "container_record"
+    ]
+    assert records
+    assert any(span.label == "CATPrtCont" for span in records)
+    assert all(span.confidence == "confirmed" for span in records)
+    assert any(span.children for span in records)
+
+
+def test_trailer_is_the_last_span() -> None:
+    data = build_fixture("part", seed=1)
+    document = map_document_bytes(data)
+    last = document.spans[-1]
+    assert last.semantic_layer == LAYER_TRAILER
+    assert last.kind == "trailer"
+    assert last.end == len(data)
+
+
+def test_missing_trailer_still_exact() -> None:
+    data = build_fixture("part", seed=6, variant="missing-trailer")
+    document = map_document_bytes(data)
+    _assert_exact(document)
+    assert all(span.semantic_layer != LAYER_TRAILER for span in document.spans)
+
+
+def test_geometry_store_block_and_children() -> None:
+    data = build_fixture("part", seed=3, variant="geometry")
+    document = map_document_bytes(data)
+    blocks = [
+        span
+        for span in document.spans
+        if span.semantic_layer == LAYER_STORAGE and span.label == "CATStdCont"
+    ]
+    assert blocks
+    children = [child for block in blocks for child in block.children]
+    assert any(child.semantic_layer == LAYER_GEOMETRY for child in children)
+    assert any(child.kind == "store_body" for child in children)
+    assert any(child.kind == "store_catalog_tail" for child in children)
+
+
+def _framed(name: str) -> bytes:
+    raw = name.encode("ascii")
+    return bytes((len(raw) + 1,)) + raw
+
+
+def test_spec_tree_names_and_parameter_value() -> None:
+    payload = b"\xfe" + _framed("Length") + b"\xe6" + struct.pack("<d", 12.5)
+    data = build_catpart(payload=payload)
+    document = map_document_bytes(data)
+    names = [
+        span
+        for span in document.spans
+        if span.semantic_layer == LAYER_SPEC_TREE and span.kind == "spec_name"
+    ]
+    values = [
+        span
+        for span in document.spans
+        if span.semantic_layer == LAYER_SPEC_TREE and span.kind == "parameter_value"
+    ]
+    assert names
+    assert values
+    assert any(span.length == 9 for span in values)  # e6 + f64
+
+
+def test_assembly_records_and_pool_are_mapped() -> None:
+    fixture = fixture_assembly_canonical(seed=42)
+    document = map_document_bytes(fixture.product_bytes)
+    assembly = [span for span in document.spans if span.semantic_layer == LAYER_ASSEMBLY]
+    kinds = {span.kind for span in assembly}
+    assert "transform_129b" in kinds
+    assert "structure_pool" in kinds
+    pool = [span for span in assembly if span.kind == "structure_pool"][0]
+    assert pool.children
+
+
+def test_garbage_is_explicitly_unmapped() -> None:
+    document = map_document_bytes(b"\x00" * 500)
+    assert document.spans
+    unmapped = [
+        span for span in document.spans if span.semantic_layer == LAYER_UNMAPPED
+    ]
+    assert unmapped
+    assert all(span.kind == "unmapped_gap" for span in unmapped)
+    assert document.summary()["unmapped_bytes"] == 500 - 32
+
+
+# ---------------------------------------------------------------------------
+# diff attribution
+
+
+def _assert_exact_attribution(result: ByteDiffAttribution) -> None:
+    assert isinstance(result, ByteDiffAttribution)
+    assert result.is_exact()
+    assert result.attributed_bytes + result.unexplained_bytes == result.changed_bytes
+    assert result.changed_bytes >= 0
+    if result.changed_bytes:
+        assert 0.0 <= result.explained_fraction <= 1.0
+
+
+def test_identical_documents_attribute_nothing() -> None:
+    data = build_fixture("part", seed=1, variant="geometry")
+    result = attribute_diff_regions(data, data)
+    _assert_exact_attribution(result)
+    assert result.identical
+    assert result.changed_bytes == 0
+    assert result.regions == ()
+
+
+@pytest.mark.parametrize(
+    "a,b",
+    [
+        (b"", b""),
+        (b"", b"abc"),
+        (b"abc", b""),
+        (b"\x00" * 40, b"\xff" * 40),
+        (random.Random(1).randbytes(777), random.Random(2).randbytes(999)),
+        (build_fixture("part", seed=1), build_fixture("part", seed=2)),
+        (
+            build_fixture("part", seed=3, variant="geometry"),
+            build_fixture("part", seed=4, variant="geometry"),
+        ),
+        (
+            build_fixture("product", seed=5),
+            build_fixture("product", seed=6),
+        ),
+    ],
+)
+def test_attribution_is_exact_on_any_pair(a: bytes, b: bytes) -> None:
+    result = attribute_diff_regions(a, b)
+    _assert_exact_attribution(result)
+    if a == b:
+        assert result.changed_bytes == 0
+    else:
+        assert result.changed_bytes > 0
+
+
+def test_regions_sum_to_changed_bytes() -> None:
+    a = build_fixture("part", seed=1)
+    b = build_fixture("part", seed=2)
+    result = attribute_diff_regions(a, b)
+    assert not result.truncated
+    assert sum(region.length for region in result.regions) == result.changed_bytes
+    assert sum(region.attributed for region in result.regions) == result.attributed_bytes
+    assert (
+        sum(region.unexplained for region in result.regions)
+        == result.unexplained_bytes
+    )
+
+
+def test_geometry_change_is_attributed_to_the_storage_block() -> None:
+    data = build_fixture("part", seed=3, variant="geometry")
+    document = map_document_bytes(data)
+    body = next(
+        child
+        for span in document.spans
+        for child in span.children
+        if child.kind == "store_body" and child.length > 8
+    )
+    mutated = bytearray(data)
+    mutated[body.start + body.length // 2] ^= 0xFF
+    result = attribute_diff_regions(data, bytes(mutated))
+    _assert_exact_attribution(result)
+    assert result.attributed_bytes > 0
+    assert LAYER_STORAGE in result.by_layer or LAYER_GEOMETRY in result.by_layer
+
+
+def test_parameter_value_change_is_attributed_to_the_spec_tree() -> None:
+    def document(value: float) -> bytes:
+        return build_catpart(
+            payload=b"\xfe" + _framed("Length") + b"\xe6" + struct.pack("<d", value)
+        )
+
+    result = attribute_diff_regions(document(12.5), document(13.5))
+    _assert_exact_attribution(result)
+    assert result.by_layer.get(LAYER_SPEC_TREE, 0) > 0
+
+
+def test_container_rename_is_reported_by_container_name() -> None:
+    a = build_catpart(records=(("CATPrtCont", "CATContainer"),))
+    b = build_catpart(records=(("CATMechProdCont", "CATContainer"),))
+    result = attribute_diff_regions(a, b)
+    _assert_exact_attribution(result)
+    assert any("CATPrtCont" in name for name in result.by_container)
+
+
+def test_empty_side_attributes_only_covered_bytes() -> None:
+    data = build_fixture("part", seed=1)
+    result = attribute_diff_regions(b"", data)
+    _assert_exact_attribution(result)
+    assert result.changed_bytes == len(data)
+    # The synthetic file is heavily mapped, so most inserted bytes attribute.
+    assert result.attributed_bytes > 0
+
+
+def test_summary_and_to_dict() -> None:
+    a = build_fixture("part", seed=1)
+    b = build_fixture("part", seed=2)
+    result = attribute_diff_regions(a, b)
+    document = result.to_dict()
+    json.dumps(document)
+    assert document["changed_bytes"] == result.changed_bytes
+    assert document["attributed_bytes"] == result.attributed_bytes
+    assert document["unexplained_bytes"] == result.unexplained_bytes
