@@ -400,6 +400,44 @@ fn is_legacy_placement_subset(buf: &[u8]) -> bool {
     (norm2 - 1.0).abs() <= LEGACY_PLACEMENT_TOL
 }
 
+/// Byte-map claim gate for the 129-byte layer, mirroring the Python oracle
+/// `catpart.fixtures_assembly.parse_129b_transform_records` exactly: the
+/// three magic bytes match, the `0x80` separator is present, all fifteen
+/// doubles are finite and the `d3..d6` unit gate holds. It deliberately does
+/// **not** apply the two-row frame gates of [`decode_129b_record`]: the byte
+/// map must stay in lockstep with the Python oracle, which still classifies
+/// by the legacy placement law (dyn-61 kept that subset for `_Position`
+/// attribution).
+///
+/// `buf` must be the 129-byte candidate window.
+pub fn is_legacy_129b_claim_record(buf: &[u8]) -> bool {
+    if buf.len() < RECORD_129B_LEN {
+        return false;
+    }
+    // The oracle checks the three magic bytes only; byte 3 is unconstrained.
+    if buf[0] != 0xb5 || !matches!(buf[1], 0x13 | 0x03) || buf[2] != 0x27 {
+        return false;
+    }
+    if buf[8] != SEPARATOR_BYTE {
+        return false;
+    }
+    let mut norm2 = 0.0;
+    for i in 0..15 {
+        let start = 9 + i * 8;
+        let Ok(bytes) = buf[start..start + 8].try_into() else {
+            return false;
+        };
+        let value = f64::from_le_bytes(bytes);
+        if !value.is_finite() {
+            return false;
+        }
+        if (3..7).contains(&i) {
+            norm2 += value * value;
+        }
+    }
+    (norm2 - 1.0).abs() <= LEGACY_PLACEMENT_TOL
+}
+
 /// Scan a buffer for modern 129-byte transform records.
 ///
 /// This is the legacy **placement** scan: it keeps only the subset accepted by

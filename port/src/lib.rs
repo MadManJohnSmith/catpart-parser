@@ -124,6 +124,7 @@
 //!   shipped artifact builds via pinned wasm-pack (`--target web`) and
 //!   runs under Node via the wasm-bindgen tests (§7).
 
+pub mod byte_map;
 pub mod containers;
 pub mod geometry;
 pub mod header;
@@ -139,3 +140,5 @@ pub mod version;
 /// JS runtime and never links it (see the module header).
 #[cfg(target_arch = "wasm32")]
 pub mod wasm_boundary;
+
+pub use byte_map::{ByteMapSummary, ByteSpan, DocumentByteMap, map_document_bytes};
