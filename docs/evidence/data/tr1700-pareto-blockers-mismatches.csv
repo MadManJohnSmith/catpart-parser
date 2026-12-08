@@ -1,0 +1,264 @@
+step_file,catpart_stem,surface_type,unmatched_reason,mechanism,magnitude_band,frame_class,n_faces,angle_p10_deg,angle_p50_deg,angle_p90_deg,angle_max_deg,dist_p10_mm,dist_p50_mm,dist_p90_mm,dist_max_mm
+BW-section-bow,BW-Frame-bow-1-0L,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,2,0,0,0,0,0.00121181522,0.00121181522,0.00121181522,0.00121181522
+BW-section-bow,BW-Frame-bow-1-0R,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,4,0,0,0,0,0.00106753866,0.00132243318,0.001486807,0.00148680701
+BW-section-bow,bas-Anchor,B_SPLINE_SURFACE_WITH_KNOTS,angle_mismatch,rigid-frame pairing drift,far,posed,1,inf,inf,inf,inf,inf,inf,inf,inf
+BW-section-bow,bas-Anchor,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0.00114314074,0.00114314074,0.00114314074,0.00114314074,0.0423834876,0.0423834876,0.0423834876,0.0423834876
+MD-Compart-02A-mtu,MD-battery-bank-02A-03-A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,147,0,0,0,0,92.5477787,302.387761,755.969453,907.163351
+MD-Compart-02A-mtu,MD-battery-bank-02A-03-B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,168,0,0,0,0,92.5478187,370.190863,907.163386,1058.35728
+MD-Compart-02A-mtu,MD-battery-bank-02A-04-A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,147,0,0,0,0,92.5477787,302.387761,755.969453,907.163351
+MD-Compart-02A-mtu,MD-battery-bank-02A-04-B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,168,0,0,0,0,92.5478187,370.190863,907.163386,1058.35728
+MD-Control-power-room,MD-Div-nut-Midd,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,54,0,0,0,0,112.667031,358.023041,500.284134,506.32104
+MD-Control-power-room,MD-Div-nut-Midd,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,152,4.28571437,17.1428569,25.7142865,30,10.5635419,206.243099,381.667237,508.574
+MD-Control-power-room,MD-Div-nut-Midd,PLANE,angle_mismatch,rigid-frame pairing drift,intermediate,posed,4,4.28571466,4.28571487,4.28571508,4.28571508,4.75166242,5.54721853,6.34277488,6.34277531
+MD-Control-power-room,MD-Div-nut-Midd,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,8.53773646e-07,8.53773646e-07,240.160517,253.160517,499.821043,506.321043
+MD-Control-power-room,MD-nuts-49,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,87,0,0,0,0,4.20000972,7.66344092,7.66348741,7.6634979
+MD-Control-power-room,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08929524,4.90716004,5.04347514,5.04347514
+MD-Control-power-room,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136312505,0.136312505
+MD-Control-power-room,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,50.3643343,101.881376,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,10,0,0,0,0,4.08929915,4.90716719,8.66215954,9.12883523
+MD-Control-power-room,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136323857,0.136323857
+MD-Control-power-room,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,13,0,0,0,0,28.5143599,101.946063,152.985305,152.985305
+MD-Control-power-room,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,9,0,0,0,0,4.08930488,4.90716004,5.06383948,5.14530489
+MD-Control-power-room,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,7,0,0,0,0,0.129371752,0.129371752,0.132147247,0.13631049
+MD-Control-power-room,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,11.9937249,12.9591298,13.8295457,14.0471497
+MD-Control-power-room,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,9.12883523,9.12883523,9.12883523,9.12883523
+MD-Control-power-room,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.528000836,0.528000836,0.528000836,0.528000836
+MD-Control-power-room,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08931608,4.90716004,5.04346956,5.04346956
+MD-Control-power-room,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136306926,0.136306926
+MD-Control-power-room,MD-swbd-cuerpo-B0K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-B0K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08929524,4.90716004,5.04347514,5.04347514
+MD-Control-power-room,MD-swbd-cuerpo-B0K2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136312505,0.136312505
+MD-Control-power-room,MD-swbd-cuerpo-B1,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,50.3643343,101.881376,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-B1,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,10,0,0,0,0,4.08929915,4.90716719,8.66215954,9.12883523
+MD-Control-power-room,MD-swbd-cuerpo-B1,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136323857,0.136323857
+MD-Control-power-room,MD-swbd-cuerpo-B2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,13,0,0,0,0,28.5143599,101.946063,152.985305,152.985305
+MD-Control-power-room,MD-swbd-cuerpo-B2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,9,0,0,0,0,4.08930488,4.90716004,5.06383948,5.14530489
+MD-Control-power-room,MD-swbd-cuerpo-B2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,7,0,0,0,0,0.129371752,0.129371752,0.132147247,0.13631049
+MD-Control-power-room,MD-swbd-cuerpo-B2K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,11.9937249,12.9591298,13.8295457,14.0471497
+MD-Control-power-room,MD-swbd-cuerpo-B2K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,9.12883523,9.12883523,9.12883523,9.12883523
+MD-Control-power-room,MD-swbd-cuerpo-B2K2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.528000836,0.528000836,0.528000836,0.528000836
+MD-Control-power-room,MD-swbd-cuerpo-B3K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-B3K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08931608,4.90716004,5.04346956,5.04346956
+MD-Control-power-room,MD-swbd-cuerpo-B3K2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136306926,0.136306926
+MD-Control-power-room,MD-swbd-cuerpo-C00K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-C00K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08929524,4.90716004,5.04347514,5.04347514
+MD-Control-power-room,MD-swbd-cuerpo-C00K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136312505,0.136312505
+MD-Control-power-room,MD-swbd-cuerpo-C01K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,50.3643343,101.881376,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-C01K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,10,0,0,0,0,4.08929915,4.90716719,8.66215954,9.12883523
+MD-Control-power-room,MD-swbd-cuerpo-C01K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136323857,0.136323857
+MD-Control-power-room,MD-swbd-cuerpo-C02K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,11.9937249,12.9591298,13.8295457,14.0471497
+MD-Control-power-room,MD-swbd-cuerpo-C02K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,9.12883523,9.12883523,9.12883523,9.12883523
+MD-Control-power-room,MD-swbd-cuerpo-C02K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.528000836,0.528000836,0.528000836,0.528000836
+MD-Control-power-room,MD-swbd-cuerpo-C03K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Control-power-room,MD-swbd-cuerpo-C03K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08931608,4.90716004,5.04346956,5.04346956
+MD-Control-power-room,MD-swbd-cuerpo-C03K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136306926,0.136306926
+MD-Control-power-room,MD-swbd-cuerpo-C2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,13,0,0,0,0,28.5143599,101.946063,152.985305,152.985305
+MD-Control-power-room,MD-swbd-cuerpo-C2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,9,0,0,0,0,4.08930488,4.90716004,5.06383948,5.14530489
+MD-Control-power-room,MD-swbd-cuerpo-C2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,7,0,0,0,0,0.129371752,0.129371752,0.132147247,0.13631049
+MD-Control-power-room,MD-swhead-panel-01K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,8,0.000577599168,0.000577599168,0.000577599168,0.000577599168,0.0134816405,0.0134984825,0.0135153251,0.0135153251
+MD-Control-power-room,MD-swhead-panel-02K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,8,0.000577599168,0.000577599168,0.000577599168,0.000577599168,0.0127269784,0.0127438204,0.012760663,0.012760663
+MD-Control-power-room,MD-swhead-panel-03K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,4,0,0,0,0,3.54910088,3.54910088,3.54910088,3.54910088
+MD-Control-power-room,Nut-Z04,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,axial_disjoint,posed,56,0.000397921723,0.000397921723,0.000397921723,0.000397921723,inf,inf,inf,inf
+MD-Control-power-room,Nut-Z04,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0.000397921723,0.000397921723,0.000397921723,0.000397921723,149.133493,182.959918,332.09341,332.09341
+MD-Control-power-room,Nut-Z04,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,170,0,0,0,0,95.6593468,313.33792,591.650905,835.672851
+MD-Control-power-room,Nut-Z04,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,30,0,0,0,0,1.580431,3.74576383,7.17309761,7.17309761
+MD-Control-power-room,Nut-Z04B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,axial_disjoint,posed,56,3.2778682e-05,3.2778682e-05,3.2778682e-05,3.2778682e-05,inf,inf,inf,inf
+MD-Control-power-room,Nut-Z04B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,3.2778682e-05,3.2778682e-05,3.2778682e-05,3.2778682e-05,27.2250404,93.4407704,120.665813,120.665813
+MD-Control-power-room,Nut-Z04B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,172,0,0,0,0,44.1499997,217.942921,587.839791,764.797852
+MD-Control-power-room,Nut-Z04B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,28,0,0,0,0,1.580431,3.74576383,7.17309761,7.17309761
+MD-Control-power-room,chapon-485,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,8,0,0,0,0,10.5600447,122.152797,284.85666,284.856695
+MD-Control-power-room,cobre-valv,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,2,0,0,0,0,40.9304478,149.342112,257.753776,284.856692
+MD-Control-power-room,cuerpo-Boxs-485,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,2,0,0,0,0,277.464653,279.576653,281.688653,282.216653
+MD-Control-power-room,cuerpo-Boxs-485,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,0,0,0,0,3.16795137,5.27995137,7.39195137,7.91995137
+MD-Control-power-room,nt-SpUp-Spl,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,8,0.924282029,0.924282132,0.924282236,0.924282236,137.219245,217.157055,297.094821,302.459267
+MD-Control-power-room,nt-SpUp-Spl,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,8,0,0,3.98996478e-05,3.98996478e-05,73.806916,118.373867,162.940857,162.940981
+MD-Control-power-room,nut-Spl,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,8,0.924290213,0.924290213,0.924290213,0.924290213,88.6076197,199.802921,310.998222,316.362667
+MD-Control-power-room,nut-Spl,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,8,0,0,0,0,105.064506,165.260254,225.456,225.456
+MD-Control-power-room,nut-pf-Spl,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,8,0.92429572,0.924295872,0.924296025,0.924296025,38.3634751,200.93323,363.502985,368.867431
+MD-Control-power-room,nut-pf-Spl,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,8,0,7.39389667e-07,2.09653154e-05,2.09653154e-05,156.438915,242.32186,328.20483,328.204896
+MD-Control-power-room,nuty-22,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,128,0,0,0,0,64.3454969,250.269834,527.676414,658.781955
+MD-Control-power-room,nuty-22,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,20,0,0.00135859855,0.00135859855,0.00135859855,1.85211841,2.21760002,4.23490239,4.23490292
+MD-Control-power-room,nuty-22,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,8,0.00135859855,0.00135859855,0.00135859855,0.00135859855,0.00182145993,0.141973712,0.282125964,0.282125964
+MD-Control-power-room,planch-17,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,51,0,0,0,0,21.3102916,230.015414,566.333983,601.286407
+MD-Control-power-room,planch-17,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,8.73086645,8.73086645,8.73086645,8.73086645
+MD-Control-power-room,tapas-gral-32-A01,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,5,0,0,2.54705163e-05,2.54705163e-05,95.2958146,276.186397,279.962854,281.255197
+MD-Control-power-room,tapas-gral-32-A01,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,2.75457226,2.75457226,2.75457226,2.75457226
+MD-MTU-16V-652-MB81,MD-Rubber-02K,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,4,33.7867328,33.7867328,33.7867328,33.7867328,174.011979,331.04258,530.3648,554.489779
+MD-MTU-16V-652-MB81,MD-Rubber-03K,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,4,33.7867328,33.7867328,33.7867328,33.7867328,174.011979,331.04258,530.3648,554.489779
+MD-MTU-16V-652-MB81,MD-Rubber-04K,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,4,33.7867328,33.7867328,33.7867328,33.7867328,174.011979,331.04258,530.3648,554.489779
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1A,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,22,0,0,0,0,22.6104379,61.7728607,84.3832953,87.360015
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1A,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,36,29.9999991,29.9999995,30.0000001,30.0000001,135.425555,261.177994,444.391663,471.083983
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,26,0,0,8.53773646e-07,8.53773646e-07,15.4993212,42.1916432,73.0780632,84.383285
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,8.53773646e-08,4.26886823e-07,7.68396282e-07,8.53773646e-07,8.38819779,8.38819937,8.38820094,8.38820133
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1A,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,14,0,0,0,0,0.0700918101,0.0700918101,0.0995820592,0.11222942
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,22,0,0,0,0,22.6104379,61.7728607,84.3832953,87.360015
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1B,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,36,29.9999991,29.9999995,30.0000001,30.0000001,135.425555,261.177994,444.391663,471.083983
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,26,0,0,8.53773646e-07,8.53773646e-07,15.4993212,42.1916432,73.0780632,84.383285
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,8.53773646e-08,4.26886823e-07,7.68396282e-07,8.53773646e-07,8.38819779,8.38819936,8.38820094,8.38820133
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A1B,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,14,0,0,0,0,0.00836707842,0.00836707842,0.0810646391,0.112229421
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3A,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,22,0,0,0,0,22.6104379,61.7728607,84.3832953,87.360015
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3A,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,36,29.9999991,29.9999995,30.0000001,30.0000001,135.425555,261.177994,444.391663,471.083983
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,26,0,0,8.53773646e-07,8.53773646e-07,15.4993212,42.1916432,73.0780632,84.383285
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,8.53773646e-08,4.26886823e-07,7.68396282e-07,8.53773646e-07,8.38819779,8.38819936,8.38820094,8.38820133
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3A,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,14,0,0,0,0,0.129555718,0.169983744,0.169983744,0.169983744
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,22,0,0,0,0,22.6104379,61.7728607,84.3832953,87.360015
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3B,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,36,29.9999991,29.9999995,30.0000001,30.0000001,135.425555,261.177994,444.391663,471.083983
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,26,0,0,8.53773646e-07,8.53773646e-07,15.4993212,42.1916432,73.0780632,84.383285
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,8.53773646e-08,4.26886823e-07,7.68396282e-07,8.53773646e-07,8.38819779,8.38819936,8.38820094,8.38820133
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-A3B,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,14,0,0,0,0,0.0316164079,0.0316164079,0.0880394383,0.112229421
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B2A,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,22,0,0,0,0,22.6104379,61.7728607,84.3832953,87.360015
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B2A,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,36,29.9999991,29.9999995,30.0000001,30.0000001,135.425555,261.177994,444.391663,471.083983
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B2A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,26,0,0,8.53773646e-07,8.53773646e-07,15.4993212,42.1916432,73.0780632,84.383285
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B2A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,8.53773646e-08,4.26886823e-07,7.68396282e-07,8.53773646e-07,8.38819779,8.38819937,8.38820094,8.38820133
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B2A,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,2,0,0,0,0,0.112221606,0.112225079,0.112228552,0.11222942
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4A,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,22,0,0,0,0,22.6104379,61.7728607,84.3832953,87.360015
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4A,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,36,29.9999991,29.9999995,30.0000001,30.0000001,135.425555,261.177994,444.391663,471.083983
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,26,0,0,8.53773646e-07,8.53773646e-07,15.4993212,42.1916432,73.0780632,84.383285
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,8.53773646e-08,4.26886823e-07,7.68396282e-07,8.53773646e-07,8.38819779,8.38819936,8.38820094,8.38820133
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4A,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,2,0,0,0,0,0.112221605,0.112225079,0.112228552,0.11222942
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,22,0,0,0,0,22.6104379,61.7728607,84.3832953,87.360015
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4B,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,36,29.9999991,29.9999995,30.0000001,30.0000001,135.425555,261.177994,444.391663,471.083983
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,26,0,0,8.53773646e-07,8.53773646e-07,15.4993212,42.1916432,73.0780632,84.383285
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,8.53773646e-08,4.26886823e-07,7.68396282e-07,8.53773646e-07,8.38819779,8.38819936,8.38820094,8.38820133
+MD-MTU-16V-652-MB81,Md-Nut-Bolt-tank-B4B,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,2,0,0,0,0,0.112221605,0.112225079,0.112228552,0.112229421
+MD-Medio-Stern,MD-Base-escalones-02B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,axial_disjoint,posed,9,0,0,0,0,inf,inf,inf,inf
+MD-Medio-Stern,MD-Base-escalones-02B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,9,0,0,0,0,47.6154086,98.6094527,116.229278,117.55703
+MD-Medio-Stern,MD-Base-escalones-02B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,21,0,0,0,0,16.4885173,82.4418864,202.910409,253.638012
+MD-Medio-Stern,MD-Base-escalones-02B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,5.57830028,5.57830028,5.57830028,5.57830028
+MD-Medio-Stern,MD-Base-escalones-02B,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,8,0,0,0,0,0.634999237,0.634999237,0.635000469,0.635000469
+MD-Medio-Stern,MD-Div-nut-Midd,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,27,0,0,0,0,112.667031,358.023041,497.430868,506.32104
+MD-Medio-Stern,MD-Div-nut-Midd,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,152,4.28571437,17.1428569,25.7142865,30,10.5635419,206.243099,381.667237,508.574
+MD-Medio-Stern,MD-Div-nut-Midd,PLANE,angle_mismatch,rigid-frame pairing drift,intermediate,posed,4,4.28571466,4.28571487,4.28571508,4.28571508,4.75166243,5.54721853,6.34277486,6.3427753
+MD-Medio-Stern,MD-Div-nut-Midd,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,240.160517,253.160517,499.821043,506.321043
+MD-Medio-Stern,MD-Frames-middl-diesl-YL,CYLINDRICAL_SURFACE,angle_mismatch,rigid-frame pairing drift,axial_disjoint,posed,2,89.9999268,89.9999268,89.9999268,89.9999268,inf,inf,inf,inf
+MD-Medio-Stern,MD-Frames-middl-diesl-YL,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,axial_disjoint,posed,196,3.81819182e-06,3.81819182e-06,3.81819182e-06,3.81819182e-06,inf,inf,inf,inf
+MD-Medio-Stern,MD-Frames-middl-diesl-YL,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,196,0,0,0,0,345.360477,1545.36048,3885.36048,4440
+MD-Medio-Stern,MD-Frames-middl-diesl-YR,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0.000271710696,0.000271710696,0.000271710696,0.000271710696,0.00475982771,0.00475982771,0.00475982771,0.00475982771
+MD-Medio-Stern,MD-baranda-02B,PLANE,angle_mismatch,rigid-frame pairing drift,intermediate,posed,4,0.0113562611,0.0113562612,0.0113562612,0.0113562612,4.95820807,5.57666307,6.19511806,6.19511806
+MD-Medio-Stern,MD-baranda-02B,PLANE,angle_mismatch,surface_fit parameter drift,near_miss,posed,4,0.0113562611,0.0113562611,0.0113562612,0.0113562612,0.609550725,0.618454997,0.627359268,0.627359268
+MD-Medio-Stern,MD-base-stair-02B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,3.33081162e-05,3.33081162e-05,3.33081162e-05,3.33081162e-05,3.55592606,3.55592606,3.55592606,3.55592606
+MD-Medio-Stern,MD-base-stair-02B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,3,3.33103043e-05,3.33190566e-05,3.33190566e-05,3.33190566e-05,0.507926066,0.507926069,0.507931222,0.507932511
+MD-Medio-Stern,MD-base-stair-02B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,2,0.000626446133,0.000629327439,0.000632208745,0.000632929072,287.568329,287.56863,287.568931,287.569007
+MD-Medio-Stern,MD-base-stair-02B,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,2,0.000626446133,0.000629327439,0.000632208745,0.000632929072,0.0447872559,0.0450884036,0.0453895514,0.0454648383
+MD-Medio-Stern,MD-batery-bank-01-A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,147,0,0,0,0,92.5477787,302.38773,755.969422,907.16332
+MD-Medio-Stern,MD-batery-bank-01-B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,168,0,0,0,0,92.5478187,370.190863,907.163426,1058.35732
+MD-Medio-Stern,MD-batery-bank-02-A2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,147,0,0,0,0,92.5477787,302.38773,755.969422,907.16332
+MD-Medio-Stern,MD-batery-bank-02-B2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,168,0,0,0,0,92.5478187,370.190863,907.163426,1058.35732
+MD-Medio-Stern,MD-battery-bank-02A-03-A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,147,0,0,0,0,92.5477787,302.387761,755.969453,907.163351
+MD-Medio-Stern,MD-battery-bank-02A-03-B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,168,0,0,0,0,92.5478187,370.190863,907.163386,1058.35728
+MD-Medio-Stern,MD-battery-bank-02A-04-A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,147,0,0,0,0,92.5477787,302.387761,755.969453,907.163351
+MD-Medio-Stern,MD-battery-bank-02A-04-B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,168,0,0,0,0,92.5478187,370.190863,907.163386,1058.35728
+MD-Medio-Stern,MD-escalones-01AK,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,137,0,0,0,0,19.2716503,50.7276033,119.746246,152.182806
+MD-Medio-Stern,MD-escalones-01AK,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,14,0,0,0,0,2.39067889,4.94417603,8.79670179,9.88834363
+MD-Medio-Stern,MD-escalones-01AK,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.911650264,0.911650264,0.911650264,0.911650264
+MD-Medio-Stern,MD-escalones-02B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,150,0,0,0,0,32.9168119,85.16517,202.910411,253.638014
+MD-Medio-Stern,MD-escalones-02B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,0,0,0,0,5.46009557,5.70009557,5.94009557,6.00009557
+MD-Medio-Stern,MD-floor-ctrl-pw,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,10,0,0,0,0,0.00174193924,0.00174194418,0.0017419508,0.0017419508
+MD-Medio-Stern,MD-nuts-49,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,87,0,0,0,0,4.20000972,7.66344093,7.66348742,7.6634979
+MD-Medio-Stern,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08929524,4.90716004,5.04347514,5.04347514
+MD-Medio-Stern,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136312505,0.136312505
+MD-Medio-Stern,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,50.3643343,101.881376,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,10,0,0,0,0,4.08929915,4.90716719,8.66215954,9.12883523
+MD-Medio-Stern,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136323857,0.136323857
+MD-Medio-Stern,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,13,0,0,0,0,28.5143599,101.946063,152.985305,152.985305
+MD-Medio-Stern,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,9,0,0,0,0,4.08930488,4.90716004,5.06383948,5.14530489
+MD-Medio-Stern,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,7,0,0,0,0,0.129371752,0.129371752,0.132147247,0.13631049
+MD-Medio-Stern,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,11.9937249,12.9591298,13.8295457,14.0471497
+MD-Medio-Stern,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,9.12883523,9.12883523,9.12883523,9.12883523
+MD-Medio-Stern,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.528000836,0.528000836,0.528000836,0.528000836
+MD-Medio-Stern,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08931608,4.90716004,5.04346956,5.04346956
+MD-Medio-Stern,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136306926,0.136306926
+MD-Medio-Stern,MD-swbd-cuerpo-B0K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-B0K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08929524,4.90716004,5.04347514,5.04347514
+MD-Medio-Stern,MD-swbd-cuerpo-B0K2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136312505,0.136312505
+MD-Medio-Stern,MD-swbd-cuerpo-B1,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,50.3643343,101.881376,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-B1,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,10,0,0,0,0,4.08929915,4.90716719,8.66215954,9.12883523
+MD-Medio-Stern,MD-swbd-cuerpo-B1,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136323857,0.136323857
+MD-Medio-Stern,MD-swbd-cuerpo-B2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,13,0,0,0,0,28.5143599,101.946063,152.985305,152.985305
+MD-Medio-Stern,MD-swbd-cuerpo-B2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,9,0,0,0,0,4.08930488,4.90716004,5.06383948,5.14530489
+MD-Medio-Stern,MD-swbd-cuerpo-B2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,7,0,0,0,0,0.129371752,0.129371752,0.132147247,0.13631049
+MD-Medio-Stern,MD-swbd-cuerpo-B2K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,11.9937249,12.9591298,13.8295457,14.0471497
+MD-Medio-Stern,MD-swbd-cuerpo-B2K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,9.12883523,9.12883523,9.12883523,9.12883523
+MD-Medio-Stern,MD-swbd-cuerpo-B2K2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.528000836,0.528000836,0.528000836,0.528000836
+MD-Medio-Stern,MD-swbd-cuerpo-B3K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-B3K2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08931608,4.90716004,5.04346956,5.04346956
+MD-Medio-Stern,MD-swbd-cuerpo-B3K2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136306926,0.136306926
+MD-Medio-Stern,MD-swbd-cuerpo-C00K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-C00K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08929524,4.90716004,5.04347514,5.04347514
+MD-Medio-Stern,MD-swbd-cuerpo-C00K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136312505,0.136312505
+MD-Medio-Stern,MD-swbd-cuerpo-C01K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,50.3643343,101.881376,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-C01K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,10,0,0,0,0,4.08929915,4.90716719,8.66215954,9.12883523
+MD-Medio-Stern,MD-swbd-cuerpo-C01K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136323857,0.136323857
+MD-Medio-Stern,MD-swbd-cuerpo-C02K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,11.9937249,12.9591298,13.8295457,14.0471497
+MD-Medio-Stern,MD-swbd-cuerpo-C02K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,9.12883523,9.12883523,9.12883523,9.12883523
+MD-Medio-Stern,MD-swbd-cuerpo-C02K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.528000836,0.528000836,0.528000836,0.528000836
+MD-Medio-Stern,MD-swbd-cuerpo-C03K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-Medio-Stern,MD-swbd-cuerpo-C03K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08931608,4.90716004,5.04346956,5.04346956
+MD-Medio-Stern,MD-swbd-cuerpo-C03K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136306926,0.136306926
+MD-Medio-Stern,MD-swbd-cuerpo-C2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,13,0,0,0,0,28.5143599,101.946063,152.985305,152.985305
+MD-Medio-Stern,MD-swbd-cuerpo-C2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,9,0,0,0,0,4.08930488,4.90716004,5.06383948,5.14530489
+MD-Medio-Stern,MD-swbd-cuerpo-C2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,7,0,0,0,0,0.129371752,0.129371752,0.132147247,0.13631049
+MD-Medio-Stern,MD-swhead-panel-01K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,8,0.000577599168,0.000577599168,0.000577599168,0.000577599168,0.0134816406,0.0134984835,0.0135153265,0.0135153265
+MD-Medio-Stern,MD-swhead-panel-02K,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,8,0.000577599168,0.000577599168,0.000577599168,0.000577599168,0.0127269773,0.0127438201,0.012760663,0.012760663
+MD-Medio-Stern,MD-swhead-panel-03K,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,4,0,0,0,0,3.54910088,3.54910088,3.54910088,3.54910088
+MD-Medio-Stern,MD-varillas-dw,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,103.231898,109.759491,111.359491,111.759491
+MD-Medio-Stern,Nut-Z04,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,axial_disjoint,posed,28,0.000397918975,0.000397918975,0.000397918975,0.000397918975,inf,inf,inf,inf
+MD-Medio-Stern,Nut-Z04,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0.000397918975,0.000397918975,0.000397918975,0.000397918975,155.898748,182.959882,302.266654,332.093346
+MD-Medio-Stern,Nut-Z04,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,170,0,0,0,0,95.6593467,313.33792,591.650905,835.672851
+MD-Medio-Stern,Nut-Z04,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,30,0,0,0,0,1.58043098,3.74576381,7.17309758,7.17309758
+MD-Medio-Stern,Nut-Z04B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,axial_disjoint,posed,28,3.2778682e-05,3.2778682e-05,3.2778682e-05,3.2778682e-05,inf,inf,inf,inf
+MD-Medio-Stern,Nut-Z04B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,3.2778682e-05,3.2778682e-05,3.2778682e-05,3.2778682e-05,40.4711609,93.4476385,115.229273,120.674682
+MD-Medio-Stern,Nut-Z04B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,172,0,0,0,0,44.1499997,217.942921,587.839791,764.797852
+MD-Medio-Stern,Nut-Z04B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,28,0,0,0,0,1.58043098,3.74576381,7.17309758,7.17309758
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02A,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,half-cylinder/seam,seam,posed,23,0,0,0,0,inf,inf,inf,inf
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02A,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,axial_disjoint,posed,315,0,0,0,0,inf,inf,inf,inf
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02A,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,12,0,0,0,0,161.821662,506.728538,851.635415,907.139943
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,628,0,0,0,0,90.7018766,367.190658,755.949966,907.139966
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02A,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,14,0,0,0,0,4.99999815,6.49999815,7.99999815,7.99999815
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,half-cylinder/seam,seam,posed,23,0,0,0,0,inf,inf,inf,inf
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,axial_disjoint,posed,315,0,0,0,0,inf,inf,inf,inf
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02B,CYLINDRICAL_SURFACE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,12,0,0,0,0,161.821755,506.728631,851.635508,907.140036
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,628,0,0,0,0,90.7017984,367.190658,755.949888,907.139888
+MD-Medio-Stern,Varrilla-Cobre-PsiT-Ngt-02B,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,14,0,0,0,0,4.99999815,6.49999815,7.99999815,7.99999815
+MD-Medio-Stern,chapon-485,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,8,0,0,0,0,10.5600447,122.152797,284.85666,284.856695
+MD-Medio-Stern,cobre-valv,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,2,0,0,0,0,40.9304478,149.342112,257.753776,284.856692
+MD-Medio-Stern,cuerpo-Boxs-485,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,2,0,0,0,0,277.464653,279.576653,281.688653,282.216653
+MD-Medio-Stern,cuerpo-Boxs-485,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,2,0,0,0,0,3.16795137,5.27995137,7.39195137,7.91995137
+MD-Medio-Stern,nt-SpUp-Spl,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,8,0.924282026,0.924282132,0.924282238,0.924282238,137.219245,217.157055,297.094821,302.459267
+MD-Medio-Stern,nt-SpUp-Spl,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,8,0,0,3.98996478e-05,3.98996478e-05,73.806916,118.373867,162.940857,162.940981
+MD-Medio-Stern,nut-Spl,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,8,0.924290214,0.924290214,0.924290214,0.924290214,88.6076197,199.802921,310.998222,316.362667
+MD-Medio-Stern,nut-Spl,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,8,0,0,0,0,105.064506,165.260254,225.456,225.456
+MD-Medio-Stern,nut-pf-Spl,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,8,0.924295716,0.924295872,0.924296027,0.924296027,38.3634751,200.93323,363.502985,368.867431
+MD-Medio-Stern,nut-pf-Spl,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,8,0,6.03709135e-07,2.09653154e-05,2.09653154e-05,156.438915,242.32186,328.20483,328.204896
+MD-Medio-Stern,nuty-22,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,128,0,0,0,0,64.3454969,250.269834,527.676414,658.781955
+MD-Medio-Stern,nuty-22,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,20,0,0.00135859587,0.00135859587,0.00135859587,1.8521184,2.21760002,4.23490237,4.2349029
+MD-Medio-Stern,nuty-22,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,8,0.00135859587,0.00135859587,0.00135859587,0.00135859587,0.00182145733,0.141973709,0.28212596,0.28212596
+MD-Medio-Stern,planch-17,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,51,0,0,0,0,21.3102916,230.015414,566.333983,601.286407
+MD-Medio-Stern,planch-17,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,8.73086645,8.73086645,8.73086645,8.73086645
+MD-Medio-Stern,tapas-gral-32-A01,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,5,0,0,2.5456203e-05,2.5456203e-05,95.2958146,276.186397,279.962854,281.255197
+MD-Medio-Stern,tapas-gral-32-A01,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,2.75457226,2.75457226,2.75457226,2.75457226
+MD-Medio-Stern,varillas-01AK,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,103.231999,109.759999,111.359999,111.759999
+MD-Medio-Stern,varillas-01AK,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.00247400461,0.00247400461,0.00247400461,0.00247400461
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08929524,4.90716004,5.04347514,5.04347514
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A0K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136312505,0.136312505
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,50.3643343,101.881376,101.946063,101.946063
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,10,0,0,0,0,4.08929915,4.90716719,8.66215954,9.12883523
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A1-2019,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136323857,0.136323857
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,13,0,0,0,0,28.5143599,101.946063,152.985305,152.985305
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,9,0,0,0,0,4.08930488,4.90716004,5.06383948,5.14530489
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A2,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,7,0,0,0,0,0.129371752,0.129371752,0.132147247,0.13631049
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,3,0,0,0,0,11.9937249,12.9591298,13.8295457,14.0471497
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,1,0,0,0,0,9.12883523,9.12883523,9.12883523,9.12883523
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A2K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,1,0,0,0,0,0.528000836,0.528000836,0.528000836,0.528000836
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,4,0,0,0,0,101.855501,101.946063,101.946063,101.946063
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,intermediate,posed,7,0,0,0,0,4.08931608,4.90716004,5.04346956,5.04346956
+MD-swbd-panel-0A1w,MD-swbd-cuerpo-A3K Geometry,PLANE,offset_or_radius_mismatch,surface_fit parameter drift,near_miss,posed,5,0,0,0,0,0.129371752,0.129371752,0.136306926,0.136306926
+VM-vela-Mast,VM-tapas-bas-flrd,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,1,14.529868,14.529868,14.529868,14.529868,1.40968927,1.40968927,1.40968927,1.40968927
+VM-vela-Mast,VM-tapas-bas-flrd,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,9,0,0,0,0,3017.57176,3419.85455,4346.3173,4346.3173
+submarine-Tr-1700-S42-vela-Mast,VM-tapas-bas-flrd,PLANE,angle_mismatch,rigid-frame pairing drift,far,posed,2,14.529868,14.529868,14.529868,14.529868,3441.73275,4569.63017,5697.52759,5979.50195
+submarine-Tr-1700-S42-vela-Mast,VM-tapas-bas-flrd,PLANE,offset_or_radius_mismatch,rigid-frame pairing drift,far,posed,6,0,0,0,0,1028.613,1033.893,4607.50533,4607.50533
