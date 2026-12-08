@@ -269,6 +269,13 @@ MAX_LOOP_COUNTS = 64
 
 _F32 = struct.Struct("<f")
 
+#: The four LSB-first 2-bit slots of every table byte, precomputed: the
+#: table walk is one of the decoder's hottest loops and the shift/mask
+#: quadruple is the same for all 256 byte values.
+_SLOT_QUADS = tuple(
+    (b & 3, (b >> 2) & 3, (b >> 4) & 3, (b >> 6) & 3) for b in range(256)
+)
+
 # Table value -> f32 words written (0 = skip: the element carries no
 # coordinates in the region — the curve entries, U4).
 SHAPES = {0: 3, 1: 0, 2: 1, 3: 2}
@@ -368,9 +375,10 @@ def layout(payload: bytes, element_count: int):
 def table_slots(payload: bytes, table_start: int, table_len: int, element_count: int):
     """The 2-bit table: LSB-first slots, one per element."""
     slots = []
+    extend = slots.extend
+    quads = _SLOT_QUADS
     for i in range(table_start, table_start + table_len):
-        b = payload[i]
-        slots += [(b >> 0) & 3, (b >> 2) & 3, (b >> 4) & 3, (b >> 6) & 3]
+        extend(quads[payload[i]])
     return slots[:element_count]
 
 
@@ -401,10 +409,13 @@ def decode_region(payload: bytes, element_count: int):
     pos = region_start
     x = y = z = 0.0  # the initial LCP state is the origin (P1i subsumed)
     elements = []
+    append = elements.append
+    unpack = _F32.unpack_from
+    shapes = SHAPES
     for i, v in enumerate(slots):
-        shape = SHAPES[v]
+        shape = shapes[v]
         if shape == 0:
-            elements.append((v, None))
+            append((v, None))
             continue
         if pos + 4 * shape > region_end:
             raise ExportError(
@@ -416,22 +427,41 @@ def decode_region(payload: bytes, element_count: int):
                 "table law (U3-variant residue)",
             )
         if shape == 3:
-            x, y, z = _f32(payload, pos), _f32(payload, pos + 4), _f32(payload, pos + 8)
-            vals = (x, y, z)
+            x = unpack(payload, pos)[0]
+            y = unpack(payload, pos + 4)[0]
+            z = unpack(payload, pos + 8)[0]
+            if not (
+                x == x and abs(x) < 1e9
+                and y == y and abs(y) < 1e9
+                and z == z and abs(z) < 1e9
+            ):
+                raise ExportError(
+                    "undecoded-variant",
+                    f"non-finite or implausible coordinate at element {i} "
+                    f"(write shape {v}): {(x, y, z)!r}",
+                )
         elif shape == 2:
-            y, z = _f32(payload, pos), _f32(payload, pos + 4)
-            vals = (y, z)
+            y = unpack(payload, pos)[0]
+            z = unpack(payload, pos + 4)[0]
+            if not (
+                y == y and abs(y) < 1e9
+                and z == z and abs(z) < 1e9
+            ):
+                raise ExportError(
+                    "undecoded-variant",
+                    f"non-finite or implausible coordinate at element {i} "
+                    f"(write shape {v}): {(y, z)!r}",
+                )
         else:
-            z = _f32(payload, pos)
-            vals = (z,)
-        if not all(_nice(c) for c in vals):
-            raise ExportError(
-                "undecoded-variant",
-                f"non-finite or implausible coordinate at element {i} "
-                f"(write shape {v}): {vals!r}",
-            )
+            z = unpack(payload, pos)[0]
+            if not (z == z and abs(z) < 1e9):
+                raise ExportError(
+                    "undecoded-variant",
+                    f"non-finite or implausible coordinate at element {i} "
+                    f"(write shape {v}): {(z,)!r}",
+                )
         pos += 4 * shape
-        elements.append((v, (x, y, z)))
+        append((v, (x, y, z)))
     if pos != region_end:
         raise ExportError(
             "undecoded-variant",
@@ -739,6 +769,12 @@ def parse_strip_records(data, lo: int, hi: int, element_count: int, elements=Non
                                 break
                             counts.append(value)
                             counts_total += value
+                            if counts_total > n:
+                                # Counts are non-negative: once the running
+                                # sum passes n no longer prefix can total it,
+                                # so the scan can stop early (same candidate
+                                # set as the full k walk).
+                                break
                         if counts_total != n:
                             continue
                         if k > BASE_LOOP_COUNTS and 0 in counts:
@@ -1407,28 +1443,52 @@ def _loop_triangles(mk, idxs, points):
     ranks (indices into ``points``, the exported vertex list)."""
     lp = [points[i] for i in idxs]
     triangles = []
+    append = triangles.append
     degenerate = 0
+    n = len(lp)
+    if n < 3:
+        # Fewer than three points emit no triangle under either semantic
+        # (the fan needs lp[0] + two more; the strip needs three); the
+        # pre-optimization loop also never touched idxs[0]/lp[0] here.
+        return triangles, degenerate
     if mk == 0x4C:
-        for t in range(1, len(lp) - 1):
-            tri = (idxs[0], idxs[t], idxs[t + 1])
-            a, b, c = lp[0], lp[t], lp[t + 1]
+        i0 = idxs[0]
+        a = lp[0]
+        for t in range(1, n - 1):
+            b = lp[t]
+            c = lp[t + 1]
             if a == b or b == c or a == c:
                 degenerate += 1
                 continue
-            triangles.append(tri)
+            append((i0, idxs[t], idxs[t + 1]))
     else:
-        for t in range(len(lp) - 2):
-            tri = (idxs[t], idxs[t + 1], idxs[t + 2])
-            if t % 2 == 1:
-                tri = (tri[2], tri[1], tri[0])
-            a, b, c = lp[t], lp[t + 1], lp[t + 2]
+        for t in range(n - 2):
+            a = lp[t]
+            b = lp[t + 1]
+            c = lp[t + 2]
             if a == b or b == c or a == c:
                 degenerate += 1
                 continue
-            if _cross_zero(a, b, c):
+            # Inlined :func:`_cross_zero`: the same three products in the
+            # same order, compared against zero (the tuple equality of the
+            # helper is elementwise ``== 0.0``).
+            abx = b[0] - a[0]
+            aby = b[1] - a[1]
+            abz = b[2] - a[2]
+            acx = c[0] - a[0]
+            acy = c[1] - a[1]
+            acz = c[2] - a[2]
+            if (
+                aby * acz - abz * acy == 0.0
+                and abz * acx - abx * acz == 0.0
+                and abx * acy - aby * acx == 0.0
+            ):
                 degenerate += 1
                 continue
-            triangles.append(tri)
+            if t % 2 == 1:
+                append((idxs[t + 2], idxs[t + 1], idxs[t]))
+            else:
+                append((idxs[t], idxs[t + 1], idxs[t + 2]))
     return triangles, degenerate
 
 
@@ -1484,24 +1544,52 @@ def _loop_triangles_split(mk, idxs, points):
     lp = [points[i] for i in idxs]
     real = []
     degen = []
+    add_real = real.append
+    add_degen = degen.append
+    n = len(lp)
+    if n < 3:
+        return real, 0, degen
     if mk == 0x4C:
-        for t in range(1, len(lp) - 1):
-            tri = (idxs[0], idxs[t], idxs[t + 1])
-            a, b, c = lp[0], lp[t], lp[t + 1]
+        i0 = idxs[0]
+        a = lp[0]
+        for t in range(1, n - 1):
+            b = lp[t]
+            c = lp[t + 1]
             if a == b or b == c or a == c:
-                degen.append(tri)
+                add_degen((i0, idxs[t], idxs[t + 1]))
                 continue
-            real.append(tri)
+            add_real((i0, idxs[t], idxs[t + 1]))
     else:
-        for t in range(len(lp) - 2):
-            tri = (idxs[t], idxs[t + 1], idxs[t + 2])
-            if t % 2 == 1:
-                tri = (tri[2], tri[1], tri[0])
-            a, b, c = lp[t], lp[t + 1], lp[t + 2]
-            if a == b or b == c or a == c or _cross_zero(a, b, c):
-                degen.append(tri)
+        for t in range(n - 2):
+            a = lp[t]
+            b = lp[t + 1]
+            c = lp[t + 2]
+            # Inlined :func:`_cross_zero` (same products, same order).
+            abx = b[0] - a[0]
+            aby = b[1] - a[1]
+            abz = b[2] - a[2]
+            acx = c[0] - a[0]
+            acy = c[1] - a[1]
+            acz = c[2] - a[2]
+            if (
+                a == b
+                or b == c
+                or a == c
+                or (
+                    aby * acz - abz * acy == 0.0
+                    and abz * acx - abx * acz == 0.0
+                    and abx * acy - aby * acx == 0.0
+                )
+            ):
+                if t % 2 == 1:
+                    add_degen((idxs[t + 2], idxs[t + 1], idxs[t]))
+                else:
+                    add_degen((idxs[t], idxs[t + 1], idxs[t + 2]))
                 continue
-            real.append(tri)
+            if t % 2 == 1:
+                add_real((idxs[t + 2], idxs[t + 1], idxs[t]))
+            else:
+                add_real((idxs[t], idxs[t + 1], idxs[t + 2]))
     return real, len(degen), degen
 
 
@@ -1759,12 +1847,14 @@ def _triangulate(
     """
     written_rank: dict[int, int] = {}
     skips: set[int] = set()
+    points = []
+    add_point = points.append
     for i, (_v, pt) in enumerate(elements):
         if pt is None:
             skips.add(i)
         else:
-            written_rank[i] = len(written_rank)
-    points = [pt for _v, pt in elements if pt is not None]
+            written_rank[i] = len(points)
+            add_point(pt)
     if track_faces and tracker is None:
         tracker = _FaceTracker()
     tri_face_ids: list[int] = []
@@ -1792,7 +1882,7 @@ def _triangulate(
         nonlocal primary_skips, primary_kept, kept_loops, relist_forced
         if not loop:
             return
-        if any(r in skips for r in loop):
+        if not skips.isdisjoint(loop):
             loops_curve_entry += 1
             dropped.append(
                 (kind, normal, loop, rec_id) if track_faces else (kind, normal, loop)
@@ -1803,15 +1893,19 @@ def _triangulate(
         idxs = [written_rank[r] for r in loop]
         tris, deg = _loop_triangles(kind, idxs, points)
         degenerate += deg
-        area = loop_area(tris, points)
         # The primary-loop seam (2026-11-18, #34): the same incremental
         # manifold guard the weld and the extended family use, made
         # fidelity-neutral by the area rule — a refused loop is dropped
         # only when it is <= PRIMARY_LOOP_AREA_REL of the store mesh's
         # area (a sliver over-using an edge); a larger over-use is real
-        # surface and is kept as before, counted and named.
+        # surface and is kept as before, counted and named.  The area is
+        # only needed on the refused arm (the guard admits most loops),
+        # so it is computed there instead of for every loop.
         if not guard.admit(tris):
-            if seam_area is not None and area <= PRIMARY_LOOP_AREA_REL * seam_area:
+            if (
+                seam_area is not None
+                and loop_area(tris, points) <= PRIMARY_LOOP_AREA_REL * seam_area
+            ):
                 primary_skips += 1
                 return
             if relist_skip:
@@ -1844,7 +1938,7 @@ def _triangulate(
         rec_dropped = []
         for j in range(0, 3 * rec.triangles, 3):
             loop = rec.refs[j : j + 3]
-            if any(r in skips for r in loop):
+            if not skips.isdisjoint(loop):
                 rec_dropped.append(
                     (0x42, rec.normal, loop, rec_id)
                     if track_faces
@@ -1862,7 +1956,7 @@ def _triangulate(
             if not loop:
                 continue
             kind = 0x42 if index < rec.strips else 0x4C
-            if any(r in skips for r in loop):
+            if not skips.isdisjoint(loop):
                 rec_dropped.append(
                     (kind, rec.normal, loop, rec_id)
                     if track_faces
@@ -1925,7 +2019,7 @@ def _triangulate(
             # Unified 4-bit bitmask: 0x44 (0100) is closed polygon fan (0x4C
             # without normal), 0x41 (0001) is triangle list (3-ref loops).
             kind = 0x4C if mk == 0x44 else 0x42
-            if any(r in skips for r in loop):
+            if not skips.isdisjoint(loop):
                 loops_curve_entry += 1
                 dropped.append(
                     (kind, normal, loop, rec_id)
