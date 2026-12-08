@@ -29,6 +29,7 @@ from catpart.brep.freeform_fit import (
     analyze_freeform_group,
     fit_freeform_group,
     normal_chart,
+    ruling_strip_chart,
     spherical_chart,
     spine_chart,
 )
@@ -327,3 +328,4 @@ def test_chart_builders_reject_degenerate_input():
     assert normal_chart([(0.0, 0.0, 0.0)]) is None
     assert spine_chart([(0.0, 0.0, 0.0)] * 4) is None
     assert spherical_chart([(1.0, 0.0, 0.0)] * 4) is None
+    assert ruling_strip_chart([(0.0, 0.0, 0.0)] * 4, []) is None
