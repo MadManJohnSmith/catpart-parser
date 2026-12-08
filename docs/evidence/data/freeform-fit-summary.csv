@@ -1,0 +1,5 @@
+class,description,n_faces,n_fitted,fit_rate_pct,n_parts,parts_all_fitted,max_mm_max,rms_max,elapsed_s
+c_fillet_blend,developable with one curvature ~0 and the other non-zero and non-constant: variable-radius blend/fillet signature,22,0,0,5,0,,,6.85860414
+d_freeform,smooth single-region free-form patch with no analytic fit,24,0,0,6,0,,,6.02485821
+unexplained,none of the dyn-31 explanations,83,0,0,18,0,,,40.1219808
+all,all c_fillet_blend + d_freeform + unexplained face groups,129,0,0,18,0,,,53.0054431
