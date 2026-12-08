@@ -29,6 +29,15 @@ field:
     saddle succeeds while a genuinely folded projection still fails the
     residual gate.
 
+``ruling-strip``
+    A boundary-aligned strip chart: the boundary loop is split into four
+    chains at its strongest corners, the two opposite chains with the
+    largest total length become the rails (``v = 0`` / ``v = 1``), the
+    other two become the ends, ``u`` runs along the rails and the interior
+    is the harmonic extension of those boundary values.  On a blend band
+    the rails are the contact curves, so the chart follows the ruling
+    direction and stays close to isometric on a strip.
+
 The tensor-product solver is clamped bicubic with an adaptive control net
 (4x4 through 16x16) and an affine-background ridge plus a normalised
 Laplacian smoothing term that pins sparsely supported corner controls.
@@ -74,6 +83,7 @@ __all__ = [
     "fit_freeform_group",
     "harmonic_chart",
     "normal_chart",
+    "ruling_strip_chart",
     "spherical_chart",
     "spine_chart",
     "stereographic_chart",
@@ -131,6 +141,16 @@ HARMONIC_TIME_BUDGET_S = 2.0
 HARMONIC_SOR = 1.8
 #: Stop when the largest UV update is below this.
 HARMONIC_TOL = 1e-11
+#: The ruling-strip chart solves its own Laplace problem; same guards.
+STRIP_MAX_POINTS = 2500
+STRIP_MAX_ITERATIONS = 1200
+STRIP_TIME_BUDGET_S = 2.0
+STRIP_SOR = 1.8
+STRIP_TOL = 1e-11
+#: A boundary loop shorter than this cannot define four usable chains.
+STRIP_MIN_BOUNDARY = 12
+#: Turning angle (degrees) that marks a boundary corner candidate.
+STRIP_CORNER_DEG = 25.0
 #: Ridge toward the affine background (fills unsupported corner controls).
 RIDGE_REL = 1e-9
 #: Normalised-Laplacian smoothing of the control net.
@@ -1577,6 +1597,380 @@ def harmonic_chart(
     return Chart("harmonic-disk", parameters, mapper)
 
 
+def _boundary_loop(triangles: Sequence[Triangle3]) -> list[Point3] | None:
+    """Ordered boundary loop of a manifold-with-boundary triangle mesh.
+
+    ``None`` unless every boundary vertex has exactly two boundary
+    neighbours and the boundary is a single closed chain: the strip chart
+    has no seam to open a closed tube with and no second rail for a hole.
+    """
+
+    owners = _edge_owners(triangles)
+    boundary = [edge for edge, shared in owners.items() if len(shared) == 1]
+    if len(boundary) < 3:
+        return None
+    neighbours: dict[Point3, set[Point3]] = {}
+    for first, second in boundary:
+        neighbours.setdefault(first, set()).add(second)
+        neighbours.setdefault(second, set()).add(first)
+    if any(len(item) != 2 for item in neighbours.values()):
+        return None
+    start = min(neighbours)
+    loop = [start]
+    previous: Point3 | None = None
+    current = start
+    while True:
+        following = [item for item in neighbours[current] if item != previous]
+        if not following:
+            return None
+        candidate = min(following)
+        if candidate == start:
+            break
+        if candidate in loop:
+            return None
+        loop.append(candidate)
+        previous, current = current, candidate
+    if len(loop) != len(neighbours):
+        return None
+    return loop
+
+
+def _strip_corners(loop: Sequence[Point3]) -> list[int] | None:
+    """Four loop positions splitting the boundary into rails and ends.
+
+    The strongest turning angles are the junctions where a blend band meets
+    its ends; they are taken with a minimum loop separation so a finely
+    tessellated corner cannot consume two slots.  A corner-free oval falls
+    back to the four equal-perimeter points.
+    """
+
+    count = len(loop)
+    turning: list[float] = []
+    for index in range(count):
+        before = _sub(loop[index], loop[index - 1])
+        after = _sub(loop[(index + 1) % count], loop[index])
+        length_before = _norm(before)
+        length_after = _norm(after)
+        if length_before <= 0.0 or length_after <= 0.0:
+            turning.append(0.0)
+            continue
+        cosine = max(
+            -1.0,
+            min(1.0, _dot(before, after) / (length_before * length_after)),
+        )
+        turning.append(math.degrees(math.acos(cosine)))
+    separation = max(2, count // 64)
+    picked: list[int] = []
+    for index in sorted(
+        range(count), key=lambda item: turning[item], reverse=True
+    ):
+        if len(picked) == 4:
+            break
+        if turning[index] < STRIP_CORNER_DEG:
+            break
+        if all(
+            min((index - other) % count, (other - index) % count) > separation
+            for other in picked
+        ):
+            picked.append(index)
+    if len(picked) == 4:
+        return sorted(picked)
+    lengths = [
+        _norm(_sub(loop[(index + 1) % count], loop[index]))
+        for index in range(count)
+    ]
+    total = sum(lengths)
+    if total <= 0.0:
+        return None
+    targets = [0.25 * total, 0.5 * total, 0.75 * total]
+    picked = [0]
+    accumulated = 0.0
+    for index, length in enumerate(lengths):
+        accumulated += length
+        while targets and accumulated >= targets[0]:
+            picked.append(index)
+            targets.pop(0)
+    unique = sorted(set(picked))
+    return unique if len(unique) == 4 else None
+
+
+def _strip_harmonic(
+    adjacency: Sequence[set[int]],
+    boundary: dict[int, Point2],
+    *,
+    deadline: float,
+) -> list[Point2] | None:
+    """Harmonic extension of fixed boundary UV values (SOR)."""
+
+    values: list[Point2] = [
+        boundary.get(index, (0.5, 0.5)) for index in range(len(adjacency))
+    ]
+    interior = [
+        index for index in range(len(adjacency)) if index not in boundary
+    ]
+    for iteration in range(STRIP_MAX_ITERATIONS):
+        if iteration % 25 == 24 and time.monotonic() > deadline:
+            break
+        largest = 0.0
+        for index in interior:
+            neighbours = adjacency[index]
+            if not neighbours:
+                continue
+            inverse = 1.0 / len(neighbours)
+            average_u = sum(values[item][0] for item in neighbours) * inverse
+            average_v = sum(values[item][1] for item in neighbours) * inverse
+            current_u, current_v = values[index]
+            next_u = current_u + STRIP_SOR * (average_u - current_u)
+            next_v = current_v + STRIP_SOR * (average_v - current_v)
+            values[index] = (next_u, next_v)
+            largest = max(
+                largest, abs(next_u - current_u), abs(next_v - current_v)
+            )
+        if largest < STRIP_TOL:
+            break
+    if any(
+        not (math.isfinite(item[0]) and math.isfinite(item[1]))
+        for item in values
+    ):
+        return None
+    return values
+
+
+def _closest_barycentric(
+    point: Point3, a: Point3, b: Point3, c: Point3
+) -> tuple[float, float, float]:
+    """Barycentric coordinates of the closest point of triangle ``abc``.
+
+    Ericson's region test: the closest point is projected into a vertex, an
+    edge or the interior, and the returned weights sum to one.
+    """
+
+    ab = _sub(b, a)
+    ac = _sub(c, a)
+    ap = _sub(point, a)
+    d1 = _dot(ab, ap)
+    d2 = _dot(ac, ap)
+    if d1 <= 0.0 and d2 <= 0.0:
+        return 1.0, 0.0, 0.0
+    bp = _sub(point, b)
+    d3 = _dot(ab, bp)
+    d4 = _dot(ac, bp)
+    if d3 >= 0.0 and d4 <= d3:
+        return 0.0, 1.0, 0.0
+    vc = d1 * d4 - d3 * d2
+    if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
+        fraction = d1 / (d1 - d3)
+        return 1.0 - fraction, fraction, 0.0
+    cp = _sub(point, c)
+    d5 = _dot(ab, cp)
+    d6 = _dot(ac, cp)
+    if d6 >= 0.0 and d5 <= d6:
+        return 0.0, 0.0, 1.0
+    vb = d5 * d2 - d1 * d6
+    if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
+        fraction = d2 / (d2 - d6)
+        return 1.0 - fraction, 0.0, fraction
+    va = d3 * d6 - d5 * d4
+    if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0:
+        fraction = (d4 - d3) / ((d4 - d3) + (d5 - d6))
+        return 0.0, 1.0 - fraction, fraction
+    denominator = va + vb + vc
+    if denominator == 0.0:
+        return 1.0, 0.0, 0.0
+    inverse = 1.0 / denominator
+    middle = vb * inverse
+    last = vc * inverse
+    return 1.0 - middle - last, middle, last
+
+
+def ruling_strip_chart(
+    points: Sequence[Point3], triangles: Sequence[Triangle3]
+) -> Chart | None:
+    """Boundary-ruling strip UV chart for a single-boundary patch.
+
+    The boundary loop is cut at four corner positions into four chains; the
+    two opposite chains with the larger total length are the *rails* and the
+    other two are the *ends*.  Along rail A ``v = 0`` and along rail B
+    ``v = 1``, ``u`` runs from the end before rail A to the end after it, and
+    the ends blend ``v`` linearly, so the boundary assignment is a continuous
+    Coons frame.  The interior UV is the harmonic extension of that frame:
+    on a blend band the rails are its contact curves and the parameter lines
+    follow the ruling direction, which is what a tensor-product net needs to
+    stay near-isometric on a strip.
+
+    Refused (``None``) for closed tubes, several boundary loops, groups over
+    the point budget and degenerate frames.  The chart is a pure
+    parameterisation: every residual, Jacobian and schema gate is still
+    applied by the caller.
+    """
+
+    if len(points) < MIN_POINTS or len(points) > STRIP_MAX_POINTS:
+        return None
+    if len(triangles) < 4:
+        return None
+    loop = _boundary_loop(triangles)
+    if loop is None or len(loop) < STRIP_MIN_BOUNDARY:
+        return None
+    corners = _strip_corners(loop)
+    if corners is None:
+        return None
+    index = {point: position for position, point in enumerate(points)}
+    try:
+        loop_index = [index[point] for point in loop]
+    except KeyError:
+        return None
+    adjacency: list[set[int]] = [set() for _ in points]
+    for triangle in triangles:
+        try:
+            corners_index = [index[point] for point in triangle]
+        except KeyError:
+            return None
+        for start, end in (
+            (corners_index[0], corners_index[1]),
+            (corners_index[1], corners_index[2]),
+            (corners_index[2], corners_index[0]),
+        ):
+            adjacency[start].add(end)
+            adjacency[end].add(start)
+    if any(not neighbours for neighbours in adjacency):
+        return None
+    segments: list[list[int]] = []
+    lengths: list[float] = []
+    for position in range(4):
+        start = corners[position]
+        end = corners[(position + 1) % 4]
+        chain = [start]
+        current = start
+        while current != end:
+            current = (current + 1) % len(loop)
+            chain.append(current)
+        segments.append(chain)
+        lengths.append(
+            sum(
+                _norm(_sub(loop[chain[step]], loop[chain[step + 1]]))
+                for step in range(len(chain) - 1)
+            )
+        )
+    if min(lengths) <= 0.0:
+        return None
+    if lengths[0] + lengths[2] >= lengths[1] + lengths[3]:
+        rail_a, rail_b = 0, 2
+    else:
+        rail_a, rail_b = 1, 3
+    end_after = (rail_a + 1) % 4
+    boundary: dict[int, Point2] = {}
+    for position, chain in enumerate(segments):
+        steps = max(1, len(chain) - 1)
+        for step, loop_position in enumerate(chain):
+            fraction = step / steps
+            if position == rail_a:
+                uv = (fraction, 0.0)
+            elif position == rail_b:
+                uv = (1.0 - fraction, 1.0)
+            elif position == end_after:
+                uv = (1.0, fraction)
+            else:
+                uv = (0.0, 1.0 - fraction)
+            boundary[loop_index[loop_position]] = uv
+    values = _strip_harmonic(
+        adjacency,
+        boundary,
+        deadline=time.monotonic() + STRIP_TIME_BUDGET_S,
+    )
+    if values is None:
+        return None
+    normalized = _normalise_parameters(values)
+    if normalized is None:
+        return None
+    parameters = normalized[0]
+    # The fold gate compares the fitted patch normal with the mesh winding,
+    # so a mirrored chart would read as a 100% fold.  Flip ``v`` when the
+    # chart reverses the triangles' orientation.
+    signed_area = 0.0
+    for a, b, c in triangles:
+        ua = parameters[index[a]]
+        ub = parameters[index[b]]
+        uc = parameters[index[c]]
+        signed_area += (ub[0] - ua[0]) * (uc[1] - ua[1]) - (
+            uc[0] - ua[0]
+        ) * (ub[1] - ua[1])
+    if signed_area < 0.0:
+        parameters = tuple((u, 1.0 - v) for u, v in parameters)
+    vertex_uv = {
+        point: parameters[position] for position, point in enumerate(points)
+    }
+    derived: dict[Point3, Point2] = {}
+    seen_edges: set[tuple[Point3, Point3]] = set()
+    for triangle in triangles:
+        a, b, c = triangle
+        uv_a = vertex_uv[a]
+        uv_b = vertex_uv[b]
+        uv_c = vertex_uv[c]
+        centroid = (
+            (a[0] + b[0] + c[0]) / 3.0,
+            (a[1] + b[1] + c[1]) / 3.0,
+            (a[2] + b[2] + c[2]) / 3.0,
+        )
+        derived[centroid] = (
+            (uv_a[0] + uv_b[0] + uv_c[0]) / 3.0,
+            (uv_a[1] + uv_b[1] + uv_c[1]) / 3.0,
+        )
+        for start, end in ((a, b), (b, c), (c, a)):
+            key = (start, end) if start <= end else (end, start)
+            if key in seen_edges:
+                continue
+            seen_edges.add(key)
+            uv_start = vertex_uv[start]
+            uv_end = vertex_uv[end]
+            midpoint = (
+                (start[0] + end[0]) / 2.0,
+                (start[1] + end[1]) / 2.0,
+                (start[2] + end[2]) / 2.0,
+            )
+            derived[midpoint] = (
+                (uv_start[0] + uv_end[0]) / 2.0,
+                (uv_start[1] + uv_end[1]) / 2.0,
+            )
+    triangle_uv = [
+        (vertex_uv[a], vertex_uv[b], vertex_uv[c]) for a, b, c in triangles
+    ]
+
+    def mapper(point: Point3) -> Point2:
+        try:
+            return vertex_uv[point]
+        except KeyError:
+            pass
+        try:
+            return derived[point]
+        except KeyError:
+            pass
+        best_distance = math.inf
+        best_uv = (0.5, 0.5)
+        for triangle, uv in zip(triangles, triangle_uv):
+            first, second, third = _closest_barycentric(point, *triangle)
+            sample = (
+                first * triangle[0][0]
+                + second * triangle[1][0]
+                + third * triangle[2][0],
+                first * triangle[0][1]
+                + second * triangle[1][1]
+                + third * triangle[2][1],
+                first * triangle[0][2]
+                + second * triangle[1][2]
+                + third * triangle[2][2],
+            )
+            distance = _norm(_sub(sample, point))
+            if distance < best_distance:
+                best_distance = distance
+                best_uv = (
+                    first * uv[0][0] + second * uv[1][0] + third * uv[2][0],
+                    first * uv[0][1] + second * uv[1][1] + third * uv[2][1],
+                )
+        return best_uv
+
+    return Chart("ruling-strip", parameters, mapper)
+
+
 def _solve_gauss_single(
     matrix: list[list[float]], rhs: list[float]
 ) -> list[float] | None:
@@ -2434,6 +2828,9 @@ def analyze_freeform_group(
     charts: list[Chart] = []
     try:
         charts.extend(_spine_candidates(local_points, local_triangles))
+        strip = ruling_strip_chart(local_points, local_triangles)
+        if strip is not None:
+            charts.append(strip)
         spherical = _spherical_candidates(local_points)
         charts.extend(spherical)
         if not spherical:
