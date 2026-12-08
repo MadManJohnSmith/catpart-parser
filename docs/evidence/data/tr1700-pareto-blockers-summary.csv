@@ -1,0 +1,278 @@
+section,key,metric,value
+pareto,BW-Flooding-compartment-sup,oracle_faces,8547
+pareto,BW-Flooding-compartment-sup,matched_faces,0
+pareto,BW-Flooding-compartment-sup,pct_matched,0
+pareto,BW-Flooding-compartment-sup,faces_needed_for_50pct,4274
+pareto,BW-Flooding-compartment-sup,failing_parts,5
+pareto,BW-Flooding-compartment-sup,all_failing_oracle_faces,1875
+pareto,BW-Flooding-compartment-sup,max_pct_if_all_failing_fixed,21.9375219
+pareto,BW-Flooding-compartment-sup,min_parts_to_flip,5
+pareto,BW-Flooding-compartment-sup,projected_faces,1875
+pareto,BW-Flooding-compartment-sup,projected_pct,21.9375219
+pareto,BW-Flooding-compartment-sup,reachable,0
+pareto_part,BW-Flooding-compartment-sup|1,BW-hatch-up-Top-G,729
+pareto_part,BW-Flooding-compartment-sup|2,BW-hatch-escape-crew-G,405
+pareto_part,BW-Flooding-compartment-sup|3,BW-hatch-cargo-torp-up-G,337
+pareto_part,BW-Flooding-compartment-sup|4,BW-Door-Ade-YL,202
+pareto_part,BW-Flooding-compartment-sup|5,BW-Door-Ade-YR,202
+pareto,MD-Compart-02A-mtu,oracle_faces,58206
+pareto,MD-Compart-02A-mtu,matched_faces,546
+pareto,MD-Compart-02A-mtu,pct_matched,0.938047624
+pareto,MD-Compart-02A-mtu,faces_needed_for_50pct,29104
+pareto,MD-Compart-02A-mtu,failing_parts,6
+pareto,MD-Compart-02A-mtu,all_failing_oracle_faces,56766
+pareto,MD-Compart-02A-mtu,max_pct_if_all_failing_fixed,98.4640759
+pareto,MD-Compart-02A-mtu,min_parts_to_flip,2
+pareto,MD-Compart-02A-mtu,projected_faces,29986
+pareto,MD-Compart-02A-mtu,projected_pct,51.5170257
+pareto,MD-Compart-02A-mtu,reachable,1
+pareto_part,MD-Compart-02A-mtu|1,MD-battery-Bank-PosiT-Negat-02A-03-B,14720
+pareto_part,MD-Compart-02A-mtu|2,MD-battery-Bank-PosiT-Negat-02A-04-B,14720
+pareto,MD-swbd-panel-0A1w,oracle_faces,16510
+pareto,MD-swbd-panel-0A1w,matched_faces,84
+pareto,MD-swbd-panel-0A1w,pct_matched,0.508782556
+pareto,MD-swbd-panel-0A1w,faces_needed_for_50pct,8256
+pareto,MD-swbd-panel-0A1w,failing_parts,27
+pareto,MD-swbd-panel-0A1w,all_failing_oracle_faces,10694
+pareto,MD-swbd-panel-0A1w,max_pct_if_all_failing_fixed,65.2816475
+pareto,MD-swbd-panel-0A1w,min_parts_to_flip,4
+pareto,MD-swbd-panel-0A1w,projected_faces,8702
+pareto,MD-swbd-panel-0A1w,projected_pct,52.70745
+pareto,MD-swbd-panel-0A1w,reachable,1
+pareto_part,MD-swbd-panel-0A1w|1,MD-cobre-co-A2,3364
+pareto_part,MD-swbd-panel-0A1w|2,MD-cobre-co-A0,1786
+pareto_part,MD-swbd-panel-0A1w|3,MD-cobre-co-A02,1786
+pareto_part,MD-swbd-panel-0A1w|4,MD-cobre-co,1682
+pareto,VM-vela-Mast,oracle_faces,8222
+pareto,VM-vela-Mast,matched_faces,2
+pareto,VM-vela-Mast,pct_matched,0.0243249818
+pareto,VM-vela-Mast,faces_needed_for_50pct,4112
+pareto,VM-vela-Mast,failing_parts,25
+pareto,VM-vela-Mast,all_failing_oracle_faces,6539
+pareto,VM-vela-Mast,max_pct_if_all_failing_fixed,79.5548528
+pareto,VM-vela-Mast,min_parts_to_flip,4
+pareto,VM-vela-Mast,projected_faces,4151
+pareto,VM-vela-Mast,projected_pct,50.4864996
+pareto,VM-vela-Mast,reachable,1
+pareto_part,VM-vela-Mast|1,VM-Radar-42,2814
+pareto_part,VM-vela-Mast|2,Box-rail-guide-Snork,715
+pareto_part,VM-vela-Mast|3,VM-base_Floor-Mast-K,335
+pareto_part,VM-vela-Mast|4,VM-mastil-comunication-151,285
+pareto,submarine-Tr-1700-S42-vela-Mast,oracle_faces,3147
+pareto,submarine-Tr-1700-S42-vela-Mast,matched_faces,4
+pareto,submarine-Tr-1700-S42-vela-Mast,pct_matched,0.12710518
+pareto,submarine-Tr-1700-S42-vela-Mast,faces_needed_for_50pct,1574
+pareto,submarine-Tr-1700-S42-vela-Mast,failing_parts,22
+pareto,submarine-Tr-1700-S42-vela-Mast,all_failing_oracle_faces,2937
+pareto,submarine-Tr-1700-S42-vela-Mast,max_pct_if_all_failing_fixed,93.4540833
+pareto,submarine-Tr-1700-S42-vela-Mast,min_parts_to_flip,7
+pareto,submarine-Tr-1700-S42-vela-Mast,projected_faces,1630
+pareto,submarine-Tr-1700-S42-vela-Mast,projected_pct,51.7953607
+pareto,submarine-Tr-1700-S42-vela-Mast,reachable,1
+pareto_part,submarine-Tr-1700-S42-vela-Mast|1,VM-base_Floor-Mast-K,335
+pareto_part,submarine-Tr-1700-S42-vela-Mast|2,VM-snort-head-Exhaust,261
+pareto_part,submarine-Tr-1700-S42-vela-Mast|3,VM-varios-221G,241
+pareto_part,submarine-Tr-1700-S42-vela-Mast|4,VM-base_F323-Mast,228
+pareto_part,submarine-Tr-1700-S42-vela-Mast|5,VM-conning-tower-17,205
+pareto_part,submarine-Tr-1700-S42-vela-Mast|6,VM-Vela-only-YR,189
+pareto_part,submarine-Tr-1700-S42-vela-Mast|7,VM-snort-head-tube-G,167
+part_cause,BW-Flooding-compartment-sup|unfitted-faces,BW-hatch-up-Top-G,729
+part_cause,BW-Flooding-compartment-sup|unfitted-faces,BW-hatch-escape-crew-G,405
+part_cause,BW-Flooding-compartment-sup|edge-spline-exceeded,BW-hatch-cargo-torp-up-G,337
+part_cause,BW-Flooding-compartment-sup|edge-spline-exceeded,BW-Door-Ade-YL,202
+part_cause,BW-Flooding-compartment-sup|edge-spline-exceeded,BW-Door-Ade-YR,202
+part_cause,MD-Compart-02A-mtu|no-closed-shell,MD-battery-Bank-PosiT-Negat-02A-03-B,14720
+part_cause,MD-Compart-02A-mtu|no-closed-shell,MD-battery-Bank-PosiT-Negat-02A-04-B,14720
+part_cause,MD-Compart-02A-mtu|no-closed-shell,MD-battery-Bank-PosiT-Negat-02A-03-A,13056
+part_cause,MD-Compart-02A-mtu|no-closed-shell,MD-battery-Bank-PosiT-Negat-02A-04-A,13056
+part_cause,MD-Compart-02A-mtu|no-closed-shell,MD-Floor-mtu-battery-Bank-02A-YL,607
+part_cause,MD-Compart-02A-mtu|loop-role-undecided,MD-Floor-mtu-battery-Bank-02A-YR,607
+part_cause,MD-swbd-panel-0A1w|unfitted-faces,MD-cobre-co-A2,3364
+part_cause,MD-swbd-panel-0A1w|unfitted-faces,MD-cobre-co-A0,1786
+part_cause,MD-swbd-panel-0A1w|edge-spline-exceeded,MD-cobre-co-A02,1786
+part_cause,MD-swbd-panel-0A1w|unfitted-faces,MD-cobre-co,1682
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,MD-switch-f2,968
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,MD-pern-57,152
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,MD-pern-56,76
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-0171,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-0172,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-0173,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-0174,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-0175,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-0176,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-0177,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-0178,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-179,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-180,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-181,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-182,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-183,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-184,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-185,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-186,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-187,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-188,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-189,44
+part_cause,MD-swbd-panel-0A1w|no-closed-shell,N-0B2W-190,44
+part_cause,VM-vela-Mast|unfitted-faces,VM-Radar-42,2814
+part_cause,VM-vela-Mast|unfitted-faces,Box-rail-guide-Snork,715
+part_cause,VM-vela-Mast|unfitted-faces,VM-base_Floor-Mast-K,335
+part_cause,VM-vela-Mast|unfitted-faces,VM-mastil-comunication-151,285
+part_cause,VM-vela-Mast|unfitted-faces,VM-base_F323-Mast,228
+part_cause,VM-vela-Mast|unfitted-faces,VM-varios-221G,221
+part_cause,VM-vela-Mast|unfitted-faces,VM-varios_02VK,213
+part_cause,VM-vela-Mast|unfitted-faces,VM-conning-tower-17,205
+part_cause,VM-vela-Mast|no-closed-shell,VM-Vela-only-YR,173
+part_cause,VM-vela-Mast|unfitted-faces,VM-snort-head-Exhaust,159
+part_cause,VM-vela-Mast|no-closed-shell,VM-base_floord-bow-A,151
+part_cause,VM-vela-Mast|no-closed-shell,VM-Vela-only-YL,147
+part_cause,VM-vela-Mast|no-closed-shell,VM-Door-cummins,103
+part_cause,VM-vela-Mast|no-closed-shell,VM-Vela-only-Parts-four,99
+part_cause,VM-vela-Mast|unfitted-faces,VM-Periscope_17,95
+part_cause,VM-vela-Mast|unfitted-faces,VM-pipe-gas-flow-up-YL,90
+part_cause,VM-vela-Mast|unfitted-faces,VM-pipe-gas-flow-up-YR,90
+part_cause,VM-vela-Mast|no-closed-shell,VM-exhaust-gas-YL,83
+part_cause,VM-vela-Mast|unfitted-faces,VM-exhaust-gas-YR,83
+part_cause,VM-vela-Mast|no-closed-shell,VM-snorkel_union-14,54
+part_cause,VM-vela-Mast|unfitted-faces,VM-Varilla-Snork-Hd,50
+part_cause,VM-vela-Mast|no-closed-shell,VM-compart-YL,42
+part_cause,VM-vela-Mast|no-closed-shell,VM-compart-YR,42
+part_cause,VM-vela-Mast|unfitted-faces,VM-wing-Up-YL,31
+part_cause,VM-vela-Mast|unfitted-faces,VM-wing-Up-YR,31
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-base_Floor-Mast-K,335
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-snort-head-Exhaust,261
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-varios-221G,241
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-base_F323-Mast,228
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-conning-tower-17,205
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-Vela-only-YR,189
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-snort-head-tube-G,167
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-base_floord-bow-A,161
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-Vela-only-YL,152
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-exhaust-gas-YL,146
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-exhaust-gas-YR,144
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-pipe-gas-flow-up-YL,114
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-pipe-gas-flow-up-YR,109
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-Door-cummins,103
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-Vela-only-Parts-four,73
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-snorkel_union-14,70
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-Varilla-Snork-Hd,50
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-compart-YL,46
+part_cause,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,VM-compart-YR,46
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-varios_02VK,35
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-wing-Up-YL,31
+part_cause,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,VM-wing-Up-YR,31
+part_cause_count,BW-Flooding-compartment-sup|edge-spline-exceeded,parts,3
+part_cause_count,BW-Flooding-compartment-sup|unfitted-faces,parts,2
+part_cause_count,MD-Compart-02A-mtu|loop-role-undecided,parts,1
+part_cause_count,MD-Compart-02A-mtu|no-closed-shell,parts,5
+part_cause_count,MD-swbd-panel-0A1w|edge-spline-exceeded,parts,1
+part_cause_count,MD-swbd-panel-0A1w|no-closed-shell,parts,23
+part_cause_count,MD-swbd-panel-0A1w|unfitted-faces,parts,3
+part_cause_count,VM-vela-Mast|no-closed-shell,parts,9
+part_cause_count,VM-vela-Mast|unfitted-faces,parts,16
+part_cause_count,submarine-Tr-1700-S42-vela-Mast|no-closed-shell,parts,9
+part_cause_count,submarine-Tr-1700-S42-vela-Mast|unfitted-faces,parts,13
+part_cause_count,all|edge-spline-exceeded,parts,18
+part_cause_count,all|loop-role-undecided,parts,1
+part_cause_count,all|no-closed-shell,parts,54
+part_cause_count,all|unfitted-faces,parts,50
+shape_class,disconnected-shell,parts,50
+shape_class,open-sheet,parts,2
+shape_class,wide-rim,parts,2
+diag_source,dyn28,parts,55
+diag_source,none,parts,68
+mismatch_reason,angle_mismatch,faces,638
+mismatch_reason,offset_or_radius_mismatch,faces,7484
+mismatch_mechanism,half-cylinder/seam,faces,46
+mismatch_mechanism,rigid-frame pairing drift,faces,7768
+mismatch_mechanism,surface_fit parameter drift,faces,308
+mismatch_surface,B_SPLINE_SURFACE_WITH_KNOTS,faces,1
+mismatch_surface,CYLINDRICAL_SURFACE,faces,1358
+mismatch_surface,PLANE,faces,6763
+mismatch_cell,BW-section-bow|B_SPLINE_SURFACE_WITH_KNOTS|angle_mismatch|rigid-frame pairing drift|far,faces,1
+mismatch_cell,BW-section-bow|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|surface_fit parameter drift|near_miss,faces,6
+mismatch_cell,BW-section-bow|PLANE|offset_or_radius_mismatch|surface_fit parameter drift|near_miss,faces,1
+mismatch_cell,MD-Compart-02A-mtu|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,630
+mismatch_cell,MD-Control-power-room|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|rigid-frame pairing drift|axial_disjoint,faces,112
+mismatch_cell,MD-Control-power-room|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,66
+mismatch_cell,MD-Control-power-room|PLANE|angle_mismatch|rigid-frame pairing drift|far,faces,176
+mismatch_cell,MD-Control-power-room|PLANE|angle_mismatch|rigid-frame pairing drift|intermediate,faces,4
+mismatch_cell,MD-Control-power-room|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,658
+mismatch_cell,MD-Control-power-room|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|intermediate,faces,275
+mismatch_cell,MD-Control-power-room|PLANE|offset_or_radius_mismatch|surface_fit parameter drift|near_miss,faces,93
+mismatch_cell,MD-MTU-16V-652-MB81|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,154
+mismatch_cell,MD-MTU-16V-652-MB81|PLANE|angle_mismatch|rigid-frame pairing drift|far,faces,264
+mismatch_cell,MD-MTU-16V-652-MB81|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,182
+mismatch_cell,MD-MTU-16V-652-MB81|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|intermediate,faces,14
+mismatch_cell,MD-MTU-16V-652-MB81|PLANE|offset_or_radius_mismatch|surface_fit parameter drift|near_miss,faces,62
+mismatch_cell,MD-Medio-Stern|CYLINDRICAL_SURFACE|angle_mismatch|rigid-frame pairing drift|axial_disjoint,faces,2
+mismatch_cell,MD-Medio-Stern|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|half-cylinder/seam|seam,faces,46
+mismatch_cell,MD-Medio-Stern|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|rigid-frame pairing drift|axial_disjoint,faces,891
+mismatch_cell,MD-Medio-Stern|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,66
+mismatch_cell,MD-Medio-Stern|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|rigid-frame pairing drift|intermediate,faces,1
+mismatch_cell,MD-Medio-Stern|CYLINDRICAL_SURFACE|offset_or_radius_mismatch|surface_fit parameter drift|near_miss,faces,14
+mismatch_cell,MD-Medio-Stern|PLANE|angle_mismatch|rigid-frame pairing drift|far,faces,176
+mismatch_cell,MD-Medio-Stern|PLANE|angle_mismatch|rigid-frame pairing drift|intermediate,faces,8
+mismatch_cell,MD-Medio-Stern|PLANE|angle_mismatch|surface_fit parameter drift|near_miss,faces,4
+mismatch_cell,MD-Medio-Stern|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,3686
+mismatch_cell,MD-Medio-Stern|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|intermediate,faces,320
+mismatch_cell,MD-Medio-Stern|PLANE|offset_or_radius_mismatch|surface_fit parameter drift|near_miss,faces,105
+mismatch_cell,MD-swbd-panel-0A1w|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,30
+mismatch_cell,MD-swbd-panel-0A1w|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|intermediate,faces,34
+mismatch_cell,MD-swbd-panel-0A1w|PLANE|offset_or_radius_mismatch|surface_fit parameter drift|near_miss,faces,23
+mismatch_cell,VM-vela-Mast|PLANE|angle_mismatch|rigid-frame pairing drift|far,faces,1
+mismatch_cell,VM-vela-Mast|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,9
+mismatch_cell,submarine-Tr-1700-S42-vela-Mast|PLANE|angle_mismatch|rigid-frame pairing drift|far,faces,2
+mismatch_cell,submarine-Tr-1700-S42-vela-Mast|PLANE|offset_or_radius_mismatch|rigid-frame pairing drift|far,faces,6
+mismatch_step,BW-section-bow|offset_or_radius_mismatch,faces,7
+mismatch_step,BW-section-bow|angle_mismatch,faces,1
+mismatch_step,MD-Compart-02A-mtu|offset_or_radius_mismatch,faces,630
+mismatch_step,MD-Compart-02A-mtu|angle_mismatch,faces,0
+mismatch_step,MD-Control-power-room|offset_or_radius_mismatch,faces,1204
+mismatch_step,MD-Control-power-room|angle_mismatch,faces,180
+mismatch_step,MD-MTU-16V-652-MB81|offset_or_radius_mismatch,faces,412
+mismatch_step,MD-MTU-16V-652-MB81|angle_mismatch,faces,264
+mismatch_step,MD-Medio-Stern|offset_or_radius_mismatch,faces,5129
+mismatch_step,MD-Medio-Stern|angle_mismatch,faces,190
+mismatch_step,MD-swbd-panel-0A1w|offset_or_radius_mismatch,faces,87
+mismatch_step,MD-swbd-panel-0A1w|angle_mismatch,faces,0
+mismatch_step,VM-vela-Mast|offset_or_radius_mismatch,faces,9
+mismatch_step,VM-vela-Mast|angle_mismatch,faces,1
+mismatch_step,submarine-Tr-1700-S42-vela-Mast|offset_or_radius_mismatch,faces,6
+mismatch_step,submarine-Tr-1700-S42-vela-Mast|angle_mismatch,faces,2
+delta,offset_or_radius_mismatch,dyn26,7022
+delta,offset_or_radius_mismatch,dyn51,7484
+delta,offset_or_radius_mismatch,delta,462
+delta,angle_mismatch,dyn26,101
+delta,angle_mismatch,dyn51,638
+delta,angle_mismatch,delta,537
+delta,parts_exported,dyn26,183
+delta,parts_exported,dyn51,203
+delta,parts_exported,delta,20
+delta_step,BW-Flooding-compartment-sup|unmatched_faces,faces,8547
+delta_step,BW-Flooding-compartment-sup|matched_halfcyl,delta,0
+delta_step,BW-Flooding-compartment-sup|parts_exported,delta,0
+delta_step,BW-section-bow|unmatched_faces,faces,9831
+delta_step,BW-section-bow|matched_halfcyl,delta,16
+delta_step,BW-section-bow|parts_exported,delta,1
+delta_step,MD-Compart-02A-mtu|unmatched_faces,faces,57660
+delta_step,MD-Compart-02A-mtu|matched_halfcyl,delta,0
+delta_step,MD-Compart-02A-mtu|parts_exported,delta,0
+delta_step,MD-Control-power-room|unmatched_faces,faces,70110
+delta_step,MD-Control-power-room|matched_halfcyl,delta,92
+delta_step,MD-Control-power-room|parts_exported,delta,1
+delta_step,MD-MTU-16V-652-MB81|unmatched_faces,faces,67666
+delta_step,MD-MTU-16V-652-MB81|matched_halfcyl,delta,216
+delta_step,MD-MTU-16V-652-MB81|parts_exported,delta,13
+delta_step,MD-Medio-Stern|unmatched_faces,faces,186967
+delta_step,MD-Medio-Stern|matched_halfcyl,delta,615
+delta_step,MD-Medio-Stern|parts_exported,delta,5
+delta_step,MD-swbd-panel-0A1w|unmatched_faces,faces,16426
+delta_step,MD-swbd-panel-0A1w|matched_halfcyl,delta,0
+delta_step,MD-swbd-panel-0A1w|parts_exported,delta,0
+delta_step,VM-vela-Mast|unmatched_faces,faces,8220
+delta_step,VM-vela-Mast|matched_halfcyl,delta,0
+delta_step,VM-vela-Mast|parts_exported,delta,0
+delta_step,submarine-Tr-1700-S42-vela-Mast|unmatched_faces,faces,3143
+delta_step,submarine-Tr-1700-S42-vela-Mast|matched_halfcyl,delta,0
+delta_step,submarine-Tr-1700-S42-vela-Mast|parts_exported,delta,0
