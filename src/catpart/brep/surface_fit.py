@@ -2787,6 +2787,7 @@ def _torus_candidate(
     centroid: Point3,
     *,
     lm_points: list[Point3] | None = None,
+    circle_seed: tuple[float, float, float, float, float] | None = None,
 ) -> _TorusFit | None:
     base_axis = _unit(seed_axis)
     if base_axis is None:
@@ -2796,14 +2797,20 @@ def _torus_candidate(
         return None
     e1, e2 = frame
     lm_points = centered if lm_points is None else lm_points
-    projected = [
-        (_dot(point, base_axis), _norm(_sub(point, _scale(base_axis, _dot(point, base_axis)))))
-        for point in lm_points
-    ]
-    kasa = _kasa_circle_2d(projected)
-    if kasa is None:
-        return None
-    h0, major, minor = kasa
+    start: list[float]
+    if circle_seed is None:
+        projected = [
+            (_dot(point, base_axis), _norm(_sub(point, _scale(base_axis, _dot(point, base_axis)))))
+            for point in lm_points
+        ]
+        kasa = _kasa_circle_2d(projected)
+        if kasa is None:
+            return None
+        h0, major, minor = kasa
+        start = [0.0, 0.0, 0.0, 0.0, h0, major, minor]
+    else:
+        h0, major, minor, u1, u2 = circle_seed
+        start = [0.0, 0.0, u1, u2, h0, major, minor]
     if not math.isfinite(major) or not math.isfinite(minor):
         return None
     if major <= TORUS_MIN_RADIUS or minor <= TORUS_MIN_RADIUS:
@@ -2820,12 +2827,22 @@ def _torus_candidate(
     ]
     refined = _levenberg_marquardt_generic(
         lambda params: _torus_residuals(lm_points, base_axis, e1, e2, params),
-        [0.0, 0.0, 0.0, 0.0, h0, major, minor],
+        start,
         steps,
     )
     if refined is None:
         return None
     params, _residuals = refined
+    if circle_seed is not None:
+        # The joint seven-parameter LM can walk away from a good profiled
+        # seed; keep whichever reproduces the points better.
+        seeded = _torus_residuals(centered, base_axis, e1, e2, start)
+        refined_residuals = _torus_residuals(centered, base_axis, e1, e2, params)
+        if seeded is not None and (
+            refined_residuals is None
+            or _max_abs(seeded) < _max_abs(refined_residuals)
+        ):
+            params = start
     geometry = _torus_geometry(base_axis, e1, e2, params)
     if geometry is None:
         return None
@@ -2860,6 +2877,262 @@ def _torus_candidate(
         max_mm=max_mm,
         same_sense=_joint_axis_score(triangles, outward),
     )
+
+
+def _torus_tube_circle_seeds(
+    centered: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    centroid: Point3,
+) -> list[tuple[Point3, Point3, float, float]]:
+    """Tube-centre circle candidates by scanning the normal offset.
+
+    ``p - r n`` lies on the tube-centre circle exactly when ``r`` is the
+    minor radius, so a scan over ``r`` turns the axis estimate into a plain
+    plane + circle fit on the shifted points: the circle centre is on the
+    axis, which fixes the line, not just its direction.  This is the seed
+    used only when the ordinary axis-seed path produced no acceptable
+    torus; every candidate still runs the full residual and Occam gates.
+    """
+
+    pairs: list[tuple[Point3, Point3, float]] = []
+    stride = max(1, math.ceil(len(triangles) / 2000))
+    for triangle in triangles[::stride]:
+        cross = _triangle_cross(triangle)
+        normal = _unit(cross)
+        weight = 0.5 * _norm(cross)
+        if normal is None or weight <= 0.0:
+            continue
+        triangle_centroid = _sub(
+            _scale(_add(_add(triangle[0], triangle[1]), triangle[2]), 1.0 / 3.0),
+            centroid,
+        )
+        pairs.append((triangle_centroid, normal, weight))
+    stride = max(1, math.ceil(len(pairs) / 300))
+    pairs = pairs[::stride]
+    if len(pairs) < 6:
+        return []
+    diagonal = _bbox_diagonal(centered)
+    if diagonal <= 0.0:
+        return []
+    scored: list[tuple[float, Point3, list[float], float]] = []
+    fractions = (0.005, 0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.16, 0.2, 0.25, 0.3)
+    for sign in (1.0, -1.0):
+        for fraction in fractions:
+            radius = sign * fraction * diagonal
+            shifted = [
+                (_sub(point, _scale(normal, radius)), weight)
+                for point, normal, weight in pairs
+            ]
+            total = sum(weight for _point, weight in shifted)
+            center = _scale(
+                (
+                    sum(weight * point[0] for point, weight in shifted),
+                    sum(weight * point[1] for point, weight in shifted),
+                    sum(weight * point[2] for point, weight in shifted),
+                ),
+                1.0 / total,
+            )
+            covariance = [[0.0, 0.0, 0.0] for _ in range(3)]
+            for point, weight in shifted:
+                delta = _sub(point, center)
+                for i in range(3):
+                    for j in range(i, 3):
+                        covariance[i][j] += weight * delta[i] * delta[j]
+            for i in range(3):
+                for j in range(i):
+                    covariance[i][j] = covariance[j][i]
+            axis = _unit(_jacobi_eigen(covariance)[0][1])
+            if axis is None:
+                continue
+            e1, e2 = _perp_basis(axis)
+            uv = [
+                (_dot(_sub(point, center), e1), _dot(_sub(point, center), e2))
+                for point, _weight in shifted
+            ]
+            circle = _kasa_circle_2d(uv)
+            if circle is None or circle[2] <= 0.0:
+                continue
+            # Cheap algebraic score during the scan; the best few are
+            # polished with a short geometric LM afterwards.
+            score = _max_abs(
+                [
+                    math.hypot(u - circle[0], v - circle[1]) - circle[2]
+                    for u, v in uv
+                ]
+            )
+            scored.append((score, axis, list(circle), abs(radius)))
+    scored.sort(key=lambda item: item[0])
+    seeds: list[tuple[Point3, Point3, float, float]] = []
+    for _score, axis, circle, minor in scored[:2]:
+        e1, e2 = _perp_basis(axis)
+        shifted = [
+            (_sub(point, _scale(normal, minor)), weight)
+            for point, normal, weight in pairs
+        ]
+        total = sum(weight for _point, weight in shifted)
+        center = _scale(
+            (
+                sum(weight * point[0] for point, weight in shifted),
+                sum(weight * point[1] for point, weight in shifted),
+                sum(weight * point[2] for point, weight in shifted),
+            ),
+            1.0 / total,
+        )
+        uv = [
+            (_dot(_sub(point, center), e1), _dot(_sub(point, center), e2))
+            for point, _weight in shifted
+        ]
+        refined = _levenberg_marquardt_generic(
+            lambda params, uv=uv: [
+                math.hypot(u - params[0], v - params[1]) - params[2]
+                for u, v in uv
+            ],
+            circle,
+            [1e-7, 1e-7, 1e-7 * diagonal],
+            max_iterations=10,
+        )
+        if refined is None:
+            continue
+        params, _residuals = refined
+        if params[2] <= 0.0:
+            continue
+        origin = _add(center, _add(_scale(e1, params[0]), _scale(e2, params[1])))
+        seeds.append((axis, origin, params[2], minor))
+    return seeds
+
+
+def _torus_variable_projection(
+    centered: list[Point3],
+    seed_axis: Point3,
+    seed_origin: Point3,
+) -> tuple[Point3, tuple[float, float, float, float, float]] | None:
+    """Profiled tube-circle fit: outer 4-parameter LM on axis tilt + centre.
+
+    The circle is re-solved (algebraic Kasa) inside every residual
+    evaluation, so only the axis tilt and the in-plane centre are
+    optimised.  This is far better conditioned than the joint
+    seven-parameter LM started from a Kasa seed on a short tube arc; the
+    returned circle seeds that LM afterwards.  ``seed_origin`` is the tube
+    circle centre found by the offset scan and is the starting centre.
+    """
+
+    base = _unit(seed_axis)
+    if base is None:
+        return None
+    frame = _perp_basis(base)
+    if frame is None:
+        return None
+    e1, e2 = frame
+    diagonal = max(1.0, _bbox_diagonal(centered))
+    start_u1 = _dot(seed_origin, e1)
+    start_u2 = _dot(seed_origin, e2)
+
+    def axis_from(outer: list[float]) -> Point3 | None:
+        return _unit(
+            (
+                base[0] + outer[0] * e1[0] + outer[1] * e2[0],
+                base[1] + outer[0] * e1[1] + outer[1] * e2[1],
+                base[2] + outer[0] * e1[2] + outer[1] * e2[2],
+            )
+        )
+
+    def projected(axis: Point3, center: Point3) -> list[tuple[float, float]]:
+        result: list[tuple[float, float]] = []
+        for point in centered:
+            delta = _sub(point, center)
+            height = _dot(delta, axis)
+            result.append((height, _norm(_sub(delta, _scale(axis, height)))))
+        return result
+
+    def residuals(outer: list[float]) -> list[float]:
+        axis = axis_from(outer)
+        if axis is None:
+            return [1e9] * len(centered)
+        center = (
+            outer[2] * e1[0] + outer[3] * e2[0],
+            outer[2] * e1[1] + outer[3] * e2[1],
+            outer[2] * e1[2] + outer[3] * e2[2],
+        )
+        values = projected(axis, center)
+        kasa = _kasa_circle_2d(values)
+        if kasa is None:
+            return [1e9] * len(centered)
+        h0, major, minor = kasa
+        if major <= TORUS_MIN_RADIUS or minor <= TORUS_MIN_RADIUS:
+            return [1e9] * len(centered)
+        return [math.hypot(h - h0, rho - major) - minor for h, rho in values]
+
+    refined = _levenberg_marquardt_generic(
+        residuals,
+        [0.0, 0.0, start_u1, start_u2],
+        [1e-7, 1e-7, 1e-7 * diagonal, 1e-7 * diagonal],
+        max_iterations=12,
+    )
+    if refined is None:
+        return None
+    outer, _residuals = refined
+    axis = axis_from(outer)
+    if axis is None:
+        return None
+    center = (
+        outer[2] * e1[0] + outer[3] * e2[0],
+        outer[2] * e1[1] + outer[3] * e2[1],
+        outer[2] * e1[2] + outer[3] * e2[2],
+    )
+    kasa = _kasa_circle_2d(projected(axis, center))
+    if kasa is None:
+        return None
+    h0, major, minor = kasa
+    if major <= TORUS_MIN_RADIUS or minor <= TORUS_MIN_RADIUS:
+        return None
+    return axis, (h0, major, minor, outer[2], outer[3])
+
+
+def _torus_candidate_allowed(
+    candidate: _TorusFit,
+    *,
+    tol_mm: float,
+    diagonal: float,
+    plane_fits: bool,
+    plane_rms: float,
+    cylinder: FaceSurface | None,
+    cone: FaceSurface | None,
+    sphere: FaceSurface | None,
+) -> bool:
+    """Every residual, scale and Occam guard for one torus candidate."""
+
+    if candidate.max_mm > tol_mm:
+        return False
+    if candidate.minor_radius <= TORUS_MIN_RADIUS:
+        return False
+    if candidate.major_radius <= TORUS_MIN_RADIUS:
+        return False
+    if candidate.major_radius > TORUS_MAX_RADIUS_FACTOR * diagonal:
+        return False
+    # Degenerate gates: ``major -> infinity`` is a cylinder, ``major
+    # -> 0`` is a sphere, and a spindle/horn torus self-intersects or
+    # has a singular tube centre.  Only a genuine ring torus is
+    # emitted; the emitter repeats this gate on decoded surfaces.
+    if candidate.major_radius <= candidate.minor_radius * (1.0 + TORUS_MIN_RING_MARGIN):
+        return False
+    if candidate.minor_radius > TORUS_MAX_RADIUS_FACTOR * diagonal:
+        return False
+    if plane_fits and (
+        plane_rms <= QUADRIC_RMS_FLOOR_MM
+        or candidate.rms_mm >= QUADRIC_RMS_RATIO * plane_rms
+    ):
+        return False
+    for simpler in (cylinder, cone, sphere):
+        if (
+            simpler is not None
+            and simpler.max_mm <= tol_mm
+            and (
+                simpler.rms_mm <= QUADRIC_RMS_FLOOR_MM
+                or candidate.rms_mm >= QUADRIC_RMS_RATIO * simpler.rms_mm
+            )
+        ):
+            return False
+    return True
 
 
 def fit_torus_group(
@@ -2988,67 +3261,53 @@ def fit_torus_group(
         else _sphere
     )
 
+    def allowed(candidate: _TorusFit) -> bool:
+        return _torus_candidate_allowed(
+            candidate,
+            tol_mm=tol_mm,
+            diagonal=diagonal,
+            plane_fits=plane_fits,
+            plane_rms=plane_rms,
+            cylinder=cylinder,
+            cone=cone,
+            sphere=sphere,
+        )
+
     candidates: list[_TorusFit] = []
     for seed in selected:
         candidate = _torus_candidate(
             centered, triangles, seed, centroid, lm_points=lm_points
         )
-        if candidate is None:
-            continue
-        if candidate.max_mm > tol_mm:
-            continue
-        if candidate.minor_radius <= TORUS_MIN_RADIUS:
-            continue
-        if candidate.major_radius <= TORUS_MIN_RADIUS:
-            continue
-        if candidate.major_radius > TORUS_MAX_RADIUS_FACTOR * diagonal:
-            continue
-        # Degenerate gates: ``major -> infinity`` is a cylinder, ``major
-        # -> 0`` is a sphere, and a spindle/horn torus self-intersects or
-        # has a singular tube centre.  Only a genuine ring torus is
-        # emitted; the emitter repeats this gate on decoded surfaces.
-        if (
-            candidate.major_radius
-            <= candidate.minor_radius * (1.0 + TORUS_MIN_RING_MARGIN)
-        ):
-            continue
-        if candidate.minor_radius > TORUS_MAX_RADIUS_FACTOR * diagonal:
-            continue
-        if plane_fits and (
-            plane_rms <= QUADRIC_RMS_FLOOR_MM
-            or candidate.rms_mm >= QUADRIC_RMS_RATIO * plane_rms
-        ):
-            continue
-        if (
-            cylinder is not None
-            and cylinder.max_mm <= tol_mm
-            and (
-                cylinder.rms_mm <= QUADRIC_RMS_FLOOR_MM
-                or candidate.rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm
-            )
-        ):
-            continue
-        if (
-            cone is not None
-            and cone.max_mm <= tol_mm
-            and (
-                cone.rms_mm <= QUADRIC_RMS_FLOOR_MM
-                or candidate.rms_mm >= QUADRIC_RMS_RATIO * cone.rms_mm
-            )
-        ):
-            continue
-        if (
-            sphere is not None
-            and sphere.max_mm <= tol_mm
-            and (
-                sphere.rms_mm <= QUADRIC_RMS_FLOOR_MM
-                or candidate.rms_mm >= QUADRIC_RMS_RATIO * sphere.rms_mm
-            )
-        ):
+        if candidate is None or not allowed(candidate):
             continue
         candidates.append(candidate)
         if candidate.max_mm <= EARLY_EXIT_MM:
             break
+    if not candidates:
+        # Recovery only after the ordinary path failed: the tube-circle
+        # scan fixes the axis line (not just its direction) and the
+        # profiled circle fit is re-solved inside the outer LM, which is
+        # what a short tube arc needs.  Same guards as above.
+        for axis, _origin, _major, _minor in _torus_tube_circle_seeds(
+            centered, triangles, centroid
+        ):
+            recovered = _torus_variable_projection(centered, axis, _origin)
+            if recovered is None:
+                continue
+            recovered_axis, circle = recovered
+            candidate = _torus_candidate(
+                centered,
+                triangles,
+                recovered_axis,
+                centroid,
+                lm_points=lm_points,
+                circle_seed=circle,
+            )
+            if candidate is None or not allowed(candidate):
+                continue
+            candidates.append(candidate)
+            if candidate.max_mm <= EARLY_EXIT_MM:
+                break
     if not candidates:
         return None
     winner = min(candidates, key=lambda item: (item.rms_mm, item.max_mm))
@@ -3845,6 +4104,9 @@ BSPLINE_SURFACE_FIT_SAMPLE = 1200
 BSPLINE_SURFACE_TARGET_RATIO = 0.5
 #: A projected triangle winding this negative means the patch folds.
 BSPLINE_SURFACE_GRAPH_FLOOR = 1e-12
+#: A repaired projection frame must stay within this tilt of the PCA plane:
+#: the repair corrects a fold, it does not re-orient the patch.
+BSPLINE_UNFOLD_MAX_TILT_COS = math.cos(math.radians(45.0))
 
 
 def _group_component_count(refs: list[tuple[object, ...]]) -> int:
@@ -3886,6 +4148,13 @@ def _bspline_patch_params(
     with the control-net cap.  Parameter coordinates are physical
     Greville abscissae, so the emitted surface is an exact graph over the
     frame plane and every later distance query is a closed-form map.
+
+    When the PCA minimum-variance plane folds the patch (a curved sheet
+    whose point spread tilts the plane away from the normal hemisphere)
+    the area-weighted mean normal and the Chebyshev max-min-dot normal
+    are tried in that order, and only if they project without a fold.
+    Every attempt keeps the same winding guard and residual budget, so a
+    genuinely folded patch is still refused.
     """
 
     if len(points) < BSPLINE_SURFACE_MIN_POINTS:
@@ -3893,7 +4162,37 @@ def _bspline_patch_params(
     geometry = _plane_geometry(points, triangles)
     if geometry is None:
         return None
-    normal, origin, _rms, _maximum = geometry
+    normal, origin = geometry[0], geometry[1]
+    fitted = _bspline_graph_fit(points, triangles, tol_mm, normal, origin)
+    if fitted is not None:
+        return fitted
+    folded = _projection_fold_count(points, triangles, normal)
+    # Only a minority fold can be repaired: when most triangles flip, the
+    # PCA plane is not describing this patch and another normal would fit a
+    # different surface, not de-fold this one.
+    if folded == 0 or folded * 4 > len(triangles):
+        return None
+    for alternate in _unfolded_projection_normals(points, triangles, normal):
+        fitted = _bspline_graph_fit(points, triangles, tol_mm, alternate, origin)
+        if fitted is not None:
+            return fitted
+    return None
+
+
+def _bspline_graph_fit(
+    points: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    tol_mm: float,
+    normal: Point3,
+    origin: Point3,
+) -> tuple[dict[str, object], float, float, bool] | None:
+    """Grow one bicubic graph net over the plane ``(origin, normal)``.
+
+    The projected winding is checked first (a folded projection is
+    refused, never approximated); the net then grows 4x4 -> 14x14 until
+    the maximum perpendicular deviation reaches half the tolerance.
+    """
+
     frame = _perp_basis(normal)
     if frame is None:
         return None
@@ -3967,6 +4266,140 @@ def _bspline_patch_params(
         if fallback is None:
             fallback = candidate
     return fallback
+
+
+def _projection_fold_count(
+    points: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    normal: Point3,
+) -> int:
+    """Triangles whose winding flips when projected along ``normal``."""
+
+    frame = _perp_basis(normal)
+    if frame is None:
+        return len(triangles)
+    u_dir, v_dir = frame
+    origin = _centroid(points)
+    folded = 0
+    for triangle in triangles:
+        a, b, c = triangle
+        ua = _dot(_sub(a, origin), u_dir)
+        ub = _dot(_sub(b, origin), u_dir)
+        uc = _dot(_sub(c, origin), u_dir)
+        va = _dot(_sub(a, origin), v_dir)
+        vb = _dot(_sub(b, origin), v_dir)
+        vc = _dot(_sub(c, origin), v_dir)
+        cross2 = (ub - ua) * (vc - va) - (uc - ua) * (vb - va)
+        if cross2 < -BSPLINE_SURFACE_GRAPH_FLOOR:
+            folded += 1
+    return folded
+
+
+def _cap_circumcenter(active: list[Point3]) -> Point3 | None:
+    """Center of the smallest cap through one to three boundary normals."""
+
+    if not active:
+        return None
+    if len(active) == 1:
+        return active[0]
+    if len(active) == 2:
+        return _unit(_add(active[0], active[1]))
+    first, second, third = active[0], active[1], active[2]
+    center = _unit(_cross(_sub(first, second), _sub(first, third)))
+    if center is None:
+        return None
+    total = _add(_add(first, second), third)
+    if _dot(center, total) < 0.0:
+        center = _scale(center, -1.0)
+    return center
+
+
+def _enclosing_cap_normal(
+    triangles: list[tuple[Point3, Point3, Point3]],
+) -> Point3 | None:
+    """Chebyshev (max-min-dot) normal: the smallest cap around all normals.
+
+    Boundary normals are added to an active set one at a time and the
+    circumcenter of the set re-solved, the standard smallest-enclosing-cap
+    iteration.  The result is only a candidate: callers still run the
+    projected winding guard, so a set spanning more than a hemisphere is
+    refused rather than forced.
+    """
+
+    normals = [normal for normal in _triangle_normals(triangles) if normal is not None]
+    if not normals:
+        return None
+    axis = _unit(_centroid(normals))
+    if axis is None:
+        return None
+    active: list[Point3] = []
+    for _ in range(8):
+        worst = min(normals, key=lambda item: _dot(item, axis))
+        if active and _dot(worst, axis) >= min(
+            _dot(item, axis) for item in active
+        ) - 1e-12:
+            break
+        active.append(worst)
+        candidate = _cap_circumcenter(active)
+        if candidate is None:
+            break
+        axis = candidate
+    return axis
+
+
+def _unfolded_projection_normals(
+    points: list[Point3],
+    triangles: list[tuple[Point3, Point3, Point3]],
+    reference: Point3,
+) -> list[Point3]:
+    """Mean-normal and Chebyshev-normal fallbacks, aligned to ``reference``.
+
+    A candidate is kept only when it is *strictly* unfolded: every
+    non-degenerate triangle faces the same side of it
+    (``dot(triangle_normal, candidate) > 0``).  The winding floor used by
+    the PCA graph is looser on purpose - it must not change existing fits -
+    but a repair has no such history, and an edge-on sheet (a 220 degree
+    blend) is not a graph even when no triangle crosses the floor.
+    """
+
+    candidates: list[Point3] = []
+    accumulator = (0.0, 0.0, 0.0)
+    for triangle in triangles:
+        accumulator = _add(accumulator, _triangle_cross(triangle))
+    mean_normal = _unit(accumulator)
+    if mean_normal is not None:
+        candidates.append(mean_normal)
+    cap_normal = _enclosing_cap_normal(triangles)
+    if cap_normal is not None:
+        candidates.append(cap_normal)
+    aligned: list[Point3] = []
+    for candidate in candidates:
+        if _dot(candidate, reference) < 0.0:
+            candidate = _scale(candidate, -1.0)
+        if any(abs(_dot(candidate, kept) - 1.0) <= 1e-12 for kept in aligned):
+            continue
+        if abs(_dot(candidate, reference) - 1.0) <= 1e-12:
+            continue
+        if _dot(candidate, reference) < BSPLINE_UNFOLD_MAX_TILT_COS:
+            continue
+        if not _strictly_unfolded(triangles, candidate):
+            continue
+        aligned.append(candidate)
+    return aligned
+
+
+def _strictly_unfolded(
+    triangles: list[tuple[Point3, Point3, Point3]], normal: Point3
+) -> bool:
+    """Every non-degenerate triangle faces ``normal`` (no edge-on flip)."""
+
+    for triangle in triangles:
+        cross = _triangle_cross(triangle)
+        if _norm(cross) <= 0.0:
+            continue
+        if _dot(cross, normal) <= 0.0:
+            return False
+    return True
 
 
 def _fit_bspline_net(
