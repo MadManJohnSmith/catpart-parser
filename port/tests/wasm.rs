@@ -317,13 +317,15 @@ fn build_synthetic_product_fixture(product_name: &str, part_num: &str, inst_name
 
     data.extend_from_slice(&rec);
 
-    // Append 129-byte transform record (RECORD_129B_MAGIC_R20)
+    // Append 129-byte transform record (RECORD_129B_MAGIC_R20):
+    // translation, frame rows A/B, the two unit-scale fields, bounding box.
     let magic = [0xb5, 0x13, 0x27, 0x79];
     let tag_id: u32 = 42;
     let sep = 0x80;
     let t = [12.5f64, -34.0, 56.78];
-    let q = [1.0f64, 0.0, 0.0, 0.0];
-    let flags = [1.0f64, 0.0, 0.0, 0.0];
+    let a = [1.0f64, 0.0, 0.0];
+    let b = [0.0f64, 1.0, 0.0];
+    let scale = [1.0f64, 1.0];
     let bbox = [10.0f64, 20.0, 30.0, 40.0];
 
     let mut trans_rec = Vec::with_capacity(129);
@@ -333,10 +335,13 @@ fn build_synthetic_product_fixture(product_name: &str, part_num: &str, inst_name
     for v in t {
         trans_rec.extend_from_slice(&v.to_le_bytes());
     }
-    for v in q {
+    for v in a {
         trans_rec.extend_from_slice(&v.to_le_bytes());
     }
-    for v in flags {
+    for v in b {
+        trans_rec.extend_from_slice(&v.to_le_bytes());
+    }
+    for v in scale {
         trans_rec.extend_from_slice(&v.to_le_bytes());
     }
     for v in bbox {

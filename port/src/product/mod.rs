@@ -439,13 +439,15 @@ mod tests {
 
         let mut file_data = build_synthetic_product_data(&payload);
 
-        // Append a valid 129-byte transform record
+        // Append a valid 129-byte transform record: translation, frame rows
+        // A/B, the two unit-scale fields, and the bounding box.
         let magic = transforms::RECORD_129B_MAGIC_R20;
         let tag_id: u32 = 42;
         let sep = transforms::SEPARATOR_BYTE;
         let t = [12.5f64, -34.0, 56.78];
-        let q = [1.0f64, 0.0, 0.0, 0.0];
-        let flags = [1.0f64, 0.0, 0.0, 0.0];
+        let a = [1.0f64, 0.0, 0.0];
+        let b = [0.0f64, 1.0, 0.0];
+        let scale = [1.0f64, 1.0];
         let bbox = [10.0f64, 20.0, 30.0, 40.0];
 
         let mut rec = Vec::with_capacity(129);
@@ -455,10 +457,13 @@ mod tests {
         for v in t {
             rec.extend_from_slice(&v.to_le_bytes());
         }
-        for v in q {
+        for v in a {
             rec.extend_from_slice(&v.to_le_bytes());
         }
-        for v in flags {
+        for v in b {
+            rec.extend_from_slice(&v.to_le_bytes());
+        }
+        for v in scale {
             rec.extend_from_slice(&v.to_le_bytes());
         }
         for v in bbox {
@@ -516,10 +521,13 @@ mod tests {
             for v in [*t_x, 0.0f64, 0.0f64] {
                 rec.extend_from_slice(&v.to_le_bytes());
             }
-            for v in [1.0f64, 0.0f64, 0.0f64, 0.0f64] {
+            for v in [1.0f64, 0.0f64, 0.0f64] {
                 rec.extend_from_slice(&v.to_le_bytes());
             }
-            for v in [0.0f64; 4] {
+            for v in [0.0f64, 1.0f64, 0.0f64] {
+                rec.extend_from_slice(&v.to_le_bytes());
+            }
+            for v in [1.0f64, 1.0f64] {
                 rec.extend_from_slice(&v.to_le_bytes());
             }
             for v in [0.0f64; 4] {
