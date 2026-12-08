@@ -34,27 +34,35 @@ fn verify_requirement_1_129b_modern_record_decoder() {
     // Offset 4..8: tag ID
     // Offset 8: separator byte 0x80
     // Offset 9..33: translation [tx, ty, tz] (3 * 8 bytes)
-    // Offset 33..65: unit quat [qw, qx, qy, qz] (4 * 8 bytes)
-    // Offset 65..97: flags (4 * 8 bytes)
+    // Offset 33..57: frame row A (3 * 8 bytes)
+    // Offset 57..81: frame row B (3 * 8 bytes)
+    // Offset 81..97: unit/scale fields d9, d10 (2 * 8 bytes)
     // Offset 97..129: bounding box (4 * 8 bytes)
+    //
+    // A and B are rows 0 and 1 of the rotation; row 2 is A x B. They are not
+    // a quaternion: the old [qw, qx, qy, qz] reading treated B0 as qz.
     let mut buf = vec![0u8; 129];
     buf[0..4].copy_from_slice(&RECORD_129B_MAGIC_R20);
     buf[4..8].copy_from_slice(&1234u32.to_le_bytes());
     buf[8] = SEPARATOR_BYTE; // 0x80
 
     let t: [f64; 3] = [150.0, -250.0, 350.0];
-    let q: [f64; 4] = [1.0, 0.0, 0.0, 0.0]; // identity w-first
-    let flags: [f64; 4] = [1.0, 0.0, 0.0, 0.0];
+    let a: [f64; 3] = [1.0, 0.0, 0.0]; // row 0
+    let b: [f64; 3] = [0.0, 1.0, 0.0]; // row 1
+    let scale: [f64; 2] = [1.0, 1.0];
     let bbox: [f64; 4] = [-100.0, 100.0, -100.0, 100.0];
 
     for (i, &v) in t.iter().enumerate() {
         buf[9 + i * 8..9 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
     }
-    for (i, &v) in q.iter().enumerate() {
+    for (i, &v) in a.iter().enumerate() {
         buf[33 + i * 8..33 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
     }
-    for (i, &v) in flags.iter().enumerate() {
-        buf[65 + i * 8..65 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
+    for (i, &v) in b.iter().enumerate() {
+        buf[57 + i * 8..57 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
+    }
+    for (i, &v) in scale.iter().enumerate() {
+        buf[81 + i * 8..81 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
     }
     for (i, &v) in bbox.iter().enumerate() {
         buf[97 + i * 8..97 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
@@ -64,6 +72,12 @@ fn verify_requirement_1_129b_modern_record_decoder() {
     assert_eq!(rec.tag_id, 1234);
     assert_eq!(rec.translation, [150.0, -250.0, 350.0]);
     assert_eq!(rec.quaternion, [1.0, 0.0, 0.0, 0.0]);
+    assert_eq!(rec.flags, [1.0, 1.0, 0.0, 0.0]);
+    assert_eq!(rec.frame_scale(), [1.0, 1.0]);
+    assert_eq!(
+        rec.rotation_matrix(),
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    );
     assert!(rec.is_unit_quaternion(1e-4));
 
     // 1c. Separator violation: if byte at offset 8 is not 0x80, must fail closed
@@ -71,15 +85,33 @@ fn verify_requirement_1_129b_modern_record_decoder() {
     bad_sep[8] = 0x50; // wrong separator
     assert!(decode_129b_record(&bad_sep).is_none());
 
-    // 1d. Quaternion gate violation: norm2 = 2.0 (directional sentinel)
-    let mut bad_quat = buf.clone();
-    let q_sentinel = [0.0f64, 0.0, 1.0, 1.0]; // norm2 = 2.0
-    for (i, v) in q_sentinel.iter().enumerate() {
-        bad_quat[33 + i * 8..33 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
+    // 1d. Frame violation: A = B = Z is unit but A . B = 1, not a frame.
+    let mut bad_frame = buf.clone();
+    let z: [f64; 3] = [0.0, 0.0, 1.0];
+    for (i, v) in z.iter().enumerate() {
+        bad_frame[33 + i * 8..33 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
+        bad_frame[57 + i * 8..57 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
     }
-    assert!(decode_129b_record(&bad_quat).is_none());
+    assert!(decode_129b_record(&bad_frame).is_none());
 
-    // 1e. Translation bounds violation (> 1e7 mm)
+    // 1e. The old "directional sentinel" (0, 0, 1, 1) is a valid frame:
+    // A = Z, B = X. It must decode, not be rejected as a non-unit quaternion.
+    let mut sentinel = buf.clone();
+    let a_z: [f64; 3] = [0.0, 0.0, 1.0];
+    let b_x: [f64; 3] = [1.0, 0.0, 0.0];
+    for (i, v) in a_z.iter().enumerate() {
+        sentinel[33 + i * 8..33 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
+    }
+    for (i, v) in b_x.iter().enumerate() {
+        sentinel[57 + i * 8..57 + (i + 1) * 8].copy_from_slice(&v.to_le_bytes());
+    }
+    let sentinel_rec = decode_129b_record(&sentinel).expect("frame sentinel decodes");
+    assert_eq!(
+        sentinel_rec.rotation_matrix(),
+        [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+    );
+
+    // 1f. Translation bounds violation (> 1e7 mm)
     let mut bad_trans = buf.clone();
     let t_huge = [1e8f64, 0.0, 0.0];
     for (i, v) in t_huge.iter().enumerate() {
