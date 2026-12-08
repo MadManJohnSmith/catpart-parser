@@ -1598,11 +1598,36 @@ def issue_83_verdict(percentages: list[float], threshold: float = 50.0,
 
 
 def transform_for(transform: Transform | dict[str, Transform],
-                  product: str) -> Transform:
-    """The per-product transform when a mapping is given, else the one."""
+                  product: str, occurrence: int = 0) -> Transform:
+    """The per-product transform when a mapping is given, else the one.
+
+    A list value means the product's occurrences were resolved one by one;
+    ``occurrence`` selects the solid's own placement. An out-of-range or
+    absent entry is the labelled identity fallback, never another solid's
+    pose.
+    """
     if isinstance(transform, dict):
-        return transform.get(product, Transform(label="identity_no_pose"))
+        value = transform.get(product)
+        if isinstance(value, list):
+            if 0 <= occurrence < len(value):
+                return value[occurrence]
+            return Transform(label="identity_no_pose")
+        if value is not None:
+            return value
+        return Transform(label="identity_no_pose")
     return transform
+
+
+def _per_solid_transforms(transform: Transform | dict[str, Transform],
+                          solids: list[Solid]) -> list[Transform]:
+    """Resolve one transform per solid, counting occurrences per product."""
+    seen: dict[str, int] = defaultdict(int)
+    out: list[Transform] = []
+    for solid in solids:
+        occurrence = seen[solid.product_name]
+        seen[solid.product_name] += 1
+        out.append(transform_for(transform, solid.product_name, occurrence))
+    return out
 
 
 def _label_summary(labels: list[str]) -> str:
@@ -1623,7 +1648,7 @@ def evaluate_step(step_file: str, oracle: list[Solid], exported: list[Solid],
     ``{product_name: Transform}`` mapping -- an assembly gives each product
     instance its own pose, so a single pose cannot represent it (P0-3).
     """
-    per_solid = [transform_for(transform, s.product_name) for s in oracle]
+    per_solid = _per_solid_transforms(transform, oracle)
     # Bring each CATIA solid into our export frame: its own product instance
     # pose (P0-3) plus the per-STEP unit scale. Identity-pose fallbacks are
     # labelled and never silently trusted.
@@ -1864,6 +1889,64 @@ def _occt_volume(path: Path) -> tuple[str, float | None]:
         return "occt_unreadable", None
 
 
+def _walk_rows(w9_dir: Path,
+               steps) -> dict[str, list[tuple[str, dict]]]:
+    """Walk rows with a unique instance path, in walk order.
+
+    ``resolve_owned_assembly`` emits one row per occurrence and links it to
+    its parent by ``parent_index``. The path (root -> ... -> instance) is the
+    only identity that stays unique when several occurrences share one
+    ``instance_name``; the row order is the document/table order and is
+    deterministic.
+    """
+    import catpart.fixtures_assembly as fa
+
+    docs = {p.stem: p.read_bytes() for p in sorted(w9_dir.rglob("*.CATProduct"))}
+    walked: dict[str, list[tuple[str, dict]]] = {}
+    for step in steps:
+        root = p32.JOIN_ROOTS.get(step)
+        if root is None or root not in docs:
+            continue
+        rows = fa.resolve_owned_assembly(root, docs)["instances"]
+        paths: list[str] = []
+        for i in range(len(rows)):
+            chain: list[str] = []
+            seen: set[int] = set()
+            j: int | None = i
+            while j is not None and j not in seen:
+                seen.add(j)
+                chain.append(rows[j]["instance_name"])
+                j = rows[j].get("parent_index")
+            paths.append("/".join(reversed(chain)))
+        walked[step] = list(zip(paths, rows))
+    return walked
+
+
+def walk_occurrences(w9_dir: Path,
+                     steps) -> dict[str, list[dict]]:
+    """Every placed occurrence ``{step_file: [occurrence, ...]}``.
+
+    An occurrence is ``{"path", "instance_name", "pose"}`` with ``pose`` the
+    forward W9 placement ``(R, t_mm)``. Duplicate instance names are kept as
+    separate occurrences because their paths differ; rows without a
+    transform are dropped (the caller falls back explicitly).
+    """
+    occurrences: dict[str, list[dict]] = {}
+    for step, rows in _walk_rows(w9_dir, steps).items():
+        per: list[dict] = []
+        for path, row in rows:
+            t = row.get("transform")
+            if not t:
+                continue
+            per.append({
+                "path": path,
+                "instance_name": row["instance_name"],
+                "pose": (quat_rotation(t[3:7]), (t[0], t[1], t[2])),
+            })
+        occurrences[step] = per
+    return occurrences
+
+
 def walk_poses(w9_dir: Path,
                steps) -> dict[str, dict[str, tuple]]:
     """Per-instance W9 poses ``{step_file: {instance_name: (R, t_mm)}}``.
@@ -1872,19 +1955,13 @@ def walk_poses(w9_dir: Path,
     local``; duplicate instance names keep the first walk row (document and
     table order are deterministic). Products the walk cannot place are
     absent, so the caller falls back to the declared scale with identity
-    pose and labels that frame explicitly.
+    pose and labels that frame explicitly. ``walk_occurrences`` keeps the
+    duplicates that this name-keyed view collapses.
     """
-    import catpart.fixtures_assembly as fa
-
-    docs = {p.stem: p.read_bytes() for p in sorted(w9_dir.rglob("*.CATProduct"))}
     poses: dict[str, dict[str, tuple]] = {}
-    for step in steps:
-        root = p32.JOIN_ROOTS.get(step)
-        if root is None or root not in docs:
-            continue
-        tree = fa.resolve_owned_assembly(root, docs)
+    for step, rows in _walk_rows(w9_dir, steps).items():
         per: dict[str, tuple] = {}
-        for row in tree["instances"]:
+        for _path, row in rows:
             t = row.get("transform")
             if not t:
                 continue
@@ -1923,26 +2000,73 @@ def _allowed_pairs(step: str, oracle_solids: list[Solid],
     return allowed
 
 
+_OCCURRENCE_SUFFIX_RE = re.compile(r"^(?P<base>.*)\.(?P<index>\d+)$")
+
+
+def _occurrences_by_product(occurrences: list[dict],
+                            products: set[str]) -> dict[str, list[dict]]:
+    """Group occurrences under the oracle product they instantiate.
+
+    A CATIA occurrence is named after its product (``Nut-Z04``) or after the
+    product plus a numeric occurrence suffix (``Nut-Z04.1``); the suffix is
+    the only convention the walk carries, so an exact product name wins and
+    ``.<n>`` is stripped only when the base is a known product. Anything
+    else stays ungrouped instead of being guessed onto a product.
+    """
+    groups: dict[str, list[dict]] = {product: [] for product in products}
+    for occurrence in occurrences:
+        name = occurrence["instance_name"]
+        if name in groups:
+            groups[name].append(occurrence)
+            continue
+        match = _OCCURRENCE_SUFFIX_RE.match(name)
+        if match and match.group("base") in groups:
+            groups[match.group("base")].append(occurrence)
+    return groups
+
+
 def _step_transforms(step: str, solids: list[Solid],
-                     poses: dict[str, dict[str, tuple]]
+                     poses: dict[str, dict[str, tuple]],
+                     occurrences: dict[str, list[dict]] | None = None
                      ) -> Transform | dict[str, Transform]:
-    """One transform for a single-frame STEP, a per-product map otherwise."""
+    """One transform for a single-frame STEP, a per-product map otherwise.
+
+    When several occurrences of one product can be resolved unambiguously
+    (their count equals that product's oracle solid count), the map value is
+    a LIST in occurrence order so each solid gets its own placement. When the
+    count differs the product falls back to an identity pose labelled
+    ``ambiguous_occurrences_*`` -- never the first occurrence repeated over
+    the others. A single occurrence keeps the existing per-product pose.
+    """
     unit_clause = next((s.unit_clause for s in solids if s.unit_clause), "")
     base = step_transform(step, unit_clause=unit_clause)
     per = poses.get(step) or {}
     products = {s.product_name for s in solids}
-    if not any(p in per for p in products):
+    groups = _occurrences_by_product(occurrences.get(step, []), products) \
+        if occurrences is not None else {p: [] for p in products}
+    if not any(p in per for p in products) \
+            and not any(len(g) > 1 for g in groups.values()):
         return base
-    transforms: dict[str, Transform] = {}
+    solid_counts = Counter(s.product_name for s in solids)
+    transforms: dict[str, Transform | list[Transform]] = {}
     for product in products:
         pose = per.get(product)
-        if pose is None:
-            transforms[product] = base
-            continue
+        group = groups.get(product, [])
         label = (f"w9_instance_{base.label}"
                  if base.label.startswith("local_frame")
                  else f"w9_instance_scale_{base.scale:g}")
-        transforms[product] = instance_transform(pose, base.scale, label)
+        if len(group) > 1 and len(group) == solid_counts.get(product, 0):
+            transforms[product] = [
+                instance_transform(occurrence["pose"], base.scale, label)
+                for occurrence in group
+            ]
+        elif len(group) > 1:
+            transforms[product] = Transform(
+                label=f"ambiguous_occurrences_{base.label}")
+        elif pose is not None:
+            transforms[product] = instance_transform(pose, base.scale, label)
+        else:
+            transforms[product] = base
     return transforms
 
 
@@ -1968,10 +2092,13 @@ def run(oracle_jsonl: Path, join_csv: Path, exported_dir: Path,
             stem_volumes[path.stem] = _occt_volume(path)
     exported_volumes = aggregate_stem_volumes(step_stems, stem_volumes)
     poses = walk_poses(w9_dir, sorted(oracle_by_step)) if w9_dir else {}
+    occurrences = (walk_occurrences(w9_dir, sorted(oracle_by_step))
+                   if w9_dir else {})
     results: list[StepResult] = []
     all_unmatched: list[list] = []
     for step in sorted(oracle_by_step):
-        transform = _step_transforms(step, oracle_by_step[step], poses)
+        transform = _step_transforms(step, oracle_by_step[step], poses,
+                                     occurrences)
         mine = assigned.get(step, [])
         allowed = _allowed_pairs(step, oracle_by_step[step], mine, join_rows)
         result, unmatched = evaluate_step(
