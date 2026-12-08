@@ -1,0 +1,444 @@
+"""Differential parity and benchmark guards for the composite hot paths.
+
+The composite decoder's inner loops (:func:`table_slots`,
+:func:`decode_region`, :func:`_loop_triangles`, :func:`_loop_triangles_split`)
+were rewritten for speed (dyn-59).  Every rewrite is a pure-Python
+transformation, so its contract is *bit-exact parity* with the verbatim
+pre-optimization implementation: that implementation is copied here as the
+oracle and the optimized one is fuzzed against it over synthetic table
+bytes, regions (u8 and P1g-escaped counts), strips, fans, triangle lists and
+degenerate/collinear loops.
+
+``_triangulate``'s face tracking is an opt-in side channel, never a change to
+the mesh: the same synthetic records are decoded with ``track_faces=False``
+and ``track_faces=True`` and the geometry, counters and face-id alignment
+must agree.
+
+The last two tests are a light benchmark guard: the optimized helpers must
+stay measurably faster than the reference on a large synthetic input, so a
+future edit cannot silently reintroduce the slow form.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import struct
+import time
+
+import pytest
+
+from catpart.geometry.composite import (
+    LIST_TOKEN,
+    SHAPES,
+    ExtendedFacetRecord,
+    _loop_triangles,
+    _loop_triangles_split,
+    _triangulate,
+    decode_region,
+    layout,
+    table_slots,
+)
+from catpart.geometry.errors import ExportError
+
+_F32 = struct.Struct("<f")
+
+
+# ---------------------------------------------------------------------------
+# Verbatim pre-optimization references (the oracle)
+# ---------------------------------------------------------------------------
+
+
+def ref_table_slots(payload, table_start, table_len, element_count):
+    slots = []
+    for i in range(table_start, table_start + table_len):
+        b = payload[i]
+        slots += [(b >> 0) & 3, (b >> 2) & 3, (b >> 4) & 3, (b >> 6) & 3]
+    return slots[:element_count]
+
+
+def _f32(data, pos):
+    return _F32.unpack_from(data, pos)[0]
+
+
+def _nice(v):
+    return v == v and abs(v) < 1e9
+
+
+def ref_decode_region(payload, element_count):
+    table_start, table_len, count_pos, region_start, write_count = layout(
+        payload, element_count
+    )
+    if write_count > 3 * element_count:
+        raise ExportError(
+            "undecoded-variant",
+            f"declared write count {write_count} exceeds the table's word "
+            f"budget (3 x {element_count} elements): the region does not "
+            "decode under the table law",
+        )
+    slots = ref_table_slots(payload, table_start, table_len, element_count)
+    region_end = region_start + 4 * write_count
+    pos = region_start
+    x = y = z = 0.0
+    elements = []
+    for i, v in enumerate(slots):
+        shape = SHAPES[v]
+        if shape == 0:
+            elements.append((v, None))
+            continue
+        if pos + 4 * shape > region_end:
+            raise ExportError(
+                "undecoded-variant",
+                f"table walk exceeds the declared region at element {i} "
+                f"(shape {v} needs {shape} f32 words, {region_end - pos} left "
+                f"of the declared {write_count}): walk-exact failure — the "
+                "store's layout family does not decode under the stage-3b "
+                "table law (U3-variant residue)",
+            )
+        if shape == 3:
+            x, y, z = _f32(payload, pos), _f32(payload, pos + 4), _f32(payload, pos + 8)
+            vals = (x, y, z)
+        elif shape == 2:
+            y, z = _f32(payload, pos), _f32(payload, pos + 4)
+            vals = (y, z)
+        else:
+            z = _f32(payload, pos)
+            vals = (z,)
+        if not all(_nice(c) for c in vals):
+            raise ExportError(
+                "undecoded-variant",
+                f"non-finite or implausible coordinate at element {i} "
+                f"(write shape {v}): {vals!r}",
+            )
+        pos += 4 * shape
+        elements.append((v, (x, y, z)))
+    if pos != region_end:
+        raise ExportError(
+            "undecoded-variant",
+            f"table walk consumed {pos - region_start} of the declared "
+            f"{4 * write_count} region words (write count {write_count}): "
+            "walk-exact failure — the store's layout family does not decode "
+            "under the stage-3b table law (U3-variant residue)",
+        )
+    info = {
+        "table_bytes": table_len,
+        "write_count": write_count,
+        "region_bytes": 4 * write_count,
+        "walk_end": pos,
+    }
+    return elements, info
+
+
+def ref_cross_zero(a, b, c):
+    ab = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    ac = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+    cross = (
+        ab[1] * ac[2] - ab[2] * ac[1],
+        ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0],
+    )
+    return cross == (0.0, 0.0, 0.0)
+
+
+def ref_loop_triangles(mk, idxs, points):
+    lp = [points[i] for i in idxs]
+    triangles = []
+    degenerate = 0
+    if mk == 0x4C:
+        for t in range(1, len(lp) - 1):
+            tri = (idxs[0], idxs[t], idxs[t + 1])
+            a, b, c = lp[0], lp[t], lp[t + 1]
+            if a == b or b == c or a == c:
+                degenerate += 1
+                continue
+            triangles.append(tri)
+    else:
+        for t in range(len(lp) - 2):
+            tri = (idxs[t], idxs[t + 1], idxs[t + 2])
+            if t % 2 == 1:
+                tri = (tri[2], tri[1], tri[0])
+            a, b, c = lp[t], lp[t + 1], lp[t + 2]
+            if a == b or b == c or a == c:
+                degenerate += 1
+                continue
+            if ref_cross_zero(a, b, c):
+                degenerate += 1
+                continue
+            triangles.append(tri)
+    return triangles, degenerate
+
+
+def ref_loop_triangles_split(mk, idxs, points):
+    lp = [points[i] for i in idxs]
+    real = []
+    degen = []
+    if mk == 0x4C:
+        for t in range(1, len(lp) - 1):
+            tri = (idxs[0], idxs[t], idxs[t + 1])
+            a, b, c = lp[0], lp[t], lp[t + 1]
+            if a == b or b == c or a == c:
+                degen.append(tri)
+                continue
+            real.append(tri)
+    else:
+        for t in range(len(lp) - 2):
+            tri = (idxs[t], idxs[t + 1], idxs[t + 2])
+            if t % 2 == 1:
+                tri = (tri[2], tri[1], tri[0])
+            a, b, c = lp[t], lp[t + 1], lp[t + 2]
+            if a == b or b == c or a == c or ref_cross_zero(a, b, c):
+                degen.append(tri)
+                continue
+            real.append(tri)
+    return real, len(degen), degen
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _enc_count(value):
+    """P1g count encoding: one byte, or ``ff`` + u32le for big values."""
+    if value < 0xFF:
+        return bytes((value,))
+    return b"\xff" + value.to_bytes(4, "little")
+
+
+def _outcome(fn):
+    try:
+        return ("ok", fn())
+    except ExportError as exc:
+        return ("err", exc.error_class, exc.detail)
+
+
+def _make_payload(rng, element_count, write_count_delta=0, big_count=False):
+    table_len = (element_count + 3) // 4
+    table = bytearray(rng.randrange(256) for _ in range(table_len))
+    if table:
+        table[0] |= 1  # keep the zero-block scan from eating the table
+    slots = []
+    for b in table:
+        slots += [(b >> 0) & 3, (b >> 2) & 3, (b >> 4) & 3, (b >> 6) & 3]
+    slots = slots[:element_count]
+    words = sum(SHAPES[v] for v in slots)
+    write_count = max(0, words + write_count_delta)
+    if big_count:
+        write_count += 300  # force the escaped u32le count form
+    c1, c2 = rng.randrange(1, 5000), rng.randrange(0, 5000)
+    payload = bytearray(LIST_TOKEN)
+    payload += _enc_count(c1)
+    payload += _enc_count(c2)
+    payload += b"\x00\x00\x00\x00"
+    payload += table
+    payload += _enc_count(write_count)
+    values = [rng.uniform(-1e6, 1e6) for _ in range(write_count)]
+    payload += struct.pack("<%df" % write_count, *values) if write_count else b""
+    return bytes(payload)
+
+
+# ---------------------------------------------------------------------------
+# Differential parity
+# ---------------------------------------------------------------------------
+
+
+def test_table_slots_parity():
+    rng = random.Random(59)
+    for _ in range(200):
+        size = rng.randrange(0, 200)
+        payload = bytes(rng.randrange(256) for _ in range(size))
+        start = rng.randrange(0, size + 1)
+        length = rng.randrange(0, size - start + 1)
+        element_count = rng.randrange(0, 4 * length + 5)
+        assert table_slots(payload, start, length, element_count) == ref_table_slots(
+            payload, start, length, element_count
+        )
+
+
+@pytest.mark.parametrize("big_count", [False, True])
+def test_decode_region_parity(big_count):
+    rng = random.Random(590 + big_count)
+    for _ in range(120):
+        element_count = rng.randrange(1, 80)
+        delta = rng.choice([0, 0, 0, -1, -3, 1, 5])
+        payload = _make_payload(
+            rng,
+            element_count,
+            write_count_delta=delta,
+            big_count=big_count and rng.random() < 0.5,
+        )
+        assert _outcome(lambda: decode_region(payload, element_count)) == _outcome(
+            lambda: ref_decode_region(payload, element_count)
+        )
+
+
+def test_decode_region_parity_non_finite():
+    rng = random.Random(591)
+    for bad in (math.nan, math.inf, -math.inf, 1e9, -1e9):
+        element_count = 4
+        table = bytes((0,)) * ((element_count + 3) // 4)
+        write_count = 12
+        payload = bytearray(LIST_TOKEN)
+        payload += _enc_count(10) + _enc_count(0)
+        payload += b"\x00\x00\x00\x00"
+        payload += table
+        payload += _enc_count(write_count)
+        values = [1.0] * write_count
+        values[rng.randrange(write_count)] = bad
+        payload += struct.pack("<%df" % write_count, *values)
+        payload = bytes(payload)
+        assert _outcome(lambda: decode_region(payload, element_count)) == _outcome(
+            lambda: ref_decode_region(payload, element_count)
+        )
+
+
+@pytest.mark.parametrize("mk", [0x42, 0x49, 0x4A, 0x4C])
+def test_loop_triangles_parity(mk):
+    rng = random.Random(500 + mk)
+    for _ in range(300):
+        n_pts = rng.randrange(0, 8)
+        # A small coordinate pool with duplicates forces repeated-coordinate
+        # degenerates; collinear triples force the exactly-zero cross product.
+        base = [(rng.choice([0.0, 1.0, -2.0]), rng.choice([0.0, 3.0]), 0.0) for _ in range(3)]
+        points = base[:n_pts] if n_pts <= 3 else (
+            base + [(rng.uniform(-5, 5), rng.uniform(-5, 5), rng.uniform(-5, 5)) for _ in range(n_pts - 3)]
+        )
+        idxs = [rng.randrange(len(points)) for _ in range(rng.randrange(0, 7))] if points else []
+        assert _loop_triangles(mk, idxs, points) == ref_loop_triangles(mk, idxs, points)
+        assert _loop_triangles_split(mk, idxs, points) == ref_loop_triangles_split(
+            mk, idxs, points
+        )
+
+
+def test_loop_triangles_parity_collinear():
+    points = [(0.0, 0.0, 0.0), (1.0, 2.0, 3.0), (2.0, 4.0, 6.0), (3.0, 6.0, 9.0)]
+    for mk in (0x42, 0x4C):
+        idxs = [0, 1, 2, 3, 2, 1]
+        assert _loop_triangles(mk, idxs, points) == ref_loop_triangles(mk, idxs, points)
+        assert _loop_triangles_split(mk, idxs, points) == ref_loop_triangles_split(
+            mk, idxs, points
+        )
+
+
+# ---------------------------------------------------------------------------
+# track_faces is a side channel: same geometry, both modes
+# ---------------------------------------------------------------------------
+
+
+def _strip_stats(stats):
+    kept = {k: v for k, v in stats.items() if k not in ("_tri_face_ids", "_face_meta")}
+    if "dup_pin" in kept:
+        dp = dict(kept["dup_pin"])
+        dp.pop("tri_face_ids", None)
+        kept["dup_pin"] = dp
+    return kept
+
+
+def _make_scene(rng):
+    """Synthetic elements + short/extended/relaxed records for _triangulate."""
+    n_pts = rng.randrange(4, 14)
+    points = [(rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(-10, 10)) for _ in range(n_pts)]
+    elements = []
+    written = 0
+    for i in range(n_pts + rng.randrange(0, 5)):
+        if rng.random() < 0.2:
+            elements.append((1, None))  # skip slot (curve entry)
+        else:
+            elements.append((rng.randrange(4), points[written % n_pts]))
+            written += 1
+    n_elem = len(elements)
+
+    records = []
+    offset = 0
+    for _ in range(rng.randrange(1, 5)):
+        mk = rng.choice([0x42, 0x49, 0x4A, 0x4C, 0x41, 0x44])
+        counts = []
+        refs = []
+        for _ in range(rng.randrange(1, 4)):
+            c = rng.choice([3, 3, 4, 5]) if mk != 0x49 else 3
+            counts.append(c)
+            refs.extend(rng.randrange(n_elem) for _ in range(c))
+        normal = (
+            (rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))
+            if rng.random() < 0.5
+            else None
+        )
+        records.append((offset, mk, normal, tuple(counts), tuple(refs), rng.choice([1, 2])))
+        offset += 40
+
+    extended = []
+    for _ in range(rng.randrange(0, 3)):
+        ty = rng.randrange(0, 3)
+        strips = rng.randrange(0, 2)
+        polygons = rng.randrange(0, 2)
+        counts = [rng.choice([3, 4, 5]) for _ in range(strips + polygons)]
+        refs = [rng.randrange(n_elem) for _ in range(3 * ty + sum(counts))]
+        extended.append(
+            ExtendedFacetRecord(
+                offset=offset,
+                marker=rng.choice([0x47, 0x4F]),
+                triangles=ty,
+                strips=strips,
+                polygons=polygons,
+                counts=tuple(counts),
+                refs=tuple(refs),
+                end=offset + 80,
+                normal=(
+                    (rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))
+                    if rng.random() < 0.5
+                    else None
+                ),
+                width=rng.choice([1, 2]),
+            )
+        )
+    return elements, records, extended
+
+
+def test_triangulate_track_faces_parity():
+    rng = random.Random(59_000)
+    for _ in range(150):
+        elements, records, extended = _make_scene(rng)
+        plain = _triangulate(elements, records, extended=extended, track_faces=False)
+        tracked = _triangulate(elements, records, extended=extended, track_faces=True)
+        assert plain[0] == tracked[0], "triangles must not depend on face tracking"
+        assert plain[1] == tracked[1]
+        assert _strip_stats(plain[2]) == _strip_stats(tracked[2])
+        assert len(tracked[2]["_tri_face_ids"]) == len(tracked[0])
+        # Determinism: the same input decodes to the same mesh.
+        again = _triangulate(elements, records, extended=extended, track_faces=True)
+        assert again[0] == tracked[0] and again[2]["_tri_face_ids"] == tracked[2]["_tri_face_ids"]
+
+
+# ---------------------------------------------------------------------------
+# Benchmark guards
+# ---------------------------------------------------------------------------
+
+
+def _best_time(fn, repeats):
+    fn()  # warm up
+    best = math.inf
+    for _ in range(repeats):
+        start = time.perf_counter()
+        fn()
+        best = min(best, time.perf_counter() - start)
+    return best
+
+
+def test_benchmark_table_slots_speedup():
+    rng = random.Random(59_100)
+    payload = bytes(rng.randrange(256) for _ in range(120_000))
+    element_count = 90_000
+    old = _best_time(
+        lambda: ref_table_slots(payload, 0, len(payload), element_count), 5
+    )
+    new = _best_time(lambda: table_slots(payload, 0, len(payload), element_count), 5)
+    assert new < old * 0.6, f"table_slots not faster: old={old:.4f}s new={new:.4f}s"
+
+
+def test_benchmark_loop_triangles_speedup():
+    rng = random.Random(59_200)
+    points = [(rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(-10, 10)) for _ in range(400)]
+    idxs = list(range(400))
+    old = _best_time(lambda: ref_loop_triangles(0x42, idxs, points), 40)
+    new = _best_time(lambda: _loop_triangles(0x42, idxs, points), 40)
+    assert new < old * 0.9, f"_loop_triangles not faster: old={old:.6f}s new={new:.6f}s"
