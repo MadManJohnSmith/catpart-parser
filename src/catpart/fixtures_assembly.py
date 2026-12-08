@@ -60,6 +60,17 @@ RECORD_129B_MAGIC_R20 = b"\xb5\x13\x27\x79"
 RECORD_129B_MAGIC_R20_ALT = b"\xb5\x03\x27\x79"
 SEPARATOR_BYTE = 0x80
 
+#: 3-byte prefixes of the two 129-byte record magics (fast scan gate).
+_129B_PREFIXES = (RECORD_129B_MAGIC_R20[:3], RECORD_129B_MAGIC_R20_ALT[:3])
+#: Historical placement-count gate: ``abs(|[d3..d6]|^2 - 1) <= 1e-9``.
+#:
+#: The 129-byte layer is a connector/constraint layer, not a placement layer
+#: (P3PL-2): the ordinal binding count law was derived on this accidental
+#: quaternion-shaped subset.  It is kept for the placement scan only, so
+#: coso/servo's ``_Position`` attribution does not move (the Rust twin keeps
+#: the same split in ``port/src/product/transforms.rs``).
+_LEGACY_PLACEMENT_TOL = 1e-9
+
 # `_Position` value-layer headers (P3 position-layer segmentation). The 8d81
 # matrix that follows is an explicit instance position, an identity attribute
 # frame (constraint/connector placeholder, never bound), or the product-root
@@ -363,12 +374,21 @@ def encode_129b_transform_record(
 ) -> bytes:
     """Encode one 129-byte full transform record (Spec §2.4).
 
+    This is the **historical quaternion-shaped** encoding: the four values
+    ``d3..d6`` are the given ``quaternion`` and ``d7..d10`` are ``flags``.
+    The measured record law is a two-row orthonormal frame (``A = d3..d5``,
+    ``B = d6..d8``, ``d9 = d10 = 1``; see
+    :func:`catpart.assembly.transforms.decode_129b_record`), so most
+    quaternions written here are not valid frames.  The bytes are kept
+    unchanged because existing tests pin them; the canonical decoder is what
+    reads real records.
+
     Structure:
     - 0x00..0x04: Tag/Magic (b"\\xb5\\x13\\x27\\x79" or b"\\xb5\\x03\\x27\\x79")
     - 0x04..0x08: u32le OmbObjectTag ID
     - 0x08: Invariant separator 0x80
     - 0x09..0x21: Translation [tx, ty, tz] (3 x f64le)
-    - 0x21..0x41: Rotation unit quaternion [qw, qx, qy, qz] (4 x f64le), w-first
+    - 0x21..0x41: quaternion [qw, qx, qy, qz] (4 x f64le), w-first
     - 0x41..0x61: Flags (4 x f64le)
     - 0x61..0x81: Bounding box sentinels / extents (4 x f64le)
     """
@@ -877,32 +897,117 @@ def r15_reference_count(data: bytes) -> int:
     return hits
 
 
+def _decode_129b_frame(raw: bytes):
+    """Canonical frame decode of one 129-byte record (lazy assembly import).
+
+    The import is local so ``catpart.fixtures_assembly`` and
+    ``catpart.assembly`` can be imported in either order (``graph`` imports
+    this module, and ``assembly/__init__`` imports ``graph``).
+    """
+    from catpart.assembly.transforms import decode_129b_record
+
+    return decode_129b_record(raw)
+
+
+def _legacy_129b_quaternion(doubles: tuple[float, ...]) -> list[float] | None:
+    """The historical reading ``q = d3..d6``, or ``None`` if it is not unit.
+
+    This is the accidental quaternion gate the placement count law was
+    derived on (``abs(|q|^2 - 1) <= 1e-9``), kept verbatim.
+    """
+    q = doubles[3:7]
+    if not all(math.isfinite(value) for value in q):
+        return None
+    norm2 = q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + q[3] ** 2
+    if abs(norm2 - 1.0) > _LEGACY_PLACEMENT_TOL:
+        return None
+    return list(q)
+
+
 def parse_129b_transform_records(data: bytes) -> list[dict[str, Any]]:
-    """Scan and parse all valid 129-byte transform records in data."""
-    records = []
+    """Scan the historical 129-byte **placement** subset, decoded as frames.
+
+    Mirrors Rust ``scan_modern_transform_records``: a record enters the
+    ordinal placement count law only when its ``d3..d6`` window is a unit
+    quaternion (the accidental gate the law was derived on), so coso/servo's
+    ``_Position`` attribution does not move.  That gate is a count filter,
+    not a validity gate: every accepted record's rotation is decoded with the
+    canonical two-row frame law ``R = [A; B; A x B]`` (A = d3..d5,
+    B = d6..d8 -- see :func:`catpart.assembly.transforms.decode_129b_record`),
+    and ``quaternion`` is the w-first quaternion of that frame.
+
+    The 166 dev-corpus records the historical gate drops (164 with
+    ``d6 != 0`` plus 2 near-unit) are valid frames, not corrupt records;
+    :func:`parse_129b_frame_records` returns the full population.  They are
+    kept out of the placement law because the ordinal attribution was
+    measured on the subset and the layer is a connector/constraint layer
+    (P3PL-2), never because of a decode failure.
+
+    Compatibility: a record that fails the frame law but passes the
+    historical unit-quaternion gate keeps the historical ``d3..d6`` reading.
+    That shape is what :func:`encode_129b_transform_record` writes (the
+    synthetic fixtures), and the encoder's bytes are pinned by tests outside
+    this module; on the measured dev corpus every accepted record is a valid
+    frame (577/577), so the fallback never fires there.
+    """
+    records: list[dict[str, Any]] = []
     i = 0
-    n = len(data)
-    while i <= n - 129:
+    limit = len(data) - 129
+    while i <= limit:
         if (
             (data[i : i + 2] == b"\xb5\x13" or data[i : i + 2] == b"\xb5\x03")
             and data[i + 2] == 0x27
             and data[i + 8] == SEPARATOR_BYTE
         ):
-            oid = struct.unpack_from("<I", data, i + 4)[0]
-            doubles = struct.unpack_from("<15d", data, i + 9)
-            if all(math.isfinite(d) for d in doubles):
-                t = doubles[0:3]
-                q = doubles[3:7]
-                norm2 = q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + q[3] ** 2
-                if abs(norm2 - 1.0) <= 1e-9:
+            raw = data[i : i + 129]
+            doubles = struct.unpack_from("<15d", raw, 9)
+            if all(math.isfinite(value) for value in doubles):
+                legacy = _legacy_129b_quaternion(doubles)
+                if legacy is not None:
+                    frame = _decode_129b_frame(raw)
                     records.append({
-                        "object_id": oid,
-                        "translation": list(t),
-                        "quaternion": list(q),
+                        "object_id": struct.unpack_from("<I", raw, 4)[0],
+                        "translation": list(doubles[0:3]),
+                        "quaternion": (
+                            list(frame.quaternion) if frame is not None else legacy
+                        ),
                         "offset": i,
                     })
                     i += 129
                     continue
+        i += 1
+    return records
+
+
+def parse_129b_frame_records(data: bytes) -> list[dict[str, Any]]:
+    """Every decodable 129-byte frame record in ``data``, in byte order.
+
+    Mirrors Rust ``scan_129b_frame_records``: the canonical frame law accepts
+    all 577/577 records of the dev CATProduct corpus (508 ``b51327`` + 69
+    ``b50327``), including the 166 the historical placement gate drops.
+    Fail-closed: a record is returned only when
+    :func:`catpart.assembly.transforms.decode_129b_record` accepts it
+    (magic, separator, finite doubles, translation bound, orthonormal rows,
+    ``d9 = d10 = 1``).
+
+    This is the full-population view, not the placement law: the ordinal
+    binding still uses :func:`parse_129b_transform_records`.
+    """
+    records: list[dict[str, Any]] = []
+    i = 0
+    limit = len(data) - 129
+    while i <= limit:
+        if data[i : i + 3] in _129B_PREFIXES and data[i + 8] == SEPARATOR_BYTE:
+            frame = _decode_129b_frame(data[i : i + 129])
+            if frame is not None:
+                records.append({
+                    "object_id": frame.tag_id,
+                    "translation": list(frame.translation),
+                    "quaternion": list(frame.quaternion),
+                    "offset": i,
+                })
+                i += 129
+                continue
         i += 1
     return records
 
