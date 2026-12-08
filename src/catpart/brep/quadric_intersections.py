@@ -32,9 +32,17 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from catpart.brep.exact_types import FaceSurface
+from catpart.brep.revolution import (
+    surface_signed_distance_gradient as _revolution_signed_distance_gradient,
+)
+from catpart.brep.spline_geometry import (
+    surface_derivatives as _spline_surface_derivatives,
+    surface_evaluate as _spline_surface_evaluate,
+    surface_nearest as _spline_surface_nearest,
+)
 
 Point3 = tuple[float, float, float]
 ParamDict = dict[str, Any]
@@ -56,6 +64,13 @@ _QUADRIC_ENTITIES = frozenset(
         "TOROIDAL_SURFACE",
     }
 )
+#: Entities whose signed distance/gradient this module can evaluate.  The
+#: two non-quadric families are modelled by the fitter and projected by the
+#: emitter; the corner solver must see the same scalar field.
+_EVALUABLE_ENTITIES = _ANALYTIC_ENTITIES | {
+    "SURFACE_OF_REVOLUTION",
+    "B_SPLINE_SURFACE_WITH_KNOTS",
+}
 _CURVE_ENTITIES = frozenset(
     {"LINE", "CIRCLE", "ELLIPSE", "B_SPLINE_CURVE_WITH_KNOTS"}
 )
@@ -170,6 +185,14 @@ def _check_entity(surface: FaceSurface) -> None:
         raise ValueError(
             f"surface entity {surface.entity!r} is not an analytic quadric "
             f"({sorted(_ANALYTIC_ENTITIES)})"
+        )
+
+
+def _check_evaluable_entity(surface: FaceSurface) -> None:
+    if surface.entity not in _EVALUABLE_ENTITIES:
+        raise ValueError(
+            f"surface entity {surface.entity!r} has no signed-distance "
+            f"evaluator ({sorted(_EVALUABLE_ENTITIES)})"
         )
 
 
@@ -314,12 +337,82 @@ def _torus_gradient(params: ParamDict, point: Point3) -> Point3:
     return radial_unit
 
 
+def _revolution_signed(params: ParamDict, point: Point3) -> float:
+    return _revolution_signed_distance_gradient(params, point)[0]
+
+
+def _revolution_gradient(params: ParamDict, point: Point3) -> Point3:
+    return _revolution_signed_distance_gradient(params, point)[1]
+
+
+def _bspline_signed(params: ParamDict, point: Point3) -> float:
+    """Signed distance of a fitted/decoded B-spline patch.
+
+    A fitted patch carries a Greville ``frame`` whose coordinates are the
+    exact graph parameters; a decoded patch is projected with the shared
+    deterministic nearest search.  The sign is measured along the patch
+    normal, matching :mod:`catpart.brep.exact_solid`.
+    """
+    frame = params.get("frame") if params.get("weights") is None else None
+    if isinstance(frame, Mapping):
+        origin = _as_point(frame["origin"])
+        u_dir = _as_point(frame["u_dir"])
+        v_dir = _as_point(frame["v_dir"])
+        u_span = float(frame["u_span"])
+        v_span = float(frame["v_span"])
+        u_min = float(frame["u_min"])
+        v_min = float(frame["v_min"])
+        if u_span == 0.0 or v_span == 0.0:
+            raise ValueError("B_SPLINE_SURFACE_WITH_KNOTS: zero frame span")
+        delta = _sub(point, origin)
+        u = (_dot(delta, u_dir) - u_min) / u_span
+        v = (_dot(delta, v_dir) - v_min) / v_span
+        sample = _spline_surface_evaluate(params, u, v)
+    else:
+        u, v, sample, _distance = _spline_surface_nearest(params, point)
+    derivative_u, derivative_v = _spline_surface_derivatives(params, u, v)
+    gradient = _unit(_cross(derivative_u, derivative_v))
+    if gradient is None:
+        raise ValueError(
+            "B_SPLINE_SURFACE_WITH_KNOTS: singular parameterization"
+        )
+    return _dot(_sub(point, sample), gradient)
+
+
+def _bspline_gradient(params: ParamDict, point: Point3) -> Point3:
+    frame = params.get("frame") if params.get("weights") is None else None
+    if isinstance(frame, Mapping):
+        origin = _as_point(frame["origin"])
+        u_dir = _as_point(frame["u_dir"])
+        v_dir = _as_point(frame["v_dir"])
+        u_span = float(frame["u_span"])
+        v_span = float(frame["v_span"])
+        u_min = float(frame["u_min"])
+        v_min = float(frame["v_min"])
+        if u_span == 0.0 or v_span == 0.0:
+            raise ValueError("B_SPLINE_SURFACE_WITH_KNOTS: zero frame span")
+        delta = _sub(point, origin)
+        u = (_dot(delta, u_dir) - u_min) / u_span
+        v = (_dot(delta, v_dir) - v_min) / v_span
+    else:
+        u, v, _sample, _distance = _spline_surface_nearest(params, point)
+    derivative_u, derivative_v = _spline_surface_derivatives(params, u, v)
+    gradient = _unit(_cross(derivative_u, derivative_v))
+    if gradient is None:
+        raise ValueError(
+            "B_SPLINE_SURFACE_WITH_KNOTS: singular parameterization"
+        )
+    return gradient
+
+
 _DISTANCE_EVALUATORS = {
     "PLANE": _plane_signed,
     "CYLINDRICAL_SURFACE": _cylinder_signed,
     "CONICAL_SURFACE": _cone_signed,
     "SPHERICAL_SURFACE": _sphere_signed,
     "TOROIDAL_SURFACE": _torus_signed,
+    "SURFACE_OF_REVOLUTION": _revolution_signed,
+    "B_SPLINE_SURFACE_WITH_KNOTS": _bspline_signed,
 }
 
 _GRADIENT_EVALUATORS = {
@@ -328,23 +421,25 @@ _GRADIENT_EVALUATORS = {
     "CONICAL_SURFACE": _cone_gradient,
     "SPHERICAL_SURFACE": _sphere_gradient,
     "TOROIDAL_SURFACE": _torus_gradient,
+    "SURFACE_OF_REVOLUTION": _revolution_gradient,
+    "B_SPLINE_SURFACE_WITH_KNOTS": _bspline_gradient,
 }
 
 
 def signed_distance(surface: FaceSurface, point: Point3) -> float:
     """Signed distance from ``point`` to ``surface`` (mm, positive outward)."""
-    _check_entity(surface)
+    _check_evaluable_entity(surface)
     return _DISTANCE_EVALUATORS[surface.entity](surface.params, _as_point(point))
 
 
 def unit_gradient(surface: FaceSurface, point: Point3) -> Point3:
     """Unit gradient of the signed-distance field at ``point``."""
-    _check_entity(surface)
+    _check_evaluable_entity(surface)
     return _GRADIENT_EVALUATORS[surface.entity](surface.params, _as_point(point))
 
 
 class SignedDistanceEval:
-    """Namespace for the five analytic signed-distance evaluators."""
+    """Namespace for the analytic and non-quadric signed-distance evaluators."""
 
     @staticmethod
     def signed_distance(surface: FaceSurface, point: Point3) -> float:
@@ -478,8 +573,11 @@ def _evaluate_surfaces(
     values: list[float] = []
     gradients: list[Point3] = []
     for surface in surfaces:
-        value = signed_distance(surface, point)
-        gradient = unit_gradient(surface, point)
+        try:
+            value = signed_distance(surface, point)
+            gradient = unit_gradient(surface, point)
+        except (ArithmeticError, TypeError, ValueError):
+            return None
         if not math.isfinite(value) or not _finite_point(gradient):
             return None
         values.append(value)
@@ -561,7 +659,7 @@ def solve_corner_svd(
     if max_iters < 1:
         raise ValueError(f"max_iters: expected >= 1, got {max_iters!r}")
     for surface in surfaces:
-        _check_entity(surface)
+        _check_evaluable_entity(surface)
     if not _finite_point(p0):
         raise ValueError("p0: expected three finite components")
 
@@ -1094,6 +1192,56 @@ def _plane_torus(
         candidates = [_circle(center, normal, minor) for center in centers]
         return _choose_nearest(candidates, samples)
     return None
+
+
+def _sphere_sphere(
+    surface_a: FaceSurface, surface_b: FaceSurface, samples: Sequence[Point3]
+) -> IntersectionCurve | None:
+    """The exact circle of two spheres, or ``None``.
+
+    Two distinct non-concentric spheres meet in one circle in the plane
+    perpendicular to the centre line.  Coincident/concentric spheres have
+    no unique curve (their intersection is a full surface), and a pair
+    whose intersection circle degenerates to a tangent point is not an
+    edge curve; both return ``None`` so the caller stays fail-closed.
+    """
+    del samples  # a sphere/sphere circle is unique, no branch to choose
+    center_a = _surface_origin(surface_a)
+    center_b = _surface_origin(surface_b)
+    radius_a = float(surface_a.params["radius"])
+    radius_b = float(surface_b.params["radius"])
+    if (
+        not math.isfinite(radius_a)
+        or not math.isfinite(radius_b)
+        or radius_a <= 0.0
+        or radius_b <= 0.0
+    ):
+        return None
+    offset = _sub(center_b, center_a)
+    distance = _norm(offset)
+    allowance = max(
+        float(surface_a.max_mm or 0.0),
+        float(surface_b.max_mm or 0.0),
+        _COAXIAL_DISTANCE_MM,
+    )
+    if distance <= _COAXIAL_DISTANCE_MM:
+        # Coincident (or concentric but disjoint): no unique intersection
+        # curve.  Do not invent a great circle from a noisy centre line.
+        return None
+    if distance > radius_a + radius_b + allowance:
+        return None
+    if distance < abs(radius_a - radius_b) - allowance:
+        return None
+    axis = _scale(offset, 1.0 / distance)
+    along = (
+        distance * distance + radius_a * radius_a - radius_b * radius_b
+    ) / (2.0 * distance)
+    squared = radius_a * radius_a - along * along
+    if squared <= 1e-18:
+        # Tangency: the intersection is a single point, not an edge.
+        return None
+    center = _add(center_a, _scale(axis, along))
+    return _circle(center, axis, math.sqrt(squared))
 
 
 # ---------------------------------------------------------------------------
@@ -1711,6 +1859,8 @@ def _analytic_candidate(
         return _plane_torus(surface_a, surface_b, samples)
     if entity_a == "TOROIDAL_SURFACE" and entity_b == "PLANE":
         return _plane_torus(surface_b, surface_a, samples)
+    if entity_a == "SPHERICAL_SURFACE" and entity_b == "SPHERICAL_SURFACE":
+        return _sphere_sphere(surface_a, surface_b, samples)
     if entity_a in _QUADRIC_ENTITIES and entity_b in _QUADRIC_ENTITIES:
         return _coaxial_quadrics(surface_a, surface_b, samples)
     return None
