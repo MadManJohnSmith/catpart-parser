@@ -1,0 +1,697 @@
+product,reference,outcome,rule,candidate,source
+model/Product1.CATProduct,Part001,identity-resolved,identity,HandUp.Final.CATPart,root-product
+model/Product1.CATProduct,Part001,identity-resolved,identity,HandUp.Final.CATPart,root-product
+model/Product1.CATProduct,Part0024,identity-resolved,identity,Guntle.ver5.CATPart,root-product
+CATIA/CATIA_vol/Sepa_beta_Finale/SP02_BATA_SEPA_V2.CATProduct,7-5530843-7 v2,identity-absent,,,
+CATIA/CATIA_vol/Sepa_beta_Finale/SP02_BATA_SEPA_V2.CATProduct,7-5530843-7 v2,identity-absent,,,
+spidar300/robot/cad/cuerpo/Soporte con camara.CATProduct,Camara,identity-absent,,,
+sample/CAAMechanicalModeler.edu/InputData/CAAMmrApplMecImport_Root.CATProduct,Product1,identity-absent,,,
+sample/CAAMechanicalModeler.edu/InputData/CAAMmrApplMecImport_Root.CATProduct,Product2,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case5/Top.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case5/Top.CATProduct,Adaptive.2-AdaptiveSupportFormula,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case5/Top.CATProduct,Boolean,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case5/Top.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+连接关系示例数据/连接关系示例数据/512.000 A.CATProduct,512.000_NOTE,identity-resolved,identity,512.000_NOTE A.CATPart,root-product
+连接关系示例数据/连接关系示例数据/512.000 A.CATProduct,GT4.1000.D.512.001,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/LWY1_ECV.CATProduct,"0""",identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/LWY1_ECV.CATProduct,0014,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/LWY1_ECV.CATProduct,0015,identity-absent,,,
+CATIA/old_catia/CATIA4/ALPHA/ALPHA_SEPA/ALPHA_SEPA.CATProduct,BETA_SEPA_MAIN,identity-absent,,,
+CATIA/old_catia/CATIA4/ALPHA/ALPHA_SEPA/ALPHA_SEPA.CATProduct,ALPHA_SEPA_SERVO,identity-resolved,identity,ALPHA_SEPA_SG90_and_arm.CATPart,root-product
+CATIA/old_catia/CATIA4/ALPHA/ALPHA_SEPA/ALPHA_SEPA.CATProduct,ALPHA_SEPA_SUPPORT_SERVO,identity-absent,,,
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,M4_Screws,identity-resolved,identity,_standard/M4x10_Poelier.CATPart,root-product
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,M4_Screws,identity-resolved,identity,_standard/M4x10_Poelier.CATPart,root-product
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,M4_Screws,identity-resolved,identity,_standard/M4x10_Poelier.CATPart,root-product
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,M4_Screws,identity-resolved,identity,_standard/M4x10_Poelier.CATPart,root-product
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,M4_Screws,identity-resolved,identity,_standard/M4x10_Poelier.CATPart,root-product
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,M4_Screws,identity-resolved,identity,_standard/M4x10_Poelier.CATPart,root-product
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,M4_Screws,identity-resolved,identity,_standard/M4x10_Poelier.CATPart,root-product
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,Part1,identity-absent,,,
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,Part1,identity-absent,,,
+02_MakingRessources/_CAO/SQUARES_TopPlaform.CATProduct,Part1,identity-absent,,,
+02_MakingRessources/_CAO/POWER_SUPPLY/POWER_SUPPLY.CATProduct,M3-7L.1.1,identity-absent,,,
+02_MakingRessources/_CAO/POWER_SUPPLY/POWER_SUPPLY.CATProduct,MOS15.5x10.1.1.1.1.1.1.1.1.1.1.2.1,identity-absent,,,
+02_MakingRessources/_CAO/POWER_SUPPLY/POWER_SUPPLY.CATProduct,Part1,identity-absent,,,
+02_MakingRessources/_CAO/POWER_SUPPLY/POWER_SUPPLY.CATProduct,RSP-320,identity-resolved,identity,RSP320/PowerSupply_RSP320.CATProduct,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3-7L.1.1,identity-absent,,,
+02_MakingRessources/_CAO/HITBOX.CATProduct,MOS15.5x10.1.1.1.1.1.1.1.1.1.1.2.1,identity-absent,,,
+02_MakingRessources/_CAO/HITBOX.CATProduct,Product1,identity-absent,,,
+02_MakingRessources/_CAO/HITBOX.CATProduct,Ref_Hitbox,identity-resolved,identity,Hitbox_WorkFile_main.CATPart,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3_Screws,identity-resolved,identity,_standard/M3x20_CHC.CATPart,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3_Screws,identity-resolved,identity,_standard/M3x20_CHC.CATPart,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3_Screws,identity-resolved,identity,_standard/M3x20_CHC.CATPart,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3_Screws,identity-resolved,identity,_standard/M3x20_CHC.CATPart,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3_Screws,identity-resolved,identity,_standard/M3x20_CHC.CATPart,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3_Screws,identity-resolved,identity,_standard/M3x20_CHC.CATPart,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3_Screws,identity-resolved,identity,_standard/M3x20_CHC.CATPart,root-product
+02_MakingRessources/_CAO/HITBOX.CATProduct,M3_Screws,identity-resolved,identity,_standard/M3x20_CHC.CATPart,root-product
+02_MakingRessources/_CAO/POWER_SUPPLY/RSP320/PowerSupply_RSP320.CATProduct,M3-7L.1,identity-absent,,,
+02_MakingRessources/_CAO/POWER_SUPPLY/RSP320/PowerSupply_RSP320.CATProduct,M3-7L.1.1,identity-absent,,,
+02_MakingRessources/_CAO/POWER_SUPPLY/RSP320/PowerSupply_RSP320.CATProduct,M3-7L.1,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Moule coiffe SP02 test.CATProduct,Pièce1,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Moule coiffe SP02 test.CATProduct,Pièce1,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Moule coiffe SP02 test.CATProduct,SP02_BETA_COIFFE,identity-absent,,,
+CATIA/old_catia/CATIA7/SP02.CATProduct,CATMechProdCont,identity-absent,,,
+CATIA/old_catia/CATIA7/SP02.CATProduct,SP02_ALPHA_SEPA_geom,identity-absent,,,
+CATIA/old_catia/CATIA7/SP02.CATProduct,Shape 1,identity-absent,,,
+02_MakingRessources/_CAO/SYSTEM/SYSTEM.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:AJCCAGAAAA!,identity-absent,,,
+02_MakingRessources/_CAO/SYSTEM/SYSTEM.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:ALACAAAAENFKDBDAEHDEDEDADHDEEBDBDBCOFDCODBDGCODCCIEFCMDEECCMDACIEFCMEGCMDCCJCJDACO!,identity-absent,,,
+02_MakingRessources/_CAO/SYSTEM/SYSTEM.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:ALACAAAAENFKDBDAEHDEDEDADHDEEBDBDBCOFDCODBDGCODCCIEFCMDEECCMDACIEFCMEGCMDGCJCJDACO!,identity-absent,,,
+02_MakingRessources/_CAO/SYSTEM/SYSTEM.CATProduct,LedStrips_allWires,identity-resolved,identity,LedStrips_WorkFile.CATPart,root-product
+CATIA/old_catia/CATIA1/SEPA/SEPA.CATProduct,TIGE_LOQUET,identity-resolved,identity,LOQUET/TIGE.CATPart,root-product
+CATIA/old_catia/CATIA3/SP02_Beta_LoquetSys.CATProduct,SP02_Beta_LoquetSys_Bielle,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02_Beta_LoquetSys.CATProduct,Shape 1,identity-absent,,,
+spidar300/robot/cad/Gimbal/gimbal.CATProduct,separador simple,identity-resolved,identity,separador 2 .CATPart,root-product
+spidar300/robot/cad/Gimbal/gimbal.CATProduct,suspension frame,identity-ambiguous,identity,,
+spidar300/robot/cad/Gimbal/gimbal.CATProduct,suspension frame,identity-ambiguous,identity,,
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part11,identity-resolved,identity,eje_rotacion.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part12,identity-resolved,identity,A_30mm.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part12,identity-resolved,identity,A_30mm.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part12,identity-resolved,identity,A_30mm.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part12,identity-resolved,identity,A_30mm.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part19,identity-resolved,identity,lengua_base.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part2,identity-resolved,identity,lengua_8.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part2,identity-resolved,identity,lengua_8.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part2,identity-resolved,identity,lengua_8.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part2,identity-resolved,identity,lengua_8.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part21,identity-resolved,identity,servo_disco.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part21,identity-resolved,identity,servo_disco.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part31,identity-resolved,identity,lengua_base_union.CATPart,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Product1.1,identity-resolved,identity,lengua.CATProduct,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Product1.1.3,identity-absent,,,
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,STS3215_03a,identity-resolved,identity,servo_STS3215_03a v1.CATProduct,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,STS3215_03a,identity-resolved,identity,servo_STS3215_03a v1.CATProduct,root-product
+diseño_3d/lengua/lengua_v2/lengua.CATProduct,Part2,identity-resolved,identity,lengua_8.CATPart,root-product
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_SEPARATION.CATProduct,SP02_BATA5_SEPA2,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_SEPARATION.CATProduct,SP02_BETA5,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case3/GeometricalBundle1.CATProduct,#1_*0.5,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case3/GeometricalBundle1.CATProduct,(#1_ :  #In LENGTH) : LENGTH,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case3/GeometricalBundle1.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case3/GeometricalBundle1.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloTransferElements/Product2.CATProduct,-100mm,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloTransferElements/Product2.CATProduct,0.061kg_m,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloTransferElements/Product2.CATProduct,0.06kg_m,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAAEhiProtectionSample/GeometricalBundle1.CATProduct,Bundle Segment1.1!SegmentExtremity,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAAEhiProtectionSample/GeometricalBundle1.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAAEhiProtectionSample/GeometricalBundle1.CATProduct,ElecLogTerm,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_1Ph_1kvE.CATProduct,CATEleCableRouteCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_1Ph_1kvE.CATProduct,CATEleWireCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_1Ph_1kvE.CATProduct,PspPartCtrNumber,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA.CATProduct,Patin,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA.CATProduct,Patin,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA.CATProduct,SP02_ALPHA_AF_BAGUE0,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_AILERONS.CATProduct,Pièce1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case1/Top.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case1/Top.CATProduct,Adaptive.1-AdaptiveSupportFormula,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case1/Top.CATProduct,Boolean,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case1/Top.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+sample/CAAProductStructureE5i.edu/InputData/PermanentBlackBox/AutoAccessAPI_Branch1.CATProduct,fbSubAsmBBBranch01Part,identity-absent,,,
+sample/CAAProductStructureE5i.edu/InputData/PermanentBlackBox/AutoAccessAPI_Branch1.CATProduct,fbSubAsmBBSubBranch01Part,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/Geo_Harness.CATProduct, ,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/Geo_Harness.CATProduct,ElecBundleCnctPt,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/Geo_Harness.CATProduct,ElecBundleSegmentCnx,identity-absent,,,
+sample/CAAMechanicalModeler.edu/InputData/CAAMmrImportWithClientId_Root.CATProduct,Part2,identity-absent,,,
+sample/CAAMechanicalModeler.edu/InputData/CAAMmrImportWithClientId_Root.CATProduct,Product3,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Test_Moule_1.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:AJADAAAAAA!,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Test_Moule_1.CATProduct,Pièce1,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Test_Moule_1.CATProduct,SP02_ALPHA_Cage_Para,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloPspEduIn/CAAPsp3DEduIn.CATProduct,CATEquipmentExtCont,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloPspEduIn/CAAPsp3DEduIn.CATProduct,U1-P102-4in-CS150R-FG,identity-absent,,,
+diseño_3d/lengua/tensor/tensor.CATProduct,694zz,identity-resolved,identity,rodamiento_4mm.CATPart,root-product
+diseño_3d/lengua/tensor/tensor.CATProduct,Part1,identity-absent,,,
+diseño_3d/lengua/tensor/tensor.CATProduct,Part2,identity-absent,,,
+diseño_3d/lengua/tensor/tensor.CATProduct,Part3,identity-resolved,identity,husillo.CATPart,root-product
+diseño_3d/lengua/tensor/tensor.CATProduct,Part4,identity-resolved,identity,presionador.CATPart,root-product
+diseño_3d/lengua/tensor/tensor.CATProduct,Part6,identity-resolved,identity,rodamiento_V.CATPart,root-product
+diseño_3d/lengua/tensor/tensor.CATProduct,Part8,identity-resolved,identity,pin_4mm.CATPart,root-product
+diseño_3d/lengua/tensor/tensor.CATProduct,Part9,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_1Ph_10kv.CATProduct,CATEleCableRouteCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_1Ph_10kv.CATProduct,CATEleWireCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_1Ph_10kv.CATProduct,PspPartCtrNumber,identity-absent,,,
+CATIA/CATIA_vol/Carte_elec_finales/Integration_elec_etage1.CATProduct,PCB_SEQ.2,identity-absent,,,
+CATIA/CATIA_vol/Carte_elec_finales/Integration_elec_etage1.CATProduct,Pièce1,identity-absent,,,
+CATIA/CATIA_vol/Carte_elec_finales/Integration_elec_etage1.CATProduct,Pièce2,identity-absent,,,
+CATIA/CATIA_vol/Carte_elec_finales/Integration_elec_etage1.CATProduct,RunCam,identity-resolved,identity,RunCam Thumb Pro V2.CATPart,root-product
+online/CAAScdPspUseCases/samples/StringParts/CAAPspEduTubes.CATProduct,0108,identity-absent,,,
+online/CAAScdPspUseCases/samples/StringParts/CAAPspEduTubes.CATProduct,TL108-1in-SS150R-FG,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/product_same_reference_instances_20260805_134334.CATProduct,Part1,identity-ambiguous,identity,,
+online/CAAScdPspUseCases/samples/CAAPsp3DEduIn.CATProduct,CATEquipmentExtCont,identity-absent,,,
+online/CAAScdPspUseCases/samples/CAAPsp3DEduIn.CATProduct,U1-P102-4in-CS150R-FG,identity-absent,,,
+spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,CREW M2.5x8-RAISED HEAD,identity-absent,,,
+spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,ISO 7047 SCREW M2x25-H STEEL GRADE A COUNTERSUNK RAISED HEAD,identity-absent,,,
+spidar300/robot/cad/servo/996r/servo 996r_MODIFICADO.CATProduct,ISO 7047 SCREW M2x25-H STEEL GRADE A COUNTERSUNK RAISED HEAD,identity-absent,,,
+diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Part1,identity-resolved,identity,manguera.CATPart,root-product
+diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Part2,identity-resolved,identity,chicote.CATPart,root-product
+diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Part3,identity-resolved,identity,base.CATPart,root-product
+diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Part3.1,identity-resolved,identity,palanca.CATPart,root-product
+diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Part3,identity-resolved,identity,base.CATPart,root-product
+diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Part5,identity-resolved,identity,eje.CATPart,root-product
+diseño_3d/mecanismos/movimiento_labios/labio.CATProduct,Part6,identity-resolved,identity,empujador.CATPart,root-product
+CATIA/new_catia/PONCEUR_AILERON_ASSEMBLY.CATProduc.CATProduct,Part3,identity-absent,,,
+CATIA/catia_lucas/Usinage/Moule coiffe SP02 test.CATProduct,MaterialDataCont,identity-absent,,,
+CATIA/catia_lucas/Usinage/Moule coiffe SP02 test.CATProduct,Piece1.1,identity-absent,,,
+CATIA/catia_lucas/Usinage/Moule coiffe SP02 test.CATProduct,Pièce1,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Test_Moule_Beta_Cage_Para.CATProduct,SP02_BETA_Capuchon-Moule-Cage-Para,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Test_Moule_Beta_Cage_Para.CATProduct,SP02_BETA_Capuchon-Moule-Cage-Para,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Test_Moule_Beta_Cage_Para.CATProduct,SP02_BETA_Moule_Cage_Parachute,identity-absent,,,
+online/CAAScdSddUseCases/samples/OpeningCreationData/Product1.CATProduct,CATStrFunctionalDesignExtCont,identity-absent,,,
+online/CAAScdSddUseCases/samples/OpeningCreationData/Product1.CATProduct,Part1,identity-absent,,,
+online/CAAScdSddUseCases/samples/OpeningCreationData/Product1.CATProduct,SddDesignUnit,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle1.CATProduct,#1_*0,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle1.CATProduct,2CBH33020-0001,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle1.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle1.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle1.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+CATIA/old_catia/CATIA5/SP02.CATProduct,CATMechProdCont,identity-absent,,,
+CATIA/old_catia/CATIA5/SP02.CATProduct,SP02_ALPHA_SEPA_PRINCIPALE_EXT,identity-absent,,,
+CATIA/old_catia/CATIA5/SP02.CATProduct,SP02_ALPHA_SEPA_geom,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_3Ph_10kv.CATProduct,CATEleCableRouteCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_3Ph_10kv.CATProduct,CATEleWireCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_3Ph_10kv.CATProduct,PspPartCtrNumber,identity-absent,,,
+CATIA/CATIA_vol/SP02_BATA5_SEPA2.CATProduct,7-5530843-7 v2,identity-absent,,,
+CATIA/CATIA_vol/SP02_BATA5_SEPA2.CATProduct,7-5530843-7 v2,identity-absent,,,
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_ALPHA5_SEPA2.CATProduct,3D_PCB_SP02_CONNECTION_SEPA_2026-01-12 v4,identity-absent,,,
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_ALPHA5_SEPA2.CATProduct,3D_PCB_SP02_CONNECTION_SEPA_2026-01-12 v4,identity-absent,,,
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_ALPHA5_SEPA2.CATProduct,Arducam MINI OV2640 v2,identity-absent,,,
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_ALPHA5_SEPA2.CATProduct,CONE(Symétrie miroir),identity-resolved,identity,_NPart#194324.CATPart,root-product
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_ALPHA5_SEPA2.CATProduct,Composant91(Symétrie miroir),identity-resolved,identity,_NPart#194321.CATPart,root-product
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_ALPHA5_SEPA2.CATProduct,ECROU (1)(Symétrie miroir),identity-resolved,identity,_NPart#194323.CATPart,root-product
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_ALPHA5_SEPA2.CATProduct,TUBE (1)(Symétrie miroir),identity-resolved,identity,_NPart#194322.CATPart,root-product
+online/CAAScdPspUseCases/samples/StringParts/CAAPspEduPipes.CATProduct,0110,identity-absent,,,
+online/CAAScdPspUseCases/samples/StringParts/CAAPspEduPipes.CATProduct,U1-P101-2in-CS150R-FG,identity-absent,,,
+online/CAAScdStrUseCases/samples/CreateCutout/Product1.CATProduct,CATPlantShipExtCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/CreateCutout/Product1.CATProduct,CATStructureDesignExtCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/CreateCutout/Product1.CATProduct,Part1,identity-absent,,,
+CATIA/old_catia/CATIA6/BETA/SP02_BETA.CATProduct,SP02_BETA_PROPU,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case5/GeometricalBundle1.CATProduct,#1_*0.5,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case5/GeometricalBundle1.CATProduct,(#1_ :  #In LENGTH) : LENGTH,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case5/GeometricalBundle1.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case5/GeometricalBundle1.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+online/CAAScdSddUseCases/samples/OpeningEditionData/Product1.CATProduct,CATStrFunctionalDesignExtCont,identity-absent,,,
+online/CAAScdSddUseCases/samples/OpeningEditionData/Product1.CATProduct,Part1,identity-absent,,,
+online/CAAScdSddUseCases/samples/OpeningEditionData/Product1.CATProduct,SddDesignUnit,identity-absent,,,
+02_MakingRessources/_CAO/STRUCTURE/STRUCTURE.CATProduct,Part1,identity-absent,,,
+02_MakingRessources/_CAO/STRUCTURE/STRUCTURE.CATProduct,Part1,identity-absent,,,
+02_MakingRessources/_CAO/STRUCTURE/STRUCTURE.CATProduct,Part1,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Fabrication_retrein.CATProduct,SP02_ALPHA_RETREINT,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_PARACHUTE.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_PARACHUTE.CATProduct,M87C55334002,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_PARACHUTE.CATProduct,Part1,identity-absent,,,
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_BATA5_SEPA2.CATProduct,7-5530843-7 v2,identity-absent,,,
+CATIA/preparation_commande_sepa/SP02_ALPHA_BETA_SEPA/SP02_BATA5_SEPA2.CATProduct,7-5530843-7 v2,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/RootPRD.CATProduct, ,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/RootPRD.CATProduct,ElecBundle,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/RootPRD.CATProduct,ElecBundleCnctPt,identity-absent,,,
+CATIA/old_catia/CATIA1/SEPA/LOQUET/LOQUET.CATProduct,TETE,identity-absent,,,
+CATIA/old_catia/CATIA1/SEPA/LOQUET/LOQUET.CATProduct,TIGE_LOQUET,identity-resolved,identity,TIGE.CATPart,root-product
+CATIA/old_catia/CATIA_VITE/ALPHA_BETA.CATProduct,Pièce1,identity-ambiguous,identity,,
+CATIA/old_catia/CATIA_VITE/ALPHA_BETA.CATProduct,Pièce1.1,identity-absent,,,
+CATIA/old_catia/CATIA_VITE/ALPHA_BETA.CATProduct,Shape 1,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,Guide_Trous_AF,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,M87C55334002,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/Top.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/Top.CATProduct,Adaptive.2-AdaptiveSupportFormula,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/Top.CATProduct,Boolean,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/Top.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PROPU.CATProduct,Carte_Condos,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PROPU.CATProduct,SP02_BATA5_SEPA2,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PROPU.CATProduct,SP02_BETA5,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelGreenLineMechPartAndSupportInBNS/Extract.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelGreenLineMechPartAndSupportInBNS/Extract.CATProduct,ElecLogTerm,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelGreenLineMechPartAndSupportInBNS/Extract.CATProduct,ElecLogTerm,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelArrangeJunction/Harness-Root_Ehf.CATProduct,ElecLogTerm,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelArrangeJunction/Harness-Root_Ehf.CATProduct,ElecLogTerm,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelArrangeJunction/Harness-Root_Ehf.CATProduct,ElecLogTerm,identity-absent,,,
+02_MakingRessources/_CAO/CONTROL_BOARD/ControlBoard.CATProduct,DB25_Female,identity-absent,,,
+02_MakingRessources/_CAO/CONTROL_BOARD/ControlBoard.CATProduct,DB25_Female,identity-absent,,,
+02_MakingRessources/_CAO/CONTROL_BOARD/ControlBoard.CATProduct,DB25_Female,identity-absent,,,
+02_MakingRessources/_CAO/CONTROL_BOARD/ControlBoard.CATProduct,TerminalBlocksCI_2,identity-resolved,identity,TerminalBlockCI.CATPart,root-product
+02_MakingRessources/_CAO/CONTROL_BOARD/ControlBoard.CATProduct,e362d3c8-96b0-4bc6-8708-844d946f422b,identity-resolved,identity,ControlBoard_CI/ControlBoard_CI.CATProduct,root-part-number
+CATIA/old_catia/CATIA2/Produit2.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:PIAAAAAAFKDBDAEHDEDDDADFDFECDBDBCOEJCODCDHCODBDBCOFDCODBDHCODCCIEFCMEFDECMDACIEFCMEDDACMDFCJCJDACODCDHCODBDBCOFDCODBDHCODCCIEFCMEFDECMDACIEFCMEDDACMDECJCJDACODACO!,identity-absent,,,
+CATIA/old_catia/CATIA2/Produit2.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:PIAAAAAAFKDBDAEHDEDDDADFDFECDBDBCOFDCODBDHCODCCIEFCMEFDECMDACIEFCMEDDACMDDCJCJDACO!,identity-absent,,,
+CATIA/old_catia/CATIA2/Produit2.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:PIAAAAAAFKDBDAEHDEDDDADFDFECDBDBCOFDCODBDHCODCCIEFCMEFDECMDACIEFCMEDDACMDECJCJDACO!,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/version_product_v1.CATProduct,Part1,identity-ambiguous,identity,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/version_product_v1.CATProduct,Shape 1,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/version_product_v1.CATProduct,VersionPad_Base,identity-absent,,,
+CATIA/new_catia/SP02_ALPHA/SP02_ALPHA.CATProduct,MaterialDataCont,identity-absent,,,
+连接关系示例数据/连接关系示例数据/550.000 A.CATProduct,550.000_NOTE,identity-resolved,identity,550.000_NOTE A.CATPart,root-product
+连接关系示例数据/连接关系示例数据/550.000 A.CATProduct,GT4.1000.D.550.001,identity-absent,,,
+sample/CAAProductStructureE5i.edu/InputData/PermanentBlackBox/AutoAccessAPI_Branch2.CATProduct,fbSubAsmBBBranch02Part,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_PROPU.CATProduct,Support clavier,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_PROPU.CATProduct,Support clavier,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/product_nested_20260805_134340.CATProduct,Assembly_Level_1_A,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/product_nested_20260805_134340.CATProduct,Part1,identity-ambiguous,identity,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/product_nested_20260805_134340.CATProduct,Part1.1,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/product_nested_20260805_134340.CATProduct,SUBASSEMBLY_A,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,Beta_Bague_Para_Inf,identity-resolved,identity,Bague_Para_2_etage-2.CATPart,root-product
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,M87C55334002,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,Pièce1,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,SP02_BETA_Crochet-Trappe-Para,identity-resolved,identity,Crochet_F.CATPart,root-product
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,SP02_BETA_Support-Crochet-Para,identity-resolved,identity,sup_cro_SP.CATPart,root-product
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_10-05-26.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_10-05-26.CATProduct,M87C55334002,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_10-05-26.CATProduct,SP-02_ALPHA_Patin,identity-absent,,,
+CATIA/old_catia/CATIA6/SP02.CATProduct,CATMechProdCont,identity-absent,,,
+CATIA/old_catia/CATIA6/SP02.CATProduct,SP02_ALPHA_SEPA_geom,identity-absent,,,
+CATIA/old_catia/CATIA6/SP02.CATProduct,Shape 1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/Top.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/Top.CATProduct,Adaptive.2-AdaptiveSupportFormula,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/Top.CATProduct,Boolean,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/Top.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+CATIA/old_catia/CATIA2/Produit3.CATProduct,Pièce1,identity-absent,,,
+CATIA/old_catia/CATIA2/Produit3.CATProduct,Shape 1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/GeometricalBundle2.CATProduct,EHISUPPORT-RefLine1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/GeometricalBundle2.CATProduct,EHISUPPORT-RefLine2,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/GeometricalBundle2.CATProduct,EHISUPPORT-RefPlane1.1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/GeometricalBundle2.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+online/CAAScdPspUseCases/samples/PID_ANSI_Equipment_.CATProduct,Mechanical Connector,identity-absent,,,
+online/CAAScdPspUseCases/samples/PID_ANSI_Equipment_.CATProduct,Piping Connector,identity-absent,,,
+online/CAAScdPspUseCases/samples/PID_ANSI_Equipment_.CATProduct,Piping Connector,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/Electrical_ANSI_Equipment_.CATProduct,1P_AC_Capacitor,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/Electrical_ANSI_Equipment_.CATProduct,1P_AC_Generator,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/Electrical_ANSI_Equipment_.CATProduct,1P_AC_Generator-s,identity-absent,,,
+diseño_3d/moldes/diente_inferior/molde_dientes_abajo.CATProduct,LOWER_teeth_blend_lqstl001,identity-resolved,identity,dientes_inferiores_molde.CATPart,root-product
+diseño_3d/moldes/diente_inferior/molde_dientes_abajo.CATProduct,Part7,identity-resolved,identity,dientes_inferiores_paleta.CATPart,root-product
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/EQT1_ECV.CATProduct,CATEleCableRouteCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/EQT1_ECV.CATProduct,CATEleCablewayCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/EQT1_ECV.CATProduct,CATEleControlPanel,identity-absent,,,
+CATIA/old_catia/CATIA5/BETA/SP02_BETA.CATProduct,SP02_BETA_PROPU,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Produit2.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Produit2.CATProduct,Beta_Bague_Para_Inf,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Produit2.CATProduct,M87C55334002,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Produit1.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Produit1.CATProduct,M87C55334002,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Produit1.CATProduct,30254_251,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Usinage_ailerons.CATProduct,SP02_ALPHA_AILERON,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Usinage_ailerons.CATProduct,SP02_ALPHA_AILERON,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Usinage_ailerons.CATProduct,SP02_ALPHA_AILERON,identity-absent,,,
+diseño_3d/mecanismos/movimiento_mandibula/ejercicio1.CATProduct,Part1,identity-resolved,identity,eje.CATPart,root-product
+diseño_3d/mecanismos/movimiento_mandibula/ejercicio1.CATProduct,Part7,identity-resolved,identity,seguidor.CATPart,root-product
+diseño_3d/mecanismos/movimiento_mandibula/ejercicio1.CATProduct,Part8,identity-resolved,identity,viela.CATPart,root-product
+连接关系示例数据/连接关系示例数据/510.000 A.CATProduct,GT4.1000.D.510.000_NOTE,identity-absent,,,
+连接关系示例数据/连接关系示例数据/510.000 A.CATProduct,510.001,identity-resolved,identity,510.001 A.CATPart,root-product
+连接关系示例数据/连接关系示例数据/510.000 A.CATProduct,510,identity-absent,,,
+连接关系示例数据/连接关系示例数据/510.000 A.CATProduct,510,identity-absent,,,
+CATIA/old_catia/CATIA1/BI.CATProduct,Shape 1,identity-absent,,,
+CATIA/old_catia/CATIA1/BI.CATProduct,TIGE_LOQUET,identity-resolved,identity,SEPA/LOQUET/TIGE.CATPart,root-product
+CATIA/catia_lucas/SP02.CATProduct,Cx_CATAsmCoincidenceType,identity-absent,,,
+CATIA/catia_lucas/SP02.CATProduct,Cx_CATAsmCoincidenceType,identity-absent,,,
+CATIA/catia_lucas/SP02.CATProduct,Cx_CATAsmCoincidenceType,identity-absent,,,
+CATIA/catia_lucas/SP02.CATProduct,SP02 MAX,identity-ambiguous,identity,,
+CATIA/new_catia/SP02.CATProduct,Cx_CATAsmCoincidenceType,identity-absent,,,
+CATIA/new_catia/SP02.CATProduct,Cx_CATAsmCoincidenceType,identity-absent,,,
+CATIA/new_catia/SP02.CATProduct,Cx_CATAsmCoincidenceType,identity-absent,,,
+01_Documentation/Hitbox_CatiaAssemblyPreview/Hitbox_Preview_Assemble.CATProduct,Part1,identity-absent,,,
+01_Documentation/Hitbox_CatiaAssemblyPreview/Hitbox_Preview_Assemble.CATProduct,Part1,identity-absent,,,
+01_Documentation/Hitbox_CatiaAssemblyPreview/Hitbox_Preview_Assemble.CATProduct,Part1,identity-absent,,,
+CATIA/new_catia/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,MaterialDataCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/CreateCoping/Product1.CATProduct,CATPlantShipExtCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/CreateCoping/Product1.CATProduct,CATStrFunctionalDesignExtCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/CreateCoping/Product1.CATProduct,CATStructureDesignExtCont,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA_BLOC_ELEC.CATProduct,Pièce1,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA_BLOC_ELEC.CATProduct,Shape 1,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_ELEC.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_ELEC.CATProduct,2_Cellules_Li-ion,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_ELEC.CATProduct,2_Cellules_Li-ion,identity-absent,,,
+CATIA/old_catia/CATIA1/MINIF/MINIF.CATProduct,Shape 1,identity-absent,,,
+sample/CAAMechanicalModeler.edu/InputData/CAAMmrImportWithClientId_Child1.CATProduct,Part1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle2.CATProduct,2CBH33020-0001,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle2.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle2.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle2.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle2.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloTransferElements/CAACloTransferElements.CATProduct,Default,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloTransferElements/CAACloTransferElements.CATProduct,InSceneActivated,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloTransferElements/CAACloTransferElements.CATProduct,-100mm,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_ELEC.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_ELEC.CATProduct,2_Cellules_Li-ion,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_ELEC.CATProduct,2_Cellules_Li-ion,identity-absent,,,
+CATIA/old_catia/CATIA2/Produit1.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:HPACAAAAFKDBDAEHDEDDDADFDFECDBDBCOEJCODDDACODBDBCOFDCODCDACODCCIEFCMDCDHEFCMDACIEFCMDCDBDFCMDBDCCJCJDACODDDACODBDBCOFDCODCDACODCCIEFCMDCDHEFCMDACIEFCMDCDBDFCMDBDDCJCJDACODACO!,identity-absent,,,
+CATIA/old_catia/CATIA2/Produit1.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:HPACAAAAFKDBDAEHDEDDDADFDFECDBDBCOEJCODDDACODBDBCOFDCODCDACODCCIEFCMDCDHEFCMDACIEFCMDCDBDFCMDBDDCJCJDACODDDACODBDBCOFDCODCDACODCCIEFCMDCDHEFCMDACIEFCMDCDBDFCMDBDECJCJDACODACO!,identity-absent,,,
+CATIA/old_catia/CATIA2/Produit1.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:HPACAAAAFKDBDAEHDEDDDADFDFECDBDBCOFDCODCDACODCCIEFCMDCDHEFCMDACIEFCMDCDBDFCMDBDDCJCJDACO!,identity-absent,,,
+online/CAAScdSchUseCases/samples/CAASCH_SyncCompInst.CATProduct,3DIC,identity-absent,,,
+online/CAAScdSchUseCases/samples/CAASCH_SyncCompInst.CATProduct,CAASch_ControlValve,identity-absent,,,
+online/CAAScdKniUseCases/samples/CAAKniClash.CATProduct,CATKWERuleSet,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle2.CATProduct,2CBH33020-0001,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle2.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle2.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle2.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case2/GeometricalBundle2.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_ELD_RWY.CATProduct,CATEleCableRouteCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_ELD_RWY.CATProduct,CATEleWireCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_ELD_RWY.CATProduct,PspPartCtrNumber,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelArrangeJunction/Extr_Flat.CATProduct,ElecLogTerm,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelArrangeJunction/Extr_Flat.CATProduct,ElecLogTerm,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelArrangeJunction/Extr_Flat.CATProduct,ElecLogTerm,identity-absent,,,
+online/CAAScdPspUseCases/samples/CAAPspSchEduIn.CATProduct,3DIC,identity-absent,,,
+online/CAAScdPspUseCases/samples/CAAPspSchEduIn.CATProduct,U1-P102-4in-CS150R-FG,identity-absent,,,
+CATIA/catia_lucas/SP02_BETA/SP02_BETA_BLOC_PARACHUTE.CATProduct,ST3215_Servo,identity-absent,,,
+diseño_3d/prueba_tensor_cable/coso.CATProduct,Part4,identity-resolved,identity,base.CATPart,root-product
+diseño_3d/prueba_tensor_cable/coso.CATProduct,Part5,identity-absent,,,
+diseño_3d/prueba_tensor_cable/coso.CATProduct,Part5.1,identity-resolved,identity,rodamiento_menor.CATPart,root-product
+diseño_3d/prueba_tensor_cable/coso.CATProduct,Part5.1.1,identity-resolved,identity,rodamiento.CATPart,root-product
+diseño_3d/prueba_tensor_cable/coso.CATProduct,Part5.1,identity-resolved,identity,rodamiento_menor.CATPart,root-product
+diseño_3d/prueba_tensor_cable/coso.CATProduct,Part7,identity-resolved,identity,brazo_1.CATPart,root-product
+diseño_3d/prueba_tensor_cable/coso.CATProduct,Part7,identity-resolved,identity,brazo_1.CATPart,root-product
+sample/CAAMechanicalModeler.edu/InputData/CAAMmrImportWithClientId_Child2.CATProduct,Part2,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloEduRuns/CAACloEduRuns.CATProduct,1in,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloEduRuns/CAACloEduRuns.CATProduct,ArrRun,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloEduRuns/CAACloEduRuns.CATProduct,ArrRun1,identity-absent,,,
+CATIA/old_catia/CATIA4/SP02.CATProduct,BETA_SEPA_MAIN,identity-resolved,identity,BETA/BETA_SEPA.CATPart,root-product
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2_.CATProduct,3D_PCB_SP02_CONNECTION_SEPA_2026-01-12 v4,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2_.CATProduct,3D_PCB_SP02_CONNECTION_SEPA_2026-01-12 v4,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2_.CATProduct,H1~CONN-TH_3P-P2.50_B3B-XH-AM-LF-SN~CONN-TH_XH2.50-LI-3P~Of2H,identity-absent,,,
+CATIA/CATIA_vol/SP02.CATProduct,SP02 MAX,identity-ambiguous,identity,,
+CATIA/CATIA_vol/SP02.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02.CATProduct,M87C55334002,identity-absent,,,
+CATIA/CATIA_vol/SP02.CATProduct,SP-02_ALPHA_Patin,identity-resolved,identity,Composants_Generiques/Patin.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,SP-02_ALPHA_Patin,identity-resolved,identity,Composants_Generiques/Patin.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02.CATProduct,RunCam,identity-ambiguous,identity,,
+CATIA/CATIA_vol/SP02.CATProduct,CONE(Symétrie miroir),identity-resolved,identity,_NPart#194324.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,Composant91(Symétrie miroir),identity-resolved,identity,_NPart#194321.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,ECROU (1)(Symétrie miroir),identity-resolved,identity,_NPart#194323.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,TUBE (1)(Symétrie miroir),identity-resolved,identity,_NPart#194322.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,C-MS580305BA01-00,identity-resolved,identity,Composants_Generiques/MS580305BA01-00.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,RunCam,identity-ambiguous,identity,,
+CATIA/CATIA_vol/SP02.CATProduct,RunCam,identity-ambiguous,identity,,
+CATIA/CATIA_vol/SP02.CATProduct,Beta_Bague_Para_Inf,identity-resolved,identity,SP02_BETA/Bague_Para_2_etage-2.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,SP02_BETA_Crochet-Trappe-Para,identity-resolved,identity,SP02_BETA/Crochet_F.CATPart,root-product
+CATIA/CATIA_vol/SP02.CATProduct,SP02_BETA_Support-Crochet-Para,identity-resolved,identity,SP02_BETA/sup_cro_SP.CATPart,root-product
+sample/CAAProductStructureE5i.edu/InputData/PermanentBlackBox/AutoAccessAPI_fbSubAsmBB.CATProduct,fbSubAsmBBBranch02Part,identity-absent,,,
+sample/CAAProductStructureE5i.edu/InputData/PermanentBlackBox/AutoAccessAPI_fbSubAsmBB.CATProduct,fbSubAsmBBBranch01,identity-absent,,,
+sample/CAAAssemblyUI.edu/CNext/resources/graphic/ScrewedPlates.CATProduct,Part1,identity-absent,,,
+sample/CAAAssemblyUI.edu/CNext/resources/graphic/ScrewedPlates.CATProduct,Screw,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/Electrical_Bundle1.CATProduct,Blue,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/Electrical_Bundle1.CATProduct,ElecLogTerm.1,identity-absent,,,
+sample/CAAElecRoutingItf.edu/CNext/resources/graphic/CAAEwrGetExtremitesOfWire/Electrical_Bundle1.CATProduct,ElecLogTermLight,identity-absent,,,
+online/CAAScdStrUseCases/samples/EditCutout/Product1.CATProduct,CATPlantShipExtCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/EditCutout/Product1.CATProduct,CATStructureDesignExtCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/EditCutout/Product1.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:AJAIACAAAA!,identity-absent,,,
+CATIA/old_catia/CATIA5/ALPHA/SP02_ALPHA_SEPA/SP02_ALPHA_SEPA.CATProduct,SP02_ALPHA_SEPA_PRINCIPALE_EXT,identity-absent,,,
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part40,identity-resolved,identity,cachete_palanca.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part40.1,identity-resolved,identity,mandibula_palanca_izquierda.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part40,identity-resolved,identity,cachete_palanca.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part40,identity-resolved,identity,cachete_palanca.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part40,identity-resolved,identity,cachete_palanca.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part40,identity-resolved,identity,cachete_palanca.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part48,identity-resolved,identity,pin_rodamiento.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part48,identity-resolved,identity,pin_rodamiento.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part48,identity-resolved,identity,pin_rodamiento.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part48,identity-resolved,identity,pin_rodamiento.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part48,identity-resolved,identity,pin_rodamiento.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part48,identity-resolved,identity,pin_rodamiento.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part49,identity-resolved,identity,cachete_palanca_superior.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part49.1,identity-resolved,identity,cachete_palanca_inferior.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part49.1,identity-resolved,identity,cachete_palanca_inferior.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Part49,identity-resolved,identity,cachete_palanca_superior.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Product10,identity-resolved,identity,cachete_soporte_mirror.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,Product10.1,identity-resolved,identity,cachete_soporte.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,ac1.1,identity-resolved,identity,servo_disco.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,ac1.1,identity-resolved,identity,servo_disco.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,ac1.1,identity-resolved,identity,servo_disco.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,ac1.1,identity-resolved,identity,servo_disco.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,ac1.1,identity-resolved,identity,servo_disco.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,ac1.1,identity-resolved,identity,servo_disco.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,main,identity-resolved,identity,servo.CATPart,root-part-number
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,main.1,identity-resolved,identity,servo.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,main.1,identity-resolved,identity,servo.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,main.1,identity-resolved,identity,servo.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,main.1,identity-resolved,identity,servo.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,main.1,identity-resolved,identity,servo.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,main.1,identity-resolved,identity,servo.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,root,identity-resolved,identity,rodamiento_9mm.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,root,identity-resolved,identity,rodamiento_9mm.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,root,identity-resolved,identity,rodamiento_9mm.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,root,identity-resolved,identity,rodamiento_9mm.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,root,identity-resolved,identity,rodamiento_9mm.CATPart,root-product
+diseño_3d/cachete/mecanismo_cachetes.CATProduct,root,identity-resolved,identity,rodamiento_9mm.CATPart,root-product
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_Raceway.CATProduct,0045,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_Raceway.CATProduct,0046,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_Raceway.CATProduct,0047,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/ELD1_ECV.CATProduct,1P_AC_Capacitor,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/ELD1_ECV.CATProduct,1P_AC_Generator,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/ELD1_ECV.CATProduct,1P_AC_Generator-s,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_3Ph_10kvE.CATProduct,CATEleCableRouteCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_3Ph_10kvE.CATProduct,CATEleWireCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_3Ph_10kvE.CATProduct,PspPartCtrNumber,identity-absent,,,
+02_MakingRessources/_CAO/POWER_BOARD/PowerBoard_CI/POWER_BOARD_CI.CATProduct,CapacitorCI,identity-absent,,,
+02_MakingRessources/_CAO/POWER_BOARD/PowerBoard_CI/POWER_BOARD_CI.CATProduct,CapacitorCI,identity-absent,,,
+02_MakingRessources/_CAO/POWER_BOARD/PowerBoard_CI/POWER_BOARD_CI.CATProduct,CapacitorCI,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA_BLOC_PARACHUTE.CATProduct,ST3215_Servo,identity-absent,,,
+CATIA/CATIA_vol/SEPARATION/SP02_SEPARATION_V2.CATProduct,Arducam MINI OV2640 v2,identity-absent,,,
+CATIA/CATIA_vol/SEPARATION/SP02_SEPARATION_V2.CATProduct,Roulement à bille v4,identity-absent,,,
+CATIA/CATIA_vol/SEPARATION/SP02_SEPARATION_V2.CATProduct,Roulement à billes,identity-absent,,,
+CAAStructureInterfaces.edu/CNext/resources/graphic/CAAStrObjectMain.CATProduct,Part9,identity-absent,,,
+diseño_3d/cabeza_con_mecanismos/head.CATProduct,Part2,identity-absent,,,
+diseño_3d/cabeza_con_mecanismos/head.CATProduct,Part38,identity-absent,,,
+diseño_3d/cabeza_con_mecanismos/head.CATProduct,Part39,identity-absent,,,
+diseño_3d/cabeza_con_mecanismos/head.CATProduct,Product1,identity-resolved,identity,head.CATProduct,root-product
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnectCases/Case2/TOP.CATProduct, ,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnectCases/Case2/TOP.CATProduct,Axis_generated(BackShellCnctPt1),identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnectCases/Case2/TOP.CATProduct,Axis_generated(CavityCnctPt1),identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_same_reference_instances.CATProduct,Part1,identity-ambiguous,identity,,
+02_MakingRessources/_CAO/STRUCTURE/CASE/CASE.CATProduct,Part1,identity-absent,,,
+02_MakingRessources/_CAO/STRUCTURE/CASE/CASE.CATProduct,Part1.1,identity-absent,,,
+02_MakingRessources/_CAO/STRUCTURE/CASE/CASE.CATProduct,Part1.10,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case1/GeometricalBundle1.CATProduct,#1_*0.5,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case1/GeometricalBundle1.CATProduct,(#1_ :  #In LENGTH) : LENGTH,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case1/GeometricalBundle1.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case1/GeometricalBundle1.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloEduRuns/TubingWP.CATProduct,0043,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloEduRuns/TubingWP.CATProduct,0044,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloEduRuns/TubingWP.CATProduct,0372,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/version_product_v2.CATProduct,Part1,identity-ambiguous,identity,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/version_product_v2.CATProduct,Shape 1,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/version_product_v2.CATProduct,VersionPad_AddedInV2,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/version_product_v2.CATProduct,VersionPad_Base,identity-absent,,,
+diseño_3d/labios/movimiento_labios.CATProduct,Part57,identity-resolved,identity,base_labios_upper.CATPart,root-product
+online/CAAScdPspUseCases/samples/CAAPspEduIn.CATProduct,CATMechProdCont,identity-absent,,,
+online/CAAScdPspUseCases/samples/CAAPspEduIn.CATProduct,3DIC,identity-absent,,,
+online/CAAScdPspUseCases/samples/CAAPspEduIn.CATProduct,U1-P102-4in-CS150R-FG,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/ECRANSIEQT_.CATProduct,1P_AC_Capacitor,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/ECRANSIEQT_.CATProduct,1P_AC_Generator,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/ECRANSIEQT_.CATProduct,1P_AC_Generator-s,identity-absent,,,
+CATIA/old_catia/CATIA6/ALPHA/SP02_ALPHA.CATProduct,CATMechProdCont,identity-absent,,,
+CATIA/old_catia/CATIA6/ALPHA/SP02_ALPHA.CATProduct,SP02_ALPHA_SEPA_geom,identity-absent,,,
+CATIA/old_catia/CATIA6/ALPHA/SP02_ALPHA.CATProduct,Shape 1,identity-absent,,,
+spidar300/robot/cad/Pata/Symmetry of Pata.CATProduct,Bearing 4x10x4,identity-absent,,,
+spidar300/robot/cad/Pata/Symmetry of Pata.CATProduct,Bearing 4x10x4,identity-absent,,,
+spidar300/robot/cad/Pata/Symmetry of Pata.CATProduct,ISO 4032 NUT M4 STEEL GRADE A HEXAGON,identity-absent,,,
+CATIA/new_catia/SP02_ALPHA/SP02_ALPHA_AF/SUPPORT_VIS/SP02_ALPHA_AF_BLOC_SUPPORT_VIS.CATProduct,SP02_ALPHA_AF_BLOC_BAGUE0,identity-absent,,,
+CATIA/new_catia/SP02_ALPHA/SP02_ALPHA_AF/SUPPORT_VIS/SP02_ALPHA_AF_BLOC_SUPPORT_VIS.CATProduct,SP02_ALPHA_AF_BLOC_BAGUE1,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_SEPARATION_V2.CATProduct,Roulement à bille v4,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_SEPARATION_V2.CATProduct,Roulement à billes,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_SEPARATION_V2.CATProduct,SP02_ALPHA5,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2.CATProduct,3D_PCB_SP02_CONNECTION_SEPA_2026-01-12 v4,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2.CATProduct,3D_PCB_SP02_CONNECTION_SEPA_2026-01-12 v4,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2.CATProduct,Arducam MINI OV2640 v2,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2.CATProduct,CONE(Symétrie miroir),identity-resolved,identity,_NPart#194324.CATPart,root-product
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2.CATProduct,Composant91(Symétrie miroir),identity-resolved,identity,_NPart#194321.CATPart,root-product
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2.CATProduct,ECROU (1)(Symétrie miroir),identity-resolved,identity,_NPart#194323.CATPart,root-product
+CATIA/CATIA_vol/SP02_ALPHA5_SEPA2.CATProduct,TUBE (1)(Symétrie miroir),identity-resolved,identity,_NPart#194322.CATPart,root-product
+online/CAAScdPspUseCases/samples/StringParts/CAAPspEduStringParts.CATProduct,0110,identity-absent,,,
+online/CAAScdPspUseCases/samples/StringParts/CAAPspEduStringParts.CATProduct,U1-P101-2in-CS150R-FG,identity-absent,,,
+online/CAAScdPspUseCases/samples/StringParts/CAAPspEduStringParts.CATProduct,0108,identity-absent,,,
+CATIA/CATIA_vol/Composants_Generiques/Produit1.CATProduct,Pièce1,identity-absent,,,
+CATIA/CATIA_vol/Composants_Generiques/Produit1.CATProduct,Shape 1,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_COIFFE.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_COIFFE.CATProduct,C-MS580305BA01-00,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_BLOC_COIFFE.CATProduct,Contact annulaire,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnectCases/Case1/TOP.CATProduct, ,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnectCases/Case1/TOP.CATProduct,BackShell,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnectCases/Case1/TOP.CATProduct,Cavity1,identity-absent,,,
+CATIA/old_catia/CATIA5/ALPHA/SP02_ALPHA.CATProduct,CATMechProdCont,identity-absent,,,
+CATIA/old_catia/CATIA5/ALPHA/SP02_ALPHA.CATProduct,SP02_ALPHA_SEPA_PRINCIPALE_EXT,identity-absent,,,
+CATIA/old_catia/CATIA5/ALPHA/SP02_ALPHA.CATProduct,SP02_ALPHA_SEPA_geom,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAAEhiProtectionSample/Product1.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAAEhiProtectionSample/Product1.CATProduct,ElecLogTerm,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAAEhiProtectionSample/Product1.CATProduct,ElecLogTerm,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_STRUCTURE.CATProduct,CBSKE4_10,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_STRUCTURE.CATProduct,CBSKE4_10,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA_STRUCTURE.CATProduct,CBSKE4_10,identity-absent,,,
+spidar300/robot/cad/cuerpo/Cuerpo.CATProduct,Arduino,identity-absent,,,
+spidar300/robot/cad/cuerpo/Cuerpo.CATProduct,Bateria,identity-absent,,,
+spidar300/robot/cad/cuerpo/Cuerpo.CATProduct,ISO 1207 SCREW M2.5x3 STEEL GRADE A SLOTTED CHEESE HEAD,identity-absent,,,
+CATIA/catia_lucas/SP02_BETA/SP02_BETA_BLOC_AILERONS.CATProduct,Pièce1,identity-absent,,,
+spidar300/robot/cad/Electronica/Raspberry pi - model B/Raspberry_B1.CATProduct,Wifi,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Fabrication coupleur coiffe.CATProduct,SP02_BETA_COIFFE,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Fabrication coupleur coiffe.CATProduct,SP02_BETA_COUPLEUR,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/3D-Install-Harness1.CATProduct, ,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/3D-Install-Harness1.CATProduct,#1_*0.5,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/3D-Install-Harness1.CATProduct,(#1_ :  #In LENGTH) : LENGTH,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/3D-Install-Harness1.CATProduct,ElectricalData,identity-ambiguous,identity,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_1Ph_10kvE.CATProduct,CATEleCableRouteCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_1Ph_10kvE.CATProduct,CATEleWireCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/PWC_1Ph_10kvE.CATProduct,PspPartCtrNumber,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_1Ph_1kv.CATProduct,CATEleCableRouteCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_1Ph_1kv.CATProduct,CATEleWireCtr,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/PWC_1Ph_1kv.CATProduct,PspPartCtrNumber,identity-absent,,,
+02_MakingRessources/_CAO/POWER_BOARD/POWER_BOARD.CATProduct,M3_Nut,identity-absent,,,
+02_MakingRessources/_CAO/POWER_BOARD/POWER_BOARD.CATProduct,M3_Nut,identity-absent,,,
+02_MakingRessources/_CAO/POWER_BOARD/POWER_BOARD.CATProduct,M3_Nut,identity-absent,,,
+连接关系示例数据/连接关系示例数据/511.000 A.CATProduct,511.000_NOTE,identity-resolved,identity,511.000_NOTE A.CATPart,root-product
+连接关系示例数据/连接关系示例数据/511.000 A.CATProduct,GT4.1000.D.511.001,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle1.CATProduct,#1_*0.5,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle1.CATProduct,(#1_ :  #In LENGTH) : LENGTH,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle1.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/GeometricalBundle1.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+CATIA/preparation_commande_sepa/Product1.CATProduct,3D_PCB_SP02_CONNECTION_SEPA_2026-01-12 v4,identity-absent,,,
+CATIA/preparation_commande_sepa/Product1.CATProduct,3D_PCB_SP02_CONNECTION_SEPA_2026-01-12 v4,identity-absent,,,
+CATIA/preparation_commande_sepa/Product1.CATProduct,Arducam MINI OV2640 v2,identity-absent,,,
+CATIA/preparation_commande_sepa/Product1.CATProduct,CONE(Symétrie miroir),identity-resolved,identity,SP02_ALPHA_BETA_SEPA/_NPart#194324.CATPart,root-product
+CATIA/preparation_commande_sepa/Product1.CATProduct,Composant91(Symétrie miroir),identity-resolved,identity,SP02_ALPHA_BETA_SEPA/_NPart#194321.CATPart,root-product
+CATIA/preparation_commande_sepa/Product1.CATProduct,ECROU (1)(Symétrie miroir),identity-resolved,identity,SP02_ALPHA_BETA_SEPA/_NPart#194323.CATPart,root-product
+CATIA/preparation_commande_sepa/Product1.CATProduct,TUBE (1)(Symétrie miroir),identity-resolved,identity,SP02_ALPHA_BETA_SEPA/_NPart#194322.CATPart,root-product
+CATIA/old_catia/CATIA3/SP02.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:BFACAAAAFKDBDAEHDEDDDADFDFECDBDBCOEJCODCDJCODBDBCOFDCODBDJCODCCIEFCMDCDBDECMDCCIEFCMDCEBEECMDACJCJDACODCDJCODBDBCOFDCODBDJCODCCIEFCMDCDBDECMDACIEFCMDBDCCMDBDECJCJDACODACO!,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:BFACAAAAFKDBDAEHDEDDDADFDFECDBDBCOFDCODBDJCODCCIEFCMDCDBDECMDCCIEFCMDCDJDCCMDACJCJDACO!,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02.CATProduct,CtorToProd:Product!ProdToRep:Shape 1!RepToShape:Shape!Geometry:BFACAAAAFKDBDAEHDEDDDADFDFECDBDBCOFDCODBDJCODCCIEFCMDCDBDECMDCCIEFCMDCEBEECMDACJCJDACO!,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/MWY1_ECV.CATProduct,"0""",identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/MWY1_ECV.CATProduct,0001,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/MWY1_ECV.CATProduct,0002,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloPspEduIn/CAACloPspEduIn.CATProduct,CATMechProdCont,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloPspEduIn/CAACloPspEduIn.CATProduct,001,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloPspEduIn/CAACloPspEduIn.CATProduct,117,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_SEPARATION.CATProduct,Arducam MINI OV2640 v2,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_SEPARATION.CATProduct,Composant3,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_SEPARATION.CATProduct,Roulement à bille v4,identity-absent,,,
+连接关系示例数据/连接关系示例数据/500.000 A.CATProduct,510.000,identity-resolved,identity,510.000 A.CATProduct,root-product
+连接关系示例数据/连接关系示例数据/500.000 A.CATProduct,511,identity-absent,,,
+连接关系示例数据/连接关系示例数据/500.000 A.CATProduct,511.000,identity-resolved,identity,511.000 A.CATProduct,root-product
+连接关系示例数据/连接关系示例数据/500.000 A.CATProduct,512.000,identity-resolved,identity,512.000 A.CATProduct,root-product
+连接关系示例数据/连接关系示例数据/500.000 A.CATProduct,GT4.1000.D.550.000,identity-absent,,,
+连接关系示例数据/连接关系示例数据/500.000 A.CATProduct,GT4.1000.D.510,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case3/Top.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case3/Top.CATProduct,Adaptive.2-AdaptiveSupportFormula,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case3/Top.CATProduct,Boolean,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case3/Top.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_nested.CATProduct,Assembly_Level_1_A,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_nested.CATProduct,Part1,identity-ambiguous,identity,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_nested.CATProduct,Part1.1,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_nested.CATProduct,SUBASSEMBLY_A,identity-absent,,,
+spidar300/robot/cad/Pinza/PINZA.CATProduct,TGY-9025MG,identity-absent,,,
+spidar300/robot/cad/Pinza/PINZA.CATProduct,"Tornillo M2,5",identity-absent,,,
+spidar300/robot/cad/Pinza/PINZA.CATProduct,"Tornillo M2,5",identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/version_product_v1_20260805_134347.CATProduct,Part1,identity-ambiguous,identity,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/version_product_v1_20260805_134347.CATProduct,Shape 1,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/version_product_v1_20260805_134347.CATProduct,VersionPad_Base,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02_BETA.CATProduct,Pièce1,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02_BETA.CATProduct,SP02_Beta_LoquetSys_Bielle,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02_BETA.CATProduct,Shape 1,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/version_product_v2_20260805_134347.CATProduct,Part1,identity-ambiguous,identity,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/version_product_v2_20260805_134347.CATProduct,Shape 1,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/version_product_v2_20260805_134347.CATProduct,VersionPad_AddedInV2,identity-absent,,,
+3DjiexiCAA/tests/caa_completion/fixtures_manual/product_fta_backups/version_product_v2_20260805_134347.CATProduct,VersionPad_Base,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/Top.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/Top.CATProduct,Adaptive.2-AdaptiveSupportFormula,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/Top.CATProduct,Boolean,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case6/Top.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_STRUCTURE.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_STRUCTURE.CATProduct,CBSKE5_12,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_ALPHA_BLOC_STRUCTURE.CATProduct,CBSKE5_12,identity-absent,,,
+sample/CAAProductStructureE5i.edu/InputData/StartingPS/AutoAccessAPI_fbSubAsm.CATProduct,Part1,identity-absent,,,
+CATIA/old_catia/CATIA4/BETA/BETA.CATProduct,ALPHA__PROPU,identity-absent,,,
+CATIA/old_catia/CATIA4/BETA/BETA.CATProduct,BETA_SEPA_MAIN,identity-resolved,identity,BETA_SEPA.CATPart,root-product
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloPspEduIn/CAAPspSchEduIn.CATProduct,001,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloPspEduIn/CAAPspSchEduIn.CATProduct,117,identity-absent,,,
+sample/CAACommonLayoutItf.edu/CNext/resources/graphic/CAACloPspEduIn/CAAPspSchEduIn.CATProduct,157,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnect/TOP1.CATProduct,Electrical BackShell Connection Point,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnect/TOP1.CATProduct,Electrical Cavity Connection Point,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnect/TOP1.CATProduct,Electrical Cavity,identity-absent,,,
+CATIA/catia_lucas/SP02_BETA/SP02_BETA.CATProduct,Pièce1,identity-absent,,,
+CATIA/catia_lucas/SP02_BETA/SP02_BETA.CATProduct,Contact annulaire,identity-absent,,,
+CATIA/catia_lucas/SP02_BETA/SP02_BETA.CATProduct,ST3215_Servo,identity-absent,,,
+sample/CAAArrangmentInterfaces.edu/CNext/resources/graphic/CAAArrRunMngt/CAAArrRunMngt.CATProduct,-100mm,identity-absent,,,
+sample/CAAArrangmentInterfaces.edu/CNext/resources/graphic/CAAArrRunMngt/CAAArrRunMngt.CATProduct,-200mm,identity-absent,,,
+sample/CAAArrangmentInterfaces.edu/CNext/resources/graphic/CAAArrRunMngt/CAAArrRunMngt.CATProduct,-300mm,identity-absent,,,
+sample/CAAAssemblyUI.edu/CNext/resources/graphic/SetDeContraintes.CATProduct,ASMDISCIPLINE,identity-absent,,,
+sample/CAAAssemblyUI.edu/CNext/resources/graphic/SetDeContraintes.CATProduct,Cas001_Reuse_pattern_geom,identity-absent,,,
+sample/CAAAssemblyUI.edu/CNext/resources/graphic/SetDeContraintes.CATProduct,CstIndex,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/GeometricalBundle11.CATProduct, ,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/GeometricalBundle11.CATProduct,Activity,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/GeometricalBundle11.CATProduct,AdaptiveClamp,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/GeometricalBundle11.CATProduct,MultiSupport,identity-resolved,identity,Part1.CATPart,root-product
+online/CAAScdPspUseCases/samples/PID_ANSI_PipingFunctions_.CATProduct,Instrument Connector,identity-absent,,,
+online/CAAScdPspUseCases/samples/PID_ANSI_PipingFunctions_.CATProduct,Instrument Connector,identity-absent,,,
+online/CAAScdPspUseCases/samples/PID_ANSI_PipingFunctions_.CATProduct,Instrument Connector,identity-absent,,,
+spidar300/robot/cad/Antdroid.CATProduct,Cx_CATAsmAngleType,identity-absent,,,
+spidar300/robot/cad/Antdroid.CATProduct,Cx_CATAsmAngleType,identity-absent,,,
+spidar300/robot/cad/Antdroid.CATProduct,Cx_CATAsmSurfContactType,identity-absent,,,
+spidar300/robot/cad/Antdroid.CATProduct,servo 996r,identity-resolved,identity,servo/996r/servo 996r_MODIFICADO.CATProduct,root-product
+spidar300/robot/cad/Antdroid.CATProduct,servo 996r,identity-resolved,identity,servo/996r/servo 996r_MODIFICADO.CATProduct,root-product
+spidar300/robot/cad/Antdroid.CATProduct,servo 996r,identity-resolved,identity,servo/996r/servo 996r_MODIFICADO.CATProduct,root-product
+online/CAAScdStrUseCases/samples/EditCoping/Product1.CATProduct,CATPlantShipExtCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/EditCoping/Product1.CATProduct,CATStrFunctionalDesignExtCont,identity-absent,,,
+online/CAAScdStrUseCases/samples/EditCoping/Product1.CATProduct,CATStructureDesignExtCont,identity-absent,,,
+CATIA/CATIA_vol/Composants_Generiques/Test_supports_fusee.CATProduct,Pièce1,identity-absent,,,
+CATIA/CATIA_vol/Composants_Generiques/Test_supports_fusee.CATProduct,Shape 1,identity-absent,,,
+CATIA/CATIA_vol/Composants_Generiques/Test_supports_fusee.CATProduct,Modele_AB_SAF,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_EQT_RWY.CATProduct,0Hz,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_EQT_RWY.CATProduct,0V,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/RacewayModel/WKP_EQT_RWY.CATProduct,0W,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02_Alpha.CATProduct,Pièce1,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02_Alpha.CATProduct,SP02_Alpha_Propu.1,identity-absent,,,
+CATIA/old_catia/CATIA3/SP02_Alpha.CATProduct,Shape 1,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/FlatteningAssembly.CATProduct, ,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/FlatteningAssembly.CATProduct,#1_*0.5,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/FlatteningAssembly.CATProduct,(#1_ :  #In LENGTH) : LENGTH,identity-absent,,,
+sample/CAAElecHarnessItf.edu/CNext/resources/graphic/CAA_EHIMultiBranchableSample/FlatteningAssembly.CATProduct,ElectricalData,identity-ambiguous,identity,,
+02_MakingRessources/_CAO/CONTROL_BOARD/ControlBoard_CI/ControlBoard_CI.CATProduct,PCB Component,identity-absent,,,
+online/CAAScdSddUseCases/samples/StandardOpening/Product1.CATProduct,CATStrFunctionalDesignExtCont,identity-absent,,,
+online/CAAScdSddUseCases/samples/StandardOpening/Product1.CATProduct,Part1,identity-absent,,,
+online/CAAScdSddUseCases/samples/StandardOpening/Product1.CATProduct,SddDesignUnit,identity-absent,,,
+sample/CAAProductStructureE5i.edu/InputData/PermanentBlackBox/AutoAccessAPI_SubBranch1.CATProduct,fbSubAsmBBSubBranch01Part,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_SEPARATION_V2.CATProduct,Roulement à bille v4,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_SEPARATION_V2.CATProduct,Roulement à billes,identity-absent,,,
+CATIA/CATIA_vol/SP02_ALPHA/SP02_SEPARATION_V2.CATProduct,SP02_ALPHA5,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA.CATProduct,M87C55334002,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA.CATProduct,Produit1,identity-absent,,,
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA.CATProduct,Beta_Bague_Para_Inf,identity-resolved,identity,Bague_Para_2_etage-2.CATPart,root-product
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA.CATProduct,SP02_BETA_Crochet-Trappe-Para,identity-resolved,identity,Crochet_F.CATPart,root-product
+CATIA/CATIA_vol/SP02_BETA/SP02_BETA.CATProduct,SP02_BETA_Support-Crochet-Para,identity-resolved,identity,sup_cro_SP.CATPart,root-product
+CATIA/CATIA_vol/Usinage/Produit22.CATProduct,2CBH33020-0001,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Produit22.CATProduct,M87C55334002,identity-absent,,,
+CATIA/CATIA_vol/Usinage/Produit22.CATProduct,SP-02_ALPHA_Bague-Para-Etage-1,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnect/TOP.CATProduct, ,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnect/TOP.CATProduct,BackShell,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecConnect/TOP.CATProduct,Cavity1,identity-absent,,,
+CATIA/catia_lucas/SP02_BETA/SP02_BETA_BLOC_PROPU.CATProduct,SP02_BATA5_SEPA2,identity-absent,,,
+CATIA/catia_lucas/SP02_BETA/SP02_BETA_BLOC_PROPU.CATProduct,SP02_BETA5,identity-absent,,,
+CATIA/catia_lucas/SP02_BETA/SP02_BETA_BLOC_COIFFE.CATProduct,Contact annulaire,identity-absent,,,
+CATIA/old_catia/CATIA4/ALPHA/ALPHA.CATProduct,(Sin guardar),identity-absent,,,
+CATIA/old_catia/CATIA4/ALPHA/ALPHA.CATProduct,ALPHA_SEPA_RONDELLE_SERO,identity-absent,,,
+CATIA/old_catia/CATIA4/ALPHA/ALPHA.CATProduct,ALPHA_SEPA_geom,identity-absent,,,
+02_MakingRessources/_CAO/TOP_PLATFORM/Hitbox_TopPlatform.CATProduct,M2.5_Screws,identity-absent,,,
+02_MakingRessources/_CAO/TOP_PLATFORM/Hitbox_TopPlatform.CATProduct,M2.5_Screws,identity-absent,,,
+02_MakingRessources/_CAO/TOP_PLATFORM/Hitbox_TopPlatform.CATProduct,M2.5_Screws,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelGreenLineMechPartAndSupportInBNS/Geometrical_Bundle1_Ehf.CATProduct,#1_*0,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelGreenLineMechPartAndSupportInBNS/Geometrical_Bundle1_Ehf.CATProduct,AdaptativeSupport-2003_06_02-12_00_50_767,identity-absent,,,
+sample/CAAElecFlatteningItf.edu/CNext/resources/graphic/ModelGreenLineMechPartAndSupportInBNS/Geometrical_Bundle1_Ehf.CATProduct,EHISUPPORT-RefPlane1,identity-absent,,,
+sample/CAAAssemblyUI.edu/CNext/resources/graphic/Root_RefreshCst.CATProduct,Part1,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/EQT2_ECV.CATProduct,0Hz,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/EQT2_ECV.CATProduct,0V,identity-absent,,,
+sample/CAACommonLayoutItf.edu/InputData/HangerModel/EQT2_ECV.CATProduct,0W,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/GeometricalBundle1.CATProduct,#1_*0.5,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/GeometricalBundle1.CATProduct,(#1_ :  #In LENGTH) : LENGTH,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/GeometricalBundle1.CATProduct,Activity,identity-absent,,,
+sample/CAAElecDeviceItf.edu/CNext/resources/graphic/CAAElecSupport/Case4/GeometricalBundle1.CATProduct,TSTNME_SUPPORT_QUADRANTS,identity-resolved,identity,MutliSupport.CATPart,root-product
+CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,SP02_ALPHA_AF_BAGUE0,identity-absent,,,
+CATIA/catia_lucas/SP02_ALPHA/SP02_ALPHA_AF/SP02_ALPHA_AF_BLOC.CATProduct,ST3215_Servo,identity-absent,,,
+diseño_3d/lengua/lengua_v1/lengua.CATProduct,Part5,identity-resolved,identity,lengua_base.CATPart,root-product
+diseño_3d/lengua/lengua_v1/lengua.CATProduct,Part1,identity-resolved,identity,lengua_1.CATPart,root-product
