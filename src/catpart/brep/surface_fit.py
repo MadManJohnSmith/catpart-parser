@@ -381,6 +381,13 @@ GENERIC_BSPLINE_FIT = True
 #: Sentinel distinguishing "not precomputed" from a precomputed ``None``.
 _UNSET = object()
 
+#: One-entry (group, vertices, positions, refs) cache for _group_triangles.
+_GROUP_TRIANGLES_CACHE: tuple[object, object, list, list] | None = None
+#: One-entry (triangles, points) cache for _unique_points.
+_UNIQUE_POINTS_CACHE: tuple[object, list] | None = None
+#: One-entry (points, triangles, geometry) cache for _plane_geometry.
+_PLANE_GEOMETRY_CACHE: tuple[object, object, object] | None = None
+
 #: A quadric must halve the RMS of any simpler entity that fits the group.
 QUADRIC_RMS_RATIO = 0.5
 #: RMS noise floor for the Occam comparison.  A cylinder band's vertices
@@ -484,8 +491,19 @@ def _ref_key(ref: object) -> object:
 def _group_triangles(
     vertices: object, group: FaceGroup
 ) -> tuple[list[tuple[Point3, Point3, Point3]], list[tuple[object, ...]]]:
-    """Resolve a group's triangles to positions and topology-safe edge keys."""
+    """Resolve a group's triangles to positions and topology-safe edge keys.
 
+    The fit ladder calls every family on the same immutable group, so the
+    resolved lists are kept in a one-entry cache keyed by object identity.
+    Holding the group and vertices in the cache keeps their ids alive, and
+    a different group (the merge refits) simply replaces the entry, so
+    memory stays bounded to one group.
+    """
+
+    global _GROUP_TRIANGLES_CACHE
+    cached = _GROUP_TRIANGLES_CACHE
+    if cached is not None and cached[0] is group and cached[1] is vertices:
+        return cached[2], cached[3]
     positions: list[tuple[Point3, Point3, Point3]] = []
     refs: list[tuple[object, ...]] = []
     for triangle in group.triangles:
@@ -494,6 +512,7 @@ def _group_triangles(
         corners = tuple(_position(vertices, ref) for ref in triangle)  # type: ignore[arg-type]
         positions.append((corners[0], corners[1], corners[2]))
         refs.append(tuple(_ref_key(ref) for ref in triangle))  # type: ignore[arg-type]
+    _GROUP_TRIANGLES_CACHE = (group, vertices, positions, refs)
     return positions, refs
 
 
@@ -503,6 +522,10 @@ def _triangle_cross(triangle: tuple[Point3, Point3, Point3]) -> Point3:
 
 
 def _unique_points(triangles: list[tuple[Point3, Point3, Point3]]) -> list[Point3]:
+    global _UNIQUE_POINTS_CACHE
+    cached = _UNIQUE_POINTS_CACHE
+    if cached is not None and cached[0] is triangles:
+        return cached[1]
     seen: set[Point3] = set()
     points: list[Point3] = []
     for triangle in triangles:
@@ -511,6 +534,7 @@ def _unique_points(triangles: list[tuple[Point3, Point3, Point3]]) -> list[Point
                 continue
             seen.add(point)
             points.append(point)
+    _UNIQUE_POINTS_CACHE = (triangles, points)
     return points
 
 
@@ -877,6 +901,10 @@ def _plane_geometry(
 ) -> tuple[Point3, Point3, float, float] | None:
     """PCA plane through the centroid: ``(normal, origin, rms, max)``."""
 
+    global _PLANE_GEOMETRY_CACHE
+    cached = _PLANE_GEOMETRY_CACHE
+    if cached is not None and cached[0] is points and cached[1] is triangles:
+        return cached[2]  # type: ignore[return-value]
     if len(points) < 3:
         return None
     centroid = _centroid(points)
@@ -919,7 +947,9 @@ def _plane_geometry(
     mean_offset = sum(offsets) / len(offsets)
     origin = _add(centroid, _scale(normal, mean_offset))
     residuals = [offset - mean_offset for offset in offsets]
-    return normal, origin, _rms(residuals), _max_abs(residuals)
+    geometry = (normal, origin, _rms(residuals), _max_abs(residuals))
+    _PLANE_GEOMETRY_CACHE = (points, triangles, geometry)
+    return geometry
 
 
 def _align_normal(candidate: Point3, reference: Point3) -> Point3:
@@ -1067,6 +1097,7 @@ def _cylinder_residuals(
     cz = u1 * e1[2] + u2 * e2[2]
     residuals: list[float] = []
     append = residuals.append
+    sqrt = math.sqrt
     for px, py, pz in centered:
         dx = px - cx
         dy = py - cy
@@ -1075,7 +1106,7 @@ def _cylinder_residuals(
         rx = dx - axial * ax
         ry = dy - axial * ay
         rz = dz - axial * az
-        append(math.sqrt(rx * rx + ry * ry + rz * rz) - radius)
+        append(sqrt(rx * rx + ry * ry + rz * rz) - radius)
     return residuals, (ax, ay, az), (cx, cy, cz)
 
 
@@ -2555,11 +2586,11 @@ def _torus_axis_seeds(
         diagonal = _bbox_diagonal(centered)
         if diagonal > 0.0:
             scored: list[tuple[float, Point3]] = []
+            deltas = [_sub(normal, mean_normal) for normal in normals]
             for step in range(24):
                 minor = diagonal * (0.02 + 0.48 * step / 23.0)
                 matrix = [[0.0, 0.0, 0.0] for _ in range(3)]
-                for point, normal in zip(centered, normals):
-                    delta = _sub(normal, mean_normal)
+                for point, delta in zip(centered, deltas):
                     row = (
                         point[0] - minor * delta[0],
                         point[1] - minor * delta[1],
@@ -2642,6 +2673,7 @@ def _torus_residuals(
     cx, cy, cz = center
     residuals: list[float] = []
     append = residuals.append
+    sqrt = math.sqrt
     for px, py, pz in centered:
         dx = px - cx
         dy = py - cy
@@ -2650,9 +2682,9 @@ def _torus_residuals(
         rx = dx - axial * ax
         ry = dy - axial * ay
         rz = dz - axial * az
-        radial = math.sqrt(rx * rx + ry * ry + rz * rz) - major
+        radial = sqrt(rx * rx + ry * ry + rz * rz) - major
         height = axial - h0
-        append(math.sqrt(radial * radial + height * height) - minor)
+        append(sqrt(radial * radial + height * height) - minor)
     return residuals
 
 
