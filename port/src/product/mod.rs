@@ -33,9 +33,9 @@ pub use pool::{
 };
 pub use transforms::{
     PositionKind, PositionRecord, TransformRecord, decode_129b_record, decode_r15_matrix_stream,
-    is_81b_connector_record, is_129b_magic, parse_run_length_floats, position_kind_before,
-    scan_modern_transform_records, scan_position_matrix_streams, scan_r15_matrix_streams,
-    scan_raw_56b_records,
+    is_81b_connector_record, is_129b_magic, is_legacy_129b_claim_record, parse_run_length_floats,
+    position_kind_before, scan_modern_transform_records, scan_position_matrix_streams,
+    scan_r15_matrix_streams, scan_raw_56b_records,
 };
 
 use serde::{Deserialize, Serialize};

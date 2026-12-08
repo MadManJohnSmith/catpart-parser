@@ -902,7 +902,7 @@ fn claim_assembly(data: &[u8], builder: &mut ClaimBuilder) {
 fn claim_transform_records(data: &[u8], builder: &mut ClaimBuilder) {
     let mut offset = 0usize;
     while let Some(slice) = data.get(offset..offset.saturating_add(transforms::RECORD_129B_LEN)) {
-        if transforms::decode_129b_record(slice).is_some() {
+        if transforms::is_legacy_129b_claim_record(slice) {
             builder.add(
                 PRIO_ASSEMBLY,
                 SpanSpec::new(
