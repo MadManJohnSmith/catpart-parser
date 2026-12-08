@@ -1025,7 +1025,7 @@
           "meaning": "save-time .CATPart/.CATProduct file name"
         }
       ],
-      "meaning": "The file name at save time, with its extension. It equals the current basename on 37/40 present cases; the 3 exceptions are renamed files that keep the old name. It is metadata, never a current-name assertion.",
+      "meaning": "The file name at save time, with its extension. It equals the current basename on 37/40 present cases; the 3 exceptions are renamed files that keep the old name. It is metadata, never a current-name assertion. On 5,355 absent basename references it claims none uniquely: the 182 identity resolutions come from the root product name (180) and root PartNumber (2).",
       "semantic_layer": "metadata",
       "confidence": "confirmed",
       "coverage": [
@@ -1040,11 +1040,17 @@
         {
           "claim": "equals the manifest basename on 37/40",
           "source": "docs/format/payload-blocks.md"
+        },
+        {
+          "claim": "0 of 182 identity-resolved missing-file references come from the identity-block document name (182 = 180 root product + 2 root PartNumber)",
+          "source": "docs/evidence/2026-12-07-assembly-identity-resolution.md"
         }
       ],
       "evidence": [
         "docs/format/payload-blocks.md",
-        "docs/evidence/2026-11-08-units-names-probe.md"
+        "docs/evidence/2026-11-08-units-names-probe.md",
+        "docs/evidence/2026-12-07-assembly-identity-resolution.md",
+        "docs/evidence/data/assembly-identity-resolution-summary.csv"
       ],
       "decoder": {
         "python": "catpart.identity:parse_document_name",
@@ -1472,23 +1478,31 @@
           "size": "24",
           "endianness": "little",
           "offset": "0x09-0x21",
-          "meaning": "tx, ty, tz in mm"
+          "meaning": "d0..d2: tx, ty, tz in mm"
         },
         {
-          "name": "quaternion",
-          "type": "f64[4]",
-          "size": "32",
+          "name": "row_a",
+          "type": "f64[3]",
+          "size": "24",
           "endianness": "little",
-          "offset": "0x21-0x41",
-          "meaning": "w-first qw, qx, qy, qz"
+          "offset": "0x21-0x39",
+          "meaning": "d3..d5: first rotation row; |A| = 1 in 577/577 129-byte records"
         },
         {
-          "name": "flags",
-          "type": "f64[4]",
-          "size": "32",
+          "name": "row_b",
+          "type": "f64[3]",
+          "size": "24",
           "endianness": "little",
-          "offset": "0x41-0x61",
-          "meaning": "coordinate qualifiers"
+          "offset": "0x39-0x51",
+          "meaning": "d6..d8: second rotation row; |B| = 1 and A.B = 0 in 577/577; d6 is B.x, not qz"
+        },
+        {
+          "name": "constants",
+          "type": "f64[2]",
+          "size": "16",
+          "endianness": "little",
+          "offset": "0x51-0x61",
+          "meaning": "d9, d10: both exactly 1 in 577/577"
         },
         {
           "name": "bbox",
@@ -1496,26 +1510,32 @@
           "size": "32",
           "endianness": "little",
           "offset": "0x61-0x81",
-          "meaning": "bounding-box sentinels/extents"
+          "meaning": "d11..d14: bounding-box sentinels/extents"
         }
       ],
-      "meaning": "An instance placement: the translation and rotation that puts a component in the assembly. Decoding it is what makes a product viewable in 3D instead of a list of names.",
+      "meaning": "An instance placement: the translation and rotation that puts a component in the assembly. Decoding it is what makes a product viewable in 3D instead of a list of names. The 129-byte record (b51327/b50327) carries a two-row orthonormal rotation frame (A, B, A x B), not a quaternion: the older w-first reading split the fields so that d6 was taken as qz. The 81-byte legacy variant is not covered by this measurement.",
       "semantic_layer": "assembly-structure",
       "confidence": "confirmed",
       "coverage": [
         {
-          "claim": "unit quaternion |norm^2 - 1| <= 1e-9 across the corpus",
-          "source": "docs/specs/phase6-assembly-viewer-spec.md"
+          "claim": "129-byte records: |A| = |B| = 1 and A.B = 0 in 577/577",
+          "source": "docs/evidence/data/tr1700-units-and-129b-summary.csv"
         },
         {
-          "claim": "w-first (w,x,y,z) proven across 504 corpus contradictions",
-          "source": "docs/ROADMAP.md"
+          "claim": "canonical d3..d6 4-tuple is unit only when d6 = 0: 411/577 unit, 164 non-unit, 2 near-unit",
+          "source": "docs/evidence/data/tr1700-units-and-129b-summary.csv"
+        },
+        {
+          "claim": "82/164 non-unit two-row frames match a document 8d81 rotation",
+          "source": "docs/evidence/data/tr1700-units-and-129b-summary.csv"
         }
       ],
       "evidence": [
         "docs/specs/phase6-assembly-viewer-spec.md",
         "docs/evidence/2026-11-14-p25-position-encoding.md",
-        "docs/evidence/2026-11-16-p26-binding-probe.md"
+        "docs/evidence/2026-11-16-p26-binding-probe.md",
+        "docs/evidence/2026-12-07-tr1700-units-and-129b.md",
+        "docs/evidence/data/tr1700-units-and-129b-summary.csv"
       ],
       "decoder": {
         "python": "catpart.fixtures_assembly:encode_129b_transform_record",
@@ -1857,7 +1877,7 @@
         "detail": "length byte L = strlen + 1 (L 4..40) followed by L-1 printable UTF-8 name bytes: [A-Za-z0-9_.-] plus space, parentheses and bytes >= 0x80, with >= 4 identifier bytes and a name-table neighbour"
       },
       "layout": [],
-      "meaning": "The identifier framing law cannot express names the writer stores with a space (Shape 1, Surface contact.N), parentheses (Face_generated(BCP1)) or UTF-8 letters (Pi\u00e8ce1, Co\u00efncidence.N). The widened pass keeps the same length-byte law but requires printable UTF-8, balanced parentheses, at least four identifier bytes and a measured name-table context (adjacent framed item, or an fe marker); it never replaces an identifier frame. Measured on 1,751 dev files: 586,648 -> 592,786 framed names (6,138 widened), and the describe-visible constraint items go from 664 to 1,572 on products. On 7,172,096 uniform random bytes the widened law fires 0 times against 422 identifier frames. The identifier bytes remain the confirmed law; the widened charset is a candidate extension.",
+      "meaning": "The identifier framing law cannot express names the writer stores with a space (Shape 1, Surface contact.N), parentheses (Face_generated(BCP1)) or UTF-8 letters (Pièce1, Coïncidence.N). The widened pass keeps the same length-byte law but requires printable UTF-8, balanced parentheses, at least four identifier bytes and a measured name-table context (adjacent framed item, or an fe marker); it never replaces an identifier frame. Measured on 1,751 dev files: 586,648 -> 592,786 framed names (6,138 widened), and the describe-visible constraint items go from 664 to 1,572 on products. On 7,172,096 uniform random bytes the widened law fires 0 times against 422 identifier frames. The identifier bytes remain the confirmed law; the widened charset is a candidate extension.",
       "semantic_layer": "feature-history/spec-tree",
       "confidence": "candidate",
       "coverage": [
@@ -4716,6 +4736,567 @@
         "rust": null
       },
       "versions": "R18-R26"
+    },
+    {
+      "id": "transform_record.rotation_frame",
+      "file_kind": "product",
+      "parent": "transform_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "129-byte record d3..d10: two f64 rows plus two constants"
+      },
+      "layout": [
+        {
+          "name": "row_a",
+          "type": "f64[3]",
+          "size": "24",
+          "endianness": "little",
+          "meaning": "d3..d5; |A| = 1"
+        },
+        {
+          "name": "row_b",
+          "type": "f64[3]",
+          "size": "24",
+          "endianness": "little",
+          "meaning": "d6..d8; |B| = 1 and A.B = 0"
+        },
+        {
+          "name": "constants",
+          "type": "f64[2]",
+          "size": "16",
+          "endianness": "little",
+          "meaning": "d9 = d10 = 1"
+        }
+      ],
+      "meaning": "The rotation part of a 129-byte placement record is a right-handed frame of two orthonormal rows (third row C = A x B), not a quaternion. The class read as a 'non-unit quaternion' is exactly the records with d6 != 0: 164 of 577, all with |A| = 1, so d6 is B.x. 82 of the 164 frames equal an 8d81 rotation of the same document; a parser that rejects d6 != 0 drops valid frames. The canonical 4-tuple d3..d6 is unit only when d6 = 0 (411/577), so treating the 164 records as corrupt loses placement data.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "129-byte records: |A| = |B| = 1 and A.B = 0 in 577/577",
+          "source": "docs/evidence/data/tr1700-units-and-129b-summary.csv"
+        },
+        {
+          "claim": "non-unit class is exactly d6 != 0: 164/577 (unit 411, near-unit 2)",
+          "source": "docs/evidence/data/tr1700-units-and-129b-summary.csv"
+        },
+        {
+          "claim": "82/164 non-unit frames match a document rotation (row-cycle 59, col-identity 22, row-identity 1)",
+          "source": "docs/evidence/2026-12-07-tr1700-units-and-129b.md"
+        },
+        {
+          "claim": "the w-first quaternion reading is rejected: 164/577 have d6 != 0 with |A| = 1, and scaling a quaternion cannot leave A unit while changing only d6",
+          "source": "docs/evidence/2026-12-07-tr1700-units-and-129b.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-tr1700-units-and-129b.md",
+        "docs/evidence/data/tr1700-units-and-129b-summary.csv",
+        "docs/evidence/data/tr1700-units-and-129b-records.csv"
+      ],
+      "decoder": {
+        "python": "catpart.fixtures_assembly:parse_129b_transform_records",
+        "rust": "port/src/product/transforms.rs"
+      },
+      "versions": "all observed 129-byte records"
+    },
+    {
+      "id": "name_run_pool",
+      "file_kind": "part",
+      "parent": "spec_tree_name_layout",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "back-to-back framed names: <u8 L> <L-1 bytes>, 0x00 escapes to <u32 L>"
+      },
+      "layout": [
+        {
+          "name": "short",
+          "type": "u8-len utf8",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "<u8 L> <L-1 bytes>; L counts itself"
+        },
+        {
+          "name": "long",
+          "type": "00-escape utf8",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "<0x00> <u32 L> <L bytes>; formulas and expressions"
+        }
+      ],
+      "meaning": "The serialized name runs are length-prefixed string pools (a name dictionary), not a per-name value list: walking <u8 L> name, with 0x00 escaping to <u32 L>, consumes the region exactly. They are where the modern writer stores parameter names, formulas and user strings.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "2,254 anchored string tables on 1,381 dev parts; largest table 865 entries",
+          "source": "docs/evidence/2026-12-07-name-run-values.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-name-run-values.md",
+        "docs/evidence/2026-12-07-parameter-gap.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "name_run_pool.trailer",
+      "file_kind": "part",
+      "parent": "name_run_pool",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "4e then u32-length strings at the end of a name run"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "4e"
+        },
+        {
+          "name": "strings",
+          "type": "u32-len utf8",
+          "size": "variable",
+          "endianness": "little",
+          "meaning": "DASSAULT-SYSTEMES, CATIA, a 6-byte version, then 50 00 00 00"
+        }
+      ],
+      "meaning": "The pool continuation switches from u8-length to u32-length strings: 4e, then DASSAULT-SYSTEMES (17), CATIA (5), a 6-byte version and 50 00 00 00. It is a typed object stream's terminator, not a name/value record per name.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "45-byte trailer: 4e + u32 17 DASSAULT-SYSTEMES + u32 5 CATIA + u32 6 041803 + 50 00 00 00",
+          "source": "docs/evidence/2026-12-07-name-run-values.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-name-run-values.md"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "name_run_reference",
+      "file_kind": "part",
+      "parent": "name_run_pool",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "32 <u32 idx> followed by a typed continuation"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "32"
+        },
+        {
+          "name": "index",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "position in the name table"
+        },
+        {
+          "name": "continuation",
+          "type": "typed token",
+          "size": "variable",
+          "endianness": "mixed",
+          "meaning": "87 e6 <f64>, d4 <u8> e8 c0 07 37 e6 <f64>, or ea <u32> 80 <u16> <u16>"
+        }
+      ],
+      "meaning": "The 32 <u32> token addresses a name-table position; the continuation decides whether a value follows. The dominant continuation for dimensional names is a link to another dictionary name (owner/type), not a value slot. No inline value is bound to its name: 87 e6 carries a double but 0 of its names are dimensional, the loose window violates the bbox on 347 of 592, and the fixed-offset width sweep fits only 93 of 252 dimensional readings.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "32 references address the pools (N-02)",
+          "source": "docs/evidence/2026-12-07-name-run-values.md"
+        },
+        {
+          "claim": "87 e6 <f64>: 12,499 sites, 0 dimensional",
+          "source": "docs/evidence/data/name-run-values-candidates.csv"
+        },
+        {
+          "claim": "loose 24 B window: 592 sites, 245 fit, 347 violate",
+          "source": "docs/evidence/data/name-run-values-candidates.csv"
+        },
+        {
+          "claim": "width sweep: 44,667 sites, 252 dimensional, 93 fit, 159 violate",
+          "source": "docs/evidence/data/name-run-values-candidates.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-name-run-values.md",
+        "docs/evidence/data/name-run-values-candidates.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "name_run_reference.link",
+      "file_kind": "part",
+      "parent": "name_run_reference",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "32 <idx> ea <u32> 80 <u16> <u16>"
+      },
+      "layout": [
+        {
+          "name": "name_index",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "the referenced name, repeated before ea"
+        },
+        {
+          "name": "dictionary_index",
+          "type": "u32",
+          "size": "4",
+          "endianness": "little",
+          "meaning": "ea target, another dictionary name"
+        },
+        {
+          "name": "pointer",
+          "type": "80 <u16> <u16>",
+          "size": "5",
+          "endianness": "mixed",
+          "meaning": "owner/type pointer record"
+        }
+      ],
+      "meaning": "The dominant continuation for dimensional names: a reference to another name index plus an 80 <u16> <u16> pointer. It is a link, not a value; the owner record it points to is not decoded.",
+      "semantic_layer": "feature-history/spec-tree",
+      "confidence": "candidate",
+      "coverage": [
+        {
+          "claim": "32 <idx> ea <u32> 80 <u16> <u16> links: 75,440 on 430 parts",
+          "source": "docs/evidence/2026-12-07-name-run-values.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-name-run-values.md",
+        "docs/evidence/data/name-run-values-candidates.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "fe_value_record",
+      "file_kind": "part",
+      "parent": "parameter_value",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "fe <u8 id> <u8 class> e8 <u16 attr> 37 e6 <f64> (16 bytes)"
+      },
+      "layout": [
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "fe"
+        },
+        {
+          "name": "id",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "attribute id; camera ids 3d/3e/3f"
+        },
+        {
+          "name": "class",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "not decoded"
+        },
+        {
+          "name": "attribute",
+          "type": "e8 <u16> 37",
+          "size": "4",
+          "endianness": "mixed",
+          "meaning": "e8 tag, u16 attribute, 37"
+        },
+        {
+          "name": "value",
+          "type": "e6 <f64>",
+          "size": "9",
+          "endianness": "little",
+          "meaning": "value tag and double"
+        }
+      ],
+      "meaning": "A second value-record family beside the name pools: an id, a class byte, an e8 attribute and a 37 e6 f64 value. The shape is exact as bytes (2,786 sites on 463 parts); the header semantics (<u8 class>, <u16 attr>) are not decoded. Its camera ids bind to camera names; its modelling-parameter id base is not discriminable. The modelling id base is not discriminable: base 0x35 fits 280/331, but the 0x34 control fits 615/645 and the shuffled-name control 115/155, so no id->name rule is adopted.",
+      "semantic_layer": "parameters",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "2,786 fe-id-e8c00737-e6 value-record sites on 463 parts",
+          "source": "docs/evidence/2026-12-07-name-run-values.md"
+        },
+        {
+          "claim": "base 0x35: 331 dimensional, 280 fit, 51 violate",
+          "source": "docs/evidence/data/name-run-values-candidates.csv"
+        },
+        {
+          "claim": "base 0x34 control: 645 dimensional, 615 fit, 30 violate",
+          "source": "docs/evidence/data/name-run-values-candidates.csv"
+        },
+        {
+          "claim": "base 0x36 control: 106 dimensional, 86 fit, 20 violate",
+          "source": "docs/evidence/data/name-run-values-candidates.csv"
+        },
+        {
+          "claim": "shuffled-name control: 155 dimensional, 115 fit (74.19%)",
+          "source": "docs/evidence/2026-12-07-name-run-values.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-name-run-values.md",
+        "docs/evidence/data/name-run-values-candidates.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "fe_value_record.camera_ids",
+      "file_kind": "part",
+      "parent": "fe_value_record",
+      "locator": {
+        "kind": "framing_rule",
+        "detail": "fe 3d|3e|3f <u8> e8 c0 07 37 e6 <f64>; id order viewAngle, focus, zoom"
+      },
+      "layout": [
+        {
+          "name": "id",
+          "type": "u8",
+          "size": "1",
+          "endianness": "n/a",
+          "meaning": "3d = viewAngle, 3e = focus, 3f = zoom"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "size": "8",
+          "endianness": "little",
+          "meaning": "camera attribute value"
+        }
+      ],
+      "meaning": "The camera pool lists type, viewAngle, focus, zoom back to back and the records carry the consecutive ids 3d/3e/3f; 1,149 of 1,191 values (96.47%) fall inside the dyn-14 measured ranges on 397 parts. This is the only id->name binding verified independently of the bbox.",
+      "semantic_layer": "parameters",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "camera-fe-id-e6: 1,191 sites, 1,149 in range, 42 out",
+          "source": "docs/evidence/data/name-run-values-candidates.csv"
+        },
+        {
+          "claim": "camera ids verify on 397 parts",
+          "source": "docs/evidence/2026-12-07-name-run-values.md"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-name-run-values.md",
+        "docs/evidence/data/name-run-values-candidates.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "parameter_gap",
+      "file_kind": "part",
+      "parent": "parameters",
+      "locator": {
+        "kind": "unknown",
+        "detail": "feature-instance names present, no decoded inline value"
+      },
+      "layout": [
+        {
+          "name": "names_no_inline_record",
+          "type": "class",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "parameter names only in serialized name runs"
+        },
+        {
+          "name": "fe_no_value",
+          "type": "class",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "fe-marked names with mixed, blob or no-tag records"
+        },
+        {
+          "name": "no_parameter_names",
+          "type": "class",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "neither marker nor vocabulary"
+        }
+      ],
+      "meaning": "Of 1,050 dev parts with feature-instance names, 706 have no decoded parameter value: 671 carry parameter names only in serialized name runs (no inline fe record), 25 have fe-marked names in mixed record families, 8 a blob, 1 no tag, 1 no parameter name. The gap is a storage-layout change of the modern writer, not an absence of parameters: 678/706 have a solid-design feature and 695/706 export a mesh. The version correlation is candidate and confounded with corpus source.",
+      "semantic_layer": "parameters",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "gap population 706 of 1,050 feature parts: 671 names-no-inline-record, 25 fe-no-value-mixed, 8 blob, 1 no-record, 1 no-parameter-names",
+          "source": "docs/evidence/data/parameter-gap-classes.csv"
+        },
+        {
+          "claim": "681/706 gap parts carry parameter-vocabulary names in name runs (11,540 hits)",
+          "source": "docs/evidence/data/parameter-gap-classes.csv"
+        },
+        {
+          "claim": "678/706 have a solid-design feature; 695/706 export a mesh",
+          "source": "docs/evidence/data/parameter-gap-classes.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-parameter-gap.md",
+        "docs/evidence/data/parameter-gap-classes.csv"
+      ],
+      "decoder": {
+        "python": null,
+        "rust": null
+      },
+      "versions": "all observed"
+    },
+    {
+      "id": "assembly_identity_sources",
+      "file_kind": "product",
+      "parent": "product_pool.items",
+      "locator": {
+        "kind": "scan",
+        "detail": "bounded prefix (262,144 B) of sibling .CATPart/.CATProduct documents"
+      },
+      "layout": [
+        {
+          "name": "identity_block",
+          "type": "tag34 ascii",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "save-time document name from the CATIA identity block"
+        },
+        {
+          "name": "root_product",
+          "type": "framed name",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "name right after the single ASMPRODUCT record"
+        },
+        {
+          "name": "root_part_number",
+          "type": "framed name",
+          "size": "variable",
+          "endianness": "n/a",
+          "meaning": "value after the single _PartNumber record (through _Definition when emitted)"
+        }
+      ],
+      "meaning": "How an absent basename reference is attested from a sibling document's own records: a unique root product name or root PartNumber resolves it; two ASMPRODUCT or two _PartNumber records make the source claim nothing. On 5,355 absent basename references, 182 resolve uniquely (180 root product name, 2 root PartNumber), 18 are ambiguous and 5,155 stay absent. The identity-block document name recovers none.",
+      "semantic_layer": "assembly-structure",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "identity_resolved 182 (root-product 180, root-part-number 2); identity_ambiguous 18; identity_remaining_absent 5,155 of absent_basename 5,355",
+          "source": "docs/evidence/data/assembly-identity-resolution-summary.csv"
+        },
+        {
+          "claim": "identity_documents 1,716 sibling documents probed once",
+          "source": "docs/evidence/data/assembly-identity-resolution-summary.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-assembly-identity-resolution.md",
+        "docs/evidence/data/assembly-identity-resolution-summary.csv"
+      ],
+      "decoder": {
+        "python": "catpart.assembly.resolve:Resolver",
+        "rust": null
+      },
+      "versions": "R15-R26 dev corpus"
+    },
+    {
+      "id": "export_failure_residue",
+      "file_kind": "part",
+      "parent": "nested_store",
+      "locator": {
+        "kind": "region_rule",
+        "detail": "container table, storage blocks and nested-store locator on wave-5 export-failed parts"
+      },
+      "layout": [
+        {
+          "name": "container_table",
+          "type": "container kind",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "CATPrtCont 25, unknown 4"
+        },
+        {
+          "name": "refusal",
+          "type": "enum",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "missing-geometry-store 19, empty-geometry-store 10"
+        },
+        {
+          "name": "store_probe",
+          "type": "container prolog",
+          "size": "-",
+          "endianness": "n/a",
+          "meaning": "CATStdCont, then CATXDocLinkCont/CATSeeBodyCont, then any other"
+        }
+      ],
+      "meaning": "The wave-5 export-failed residue: 29 parts whose geometry store the exporter cannot use. 25 carry a CATPrtCont table and 4 no table; 19 refuse missing-geometry-store and 10 empty-geometry-store. All 10 empty parts have a CATStdCont block: 9 validate a store there and 1 in another container. No part validates a store in CATXDocLinkCont or CATSeeBodyCont. Of the 19 missing parts, 15 have storage blocks - 13 name CATSeeBodyCont and CGMGeom but none names CATStdCont - and 4 have no table or block.",
+      "semantic_layer": "container",
+      "confidence": "confirmed",
+      "coverage": [
+        {
+          "claim": "export-failed n_parts 29; container_kind_part 25; container_kind_unknown 4",
+          "source": "docs/evidence/data/open-shell-residue-summary.csv"
+        },
+        {
+          "claim": "n_missing_geometry_store 19; n_empty_geometry_store 10",
+          "source": "docs/evidence/data/open-shell-residue-summary.csv"
+        },
+        {
+          "claim": "stdcont_store_located 9; other_store_located 1; xdoclink_store_located 0; seebody_store_located 0",
+          "source": "docs/evidence/data/open-shell-residue-summary.csv"
+        },
+        {
+          "claim": "xdoclink_store_located 0; seebody_store_located 0",
+          "source": "docs/evidence/data/open-shell-residue-summary.csv"
+        }
+      ],
+      "evidence": [
+        "docs/evidence/2026-12-07-open-shell-residue-forensics.md",
+        "docs/evidence/data/open-shell-residue-summary.csv"
+      ],
+      "decoder": {
+        "python": "catpart.geometry.store:locate_store",
+        "rust": "port/src/geometry/store.rs"
+      },
+      "versions": "all observed"
     }
   ]
 }

@@ -1,11 +1,11 @@
 layer,entries,confirmed,candidate,inference,negative,unknown,decoded_share
-container,10,9,1,0,0,0,9/10
+container,11,10,1,0,0,0,10/11
 metadata,7,5,0,0,1,1,5/7
-assembly-structure,12,8,4,0,0,0,8/12
-feature-history/spec-tree,10,4,4,0,2,0,4/10
-parameters,8,1,4,0,3,0,1/8
+assembly-structure,14,10,4,0,0,0,10/14
+feature-history/spec-tree,14,6,6,0,2,0,6/14
+parameters,11,4,4,0,3,0,4/11
 exact-geometry,14,5,9,0,0,0,5/14
 tessellation,20,8,12,0,0,0,8/20
 display/attributes,4,3,0,0,1,0,3/4
 unknown,5,0,0,0,0,5,0/5
-total,90,43,34,0,7,6,43/90
+total,100,51,36,0,7,6,51/100
