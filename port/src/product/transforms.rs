@@ -11,9 +11,19 @@
 //!    - Bytes `0x04..0x08`: `u32le` OmbObjectTag ID
 //!    - Byte `0x08`: Invariant separator byte `0x80`
 //!    - Bytes `0x09..0x21`: Translation vector `[tx, ty, tz]` (3 × `f64le`)
-//!    - Bytes `0x21..0x41`: Rotation unit quaternion `[qw, qx, qy, qz]` (4 × `f64le`), **w-first**
-//!    - Bytes `0x41..0x61`: Flags / coordinate qualifiers (4 × `f64le`)
+//!    - Bytes `0x21..0x39`: Frame row `A` (3 × `f64le`)
+//!    - Bytes `0x39..0x51`: Frame row `B` (3 × `f64le`)
+//!    - Bytes `0x51..0x61`: Unit/scale fields `d9`, `d10` (2 × `f64le`), both `1.0`
 //!    - Bytes `0x61..0x81`: Bounding box sentinels / extents (4 × `f64le`)
+//!
+//!    `d3..d8` is **not** a quaternion: `A = d3..d5` and `B = d6..d8` are two
+//!    orthonormal rows of a right-handed rotation matrix. The third row is
+//!    `C = A x B`, so the row-major rotation is `R = [A; B; A x B]` and
+//!    `det(R) = +1`. The row convention was pinned empirically against
+//!    co-located `8d 81` `_Position` matrices (the only one of the twelve
+//!    row/column cyclic completions that matches any non-axis-aligned corpus
+//!    rotation). [`TransformRecord`] stores the equivalent w-first quaternion;
+//!    [`TransformRecord::rotation_matrix`] recovers `R`.
 //!
 //! 2. **81-byte Connector Point Record** (`CATCtorProxyCont`):
 //!    - Bytes `0x00..0x04`: 4-byte Magic (`\xb5\x13\x0e\x49`)
@@ -53,7 +63,19 @@ pub const RECORD_129B_LEN: usize = 129;
 pub const RECORD_81B_LEN: usize = 81;
 
 /// Unit quaternion gate tolerance: `abs(qw^2 + qx^2 + qy^2 + qz^2 - 1.0) <= 1e-4`.
+///
+/// Also the orthonormality tolerance for R15 `8d 81` rotation matrices.
 pub const QUAT_NORM_TOL: f64 = 1e-4;
+/// Strict tolerance for the 129-byte two-row frame and `d9`/`d10` unit fields.
+pub const FRAME_TOL: f64 = 1e-4;
+/// Historical placement-count gate: `abs(|[d3..d6]|^2 - 1.0) <= 1e-9`.
+///
+/// The 129-byte layer is a connector/constraint layer, not a placement layer
+/// (P3PL-2). The ordinal binding count law was derived on this accidental
+/// subset; [`scan_modern_transform_records`] keeps it so coso/servo's
+/// `_Position` attribution does not move. [`decode_129b_record`] and
+/// [`scan_129b_frame_records`] accept every valid frame.
+pub const LEGACY_PLACEMENT_TOL: f64 = 1e-9;
 /// Maximum physical translation bound (1e7 mm = 10 km).
 pub const TRANSLATION_BOUND_MAX: f64 = 1e7;
 
@@ -89,12 +111,16 @@ pub struct TransformRecord {
     /// 3D Translation vector [tx, ty, tz] in millimeters.
     pub translation: [f64; 3],
     /// Unit rotation quaternion [qw, qx, qy, qz], w-first.
+    ///
+    /// For a 129-byte record this is the quaternion equivalent of the
+    /// two-row frame `R = [A; B; A x B]`, not the raw `d3..d6` payload.
     pub quaternion: [f64; 4],
     /// Persistent OmbObjectTag ID.
     pub tag_id: u32,
     /// Bounding box limits [min_x, max_x, min_y, max_y] or extents.
     pub bounding_box: [f64; 4],
-    /// Coordinate qualifiers and flags.
+    /// For 129-byte frames: `[d9, d10, 0.0, 0.0]` (both scale fields are 1.0).
+    /// Other record families keep their historical flag layout.
     pub flags: [f64; 4],
 }
 
@@ -148,6 +174,67 @@ impl TransformRecord {
             + self.quaternion[3] * self.quaternion[3];
         (norm2 - 1.0).abs() <= tol
     }
+
+    /// Row-major 3x3 rotation matrix equivalent to the stored quaternion.
+    pub fn rotation_matrix(&self) -> [[f64; 3]; 3] {
+        quat_to_mat3(&self.quaternion)
+    }
+
+    /// The two `d9`/`d10` unit fields of a decoded 129-byte frame.
+    pub fn frame_scale(&self) -> [f64; 2] {
+        [self.flags[0], self.flags[1]]
+    }
+}
+
+/// Row-major 3x3 rotation matrix from a w-first unit quaternion.
+///
+/// Zero-norm quaternions yield the identity (only malformed records reach
+/// this path; [`decode_129b_record`] and [`decode_r15_values`] never do).
+pub fn quat_to_mat3(q: &[f64; 4]) -> [[f64; 3]; 3] {
+    let norm = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    if norm <= 1e-12 {
+        return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    }
+    let (w, x, y, z) = (q[0] / norm, q[1] / norm, q[2] / norm, q[3] / norm);
+    [
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y - z * w),
+            2.0 * (x * z + y * w),
+        ],
+        [
+            2.0 * (x * y + z * w),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z - x * w),
+        ],
+        [
+            2.0 * (x * z - y * w),
+            2.0 * (y * z + x * w),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
+    ]
+}
+
+/// Build the right-handed rotation `R = [A; B; A x B]` from two rows.
+///
+/// `None` unless both rows are finite, unit length and mutually orthogonal
+/// within `tol`. The third row is their cross product, so `det(R) = +1`.
+pub fn frame_to_rotation(a: &[f64; 3], b: &[f64; 3], tol: f64) -> Option<[[f64; 3]; 3]> {
+    if !a.iter().chain(b.iter()).all(|v| v.is_finite()) {
+        return None;
+    }
+    if (norm3(a) - 1.0).abs() > tol || (norm3(b) - 1.0).abs() > tol {
+        return None;
+    }
+    if dot3(a, b).abs() > tol {
+        return None;
+    }
+    let c = [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ];
+    Some([*a, *b, c])
 }
 
 /// Check if a 4-byte slice matches any modern 129-byte transform record magic.
@@ -226,12 +313,19 @@ pub fn is_header_false_positive(offset: usize, vals: &[f64; 7]) -> bool {
 
 /// Decode one 129-byte modern transform record from a slice.
 ///
+/// The payload is `[translation(3), A(3), B(3), d9, d10, extents(4)]`;
+/// `A` and `B` are the first two **rows** of the rotation, the third is
+/// `A x B`, and the stored [`TransformRecord::quaternion`] is the equivalent
+/// w-first quaternion.
+///
 /// Fails closed (`None`) if:
 /// - Buffer length < 129 bytes
 /// - Magic is unrecognized
 /// - Separator byte at offset 8 is not `0x80`
 /// - Any double is non-finite (`NaN` or infinite)
-/// - Quaternion fails unit-norm gate (`abs(qw^2+qx^2+qy^2+qz^2 - 1.0) > 1e-4`)
+/// - `|A|` or `|B|` differs from 1.0 by more than [`FRAME_TOL`]
+/// - `|A . B|` exceeds [`FRAME_TOL`]
+/// - `d9` or `d10` differs from 1.0 by more than [`FRAME_TOL`]
 /// - Translation exceeds bounds (`abs(t) > 1e7 mm`)
 pub fn decode_129b_record(buf: &[u8]) -> Option<TransformRecord> {
     if buf.len() < RECORD_129B_LEN {
@@ -258,16 +352,15 @@ pub fn decode_129b_record(buf: &[u8]) -> Option<TransformRecord> {
     }
 
     let translation = [doubles[0], doubles[1], doubles[2]];
-    let quaternion = [doubles[3], doubles[4], doubles[5], doubles[6]];
-    let flags = [doubles[7], doubles[8], doubles[9], doubles[10]];
+    // Frame rows: d3..d5 = A (row 0), d6..d8 = B (row 1), d9/d10 = scale.
+    let a = [doubles[3], doubles[4], doubles[5]];
+    let b = [doubles[6], doubles[7], doubles[8]];
+    let scale = [doubles[9], doubles[10]];
     let bounding_box = [doubles[11], doubles[12], doubles[13], doubles[14]];
 
-    // Validate unit quaternion gate
-    let norm2 = quaternion[0] * quaternion[0]
-        + quaternion[1] * quaternion[1]
-        + quaternion[2] * quaternion[2]
-        + quaternion[3] * quaternion[3];
-    if (norm2 - 1.0).abs() > QUAT_NORM_TOL {
+    // Validate the two-row orthonormal frame and the unit scale fields.
+    let rotation = frame_to_rotation(&a, &b, FRAME_TOL)?;
+    if scale.iter().any(|v| (v - 1.0).abs() > FRAME_TOL) {
         return None;
     }
 
@@ -280,14 +373,38 @@ pub fn decode_129b_record(buf: &[u8]) -> Option<TransformRecord> {
 
     Some(TransformRecord {
         translation,
-        quaternion,
+        quaternion: mat3_to_quat(&rotation),
         tag_id,
         bounding_box,
-        flags,
+        flags: [scale[0], scale[1], 0.0, 0.0],
     })
 }
 
+/// Historical placement-count gate for the 129-byte layer.
+///
+/// `|[d3..d6]|^2 == 1` was the accidental quaternion check under which the
+/// ordinal binding count law was derived. It is **not** a validity gate:
+/// [`decode_129b_record`] accepts every orthonormal frame. It is retained only
+/// inside [`scan_modern_transform_records`] so the connector/constraint layer
+/// keeps the same placement-candidate count it had before dyn-61.
+fn is_legacy_placement_subset(buf: &[u8]) -> bool {
+    let mut norm2 = 0.0;
+    for k in 3..7 {
+        let start = 9 + k * 8;
+        let Ok(bytes) = buf[start..start + 8].try_into() else {
+            return false;
+        };
+        let v = f64::from_le_bytes(bytes);
+        norm2 += v * v;
+    }
+    (norm2 - 1.0).abs() <= LEGACY_PLACEMENT_TOL
+}
+
 /// Scan a buffer for modern 129-byte transform records.
+///
+/// This is the legacy **placement** scan: it keeps only the subset accepted by
+/// the historical quaternion gate so ordinal attribution (notably coso/servo)
+/// is unchanged. Use [`scan_129b_frame_records`] for every decoded frame.
 ///
 /// Automatically identifies and skips 81-byte connector point records (`\xb5\x13\x0e\x49`)
 /// as constraint geometry without parsing them as instance transforms.
@@ -302,7 +419,9 @@ pub fn scan_modern_transform_records(data: &[u8]) -> Vec<TransformRecord> {
             .get(i..i + RECORD_129B_LEN)
             .and_then(decode_129b_record)
         {
-            records.push(rec);
+            if is_legacy_placement_subset(&data[i..i + RECORD_129B_LEN]) {
+                records.push(rec);
+            }
             i += RECORD_129B_LEN;
             continue;
         }
@@ -313,6 +432,31 @@ pub fn scan_modern_transform_records(data: &[u8]) -> Vec<TransformRecord> {
         }
 
         i += 1;
+    }
+
+    records
+}
+
+/// Scan a buffer for every decodable 129-byte frame record.
+///
+/// Unlike [`scan_modern_transform_records`], this is not restricted to the
+/// historical placement subset: it returns all 577/577 valid frames across the
+/// dev `CATProduct` corpus (508 `b51327` + 69 `b50327`).
+pub fn scan_129b_frame_records(data: &[u8]) -> Vec<TransformRecord> {
+    let mut records = Vec::new();
+    let n = data.len();
+    let mut i = 0;
+
+    while i + RECORD_129B_LEN <= n {
+        if let Some(rec) = data
+            .get(i..i + RECORD_129B_LEN)
+            .and_then(decode_129b_record)
+        {
+            records.push(rec);
+            i += RECORD_129B_LEN;
+        } else {
+            i += 1;
+        }
     }
 
     records
@@ -626,8 +770,9 @@ mod tests {
         id: u32,
         sep: u8,
         t: [f64; 3],
-        q: [f64; 4],
-        flags: [f64; 4],
+        a: [f64; 3],
+        b: [f64; 3],
+        scale: [f64; 2],
         bbox: [f64; 4],
     ) -> Vec<u8> {
         let mut rec = Vec::with_capacity(129);
@@ -637,10 +782,13 @@ mod tests {
         for v in t {
             rec.extend_from_slice(&v.to_le_bytes());
         }
-        for v in q {
+        for v in a {
             rec.extend_from_slice(&v.to_le_bytes());
         }
-        for v in flags {
+        for v in b {
+            rec.extend_from_slice(&v.to_le_bytes());
+        }
+        for v in scale {
             rec.extend_from_slice(&v.to_le_bytes());
         }
         for v in bbox {
@@ -656,19 +804,24 @@ mod tests {
             42,
             SEPARATOR_BYTE,
             [10.0, -20.5, 300.0],
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0, 1.0, 2.0, 3.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
             [-100.0, 100.0, -50.0, 50.0],
         );
         let rec = decode_129b_record(&rec_bytes).expect("decode valid 129b");
         assert_eq!(rec.tag_id, 42);
         assert_eq!(rec.translation, [10.0, -20.5, 300.0]);
         assert_eq!(rec.quaternion, [1.0, 0.0, 0.0, 0.0]);
-        assert_eq!(rec.flags, [0.0, 1.0, 2.0, 3.0]);
+        assert_eq!(rec.flags, [1.0, 1.0, 0.0, 0.0]);
         assert_eq!(rec.bounding_box, [-100.0, 100.0, -50.0, 50.0]);
         assert_eq!(
             rec.to_transform_7(),
             [10.0, -20.5, 300.0, 1.0, 0.0, 0.0, 0.0]
+        );
+        assert_eq!(
+            rec.rotation_matrix(),
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
         );
 
         // Alt magic
@@ -677,12 +830,87 @@ mod tests {
             99,
             SEPARATOR_BYTE,
             [0.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0, 0.0],
-            [0.0; 4],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
             [0.0; 4],
         );
         let parsed_alt = decode_129b_record(&rec_alt).expect("decode alt magic");
         assert_eq!(parsed_alt.tag_id, 99);
+        assert_eq!(
+            parsed_alt.rotation_matrix(),
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+        );
+    }
+
+    #[test]
+    fn frame_rows_are_rows_not_columns() {
+        // 90 deg about Z: R = [[0, -1, 0], [1, 0, 0], [0, 0, 1]].
+        // A = row 0, B = row 1; the third row is A x B = row 2.
+        let rec_bytes = build_synthetic_129b(
+            RECORD_129B_MAGIC_R20,
+            7,
+            SEPARATOR_BYTE,
+            [0.0; 3],
+            [0.0, -1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0],
+            [0.0; 4],
+        );
+        let rec = decode_129b_record(&rec_bytes).expect("decode row frame");
+        let want = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+        let got = rec.rotation_matrix();
+        for i in 0..3 {
+            for j in 0..3 {
+                assert!((got[i][j] - want[i][j]).abs() < 1e-12);
+            }
+        }
+        // The transpose would match the column-at-a-time misreading.
+        assert!((got[0][1] - want[1][0]).abs() > 0.5);
+        let half_sqrt2 = std::f64::consts::FRAC_1_SQRT_2;
+        assert!((rec.quaternion[0] - half_sqrt2).abs() < 1e-12);
+        assert!((rec.quaternion[3] - half_sqrt2).abs() < 1e-12);
+        assert_eq!(det3(&got), 1.0);
+    }
+
+    #[test]
+    fn parity_fixture_matches_python_expected_values() {
+        // Byte-identical fixture to tests/test_transforms_129b_frame.py.
+        let hex = "b5132779785634128000000000000029400000000000000ac00000000000001f4008b57ea540addfbf24316f6748ccebbf50bf52a0d6af94bf793b4362deced03f58eb570ad4fac5bf1089793b4362ee3f000000000000f03f000000000000f03f000000000000f0bf000000000000004000000000000008c00000000000001040";
+        let bytes: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex"))
+            .collect();
+        assert_eq!(bytes.len(), RECORD_129B_LEN);
+        let rec = decode_129b_record(&bytes).expect("decode parity fixture");
+        assert_eq!(rec.tag_id, 0x1234_5678);
+        assert_eq!(rec.translation, [12.5, -3.25, 7.75]);
+        assert_eq!(rec.frame_scale(), [1.0, 1.0]);
+        assert_eq!(rec.bounding_box, [-1.0, 2.0, -3.0, 4.0]);
+        let want_q = [
+            0.40201512610368484,
+            -0.30151134457776363,
+            0.502518907629606,
+            0.7035264706814484,
+        ];
+        for (got, want) in rec.quaternion.iter().zip(want_q.iter()) {
+            assert!((got - want).abs() < 1e-12, "{got} != {want}");
+        }
+        let want_rows = [
+            [
+                -0.49494949494949525,
+                -0.868686868686869,
+                -0.020202020202020166,
+            ],
+            [0.2626262626262626, -0.17171717171717193, 0.9494949494949498],
+            [-0.8282828282828288, 0.4646464646464651, 0.31313131313131337],
+        ];
+        let got = rec.rotation_matrix();
+        for i in 0..3 {
+            for j in 0..3 {
+                assert!((got[i][j] - want_rows[i][j]).abs() < 1e-12);
+            }
+        }
     }
 
     #[test]
@@ -692,22 +920,79 @@ mod tests {
             1,
             0x00, // non-0x80 separator
             [0.0; 3],
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0; 4],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
             [0.0; 4],
         );
         assert!(decode_129b_record(&rec_bytes).is_none());
     }
 
     #[test]
-    fn rejects_non_unit_quaternion() {
+    fn rejects_non_unit_frame_rows() {
         let rec_bytes = build_synthetic_129b(
             RECORD_129B_MAGIC_R20,
             1,
             SEPARATOR_BYTE,
             [0.0; 3],
-            [0.0, 0.0, 1.0, 1.0], // norm2 = 2.0 (directional sentinel)
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0],
             [0.0; 4],
+        );
+        assert!(decode_129b_record(&rec_bytes).is_some());
+
+        let mut bad_b = rec_bytes.clone();
+        bad_b[57..65].copy_from_slice(&2.0f64.to_le_bytes()); // |B| = 2.0
+        assert!(decode_129b_record(&bad_b).is_none());
+
+        let mut bad_a = rec_bytes.clone();
+        bad_a[33..41].copy_from_slice(&2.0f64.to_le_bytes()); // |A| = 2.0
+        assert!(decode_129b_record(&bad_a).is_none());
+    }
+
+    #[test]
+    fn rejects_non_orthogonal_frame_rows() {
+        let rec_bytes = build_synthetic_129b(
+            RECORD_129B_MAGIC_R20,
+            1,
+            SEPARATOR_BYTE,
+            [0.0; 3],
+            [1.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0], // |A| = |B| = 1 but A . B = 1
+            [1.0, 1.0],
+            [0.0; 4],
+        );
+        assert!(decode_129b_record(&rec_bytes).is_none());
+    }
+
+    #[test]
+    fn rejects_non_unit_scale_fields() {
+        for bad in [0.9998, 1.0002] {
+            let rec_bytes = build_synthetic_129b(
+                RECORD_129B_MAGIC_R20,
+                1,
+                SEPARATOR_BYTE,
+                [0.0; 3],
+                [1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [1.0, bad],
+                [0.0; 4],
+            );
+            assert!(decode_129b_record(&rec_bytes).is_none(), "scale {bad}");
+        }
+    }
+
+    #[test]
+    fn rejects_non_finite_frame_row() {
+        let rec_bytes = build_synthetic_129b(
+            RECORD_129B_MAGIC_R20,
+            1,
+            SEPARATOR_BYTE,
+            [0.0; 3],
+            [f64::NAN, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
             [0.0; 4],
         );
         assert!(decode_129b_record(&rec_bytes).is_none());
@@ -720,11 +1005,41 @@ mod tests {
             1,
             SEPARATOR_BYTE,
             [1e8, 0.0, 0.0], // > 1e7 mm
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0; 4],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
             [0.0; 4],
         );
         assert!(decode_129b_record(&rec_bytes).is_none());
+    }
+
+    #[test]
+    fn full_frame_scan_and_legacy_placement_scan_differ() {
+        let identity = build_synthetic_129b(
+            RECORD_129B_MAGIC_R20,
+            1,
+            SEPARATOR_BYTE,
+            [0.0; 3],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
+            [0.0; 4],
+        );
+        // d6 = 1: a valid frame that the historical quaternion gate rejected.
+        let non_unit_q = build_synthetic_129b(
+            RECORD_129B_MAGIC_R20_ALT,
+            2,
+            SEPARATOR_BYTE,
+            [0.0; 3],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0],
+            [0.0; 4],
+        );
+        let mut data = identity.clone();
+        data.extend_from_slice(&non_unit_q);
+        assert_eq!(scan_129b_frame_records(&data).len(), 2);
+        assert_eq!(scan_modern_transform_records(&data).len(), 1);
     }
 
     #[test]
@@ -736,8 +1051,9 @@ mod tests {
             10,
             SEPARATOR_BYTE,
             [1.0, 2.0, 3.0],
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0; 4],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
             [0.0; 4],
         );
         data.extend_from_slice(&rec1);
@@ -760,8 +1076,9 @@ mod tests {
             30,
             SEPARATOR_BYTE,
             [4.0, 5.0, 6.0],
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0; 4],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
             [0.0; 4],
         );
         data.extend_from_slice(&rec3);
@@ -924,6 +1241,9 @@ mod tests {
             let data = std::fs::read(&coso_path).expect("read coso");
             let recs = scan_modern_transform_records(&data);
             assert_eq!(recs.len(), 8);
+            // The canonical decoder accepts all 9 frames (the connector
+            // frame the historical quaternion gate rejected is the 9th).
+            assert_eq!(scan_129b_frame_records(&data).len(), 9);
             let positions = scan_position_matrix_streams(&data);
             assert_eq!(positions.len(), 7);
             assert_eq!(
@@ -960,5 +1280,94 @@ mod tests {
                 3
             );
         }
+    }
+    #[test]
+    fn corpus_all_dev_129b_frames_decode() {
+        let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let corpus = manifest_dir.join("../corpus");
+        // The ten dev documents that carry b51327/b50327 records; the
+        // held-out split is deliberately never opened.
+        const DOCS: [(&str, usize); 10] = [
+            (
+                "Apoloo13/ASE_III/diseño_3d/cabeza_con_mecanismos/head.CATProduct",
+                145,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/cachete/mecanismo_cachetes.CATProduct",
+                50,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/labios/movimiento_labios.CATProduct",
+                41,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/lengua/lengua_v1/lengua.CATProduct",
+                21,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/lengua/lengua_v2/lengua.CATProduct",
+                250,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/lengua/lengua_v2/servo_STS3215_03a v1.CATProduct",
+                2,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/lengua/tensor/tensor.CATProduct",
+                30,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/mecanismos/movimiento_labios/labio.CATProduct",
+                24,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/mecanismos/movimiento_mandibula/ejercicio1.CATProduct",
+                5,
+            ),
+            (
+                "Apoloo13/ASE_III/diseño_3d/prueba_tensor_cable/coso.CATProduct",
+                9,
+            ),
+        ];
+
+        let mut total = 0usize;
+        let mut legacy_subset = 0usize;
+        let mut r20 = 0usize;
+        let mut alt = 0usize;
+        for (rel, want) in DOCS {
+            let path = corpus.join(rel);
+            if !path.exists() {
+                return;
+            }
+            let data = std::fs::read(&path).expect("read dev product");
+            let frames = scan_129b_frame_records(&data);
+            assert_eq!(frames.len(), want, "{rel}");
+            total += frames.len();
+
+            let mut i = 0;
+            while i + RECORD_129B_LEN <= data.len() {
+                if let Some(_rec) = data
+                    .get(i..i + RECORD_129B_LEN)
+                    .and_then(decode_129b_record)
+                {
+                    if is_legacy_placement_subset(&data[i..i + RECORD_129B_LEN]) {
+                        legacy_subset += 1;
+                    }
+                    if data[i..i + 4] == RECORD_129B_MAGIC_R20 {
+                        r20 += 1;
+                    } else {
+                        alt += 1;
+                    }
+                    i += RECORD_129B_LEN;
+                } else {
+                    i += 1;
+                }
+            }
+        }
+
+        assert_eq!(total, 577, "all dev 129-byte frames decode");
+        assert_eq!(r20, 508);
+        assert_eq!(alt, 69);
+        assert_eq!(legacy_subset, 411);
     }
 }
