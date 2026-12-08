@@ -157,6 +157,26 @@ echo "check: spaced-names CSVs"
 # dyn-26 Issue #83 verdict CSVs: per-step arithmetic and taxonomy.
 echo "check: issue83 verdict CSVs"
 "$PY" scripts/triage/check_issue83_verdict_csvs.py
+# Wave-6 CSV integrity checkers: each newly landed evidence family must be
+# gate-covered, or an unquoted/shifted row can land green.
+# dyn-63 Issue #83 wave-6 evidence family.
+echo "check: issue83 wave-6 CSVs"
+"$PY" scripts/triage/check_issue83_wave6_csvs.py
+# dyn-63 topology-refusal evidence family.
+echo "check: topology-refusal CSVs"
+"$PY" scripts/triage/check_topology_refusals_csvs.py
+# dyn-63 freeform-fit evidence family.
+echo "check: freeform-fit CSVs"
+"$PY" scripts/triage/check_freeform_fit_csvs.py
+# dyn-63 open-shell residue evidence family.
+echo "check: open-shell residue CSVs"
+"$PY" scripts/triage/check_open_shell_residue_csvs.py
+# dyn-63 assembly identity-resolution evidence family.
+echo "check: assembly identity-resolution CSVs"
+"$PY" scripts/triage/check_assembly_identity_resolution_csvs.py
+# dyn-63 TR-1700 units / 129b evidence family.
+echo "check: TR-1700 units/129b CSVs"
+"$PY" scripts/triage/check_tr1700_units_and_129b_csvs.py
 # cp-04b surface-fit dev probe CSV: width, numeric metrics, required keys.
 echo "check: surface-fit dev probe CSV"
 "$PY" scripts/triage/probe_surface_fit_dev.py --check-csv
