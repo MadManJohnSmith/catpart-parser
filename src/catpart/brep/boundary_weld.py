@@ -41,10 +41,21 @@ from typing import Sequence
 
 from catpart.brep.exact_types import FaceGroup
 
-__all__ = ["BoundaryWeldResult", "weld_open_boundaries"]
+__all__ = [
+    "BoundaryWeldResult",
+    "SNAP_MAX_TOL_MM",
+    "snap_boundary_clusters",
+    "weld_open_boundaries",
+]
 
 Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]
+
+#: Hard ceiling for one boundary snap pass (dyn-62).  The exact emitter's
+#: rule-3 metric requires every tessellation vertex within ``1e-3 mm`` of
+#: the emitted solid, so a snap may never displace a vertex farther than
+#: that from its original position.
+SNAP_MAX_TOL_MM = 1e-3
 
 
 @dataclasses.dataclass(frozen=True)
@@ -558,8 +569,49 @@ def _eligible_boundary_vertices(
 
 
 # ---------------------------------------------------------------------------
-# Public entry point
+# Public entry points
 # ---------------------------------------------------------------------------
+
+
+def snap_boundary_clusters(
+    vertices: Sequence[tuple[float, float, float]],
+    face_groups: Sequence[FaceGroup],
+    *,
+    tol_mm: float,
+) -> tuple[frozenset[int], ...]:
+    """Cluster boundary vertices of open components within ``tol_mm``.
+
+    Proposal helper for the shell-closure snap pass (dyn-62).  It is
+    deliberately fail-closed and side-effect free:
+
+    * ``tol_mm`` outside ``(0, SNAP_MAX_TOL_MM]`` (or non-finite) proposes
+      nothing - the rule-3 vertex-distance budget of the exact emitter is
+      the hard ceiling.
+    * only vertices incident to a boundary edge of an *open*
+      edge-connected component are candidates; every vertex of a closed
+      component is frozen.
+    * the greedy no-chaining rule of :func:`_grid_clusters` guarantees
+      that every member of one cluster is at most ``tol_mm`` from every
+      other member, so remapping a cluster to its representative
+      displaces no vertex by more than ``tol_mm``.
+
+    The caller decides whether the proposed remap repairs the mesh; this
+    function never changes the input.
+    """
+    if not math.isfinite(tol_mm) or not (0.0 < tol_mm <= SNAP_MAX_TOL_MM):
+        return ()
+    points: tuple[Point, ...] = tuple(
+        (float(vertex[0]), float(vertex[1]), float(vertex[2])) for vertex in vertices
+    )
+    records = _flatten(tuple(face_groups))
+    if not records:
+        return ()
+    records = _assign_components(records)
+    reports = _component_reports(records)
+    candidates, _closed = _eligible_boundary_vertices(records, reports)
+    if not candidates:
+        return ()
+    return tuple(_grid_clusters(points, candidates, tol_mm))
 
 
 def weld_open_boundaries(

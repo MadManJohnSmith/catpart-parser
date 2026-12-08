@@ -17,7 +17,20 @@ which step changed what:
    of another boundary edge (distance ``<= tol_mm``), split that edge at
    the existing vertex (two triangles replace one).  No position is
    invented; the split preserves the surface.
-4. **planar caps** - an open component whose boundary loops are each a
+4. **bounded boundary snap** (opt-in, dyn-62) - merge boundary vertices of
+   *open* components that lie within ``snap_tol_mm`` (hard ceiling
+   ``1e-3 mm``, the exact emitter's rule-3 vertex-distance budget), then
+   resolve the T-junctions the merge exposes.  The merge never touches a
+   vertex of a closed component, never displaces a vertex by more than
+   ``snap_tol_mm`` (no-chaining clusters), and the whole pass is reverted
+   unless every component ends closed, manifold, consistently wound and
+   outward with a non-zero volume.  It is off by default
+   (``snap_tol_mm=0``).  Measured on the 22 dyn-62 dev parts: zero
+   exact-STEP gains - 15 of the 19 small-gap parts keep a remaining seam
+   above ``1e-3 mm`` after the existing weld, the four tube parts keep two
+   open ends, and the three weld-closes parts already close a shell in the
+   weld and then refuse in surface fitting - so the pass stays opt-in.
+5. **planar caps** - an open component whose boundary loops are each a
    single planar polyline is closed by adding a triangulated cap *using the
    existing loop vertices only*.  Caps are opt-in and always reported
    separately because they add surface that the decoded bytes did not
@@ -46,7 +59,11 @@ import math
 from collections import defaultdict
 from typing import Sequence
 
-from catpart.brep.boundary_weld import weld_open_boundaries
+from catpart.brep.boundary_weld import (
+    SNAP_MAX_TOL_MM,
+    snap_boundary_clusters,
+    weld_open_boundaries,
+)
 from catpart.brep.exact_types import FaceGroup
 
 __all__ = [
@@ -285,6 +302,27 @@ def _rebuild_groups(
     return tuple(output)
 
 
+def _groups_from_flat(
+    groups: Sequence[FaceGroup],
+    flat: Sequence[tuple[int, Triangle]],
+) -> tuple[FaceGroup, ...]:
+    """Rebuild ``groups`` from a flat ``(group index, triangle)`` list."""
+    grouped: dict[int, list[Triangle]] = defaultdict(list)
+    for group_index, triangle in flat:
+        grouped[group_index].append(triangle)
+    output: list[FaceGroup] = []
+    for index, group in enumerate(groups):
+        triangles = grouped.get(index)
+        if triangles is None:
+            output.append(group)
+            continue
+        new = tuple(triangles)
+        output.append(
+            group if new == group.triangles else dataclasses.replace(group, triangles=new)
+        )
+    return tuple(output)
+
+
 # ---------------------------------------------------------------------------
 # Step 1: orientation unification
 # ---------------------------------------------------------------------------
@@ -393,7 +431,7 @@ def _orient_groups(
 
 
 # ---------------------------------------------------------------------------
-# Step 2: T-junction resolution
+# Step 3: T-junction resolution
 # ---------------------------------------------------------------------------
 
 
@@ -635,7 +673,175 @@ def _resolve_t_junctions(
 
 
 # ---------------------------------------------------------------------------
-# Step 3: planar caps
+# Step 4: bounded boundary snap (opt-in, dyn-62)
+# ---------------------------------------------------------------------------
+
+
+def _closed_triangle_multiset(
+    vertices: Sequence[Point], flat: Sequence[tuple[int, Triangle]]
+) -> dict[Triangle, int]:
+    """Multiset of triangles that belong to closed components."""
+    multiset: dict[Triangle, int] = {}
+    for report in _component_reports(vertices, flat):
+        if not report.closed:
+            continue
+        for position in report.positions:
+            triangle = flat[position][1]
+            multiset[triangle] = multiset.get(triangle, 0) + 1
+    return multiset
+
+
+def _multiset_contains(
+    superset: dict[Triangle, int], subset: dict[Triangle, int]
+) -> bool:
+    """Whether every element of ``subset`` is present in ``superset``."""
+    return all(superset.get(triangle, 0) >= count for triangle, count in subset.items())
+
+
+def _outward_flat(
+    vertices: Sequence[Point],
+    flat: Sequence[tuple[int, Triangle]],
+    protected: dict[Triangle, int],
+) -> list[tuple[int, Triangle]]:
+    """Flip closed components with a negative signed volume outward.
+
+    Components whose triangles are all in ``protected`` (the ones that
+    were already closed before the snap) are never flipped: an
+    already-closed component is frozen.
+    """
+    uses = _edge_uses(flat)
+    positions = _components(flat)
+    flips: set[int] = set()
+    for report in _component_reports(
+        vertices, flat, uses=uses, positions=positions
+    ):
+        if not report.closed or report.signed_volume >= 0.0:
+            continue
+        component_counts: dict[Triangle, int] = {}
+        for position in report.positions:
+            triangle = flat[position][1]
+            component_counts[triangle] = component_counts.get(triangle, 0) + 1
+        if all(
+            protected.get(triangle, 0) >= count
+            for triangle, count in component_counts.items()
+        ):
+            continue
+        flips.update(report.positions)
+    if not flips:
+        return list(flat)
+    output = list(flat)
+    for position in flips:
+        group_index, (a, b, c) = output[position]
+        output[position] = (group_index, (a, c, b))
+    return output
+
+
+def _snap_accepts(
+    vertices: Sequence[Point],
+    before_groups: Sequence[FaceGroup],
+    closed_before: dict[Triangle, int],
+    after_flat: Sequence[tuple[int, Triangle]],
+) -> bool:
+    """Whether one snap candidate is a clean, complete repair.
+
+    Accept only when no new non-manifold edge appeared, the closed-shell
+    count strictly grew, every component of the part is now closed,
+    consistently wound and outward with a non-zero volume, and every
+    triangle of a previously closed component is still present
+    bit-identically (a snap never touches an already-closed component).
+    """
+    before_flat = _flat_triangles(before_groups)
+    before_uses = _edge_uses(before_flat)
+    _boundary_before, _non_manifold_before, closed_before_count, _ = _stats(
+        vertices, before_flat
+    )
+    after_uses = _edge_uses(after_flat)
+    _boundary_after, _non_manifold_after, closed_after, oriented_after = _stats(
+        vertices, after_flat
+    )
+    non_manifold_before = {
+        edge for edge, signs in before_uses.items() if len(signs) > 2
+    }
+    non_manifold_after = {
+        edge for edge, signs in after_uses.items() if len(signs) > 2
+    }
+    if not non_manifold_after <= non_manifold_before:
+        return False
+    if closed_after <= closed_before_count or not oriented_after:
+        return False
+    if not _multiset_contains(
+        _closed_triangle_multiset(vertices, after_flat), closed_before
+    ):
+        return False
+    for report in _component_reports(vertices, after_flat):
+        if (
+            not report.closed
+            or not report.oriented
+            or report.signed_volume <= 0.0
+        ):
+            return False
+    return True
+
+
+def _snap_open_components(
+    vertices: Sequence[Point],
+    groups: Sequence[FaceGroup],
+    tol_mm: float,
+    *,
+    max_splits: int = 64,
+) -> tuple[tuple[FaceGroup, ...], int, int]:
+    """One strictly bounded snap pass over open boundary seams (dyn-62).
+
+    The pass merges boundary vertices of open components that lie within
+    ``tol_mm`` of each other (never a vertex of a closed component, and
+    never farther than ``tol_mm`` because clusters are no-chaining), then
+    resolves the T-junctions the merge exposes and flips a newly closed
+    component outward when needed.  It keeps the result only when the
+    whole part becomes closed, manifold, consistently wound and outward
+    with a non-zero volume per component; anything else reverts every
+    change of this pass.  ``tol_mm`` outside ``(0, SNAP_MAX_TOL_MM]``
+    disables it.  Returns ``(groups, merged vertices, T-junction splits)``.
+    """
+    if not math.isfinite(tol_mm) or not (0.0 < tol_mm <= SNAP_MAX_TOL_MM):
+        return tuple(groups), 0, 0
+    flat = _flat_triangles(groups)
+    if not flat:
+        return tuple(groups), 0, 0
+    clusters = snap_boundary_clusters(vertices, groups, tol_mm=tol_mm)
+    if not clusters:
+        return tuple(groups), 0, 0
+    remap: dict[int, int] = {}
+    for cluster in clusters:
+        representative = min(cluster)
+        for member in cluster:
+            if member != representative:
+                remap[member] = representative
+    if not remap:
+        return tuple(groups), 0, 0
+    merged_flat: list[tuple[int, Triangle]] = []
+    for group_index, (a, b, c) in flat:
+        triangle = (remap.get(a, a), remap.get(b, b), remap.get(c, c))
+        if len(set(triangle)) != 3:
+            # A collapsed triangle is never a clean repair: revert.
+            return tuple(groups), 0, 0
+        if _triangle_area2(vertices, triangle) <= _EPS:
+            return tuple(groups), 0, 0
+        merged_flat.append((group_index, triangle))
+    merged_groups = _groups_from_flat(groups, merged_flat)
+    snapped, splits = _resolve_t_junctions(
+        vertices, merged_groups, tol_mm, max_splits=max_splits
+    )
+    closed_before = _closed_triangle_multiset(vertices, flat)
+    candidate_flat = _outward_flat(
+        vertices, _flat_triangles(snapped), closed_before
+    )
+    if not _snap_accepts(vertices, groups, closed_before, candidate_flat):
+        return tuple(groups), 0, 0
+    return _groups_from_flat(snapped, candidate_flat), len(remap), splits
+
+
+# ---------------------------------------------------------------------------
+# Step 5: planar caps
 # ---------------------------------------------------------------------------
 
 
@@ -1107,6 +1313,8 @@ class ShellClosureResult:
     welded_vertices: int
     t_junction_splits: int
     planar_caps: tuple[PlanarCap, ...]
+    snapped_vertices: int = 0
+    snap_t_junction_splits: int = 0
     refused: str | None = None
 
 
@@ -1155,6 +1363,7 @@ def close_shells(
     enable_weld: bool = True,
     enable_t_junctions: bool = True,
     allow_planar_caps: bool = False,
+    snap_tol_mm: float = 0.0,
     max_passes: int = 3,
 ) -> ShellClosureResult:
     """Close what can be closed, fail-closed (see module docstring).
@@ -1162,7 +1371,10 @@ def close_shells(
     ``allow_planar_caps`` is opt-in: caps add surface the bytes did not
     carry, so the caller must decide.  Every other step only flips
     winding, merges coincident vertices, or splits an edge at an existing
-    vertex.
+    vertex.  ``snap_tol_mm`` is opt-in as well: it enables the bounded
+    boundary snap (dyn-62), hard-capped at ``SNAP_MAX_TOL_MM`` (1e-3 mm)
+    and applied only when the whole part ends closed; the default 0
+    disables it and keeps the pass out of the production path.
     """
     points: tuple[Point, ...] = tuple(vertices)  # type: ignore[assignment]
     groups = tuple(face_groups)
@@ -1209,6 +1421,7 @@ def close_shells(
             enable_weld=enable_weld,
             enable_t_junctions=enable_t_junctions,
             allow_planar_caps=allow_planar_caps,
+            snap_tol_mm=snap_tol_mm,
             max_passes=max_passes,
         )
     except Exception as exc:  # noqa: BLE001 - closure is advisory, never a crash
@@ -1238,6 +1451,7 @@ def _close_shells_inner(
     enable_weld: bool,
     enable_t_junctions: bool,
     allow_planar_caps: bool,
+    snap_tol_mm: float,
     max_passes: int,
 ) -> ShellClosureResult:
     boundary_before, non_manifold_before, closed_before, already_closed = (
@@ -1265,6 +1479,8 @@ def _close_shells_inner(
     flips = 0
     welded = 0
     splits = 0
+    snapped = 0
+    snap_splits = 0
     caps: list[PlanarCap] = []
     integer_ids = [
         group.face_id for group in groups if isinstance(group.face_id, int)
@@ -1315,6 +1531,20 @@ def _close_shells_inner(
         if not changed:
             break
 
+    # One bounded snap pass after the weld/T-junction fixpoint (dyn-62).
+    # It is opt-in, runs at most once per call (so a vertex can never be
+    # displaced twice), and reverts itself unless the whole part closes.
+    if snap_tol_mm > 0.0:
+        snapped_groups, new_snapped, new_snap_splits = _snap_open_components(
+            vertices, current, snap_tol_mm
+        )
+        if snapped_groups != current:
+            current = snapped_groups
+            snapped = new_snapped
+            snap_splits = new_snap_splits
+            if "snap" not in steps:
+                steps.append("snap")
+
     boundary_after, non_manifold_after, closed_after = _initial_stats(vertices, current)
     improved = (
         non_manifold_after <= non_manifold_before
@@ -1346,4 +1576,6 @@ def _close_shells_inner(
         welded_vertices=welded,
         t_junction_splits=splits,
         planar_caps=tuple(caps),
+        snapped_vertices=snapped,
+        snap_t_junction_splits=snap_splits,
     )
