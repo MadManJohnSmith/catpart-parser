@@ -276,11 +276,21 @@ def surface_signed_distance_gradient(
     meridian tangent line at the nearest profile point (second-order
     accurate near the surface), which is what the emitter's Newton
     projections and corner solver need.
+
+    A clamped B-spline profile has a *finite* meridian domain.  Extending
+    its end tangent as an infinite line would make every point on that
+    extension a zero of the signed-distance field; a Newton projection
+    could then slide arbitrarily far along the tangent and evaluate
+    coordinates of ``~1e9 mm``.  Outside the axial domain this function
+    therefore uses the exact nearest point of the clamped profile and the
+    Euclidean distance to it, so the zero set stays the finite generatrix
+    and projection cannot escape along the end tangent.
     """
     origin = tuple(float(value) for value in params["origin"])
     axis = tuple(float(value) for value in params["axis"])
     profile = params["profile"]
     height, radius, radial_unit = meridian_coordinates(point, origin, axis)
+    parameters: dict | None = None
     if profile.get("kind") == "bspline":
         # Every fitted B-spline profile is a graph r(h) with Greville
         # control abscissae, so the point's own height is the exact curve
@@ -291,7 +301,8 @@ def surface_signed_distance_gradient(
         low = float(control[0][0])
         high = float(control[-1][0])
         span = high - low if high > low else 1.0
-        parameter = min(1.0, max(0.0, (height - low) / span))
+        raw_parameter = (height - low) / span
+        parameter = min(1.0, max(0.0, raw_parameter))
         parameters = profile_curve_params(profile)
         q = curve_evaluate_2d(parameters, parameter)
         derivative = curve_derivative_2d(parameters, parameter)
@@ -302,6 +313,14 @@ def surface_signed_distance_gradient(
             tangent = (
                 derivative[0] / length,
                 derivative[1] / length,
+            )
+        if raw_parameter < 0.0 or raw_parameter > 1.0:
+            return _clamped_bspline_distance(
+                axis,
+                radial_unit,
+                parameters,
+                height,
+                radius,
             )
     else:
         _parameter, q, tangent, _distance = profile_nearest(
@@ -314,6 +333,60 @@ def surface_signed_distance_gradient(
     if radial_unit is None:
         radial_unit = meridian_reference(axis)
     gradient = _add(_scale(axis, normal_h), _scale(radial_unit, normal_r))
+    unit_gradient = _unit(gradient)
+    if unit_gradient is None:
+        unit_gradient = axis
+    return value, unit_gradient
+
+
+def _clamped_bspline_distance(
+    axis: Point3,
+    radial_unit: Point3 | None,
+    parameters: dict,
+    height: float,
+    radius: float,
+) -> tuple[float, Point3]:
+    """Euclidean signed distance to the clamped finite B-spline profile.
+
+    ``height`` lies outside the profile's axial domain.  The nearest point
+    on the finite curve is found in the meridian plane; the sign follows
+    the outward normal there, except beyond an end cap where the distance
+    is positive by definition (the surface stops at the cap circle).
+    """
+    parameter, q, tangent, _distance = curve_nearest_2d(
+        parameters, (height, radius)
+    )
+    derivative = curve_derivative_2d(parameters, parameter)
+    length = math.hypot(derivative[0], derivative[1])
+    if length > 1e-15:
+        tangent = (derivative[0] / length, derivative[1] / length)
+    tangent_h, tangent_r = tangent
+    normal_h = -tangent_r
+    normal_r = tangent_h
+    delta_h = height - q[0]
+    delta_r = radius - q[1]
+    distance = math.hypot(delta_h, delta_r)
+    if distance <= 1e-15:
+        direction_h = normal_h
+        direction_r = normal_r
+        value = 0.0
+    else:
+        along = delta_h * tangent_h + delta_r * tangent_r
+        beyond_end = (
+            parameter <= 1e-9 and along < 0.0
+        ) or (
+            parameter >= 1.0 - 1e-9 and along > 0.0
+        )
+        normal_component = delta_h * normal_h + delta_r * normal_r
+        sign = 1.0 if beyond_end or normal_component >= 0.0 else -1.0
+        value = sign * distance
+        direction_h = sign * delta_h / distance
+        direction_r = sign * delta_r / distance
+    if radial_unit is None:
+        radial_unit = meridian_reference(axis)
+    gradient = _add(
+        _scale(axis, direction_h), _scale(radial_unit, direction_r)
+    )
     unit_gradient = _unit(gradient)
     if unit_gradient is None:
         unit_gradient = axis

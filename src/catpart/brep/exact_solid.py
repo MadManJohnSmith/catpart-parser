@@ -169,6 +169,14 @@ ANALYTIC_EDGE_TOLERANCE_MM = 5.0e-5
 #: B-spline stays this close to both analytic surfaces.
 SPLINE_SURFACE_TOLERANCE_MM = 5.0e-5
 
+#: Fallback bound for a projected spline whose *tight* bound cannot be
+#: met.  It never exceeds the rule-3 vertex-fidelity budget (``1e-3 mm``)
+#: and is used only after the tight attempt failed, so every currently
+#: accepted edge keeps its exact geometry.  Near-tangent cylinder pairs
+#: are excluded: their two-point projected splines are underdetermined
+#: and the analytic/chain-line branches are the faithful edge.
+RELAXED_SPLINE_TOLERANCE_MM = 1.0e-3
+
 #: A cone vertex this close to the analytic apex (plus the surface fit
 #: envelope) is a singular apex.  When it is interior to the face the
 #: bezel has no seam edge to bound it with, so the renderer refuses with
@@ -1049,6 +1057,8 @@ def _project_to_intersection(
     point: Sequence[float],
     surface_a: FaceSurface,
     surface_b: FaceSurface,
+    *,
+    tolerance_mm: float = SPLINE_SURFACE_TOLERANCE_MM,
 ) -> Point:
     """Project ``point`` onto ``S1 cap S2`` with min-norm Newton steps."""
     current = _point(point)
@@ -1090,7 +1100,7 @@ def _project_to_intersection(
             "edge-spline-exceeded",
             "Newton projection to the surface intersection diverged",
         )
-    if max(abs(value_a), abs(value_b)) > SPLINE_SURFACE_TOLERANCE_MM:
+    if max(abs(value_a), abs(value_b)) > tolerance_mm:
         raise ExactSolidError(
             "edge-spline-exceeded",
             f"Newton projection to the surface intersection stalled at "
@@ -1287,6 +1297,33 @@ def _spline_surface_tolerance(
     return max(SPLINE_SURFACE_TOLERANCE_MM, measured)
 
 
+def _relaxed_spline_tolerance(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    tight_mm: float,
+) -> float:
+    """The fallback spline bound, or ``tight_mm`` when none is allowed.
+
+    Cylinder/cylinder and plane/cylinder pairs are deliberately excluded:
+    their exact line/circle/ellipse branches are the faithful edge, and a
+    two-point projected chain that missed those branches is
+    underdetermined.  Every other pair may fall back to the
+    pre-registered ``1e-3 mm`` rule-3 budget after the tight attempt
+    failed.
+    """
+    entities = {surface_a.entity, surface_b.entity}
+    if entities in (
+        {"CYLINDRICAL_SURFACE"},
+        {"PLANE", "CYLINDRICAL_SURFACE"},
+    ):
+        # Both pairs have exact line/circle/ellipse branches.  Falling
+        # through to a projected spline means the decoded chain does not
+        # follow one conic, so a relaxed bound is not trustworthy (the
+        # measured rule-3 volume errors are 0.42/0.005 on this family).
+        return tight_mm
+    return max(tight_mm, RELAXED_SPLINE_TOLERANCE_MM)
+
+
 def _interpolating_curve(
     surface_a: FaceSurface,
     surface_b: FaceSurface,
@@ -1294,7 +1331,41 @@ def _interpolating_curve(
     v_start: Point,
     v_end: Point,
 ) -> EdgeCurveGeometry:
-    """Cubic interpolating B-spline projected onto ``S1 cap S2``."""
+    """Cubic interpolating B-spline projected onto ``S1 cap S2``.
+
+    The tight, fit-aware bound is attempted first so an edge that already
+    converted keeps its exact geometry.  Only when that fails is the
+    capped fallback tried, and never past the rule-3 fidelity budget.
+    """
+    tight = _spline_surface_tolerance(surface_a, surface_b, (v_start, v_end))
+    relaxed = _relaxed_spline_tolerance(surface_a, surface_b, tight)
+    try:
+        return _interpolating_curve_impl(
+            surface_a, surface_b, chain_points, v_start, v_end, tolerance=tight
+        )
+    except ExactSolidError as error:
+        if error.refusal != "edge-spline-exceeded" or relaxed <= tight:
+            raise
+        return _interpolating_curve_impl(
+            surface_a,
+            surface_b,
+            chain_points,
+            v_start,
+            v_end,
+            tolerance=relaxed,
+        )
+
+
+def _interpolating_curve_impl(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    chain_points: Sequence[Point],
+    v_start: Point,
+    v_end: Point,
+    *,
+    tolerance: float,
+) -> EdgeCurveGeometry:
+    """One projected-spline attempt at a fixed surface-distance bound."""
     closed = _norm(_sub(v_start, v_end)) <= 1e-9
     projected: list[Point] = []
     for position, point in enumerate(chain_points):
@@ -1303,7 +1374,11 @@ def _interpolating_curve(
         elif position == len(chain_points) - 1:
             projected.append(v_end)
         else:
-            projected.append(_project_to_intersection(point, surface_a, surface_b))
+            projected.append(
+                _project_to_intersection(
+                    point, surface_a, surface_b, tolerance_mm=tolerance
+                )
+            )
     # Collapse consecutive duplicates while preserving the exact endpoints.
     cleaned: list[Point] = [projected[0]]
     for point in projected[1:]:
@@ -1314,12 +1389,12 @@ def _interpolating_curve(
     while len(cleaned) < 4:
         left, right = cleaned[0], cleaned[1]
         middle = _project_to_intersection(
-            _scale(_add(left, right), 0.5), surface_a, surface_b
+            _scale(_add(left, right), 0.5),
+            surface_a,
+            surface_b,
+            tolerance_mm=tolerance,
         )
         cleaned.insert(1, middle)
-    tolerance = _spline_surface_tolerance(
-        surface_a, surface_b, (v_start, v_end)
-    )
     control: tuple[Point, ...] = ()
     knots: tuple[float, ...] = ()
     parameters: list[float] = []
@@ -1356,10 +1431,16 @@ def _interpolating_curve(
             start = parameters[segment]
             end = parameters[segment + 1]
             raw = _evaluate_spline(control, 3, knots, 0.5 * (start + end))
-            refined = _project_to_intersection(raw, surface_a, surface_b)
-            if _norm(_sub(refined, cleaned[segment])) <= 1e-12 or _norm(
+            refined = _project_to_intersection(
+                raw, surface_a, surface_b, tolerance_mm=tolerance
+            )
+            segment_length = _norm(
+                _sub(cleaned[segment + 1], cleaned[segment])
+            )
+            minimum_gap = max(1e-7, 1e-6 * segment_length)
+            if _norm(_sub(refined, cleaned[segment])) <= minimum_gap or _norm(
                 _sub(refined, cleaned[segment + 1])
-            ) <= 1e-12:
+            ) <= minimum_gap:
                 continue
             insertions.append((segment + 1, refined))
         if not insertions:
@@ -2261,6 +2342,37 @@ def _build_edge_curve(
                     )
                     for point in points[1:-1]
                 ):
+                    return EdgeCurveGeometry(
+                        kind="LINE",
+                        start=v_start,
+                        end=v_end,
+                        closed=False,
+                        direction=direction,
+                    )
+        # Nearly coaxial fitted cylinders can meet in two lines that both
+        # sit a fraction of a millimetre away from the decoded chain (the
+        # two fits differ by more than their radius difference).  The
+        # mesh chain is the authority: fit the line to it and accept only
+        # when the whole chord stays inside both fitted envelopes.  This
+        # is exactly the surface accuracy rule 3 will grade; a genuinely
+        # curved intersection fails the sampled check and still goes to
+        # the fit-aware projected spline.
+        if direction is not None and not closed:
+            _origin_a, axis_a, _radius_a = _cylinder_equation(surface_a)
+            _origin_b, axis_b, _radius_b = _cylinder_equation(surface_b)
+            if abs(_dot(axis_a, axis_b)) >= 1.0 - 1e-6:
+                worst = _sampled_line_on_surfaces(
+                    v_start, v_end, surface_a, surface_b, samples=24
+                )
+                limit = max(
+                    ANALYTIC_EDGE_TOLERANCE_MM,
+                    surface_a.max_mm,
+                    surface_b.max_mm,
+                )
+                # Keep a 2x margin: a chord that only just fits inside
+                # the declared envelope is indistinguishable from the
+                # near-tangent fit artifact this branch must refuse.
+                if worst <= 0.5 * limit:
                     return EdgeCurveGeometry(
                         kind="LINE",
                         start=v_start,
@@ -3422,6 +3534,19 @@ def _check_cone_apex(points: Sequence[Point], face: _FaceInput) -> None:
         )
 
 
+def _reverse_loop_topology(loop: LoopTopology) -> LoopTopology:
+    """Reverse one closed loop (vertices, edge senses and signed area)."""
+    return LoopTopology(
+        vertices=tuple(reversed(loop.vertices)),
+        edge_uses=tuple(
+            (index, not forward)
+            for index, forward in reversed(loop.edge_uses)
+        ),
+        signed_area=-loop.signed_area,
+        is_outer=loop.is_outer,
+    )
+
+
 def build_shell_topology(
     vertices: Sequence[Sequence[float]],
     shell_groups: Any,
@@ -3843,6 +3968,19 @@ def build_shell_topology(
         same_sense, mesh_normal = _face_orientation(
             face.surface, points, face.triangles
         )
+        # A planar bound is classified against the emitted face normal,
+        # not the raw area-weighted mesh normal: on a near-degenerate
+        # sliver the two can disagree because the fitted plane and the
+        # tiny triangle carry different numerical area vectors.  The
+        # fitted plane is the surface actually written to STEP.
+        loop_normal = mesh_normal
+        if face.surface.entity == "PLANE":
+            plane_normal, _plane_offset = _plane_equation(face.surface)
+            loop_normal = (
+                plane_normal
+                if same_sense
+                else _scale(plane_normal, -1.0)
+            )
         loop_topologies: list[LoopTopology] = []
         for chain_list in loop_chains[face_index]:
             first_chain = chain_list[0]
@@ -3851,7 +3989,7 @@ def build_shell_topology(
                 loop_vertices.extend(chain_vertices[1:])
             if loop_vertices[-1] == loop_vertices[0]:
                 loop_vertices.pop()
-            signed_area = _projected_area(points, loop_vertices, mesh_normal)
+            signed_area = _projected_area(points, loop_vertices, loop_normal)
             edge_uses: list[tuple[int, bool]] = []
             for chain_vertices in chain_list:
                 first_key = (
@@ -3885,6 +4023,18 @@ def build_shell_topology(
                 "loop-role-undecided",
                 f"face[{face.face_id}] has no loop",
             )
+        if (
+            face.surface.entity == "PLANE"
+            and max(loop.signed_area for loop in loop_topologies) <= 0.0
+        ):
+            # Every bound of this sliver lies on the wrong side of its
+            # fitted plane normal (a refit can invert a tiny triangle).
+            # Reversing the whole wire restores FACE_OUTER_BOUND's
+            # positive-area contract without changing the face's
+            # outward sense.
+            loop_topologies = [
+                _reverse_loop_topology(loop) for loop in loop_topologies
+            ]
         if face.surface.entity == "CYLINDRICAL_SURFACE":
             classified = _classify_cylinder_loops(
                 loop_topologies, points, face.surface, face.face_id
@@ -5109,6 +5259,84 @@ def _chord_volume_tolerance(
     return max(1e-4, 2.0 * bound / mesh_volume)
 
 
+#: A planar face group whose triangle normals leave this half-angle from
+#: the fitted plane is not planar enough for one ``ADVANCED_FACE``: the
+#: tiny sliver facets around a rounded tessellation edge can carry
+#: normals tens of degrees apart while each triangle is still an exact
+#: plane.  Such a group is emitted as one face per triangle (each with
+#: its own plane), which keeps every wire on its surface and the shell
+#: orientation consistent.
+NONPLANAR_GROUP_MIN_COS = math.cos(math.radians(5.0))
+
+
+def _split_nonplanar_plane_faces(
+    shell: ShellComponent,
+    points: Sequence[Point],
+    surface_map: Mapping[int, FaceSurface],
+    next_face_id: int,
+) -> tuple[list[ShellFaceGroup], dict[int, FaceSurface], int]:
+    """Split a planar face group that its own triangles do not fit.
+
+    Returns the replacement groups, a surface map containing the new
+    per-triangle planes, and the next unused face id.  A group with a
+    degenerate triangle, or one whose triangles already agree with the
+    fitted plane, is kept verbatim.
+    """
+    groups: list[ShellFaceGroup] = []
+    surfaces = dict(surface_map)
+    for face in shell.faces:
+        surface = surface_map.get(face.face_id)
+        if (
+            surface is None
+            or surface.entity != "PLANE"
+            or len(face.triangles) < 2
+        ):
+            groups.append(face)
+            continue
+        plane_normal, _offset = _plane_equation(surface)
+        triangles: list[tuple[Triangle, Point]] = []
+        nonplanar = False
+        for triangle in face.triangles:
+            a, b, c = (
+                points[triangle[0]],
+                points[triangle[1]],
+                points[triangle[2]],
+            )
+            normal = _unit(_cross(_sub(b, a), _sub(c, a)))
+            if normal is None:
+                break
+            triangles.append((triangle, normal))
+            if abs(_dot(normal, plane_normal)) < NONPLANAR_GROUP_MIN_COS:
+                nonplanar = True
+        if not nonplanar or len(triangles) != len(face.triangles):
+            groups.append(face)
+            continue
+        for triangle, normal in triangles:
+            face_id = next_face_id
+            next_face_id += 1
+            surfaces[face_id] = FaceSurface(
+                entity="PLANE",
+                params={
+                    "origin": points[triangle[0]],
+                    "normal": normal,
+                },
+                same_sense=True,
+                provenance=surface.provenance,
+                rms_mm=surface.rms_mm,
+                max_mm=surface.max_mm,
+            )
+            groups.append(
+                ShellFaceGroup(
+                    group=face.group,
+                    face_id=face_id,
+                    provenance=face.provenance,
+                    triangles=(triangle,),
+                    stored_normal=face.stored_normal,
+                )
+            )
+    return groups, surfaces, next_face_id
+
+
 def _render_data(
     solids: Sequence[SolidComponent],
     vertices: Sequence[Sequence[float]],
@@ -5228,13 +5456,28 @@ def _render_data(
     emitted_faces: list[FaceSurface] = []
     shell_count = 0
     solid_refs: list[str] = []
+    next_face_id = max(surface_map, default=-1) + 1
     for solid_index, solid in enumerate(solids):
-        outer_topology = build_shell_topology(points, solid.outer, surface_map)
+        outer_groups, outer_surfaces, next_face_id = (
+            _split_nonplanar_plane_faces(
+                solid.outer, points, surface_map, next_face_id
+            )
+        )
+        outer_topology = build_shell_topology(
+            points, outer_groups, outer_surfaces
+        )
         emitted_faces.extend(face.surface for face in outer_topology.faces)
         shell_refs = [_emit_shell(writer, outer_topology)]
         shell_count += 1
         for void in solid.voids:
-            void_topology = build_shell_topology(points, void, surface_map)
+            void_groups, void_surfaces, next_face_id = (
+                _split_nonplanar_plane_faces(
+                    void, points, surface_map, next_face_id
+                )
+            )
+            void_topology = build_shell_topology(
+                points, void_groups, void_surfaces
+            )
             emitted_faces.extend(face.surface for face in void_topology.faces)
             shell_refs.append(_emit_shell(writer, void_topology))
             shell_count += 1
