@@ -67,6 +67,11 @@ echo "check: sliver-absorption CSVs"
 echo "check: dyn-77 record-set CSVs"
 "$PY" scripts/triage/check_dyn77_csvs.py
 
+# dyn-81 opt-in record-set exact STEP probe: per-record-set detail and
+# the summary recomputed from it (rules 1-3, refusals, dyn-77 anchors).
+echo "check: dyn-81 record-set exact CSVs"
+"$PY" scripts/triage/check_dyn81_csvs.py
+
 # dyn-29 empty-mesh triage: per-part, class and sheet-sample CSVs.
 echo "check: empty-mesh triage CSVs"
 "$PY" scripts/triage/check_empty_mesh_csvs.py
