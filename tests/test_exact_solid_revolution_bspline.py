@@ -147,10 +147,15 @@ def test_vase_emits_revolution_with_a_bspline_profile():
     assert "B_SPLINE_CURVE_WITH_KNOTS" in export.step_text
     assert "SURFACE_OF_REVOLUTION" in export.step_text
     assert export.chord_vol_tol_rel < 0.1
+    # Structural emission is not metric eligibility: §1 has no amendment
+    # admitting SURFACE_OF_REVOLUTION, so rule 1 refuses it.
+    outcome = esv.analyze_rule1(export.step_text)
+    assert not outcome.ok
+    assert "SURFACE_OF_REVOLUTION" in (outcome.refusal or "")
 
 
 @requires_occ
-def test_vase_passes_the_pre_registered_metric():
+def test_vase_is_emitted_but_rule1_rejects_revolution():
     vertices, groups = _vase()
     refined, fitted = refine_face_groups(vertices, groups)
     export = render_exact_solid_step(
@@ -158,15 +163,15 @@ def test_vase_passes_the_pre_registered_metric():
     )
     assert export.refusal is None, export.metadata
     result = _validate(export, vertices, refined)
-    assert result.ok, result.refusal
-    assert result.rule1_ok and result.rule2_ok and result.rule3_ok
-    assert result.n_solids == 1
-    assert result.by_surface["SURFACE_OF_REVOLUTION"] == 1
+    assert not result.ok
+    assert not result.rule1_ok
+    assert result.refusal and "SURFACE_OF_REVOLUTION" in result.refusal
+    assert result.n_faces == 3
 
 
 @requires_occ
-def test_line_profile_revolution_emits_as_axis1_placement():
-    """A cylinder written as SURFACE_OF_REVOLUTION still passes rules 1-3."""
+def test_line_profile_revolution_emits_as_axis1_placement_but_fails_rule1():
+    """A cylinder written as SURFACE_OF_REVOLUTION is emitted, not exact."""
     segments = 32
     radius = 8.0
     height = 20.0
@@ -235,7 +240,9 @@ def test_line_profile_revolution_emits_as_axis1_placement():
     assert export.refusal is None, export.metadata
     assert export.metadata["entity_counts"]["AXIS1_PLACEMENT"] == 1
     result = _validate(export, vertices, groups)
-    assert result.ok, result.refusal
+    assert not result.ok
+    assert not result.rule1_ok
+    assert result.refusal and "SURFACE_OF_REVOLUTION" in result.refusal
 
 
 def _saddle_solid() -> tuple[list[Point], list[FaceGroup]]:
@@ -374,7 +381,8 @@ def test_saddle_emits_one_bspline_surface_with_scanning_trim_loops():
 
 
 @requires_occ
-def test_saddle_passes_the_pre_registered_metric():
+def test_saddle_fitted_bspline_is_emitted_but_fails_rule1():
+    """A fitted B-spline is structural output, not a §1 exact metric face."""
     vertices, groups = _saddle_solid()
     refined, fitted = refine_face_groups(vertices, groups)
     export = render_exact_solid_step(
@@ -382,12 +390,12 @@ def test_saddle_passes_the_pre_registered_metric():
     )
     assert export.refusal is None, export.metadata
     result = _validate(export, vertices, refined)
-    assert result.ok, result.refusal
-    assert result.rule1_ok and result.rule2_ok and result.rule3_ok
-    assert result.by_surface["B_SPLINE_SURFACE_WITH_KNOTS"] == 1
+    assert not result.ok
+    assert not result.rule1_ok
+    assert result.refusal and "B_SPLINE_SURFACE_WITH_KNOTS" in result.refusal
+    assert "decoded" in result.refusal
 
 
-@requires_occ
 def test_rational_weights_emit_the_complex_b_spline_entity():
     """Weights=1 is the rational encoding of the same saddle patch."""
     import dataclasses
@@ -410,5 +418,7 @@ def test_rational_weights_emit_the_complex_b_spline_entity():
     )
     assert export.refusal is None, export.metadata
     assert "RATIONAL_B_SPLINE_SURFACE" in export.step_text
-    result = _validate(export, vertices, refined)
-    assert result.ok, result.refusal
+    outcome = esv.analyze_rule1(export.step_text)
+    assert not outcome.ok
+    assert "B_SPLINE_SURFACE_WITH_KNOTS" in (outcome.refusal or "")
+    assert "decoded" in (outcome.refusal or "")

@@ -26,6 +26,7 @@ from typing import Any
 
 __all__ = [
     "ALLOWED_ENTITIES",
+    "METRIC_ALLOWED_ENTITIES",
     "FACE_GROUP_PROVENANCES",
     "SURFACE_PROVENANCES",
     "FaceGroup",
@@ -35,9 +36,12 @@ __all__ = [
     "validate_surface_params",
 ]
 
-#: Analytic surface types an exact export may emit (plan §1 rule 1).
-#: ``B_SPLINE_SURFACE_WITH_KNOTS`` covers decoded-from-bytes B-rep
-#: NURBS; complex STEP entities carrying it alongside
+#: Surface types the exact exporter may structurally emit.  This is the
+#: production-support contract, not the metric: ``SURFACE_OF_REVOLUTION``
+#: is fully supported and emittable but is absent from
+#: :data:`METRIC_ALLOWED_ENTITIES` because plan §1 has no explicit
+#: amendment admitting it.  ``B_SPLINE_SURFACE_WITH_KNOTS`` covers
+#: B-rep NURBS; complex STEP entities carrying it alongside
 #: ``RATIONAL_B_SPLINE_SURFACE`` count under this same label.
 ALLOWED_ENTITIES: frozenset[str] = frozenset(
     {
@@ -47,6 +51,24 @@ ALLOWED_ENTITIES: frozenset[str] = frozenset(
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
         "SURFACE_OF_REVOLUTION",
+        "B_SPLINE_SURFACE_WITH_KNOTS",
+    }
+)
+
+#: Surface types eligible under plan §1 rule 1, exactly the pre-registered
+#: list: the five analytic quadrics plus byte-decoded B-spline.  A
+#: ``B_SPLINE_SURFACE_WITH_KNOTS`` face counts only when its
+#: ``ADVANCED_FACE`` name says ``decoded``; the validator enforces that
+#: provenance condition.  Emitting a surface outside this set (currently
+#: ``SURFACE_OF_REVOLUTION``) is legal production output but never an exact
+#: solid under the metric.
+METRIC_ALLOWED_ENTITIES: frozenset[str] = frozenset(
+    {
+        "PLANE",
+        "CYLINDRICAL_SURFACE",
+        "CONICAL_SURFACE",
+        "SPHERICAL_SURFACE",
+        "TOROIDAL_SURFACE",
         "B_SPLINE_SURFACE_WITH_KNOTS",
     }
 )
