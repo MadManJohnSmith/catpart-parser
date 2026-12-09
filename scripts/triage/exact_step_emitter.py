@@ -300,6 +300,7 @@ def _emit_from_groups(
     planar_caps: bool = False,
     absorb_slivers_enabled: bool = False,
     fit_budget_triangles: int | None = None,
+    require_identity_face_ids: bool = False,
 ) -> tuple[ExactStepExport, list[Triangle]]:
     """Fit, re-index and render already-exported mesh geometry.
 
@@ -314,6 +315,8 @@ def _emit_from_groups(
     :data:`FIT_BUDGET_TRIANGLES`; ``None`` uses the module constant and a
     value ``<= 0`` disables it.  A mesh over the cap refuses before shell
     closure or any fit is attempted.
+    ``require_identity_face_ids`` refuses if refinement assigns any output
+    face a new id instead of preserving its input id.
     """
     budget = (
         FIT_BUDGET_TRIANGLES
@@ -382,6 +385,14 @@ def _emit_from_groups(
 
     rewritten, surfaces, stats = _reindex_face_keys(refined, fitted)
     base.update(stats)
+    if require_identity_face_ids and stats["reindexed_faces"]:
+        return (
+            _refusal(
+                "face-id-renumbered",
+                {**base, "identity_required": True},
+            ),
+            final_triangles,
+        )
 
     try:
         extraction = exact_solid.extract_closed_components(vertices, rewritten)
