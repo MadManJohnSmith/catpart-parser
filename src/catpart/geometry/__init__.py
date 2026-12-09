@@ -33,12 +33,19 @@ The core is stdlib-only (ADR-0002).
 """
 
 from catpart.geometry.errors import ExportError
-from catpart.geometry.export import EXPORT_SCHEMA_VERSION, build_export
+from catpart.geometry.export import (
+    EXPORT_SCHEMA_VERSION,
+    RecordSetExport,
+    build_export,
+    export_record_set_components,
+)
 from catpart.geometry.ply import write_binary_little_endian_ply
 
 __all__ = [
     "EXPORT_SCHEMA_VERSION",
     "ExportError",
+    "RecordSetExport",
     "build_export",
+    "export_record_set_components",
     "write_binary_little_endian_ply",
 ]

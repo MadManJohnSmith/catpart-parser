@@ -62,6 +62,11 @@ echo "check: none-face diagnosis CSVs"
 echo "check: sliver-absorption CSVs"
 "$PY" scripts/triage/check_sliver_absorption_csvs.py
 
+# dyn-77 opt-in record-set component family: components, summary,
+# pre-registered cohort and TR-1700 fidelity before/after CSVs.
+echo "check: dyn-77 record-set CSVs"
+"$PY" scripts/triage/check_dyn77_csvs.py
+
 # dyn-29 empty-mesh triage: per-part, class and sheet-sample CSVs.
 echo "check: empty-mesh triage CSVs"
 "$PY" scripts/triage/check_empty_mesh_csvs.py
