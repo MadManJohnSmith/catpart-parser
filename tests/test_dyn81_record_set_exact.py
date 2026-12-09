@@ -44,6 +44,14 @@ def test_checker_selftest() -> None:
     assert CHECKER.selftest() == 0
 
 
+@pytest.mark.parametrize("content", ["a,b\n1,2,extra\n", "a,b\n1\n"])
+def test_csv_reader_rejects_rows_with_wrong_width(tmp_path, content) -> None:
+    path = tmp_path / "bad.csv"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(CHECKER.CheckError):
+        CHECKER._read(path)
+
+
 def test_component_adapter_emits_one_solid_per_box() -> None:
     vertices, triangles, groups = EMITTER._box_geometry()
     component = SimpleNamespace(
@@ -55,6 +63,36 @@ def test_component_adapter_emits_one_solid_per_box() -> None:
     export, _verts, _tris = DYN81._component_export(component)
     assert export.refusal is None
     assert len(export.faces) == 6
+
+
+def test_component_adapter_refuses_face_ids_renumbered_during_refinement(
+    monkeypatch,
+) -> None:
+    vertices, triangles, groups = EMITTER._box_geometry()
+    split = tuple(groups) + (
+        EMITTER.FaceGroup(
+            face_id=groups[0].face_id,
+            component_id=1,
+            triangles=groups[0].triangles,
+            provenance="record",
+        ),
+    )
+    monkeypatch.setattr(
+        EMITTER,
+        "refine_face_groups",
+        lambda *_args, **_kwargs: (split, {}),
+    )
+    component = SimpleNamespace(
+        component_id=0,
+        points=tuple(vertices),
+        triangles=tuple(triangles),
+        face_groups=tuple(groups),
+    )
+
+    export, _verts, _tris = DYN81._component_export(component)
+
+    assert export.refusal == "face-id-renumbered"
+    assert export.metadata["reindexed_faces"] == 2
 
 
 def test_cavity_shells_stay_with_their_outer_in_one_call() -> None:
@@ -114,6 +152,35 @@ def test_local_identity_guard_refuses_out_of_pool_index() -> None:
         DYN81._assert_local_identity(
             component, [(0.0, 0.0, 0.0)], [(0, 1, 2)]
         )
+
+
+def test_control_emitter_rechecks_registered_sha256_before_emission(
+    tmp_path, monkeypatch
+) -> None:
+    corpus_root = tmp_path / "corpus"
+    source = corpus_root / "control.CATPart"
+    alias = corpus_root / "controls" / "previously-exact-control.CATPart"
+    source.parent.mkdir(parents=True)
+    alias.parent.mkdir(parents=True)
+    source.write_bytes(b"registered control")
+    expected_sha = DYN81.hashlib.sha256(source.read_bytes()).hexdigest()
+    control = {"local_path": source.name, "sha256": expected_sha}
+    assert DYN81._verified_control_path(control, corpus_root) == source
+
+    source.write_bytes(b"changed control")
+    monkeypatch.setattr(
+        EMITTER,
+        "emit_exact_step",
+        lambda *_args, **_kwargs: pytest.fail("changed control reached emitter"),
+    )
+    emit = DYN81._make_emitter(
+        {"controls/previously-exact-control.CATPart": ("baseline", (source, expected_sha))},
+        corpus_root,
+        {},
+    )
+
+    with pytest.raises(RuntimeError, match="control hash mismatch"):
+        emit(alias)
 
 
 def _shell(component_id: int, minimum, maximum):

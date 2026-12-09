@@ -57,7 +57,7 @@ run rather than probe an isolated shell; it passed for all three parts,
 and the synthetic outer+reversed-inner unit test yields one solid with
 one void.
 
-**Rule-1 contract drift**: none observed on this cohort. All 94 emitted
+**Rule-1 contract drift**: none observed on this cohort. All 984 emitted
 faces were `PLANE` or `CYLINDRICAL_SURFACE`; no `SURFACE_OF_REVOLUTION`
 or fitted B-spline appeared, and every `ADVANCED_FACE` name matched the
 numeric `face[<id>] (decoded|fitted) rms=<x> max=<y>` form (rule 1 is

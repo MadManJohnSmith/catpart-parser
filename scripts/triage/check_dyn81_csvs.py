@@ -28,6 +28,7 @@ import csv
 import math
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,7 +102,15 @@ def _require(condition, message: str) -> None:
 def _read(path: Path) -> tuple[list[str], list[dict]]:
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
-        return list(reader.fieldnames or ()), list(reader)
+        header = list(reader.fieldnames or ())
+        rows = list(reader)
+    for line, row in enumerate(rows, start=2):
+        _require(None not in row, f"{path.name}:{line}: excess CSV cells")
+        _require(
+            all(value is not None for value in row.values()),
+            f"{path.name}:{line}: missing CSV cells",
+        )
+    return header, rows
 
 
 def _number(row: dict, key: str) -> float | None:
@@ -420,7 +429,20 @@ def selftest() -> int:
     else:
         print("selftest: FAIL -- summary tamper not detected")
         return 1
-    print("selftest ok: delta, exact, rule, scope and summary tampers are detected")
+    with tempfile.TemporaryDirectory(prefix="dyn81-csv-selftest-") as directory:
+        malformed = Path(directory) / "excess.csv"
+        malformed.write_text("a,b\n1,2,extra\n", encoding="utf-8")
+        try:
+            _read(malformed)
+        except CheckError:
+            pass
+        else:
+            print("selftest: FAIL -- excess CSV cell not detected")
+            return 1
+    print(
+        "selftest ok: delta, exact, rule, scope, summary and CSV-width "
+        "tampers are detected"
+    )
     return 0
 
 

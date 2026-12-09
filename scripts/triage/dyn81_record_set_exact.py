@@ -180,6 +180,7 @@ def _component_export(component):
         vertices,
         triangles,
         component.face_groups,
+        require_identity_face_ids=True,
     )
     return export_step, vertices, final_triangles
 
@@ -196,6 +197,22 @@ def _control_specs():
         ("previously-exact-control", exact),
         ("refused-control", refused),
     )
+
+
+def _require_sha256(path: Path, expected_sha: str, label: str) -> None:
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual_sha != expected_sha:
+        raise RuntimeError(
+            f"control hash mismatch for {label}: "
+            f"{actual_sha} != {expected_sha}"
+        )
+
+
+def _verified_control_path(control, corpus_root: Path = CORPUS_ROOT) -> Path:
+    """Return a control path only when its bytes match the registered hash."""
+    path = corpus_root / control["local_path"]
+    _require_sha256(path, control["sha256"], control["local_path"])
+    return path
 
 
 def _bbox_contains(outer_min, outer_max, inner_min, inner_max) -> bool:
@@ -262,9 +279,9 @@ def _build_items() -> tuple[list[dict], dict]:
             )
 
     for role, control in _control_specs():
-        path = CORPUS_ROOT / control["local_path"]
+        path = _verified_control_path(control)
         rel_path = f"controls/{role}.CATPart"
-        registry[rel_path] = ("baseline", path)
+        registry[rel_path] = ("baseline", (path, control["sha256"]))
         items.append(
             {
                 "part_id": f"{role}:{control['sha256']}",
@@ -288,7 +305,9 @@ def _make_emitter(registry: dict, corpus_root: Path, captured: dict):
         if kind == "component":
             result = _component_export(payload)
         else:
-            result = emitter.emit_exact_step(payload)
+            control_path, expected_sha = payload
+            _require_sha256(control_path, expected_sha, rel_path)
+            result = emitter.emit_exact_step(control_path)
         captured[rel_path] = result[0]
         return result
 
