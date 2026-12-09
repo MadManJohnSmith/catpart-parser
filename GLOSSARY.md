@@ -280,7 +280,9 @@ transfer, exactly one exterior solid (or `BREP_WITH_VOIDS` with cavities),
 `BRepCheck_Analyzer` valid, zero free edges and positive volume; (3) fidelity
 to the bytes — every tessellation vertex within 1e-3 mm of the solid's faces
 and volume within 1e-6 relative for planar solids or the declared chord bound
-for curved ones.
+for curved ones. Exporter support is not metric eligibility:
+`SURFACE_OF_REVOLUTION` is emittable but absent from the §1 surface list, and
+`B_SPLINE_SURFACE_WITH_KNOTS` counts only with `decoded` provenance.
 _Avoid_: STEP success, OCCT pass
 Source: [scripts/triage/exact_step_validate.py](scripts/triage/exact_step_validate.py), [docs/agents/exact-step-coding-plan-2026-12-06.md](docs/agents/exact-step-coding-plan-2026-12-06.md)
 
