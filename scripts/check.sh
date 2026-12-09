@@ -90,6 +90,10 @@ echo "check: mesh-gap round-2 CSVs"
 echo "check: cap/crack CSVs"
 "$PY" scripts/triage/check_cap_crack_csvs.py
 
+# dyn-74 multi-loop planar caps: 51-part dev before/after + summary.
+echo "check: dyn-74 cap-opens CSVs"
+"$PY" scripts/triage/check_dyn74_cap_open_csvs.py
+
 # cp-08a cone-support evidence family: per-part before/after + failure classes.
 echo "check: cone CSVs"
 "$PY" scripts/triage/check_cone_csvs.py

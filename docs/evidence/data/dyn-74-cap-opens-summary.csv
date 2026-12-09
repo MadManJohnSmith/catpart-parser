@@ -1,0 +1,28 @@
+row,value,definition
+cohort_parts,51,dev rows of no-closed-shell-diag.csv with open_components>0 and nonplanar_loops==0
+exact_before,3,cohort parts with before_status == exact_ok
+exact_after,15,cohort parts with after_status == exact_ok
+emitter_refused_before,48,cohort parts with before_status == emitter_refused
+emitter_refused_after,35,cohort parts with after_status == emitter_refused
+validation_failed_before,0,cohort parts with before_status == validation_failed
+validation_failed_after,1,cohort parts with after_status == validation_failed
+error_before,0,cohort parts with before_status == error
+error_after,0,cohort parts with after_status == error
+changed,13,before_status != after_status
+gained,12,before_status != exact_ok and after_status == exact_ok
+regressed,0,before_status == exact_ok and after_status != exact_ok
+cohort_parts:closed-not-oriented,1,cohort parts with root_cause_class == closed-not-oriented
+cohort_parts:open-nonplanar,31,cohort parts with root_cause_class == open-nonplanar
+cohort_parts:planar-cap-hole,15,cohort parts with root_cause_class == planar-cap-hole
+cohort_parts:t-junction,1,cohort parts with root_cause_class == t-junction
+cohort_parts:weldable-crack,3,cohort parts with root_cause_class == weldable-crack
+exact_before:closed-not-oriented,0,exact_before rows with root_cause_class == closed-not-oriented
+exact_before:open-nonplanar,0,exact_before rows with root_cause_class == open-nonplanar
+exact_before:planar-cap-hole,3,exact_before rows with root_cause_class == planar-cap-hole
+exact_before:t-junction,0,exact_before rows with root_cause_class == t-junction
+exact_before:weldable-crack,0,exact_before rows with root_cause_class == weldable-crack
+exact_after:closed-not-oriented,0,exact_after rows with root_cause_class == closed-not-oriented
+exact_after:open-nonplanar,9,exact_after rows with root_cause_class == open-nonplanar
+exact_after:planar-cap-hole,6,exact_after rows with root_cause_class == planar-cap-hole
+exact_after:t-junction,0,exact_after rows with root_cause_class == t-junction
+exact_after:weldable-crack,0,exact_after rows with root_cause_class == weldable-crack

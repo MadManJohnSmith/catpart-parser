@@ -30,15 +30,21 @@ which step changed what:
    above ``1e-3 mm`` after the existing weld, the four tube parts keep two
    open ends, and the three weld-closes parts already close a shell in the
    weld and then refuse in surface fitting - so the pass stays opt-in.
-5. **planar caps** - an open component whose boundary loops are each a
-   single planar polyline is closed by adding a triangulated cap *using the
-   existing loop vertices only*.  Caps are opt-in and always reported
-   separately because they add surface that the decoded bytes did not
-   carry.  A cap set is accepted only when the component becomes a closed
-   manifold with non-zero signed volume; a flat zero-thickness sheet caps
-   to zero volume and is rejected.  The measured rule-3 gate (dyn-39) is
-   stricter: the loop must be planar to float32 precision, the capped
-   volume must not be a sheet, no cap may pass through existing geometry,
+5. **planar caps** - every boundary loop of an open component is a
+   single planar polyline, so a component is closed by adding one
+   triangulated cap per loop *using the existing loop vertices only*.
+   Capping every loop (not just one-loop components) is what closes the
+   measured multi-loop shells: a box missing two opposite faces, or a
+   tube missing both end disks, has one component with two planar loops.
+   Caps are opt-in and always reported separately because they add
+   surface that the decoded bytes did not carry.  A cap set is accepted
+   only when the component becomes a closed manifold with non-zero signed
+   volume; a flat zero-thickness sheet caps to zero volume and is
+   rejected.  The measured rule-3 gate (dyn-39) is stricter: every loop
+   must be planar to float32 precision, the capped volume must not be a
+   sheet (a flat annulus caps to zero volume), no cap may pass through
+   existing geometry (a hollow pipe is refused because an inner loop lies
+   inside the outer cap polygon),
    and *every* component of the part must be closed afterwards - the
    cp-00 metric compares the whole mesh volume and every mesh vertex
    against the solid, so a part with an unrelated open component can never
@@ -1102,13 +1108,17 @@ def _cap_open_components(
     *,
     next_face_id: int,
 ) -> tuple[tuple[FaceGroup, ...], tuple[PlanarCap, ...]]:
-    """Cap open components whose boundary loops are single planar loops.
+    """Cap every planar boundary loop of every open component.
 
     A component is capped only when every boundary loop is planar, every
     triangulation succeeds, and the result is a closed, consistently
     oriented component with non-zero signed volume.  A zero-thickness
-    sheet caps to ``|volume| ~ 0`` and is rejected.  Caps use the loop
-    vertices only, so no position is invented.
+    sheet caps to ``|volume| ~ 0`` and is rejected.  Multi-loop
+    components (boxes missing opposite faces, tubes missing both end
+    disks) get one cap per loop; a flat annulus still caps to zero
+    volume, and a hollow pipe is refused by the through-geometry gate
+    because an inner loop lies inside the outer cap polygon.  Caps use
+    the loop vertices only, so no position is invented.
     """
     flat = _flat_triangles(groups)
     if not flat:
@@ -1133,9 +1143,7 @@ def _cap_open_components(
         if directed is None:
             continue
         loops = _loops_from_directed(directed)
-        if not loops or len(loops) != 1:
-            # One planar polyline per capped component: two-loop tubes and
-            # annuli are surface bodies, not a single missing planar face.
+        if not loops:
             continue
         indices = {corner for _group, triangle in local_flat for corner in triangle}
         xs = [vertices[index][0] for index in indices]
