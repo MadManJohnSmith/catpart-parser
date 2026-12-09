@@ -517,6 +517,8 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                     loop_start = p
                     prefix_len = len(rec_tris)
                     prefix_degenerate = rec_degenerate
+                    loop_point_len = len(points)
+                    loop_origin_rank = resolver._origin_rank
                     loop_ok, p, loop_tris, loop_degenerate = _decode_loop_tables(
                         data,
                         p,
@@ -545,6 +547,8 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                         # outside this fallback.
                         del rec_tris[prefix_len:]
                         rec_degenerate = prefix_degenerate
+                        del points[loop_point_len:]
+                        resolver._origin_rank = loop_origin_rank
                         p = loop_start
                         ok, p, loop_tris, loop_degenerate = _decode_loop_tables(
                             data,

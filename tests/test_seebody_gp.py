@@ -373,6 +373,28 @@ def test_the_split_fallback_reads_wide_refs() -> None:
     assert len(scan.triangles) == 4
 
 
+def test_split_fallback_discards_speculative_leading_keep_origin() -> None:
+    # The failed up-front attempt can read a terminator as ref 0 and cause
+    # _KeepResolver to append the initial origin. The successful split
+    # reading never refers to that leading keep, so the speculative point
+    # must not leak into the exported point pool or its bounding box.
+    points = [(0.0, 0.0, 0.0)] + [(10.0 + i, 10.0 + i, 10.0 + i) for i in range(6)]
+    node = lcp_node(points, [1, 0, 0, 0, 0, 0, 0])
+    rec = a_record(
+        strips=[(4, 6, 3)],
+        fans=[(1, 2, 3), (1, 2, 5), (3, 4, 5)],
+        extra=0,
+    )
+
+    scan = seebody_gp.scan_part(node + rec)
+
+    assert scan is not None
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert len(scan.vertices) == 6
+    assert min(point[0] for point in scan.vertices) == 10.0
+
+
 def test_the_split_fallback_does_not_claim_unmeasured_51_tails() -> None:
     # dyn-79: the refused 0x51 tails have the same signature but are
     # unverified; the fallback is limited to the measured 0x50 class.
