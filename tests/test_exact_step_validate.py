@@ -509,6 +509,83 @@ def cylinder_mesh(radius: float = 5.0, height: float = 20.0, n: int = 1440):
 
 
 # ---------------------------------------------------------------------------
+# Rule 3 signed mesh volume (CI-safe; the kernel facts come from a stub)
+# ---------------------------------------------------------------------------
+
+
+class _FactsValidator:
+    """Stub worker: the rule-3 arithmetic is the unit, not the kernel."""
+
+    def __init__(self, solid_volume: float = 1000.0) -> None:
+        self.solid_volume = solid_volume
+
+    def validate(self, step_path, vertices=None, triangles=None, mesh_volume_mm3=None):
+        return {
+            "n_solids": 1,
+            "is_valid": True,
+            "free_edges": 0,
+            "volume_mm3": self.solid_volume,
+            "per_solid_volumes": [self.solid_volume],
+            "occt_statuses": [],
+            "max_vertex_dist_mm": 0.0,
+            "mesh_volume_mm3": esv._effective_mesh_volume_mm3(
+                mesh_volume_mm3, vertices, triangles
+            ),
+            "error": None,
+        }
+
+
+def inward_cube_mesh(size: float = 10.0):
+    """The closed cube mesh with every triangle's winding reversed (V < 0)."""
+    vertices, triangles = cube_mesh(size)
+    return vertices, [list(reversed(triangle)) for triangle in triangles]
+
+
+def _validate_with_facts(tmp_path: Path, step_text: str, mesh, mesh_volume=None):
+    step = tmp_path / "facts.step"
+    step.write_text(step_text, encoding="utf-8")
+    vertices, triangles = mesh
+    return esv.validate_exact_step(
+        _FactsValidator(), step, vertices=vertices, triangles=triangles,
+        mesh_volume_mm3=mesh_volume,
+    )
+
+
+def test_signed_mesh_volume_fallback_keeps_winding_sign() -> None:
+    """The computed fallback is signed; an explicit volume still wins."""
+    vertices, triangles = cube_mesh()
+    assert esv._signed_mesh_volume_mm3(vertices, triangles) == pytest.approx(1000.0)
+    inward_vertices, inward_triangles = inward_cube_mesh()
+    assert esv._signed_mesh_volume_mm3(
+        inward_vertices, inward_triangles
+    ) == pytest.approx(-1000.0)
+    assert esv._effective_mesh_volume_mm3(
+        None, inward_vertices, inward_triangles
+    ) == pytest.approx(-1000.0)
+    assert esv._effective_mesh_volume_mm3(-7.0, vertices, triangles) == -7.0
+    assert esv._effective_mesh_volume_mm3(None, None, None) is None
+    assert esv._effective_mesh_volume_mm3(None, inward_vertices, []) is None
+
+
+def test_rule3_accepts_outward_mesh_without_supplied_volume(tmp_path: Path) -> None:
+    result = _validate_with_facts(tmp_path, cube_step(), cube_mesh())
+    assert result.rule1_ok and result.rule2_ok and result.rule3_ok
+    assert result.ok and result.refusal is None
+    assert result.mesh_volume_mm3 == pytest.approx(1000.0)
+    assert result.rel_volume_err == pytest.approx(0.0)
+
+
+def test_rule3_rejects_inward_mesh_without_supplied_volume(tmp_path: Path) -> None:
+    result = _validate_with_facts(tmp_path, cube_step(), inward_cube_mesh())
+    assert result.rule1_ok and result.rule2_ok
+    assert result.mesh_volume_mm3 == pytest.approx(-1000.0)
+    # abs() would have manufactured a passing +1000 mm3 mesh volume.
+    assert abs(result.mesh_volume_mm3) == pytest.approx(1000.0)
+    assert not result.rule3_ok and not result.ok
+    assert result.refusal is not None and result.refusal.startswith("rule3:")
+
+
+# ---------------------------------------------------------------------------
 # exact_types unit tests (always run, no OCCT)
 # ---------------------------------------------------------------------------
 

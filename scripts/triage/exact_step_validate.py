@@ -22,7 +22,9 @@ Implements the pre-registered metric of
    (all-planar solids) or the declared chord tolerance (curved faces).
    Rule 3 is fail-closed: a worker response without a usable mesh
    volume (or without the vertex-distance field when vertices were
-   supplied) is a refusal, never a pass.
+   supplied) is a refusal, never a pass.  The mesh volume is the signed
+   divergence-theorem value: an inward-wound mesh is negative and the
+   positivity gate refuses it, never ``abs()``-ed into a pass.
 
 Modes::
 
@@ -975,6 +977,53 @@ def _max_vertex_face_distance(
 
 
 # ---------------------------------------------------------------------------
+# Rule 3 signed mesh volume (pure Python; worker and parent both use it)
+# ---------------------------------------------------------------------------
+
+
+def _signed_mesh_volume_mm3(
+    vertices: list[list[float]], triangles: list[list[int]]
+) -> float:
+    """Signed mesh volume via the divergence theorem (tetrahedron sum).
+
+    The sign is the winding: positive for an outward-wound closed mesh,
+    negative for an inward-wound one.  Never take ``abs()`` here: Rule
+    3's positivity gate is what refuses an inverted mesh.
+    """
+    signed = 0.0
+    for triangle in triangles:
+        a, b, c = (
+            vertices[int(triangle[0])],
+            vertices[int(triangle[1])],
+            vertices[int(triangle[2])],
+        )
+        signed += (
+            a[0] * (b[1] * c[2] - b[2] * c[1])
+            - a[1] * (b[0] * c[2] - b[2] * c[0])
+            + a[2] * (b[0] * c[1] - b[1] * c[0])
+        )
+    return signed / 6.0
+
+
+def _effective_mesh_volume_mm3(
+    mesh_volume_mm3: float | None,
+    vertices: list[list[float]] | None,
+    triangles: list[list[int]] | None,
+) -> float | None:
+    """Caller-supplied mesh volume, else the signed computed one.
+
+    A supplied value wins unchanged; the divergence-theorem fallback is
+    only used when the caller omitted the volume (dyn-119/dyn-123
+    contract), and it keeps its sign so an inward mesh cannot pass.
+    """
+    if mesh_volume_mm3 is not None:
+        return mesh_volume_mm3
+    if triangles and vertices:
+        return _signed_mesh_volume_mm3(vertices, triangles)
+    return None
+
+
+# ---------------------------------------------------------------------------
 # OCCT worker branch (stdlib + OCP only; spawned by the parent)
 # ---------------------------------------------------------------------------
 
@@ -1122,20 +1171,12 @@ def _occt_facts(
         )
 
     # Signed mesh volume from the triangulation (divergence theorem),
-    # unless the caller supplied an explicit mesh volume.
-    computed_mesh_volume = None
-    if triangles and vertices:
-        signed = 0.0
-        for tri in triangles:
-            a, b, c = (vertices[int(tri[0])], vertices[int(tri[1])], vertices[int(tri[2])])
-            signed += (
-                a[0] * (b[1] * c[2] - b[2] * c[1])
-                - a[1] * (b[0] * c[2] - b[2] * c[0])
-                + a[2] * (b[0] * c[1] - b[1] * c[0])
-            ) / 6.0
-        computed_mesh_volume = abs(signed)
-
-    eff_mesh_volume = mesh_volume_mm3 if mesh_volume_mm3 is not None else computed_mesh_volume
+    # unless the caller supplied an explicit mesh volume.  The computed
+    # sign is preserved: Rule 3 rejects a non-positive mesh volume, so an
+    # inward-wound mesh is a refusal, never a pass.
+    eff_mesh_volume = _effective_mesh_volume_mm3(
+        mesh_volume_mm3, vertices, triangles
+    )
 
     return {
         "n_solids": n_solids,
