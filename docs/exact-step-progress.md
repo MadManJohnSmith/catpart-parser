@@ -26,8 +26,8 @@ There are two related measures:
 | Track | Latest committed measurement | Current interpretation |
 |---|---|---|
 | Whole Dev exact STEP | Wave 5: **502/1,381 (36.35%)**, measured 2026-12-07. [Parts CSV](evidence/data/exact-step-wave5-dev-parts.csv) · [wave-5 evidence](evidence/2026-12-07-exact-step-wave5-dev-run.md) | Historical baseline. It predates the Rule 1 eligibility correction and signed-volume fallback fix. The whole-Dev result under current code is **not yet measured**. |
-| Record-set exact STEP probe | The dyn-81 run recorded **92/92 candidates** and **2/2 controls** passing Rules 1–3; 94 rows and **984 emitted faces**. [Detail CSV](evidence/data/dyn81-record-set-exact.csv) · [summary CSV](evidence/data/dyn81-record-set-exact-summary.csv) · [dyn-81 note](evidence/2026-12-09-dyn-81-record-set-exact.md) | A fixed, opt-in run from before the later Rule 1 and signed-volume fixes. The rows use eligible surfaces/names and positive mesh volumes, but the probe has not been rerun. These are decoded record-set territories, not 92 proven CATIA bodies or 92 new corpus parts. |
-| TR-1700 Issue #83 | Latest committed verdict: **0/9** exceeded 50% matched faces under both strict and half-cylinder metrics. [Per-STEP CSV](evidence/data/issue83-verdict-per-step.csv) · [verdict note](evidence/2026-12-07-issue83-verdict.md) | The run predates the Rule 1 correction; the current-contract verdict still needs re-evaluation. Target: at least 5/9. |
+| Record-set exact STEP probe | The dyn-81 run recorded **92/92 candidates** and **2/2 controls** passing Rules 1–3; 94 rows and **984 emitted faces**. [Detail CSV](evidence/data/dyn81-record-set-exact.csv) · [summary CSV](evidence/data/dyn81-record-set-exact-summary.csv) · [dyn-81 note](evidence/2026-12-08-dyn-81-record-set-exact.md) | A fixed, opt-in run from before the later Rule 1 and signed-volume fixes. The rows use eligible surfaces/names and positive mesh volumes, but the probe has not been rerun. These are decoded record-set territories, not 92 proven CATIA bodies or 92 new corpus parts. |
+| TR-1700 Issue #83 | Historical committed verdict: **0/9** exceeded 50% matched faces under both strict and half-cylinder metrics. [Per-STEP CSV](evidence/data/issue83-verdict-per-step.csv) · [verdict note](evidence/2026-12-07-issue83-verdict.md) | The run predates the Rule 1 correction; the current-contract verdict still needs re-evaluation. Target: at least 5/9. |
 
 **Do not combine these rows.** The wave-5 figure counts Dev parts, dyn-81
 counts selected record-set territories and controls, and Issue #83 counts
@@ -50,7 +50,9 @@ The following changes are merged and present in the snapshot above:
   substituted for the preregistered signed value.
 
 The exact STEP renderer is still an opt-in research path. The default
-`catpart-export` path continues to produce faceted meshes/STEP.
+`catpart-export` command writes a binary PLY mesh and prints a JSON summary.
+Faceted STEP output is a separate workflow; it is not produced by
+`catpart-export`.
 
 ## Next steps
 

@@ -46,7 +46,7 @@ for everyone who receives CATIA files without owning a CATIA seat.
 | **Part viewer** (WASM, in the browser) | Full-corpus parity on the current decoder (2026-11-29, `93760ce`): Python ≡ native Rust **3,266/3,266** (summary parsed-equal, PLY byte-identical, error classes); Python ≡ the shipped WASM bundle **1,442/1,442** parts (summary incl. the `quality` block, f32 vertex and u32 triangle buffers, and per-triangle native colors on the 80 parts that carry them). The first pass found 6 summary-only divergences (a split-skip counter and two WASM serialization gaps), fixed before the second. | [Phase 3 parity](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md#3-parity-on-the-full-corpus-agentvm2) |
 | **Assembly viewer** (`.CATProduct`, multi-file) | Folder/`.zip` drag-drop ingestion, decoded `[tx, ty, tz, qw, qx, qy, qz]` transforms (f64le, w-first quaternion), GPU-instanced rendering, exploded view, 4-state classification tree; P4 Assembly Bar met on the 2026-11-16 acceptance set. **Fixed 2026-11-29:** the 3 instances the submarine STEP oracle rotates (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) were shown as `identity`; a rotation-bearing shared body that cannot be attributed now decodes `undecodable` (STEP-refuted identities 3 → 0; 17 sibling instances in the same documents also become `undecodable`, because their identity was not derivable from the bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [bar](docs/evidence/2026-11-14-p4-assembly-bar.md), [W9 oracle](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — B-rep constructs** | Phase 7 closed 2026-11-18 with 23/23 construct classes resolved (14 decoded · 3 negative · 6 open). Its **0/1,442 exact STEP** figure is a dated close-out baseline, not a current corpus result. | [close-out](docs/evidence/2026-11-18-phase7-close.md), [current exact STEP progress](docs/exact-step-progress.md) |
-| **STEP export** | Default `catpart-export` remains faceted. Exact B-rep STEP is under opt-in research; the current whole-Dev result is pending a rerun under the corrected Rule 1 and signed-volume checks. | [current exact STEP progress](docs/exact-step-progress.md) |
+| **STEP export** | `catpart-export` writes a binary PLY mesh and prints a JSON summary; faceted STEP is produced by a separate workflow. Exact B-rep STEP generation is under opt-in research; the current whole-Dev result is pending a rerun under the corrected Rule 1 and signed-volume checks. | [current exact STEP progress](docs/exact-step-progress.md) |
 
 ### Exact STEP work — current status (2026-12-09)
 
@@ -58,7 +58,7 @@ export. Keep the three scoreboards distinct:
 |---|---|---|
 | Whole Dev corpus (1,381 parts) | **502 exact** in wave 5 (2026-12-07); historical result under the earlier Rule 1 contract. Current count is **pending rerun** after the Rule 1 and signed-volume corrections. | Do not present 502/1,381 as the current score. |
 | Opt-in record-set probe | The dyn-81 run recorded **92/92 candidates + 2 controls** passing Rules 1–3; 984 emitted faces across 94 rows. | A bounded pre-fix run, not 94 corpus parts or proof that record sets are CATIA bodies. Its surfaces and names remain eligible under the corrected Rule 1; a rerun has not been made. |
-| TR-1700 / Issue #83 | **0/9 STEP files** exceed 50% matched oracle faces (strict and half-cylinder metrics). Target: at least 5/9. | Separate CATIA-fidelity goal; exact-solid validity does not imply oracle-face matching. |
+| TR-1700 / Issue #83 | **Historical verdict: 0/9 STEP files** exceeded 50% matched oracle faces (strict and half-cylinder metrics). Target: at least 5/9. | The verdict predates the Rule 1 correction and needs a current-contract rerun. Separate CATIA-fidelity goal; exact-solid validity does not imply oracle-face matching. |
 
 Recent changes merged to `main`: mixed compact see-body decoder recovery (#185),
 the opt-in record-set exact-STEP probe (#187), restoration of the preregistered
@@ -222,8 +222,9 @@ artifact, cited as path:line. The terminal-scope statement is
   the real geometry
   ([docs/releases/v1.0.md:182-186](docs/releases/v1.0.md)). 84 passing Dev
   parts declined geometry and 732 depend on the `dup-pin` inference
-  (`README.md:78-80`); only two parts have a valid external reference and
-  those figures hold only for them (`README.md:94-99`). Always read the
+  ([README.md:97-98](README.md#L97-L98)); only two parts have a valid
+  external reference and those figures hold only for them
+  ([README.md:113-124](README.md#L113-L124)). Always read the
   export summary's `quality` block and warnings.
 - **Files whose payload holds no meshable content:** the Phase-4 close
   byte-closed the failure families — 128 no-pool stores carry zero facet
@@ -256,7 +257,7 @@ artifact, cited as path:line. The terminal-scope statement is
   R25–R32 have 5 parts in Dev and the no-marker band is 0/7 in held-out
   v2; R33–R35 are untested — no candidate source was found
   (L2-by-version table, blind spot and baseline-B bands above,
-  `README.md:121-154`;
+  [README.md:140-154](README.md#L140-L154);
   [docs/design/heldout-v2.md:65-67](docs/design/heldout-v2.md)).
 - **Extracting geometry from a `.CATProduct` itself:** products carry no
   geometry store — census 0/382, 0/374 name-table hierarchy — and the

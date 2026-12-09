@@ -29,7 +29,7 @@
     <tr><th>Track</th><th>Latest measured result</th><th>How to read it</th></tr>
     <tr><td>Whole Dev exact STEP</td><td><strong>502 / 1,381 (36.35%)</strong><br>Wave 5, 2026-12-07</td><td>Historical baseline under the earlier Rule 1 contract. No full-Dev rerun has measured the current rules yet.</td></tr>
     <tr><td>Opt-in record-set probe</td><td><strong>92 / 92 candidates + 2 / 2 controls</strong><br>984 emitted faces across 94 rows</td><td>The dyn-81 run passed Rules 1–3 before later fixes. Its surfaces/names are eligible and mesh volumes positive under the current contract, but it has not been rerun. A record-set territory is not proven to be a distinct CATIA body or a new corpus part.</td></tr>
-    <tr><td>TR-1700 / Issue #83</td><td><strong>0 / 9</strong> exceeded 50% matched faces under strict and half-cylinder metrics</td><td>Latest committed verdict predates the Rule 1 correction. Re-evaluate it under the current contract. Target: at least 5 / 9.</td></tr>
+    <tr><td>TR-1700 / Issue #83</td><td><strong>Historical: 0 / 9</strong> exceeded 50% matched faces under strict and half-cylinder metrics</td><td>The committed verdict predates the Rule 1 correction. Re-evaluate it under the current contract. Target: at least 5 / 9.</td></tr>
   </table>
 
   <div class="panel">
@@ -40,7 +40,7 @@
       <li><strong>#189 · dyn-121:</strong> restore the preregistered Rule 1 surface eligibility and validate numeric provenance fields. Exporter support for revolution surfaces remains, but Rule 1 does not count them; B-spline surfaces must be byte-decoded.</li>
       <li><strong>#188 · dyn-123:</strong> preserve signed mesh volume so inward winding cannot pass by comparing its absolute volume.</li>
     </ul>
-    <p class="section-sub">These changes are merged to <code>main</code>. The default <code>catpart-export</code> output is still faceted; exact STEP remains an opt-in research path.</p>
+    <p class="section-sub">These changes are merged to <code>main</code>. <code>catpart-export</code> writes a binary PLY mesh and JSON summary; faceted STEP is a separate workflow, and exact B-rep STEP remains opt-in research.</p>
   </div>
 
   <h2 class="section">What happens next</h2>
@@ -54,7 +54,7 @@
   <ul class="section-sub">
     <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/exact-step-progress.md">Full status, definitions, and reproduction commands</a></li>
     <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/data/exact-step-wave5-dev-parts.csv">Wave-5 Dev parts CSV</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-12-07-exact-step-wave5-dev-run.md">wave-5 note</a></li>
-    <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/data/dyn81-record-set-exact.csv">dyn-81 probe detail CSV</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-12-09-dyn-81-record-set-exact.md">dyn-81 note</a></li>
+    <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/data/dyn81-record-set-exact.csv">dyn-81 probe detail CSV</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-12-08-dyn-81-record-set-exact.md">dyn-81 note</a></li>
     <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/data/issue83-verdict-per-step.csv">Issue #83 per-STEP CSV</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-12-07-issue83-verdict.md">verdict note</a></li>
   </ul>
 

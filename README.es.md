@@ -47,7 +47,7 @@ tooling para quien recibe archivos CATIA sin tener un puesto de CATIA.
 | **Visor de piezas** (WASM, en el navegador) | Paridad en todo el corpus sobre el decodificador actual (2026-11-29, `93760ce`): Python ≡ Rust nativo **3,266/3,266** (resumen igual al parsearlo, PLY byte-idéntico, clases de error); Python ≡ el bundle WASM publicado **1,442/1,442** piezas (resumen con el bloque `quality`, buffers f32 de vértices y u32 de triángulos, y colores nativos por triángulo en las 80 piezas que los tienen). La primera pasada encontró 6 divergencias solo de resumen (un contador de split-skips y dos huecos de serialización WASM), corregidas antes de la segunda. | [paridad de la Fase 3](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md#3-parity-on-the-full-corpus-agentvm2) |
 | **Visor de ensamblajes** (`.CATProduct`, multi-archivo) | Ingesta por arrastre de carpeta/`.zip`, transformaciones decodificadas `[tx, ty, tz, qw, qx, qy, qz]` (f64le, cuaternión w-first), render instanciado en GPU, vista explosionada, árbol de clasificación de 4 estados; Barra de Ensamblaje P4 cumplida sobre el conjunto de aceptación del 2026-11-16. **Corregido 2026-11-29:** las 3 instancias que el oráculo STEP del submarino rota (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) se mostraban como `identity`; un cuerpo compartido con rotación que no se puede atribuir ahora decodifica `undecodable` (identidades refutadas por el STEP 3 → 0; 17 instancias hermanas en los mismos documentos también pasan a `undecodable`, porque su identidad no se podía derivar de los bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [barra](docs/evidence/2026-11-14-p4-assembly-bar.md), [oráculo W9](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — constructos B-rep** | La Fase 7 cerró el 2026-11-18 con 23/23 clases resueltas (14 decodificadas · 3 negativas · 6 abiertas). Su cifra de **0/1,442 STEP exactos** es una línea base histórica, no un resultado actual del corpus. | [cierre](docs/evidence/2026-11-18-phase7-close.md), [progreso actual de STEP exacto](docs/exact-step-progress.md) |
-| **Exportación STEP** | `catpart-export` sigue generando STEP facetado de forma predeterminada. El STEP B-rep exacto está en investigación optativa; el resultado completo de Dev está pendiente de repetirse con las correcciones de Rule 1 y volumen firmado. | [progreso actual de STEP exacto](docs/exact-step-progress.md) |
+| **Exportación STEP** | `catpart-export` escribe una malla PLY binaria y muestra un resumen JSON; el STEP facetado se genera mediante otro flujo. La generación B-rep STEP exacta está en investigación optativa; el resultado completo de Dev está pendiente de repetirse con las correcciones de Rule 1 y volumen firmado. | [progreso actual de STEP exacto](docs/exact-step-progress.md) |
 
 ### STEP exacto — estado actual (2026-12-09)
 
@@ -60,7 +60,7 @@ marcadores:
 |---|---|---|
 | Corpus Dev completo (1,381 piezas) | **502 exactas** en wave 5 (2026-12-07), con el contrato Rule 1 anterior. El resultado actual está **pendiente de repetirse** tras corregir Rule 1 y el volumen firmado. | No presentar 502/1,381 como la cifra actual. |
 | Prueba optativa de record sets | La corrida dyn-81 registró **92/92 candidatos + 2 controles** pasando las reglas 1–3; 984 caras emitidas en 94 filas. | Prueba acotada, anterior a las correcciones; no son 94 piezas del corpus ni prueba de que cada record set sea un cuerpo CATIA. Sus superficies y nombres siguen siendo elegibles con Rule 1 corregida; no se ha repetido la corrida. |
-| TR-1700 / Issue #83 | **0/9 archivos STEP** supera el 50% de caras del oráculo emparejadas (métricas estricta y half-cylinder). La meta es al menos 5/9. | Objetivo distinto de fidelidad frente a CATIA; validar un sólido no implica emparejar sus caras con el oráculo. |
+| TR-1700 / Issue #83 | **Veredicto histórico: 0/9 archivos STEP** superó el 50% de caras del oráculo emparejadas (métricas estricta y half-cylinder). La meta es al menos 5/9. | El veredicto es anterior a la corrección de Rule 1 y requiere repetirse con el contrato actual. Objetivo distinto de fidelidad frente a CATIA; validar un sólido no implica emparejar sus caras con el oráculo. |
 
 Cambios recientes ya integrados en `main`: recuperación del decoder compact see-body
 (#185), prueba optativa de exact STEP por record set (#187), restauración del
@@ -232,9 +232,9 @@ alcance terminal está en
   superficie ni distancia a la geometría real
   ([docs/releases/v1.0.md:182-186](docs/releases/v1.0.md)). 84 piezas Dev
   que pasan declinaron geometría y 732 dependen de la inferencia
-  `dup-pin` (`README.es.md:79-80`); solo dos piezas tienen una
+  `dup-pin` ([README.es.md:100-101](README.es.md#L100-L101)); solo dos piezas tienen una
   referencia externa válida y esas cifras valen únicamente para ellas
-  (`README.es.md:94-99`). Revisa siempre el bloque `quality` y los
+  ([README.es.md:115-127](README.es.md#L115-L127)). Revisa siempre el bloque `quality` y los
   avisos del resumen de exportación.
 - **Archivos cuyo payload no lleva contenido mallable:** el cierre de la
   Fase 4 cerró a nivel de bytes las familias de fallo — 128 stores sin
@@ -269,7 +269,8 @@ alcance terminal está en
   V5R8–R14) pasan el 68.3%; R25–R32 son 5 piezas en Dev y la banda sin
   marcador es 0/7 en held-out v2; R33–R35 no están probados — no se
   encontró una fuente candidata (tabla L2 por versión, punto ciego y
-  bandas de baseline-B arriba, `README.es.md:125-158`;
+  bandas baseline-B arriba,
+  [README.es.md:158-172](README.es.md#L158-L172);
   [docs/design/heldout-v2.md:65-67](docs/design/heldout-v2.md)).
 - **Extraer geometría del `.CATProduct` en sí:** los products no llevan
   store de geometría — censo 0/382, 0/374 jerarquía de name-table — y el
