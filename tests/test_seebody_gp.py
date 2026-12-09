@@ -223,6 +223,26 @@ def a_record(strips, fans, tris=(), width: int = 1, extra: int = 0xFFFF) -> byte
     return out + b"\x00"
 
 
+def u_record(strips, fans, tris=(), width: int = 1, extra: int = 0) -> bytes:
+    """The W26 up-front body under an ``extra <= 256`` header: one counts
+    table (strips then fans), then the values in the same order, then
+    ``00``.  This is the reading the fallback must keep first."""
+    out = _header(0x50)
+    out += struct.pack("<I", 2)
+    out += struct.pack("<H", extra)
+    out += b"\x22" * 40
+    out += b"\x00\x00"  # kind at +55
+    out += bytes([len(tris), len(strips), len(fans)])
+    out += b"\x77\x77"  # the 2B flag slot
+    out += _refs([v for tri in tris for v in tri], width)
+    if strips or fans:
+        out += _refs([len(s) for s in strips] + [len(f) for f in fans], width)
+        out += _refs(
+            [v for s in strips for v in s] + [v for f in fans for v in f], width
+        )
+    return out + b"\x00"
+
+
 def a51_record(strips, fans, tris=()) -> bytes:
     """Format A-51: the 0x50 header shape with the 0x51 event flag, kind
     ``00 03`` at +55, the 8B normal block at +60..67, then format A's
@@ -278,6 +298,26 @@ def bare51_record(tris, rec_id: int = 6) -> bytes:
     return out + b"\x00"
 
 
+def split_51_record(strips, fans, tris=()) -> bytes:
+    """A normal ``0x51`` record (the ``02 00 33 32`` tag at +5) carrying
+    the split body.  The same-signature 0x51 fan tails are unverified, so
+    the 0x50 fallback must not claim them."""
+    out = b"\x51" + struct.pack("<I", 7)
+    out += b"\x02\x00\x33\x32"
+    out += b"\x22" * 40
+    out += struct.pack(">H", 3)
+    out += bytes([len(tris), len(strips), len(fans)])
+    out += b"\x33" * 8
+    out += _refs([v for tri in tris for v in tri], 1)
+    if strips:
+        out += _refs([len(s) for s in strips], 1)
+        out += _refs([v for s in strips for v in s], 1)
+    if fans:
+        out += _refs([len(f) for f in fans], 1)
+        out += _refs([v for f in fans for v in f], 1)
+    return out + b"\x00"
+
+
 def test_format_a_extra_ffff_walks_the_split_tables() -> None:
     # strips' counts + values, then the fans' counts + values: the fan
     # count byte sits AFTER the strip values — the W26 up-front law
@@ -292,6 +332,95 @@ def test_format_a_extra_ffff_walks_the_split_tables() -> None:
     assert len(scan.triangles) == 4
     assert scan.tri_colors == ((0x30, 0x20, 0x10),) * 4
     assert mesh.mesh_stats(list(scan.triangles)).manifold is True
+
+
+def test_extra_zero_mixed_records_fall_back_to_the_split_tables() -> None:
+    # dyn-80 / dyn-79: the measured FlangeForVirtualUsage records carry
+    # extra=18 (the W26 up-front header class) but the split body.  The
+    # up-front reading overruns; the fallback closes byte-exact only on
+    # the split reading, with the explicit triangle prefix preserved.
+    node = lcp_node(TETRA, [0] * 4)
+    rec = a_record(
+        tris=[(0, 2, 1)],
+        strips=[(0, 1, 3, 2)],
+        fans=[(0, 3, 2)],
+        extra=0,
+    )
+    scan = seebody_gp.scan_part(node + rec)
+    assert scan is not None
+    assert scan.records_total == 1
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert len(scan.triangles) == 4
+    assert scan.triangles[0] == (0, 2, 1)  # the explicit prefix survives
+    assert mesh.mesh_stats(list(scan.triangles)).closed is True
+
+
+def test_the_split_fallback_reads_wide_refs() -> None:
+    # the measured records are width 2 (a 300-element node)
+    points = SIX + [(1.0 + i, 2.0 + i, 3.0 + i) for i in range(294)]
+    node = lcp_node(points, [0] * 6 + [1] * 294)
+    rec = a_record(
+        strips=[(0, 1, 2, 3), (3, 4, 5)],
+        fans=[(5, 0, 3)],
+        width=2,
+        extra=0,
+    )
+    scan = seebody_gp.scan_part(node + rec)
+    assert scan is not None
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert len(scan.triangles) == 4
+
+
+def test_the_split_fallback_does_not_claim_unmeasured_51_tails() -> None:
+    # dyn-79: the refused 0x51 tails have the same signature but are
+    # unverified; the fallback is limited to the measured 0x50 class.
+    node = lcp_node(SIX, [0] * 6)
+    rec = split_51_record(strips=[(0, 1, 2, 3), (3, 4, 5)], fans=[(5, 0, 3)])
+    assert seebody_gp.scan_part(node + rec) is None
+
+
+def test_an_upfront_mixed_record_keeps_the_up_front_reading() -> None:
+    # an extra=0 mixed record whose body is the W26 order must be read
+    # up front; only a non-closing up-front reading reaches the fallback.
+    node = lcp_node(SIX, [0] * 6)
+    rec = u_record(strips=[(0, 1, 2, 3), (3, 4, 5)], fans=[(5, 0, 3)])
+    scan = seebody_gp.scan_part(node + rec)
+    assert scan is not None
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert len(scan.triangles) == 4
+
+
+def test_an_extra_zero_fan_only_record_keeps_the_up_front_reading() -> None:
+    # ns == 0: the up-front and split laws are byte-identical, so the
+    # fallback is never considered (the measured fan-only records).
+    node = lcp_node(TETRA, [0] * 4)
+    rec = a_record(
+        strips=[],
+        fans=[(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)],
+        extra=0,
+    )
+    scan = seebody_gp.scan_part(node + rec)
+    assert scan is not None
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert mesh.mesh_stats(list(scan.triangles)).closed is True
+
+
+def test_the_split_fallback_still_requires_exact_closure() -> None:
+    # one padding byte before the record's own terminator: the split
+    # reading stops two bytes from the boundary, so the fallback declines.
+    node = lcp_node(SIX, [0] * 6)
+    rec = a_record(strips=[(0, 1, 2, 3)], fans=[(5, 0, 3)], extra=0)
+    assert seebody_gp.scan_part(node + rec[:-1] + b"\x00\x00") is None
+
+
+def test_the_split_fallback_still_rejects_an_out_of_space_ref() -> None:
+    node = lcp_node(SIX, [0] * 6)
+    rec = a_record(strips=[(0, 1, 2, 3)], fans=[(5, 0, 99)], extra=0)
+    assert seebody_gp.scan_part(node + rec) is None
 
 
 def test_format_a_records_refuse_when_a_ref_leaves_the_element_space() -> None:
