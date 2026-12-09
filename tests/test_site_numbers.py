@@ -81,8 +81,8 @@ L2_READJUSTED_DATE = "2026-11-13"
 #: next to its rate so the number is not read as a corpus-wide holdout.
 HELD_OUT_SCOPE = "one repository (Guilherme115/Motor-V6, R20/R21)"
 
-#: Exact STEP solids exported by the B-rep graph (Phase 7 close).
-EXACT_STEP_SOLIDS = "0/1,442"
+#: Dated Phase 7 close-out baseline; post-v1 exact STEP has its own status.
+EXACT_STEP_SOLIDS_BASELINE = "Phase 7 close-out baseline: 0/1,442 exact STEP solids"
 
 
 def pct(rate: float) -> str:
@@ -220,7 +220,7 @@ def test_l3_pill_and_support_quote_the_last_accepted_l3_row() -> None:
     assert by["decoded"] + by["documented-negative"] + by["documented-open"] == resolved
     assert (
         f'<span class="pill good">{by["decoded"]} decoded · {by["documented-negative"]} negative'
-        f' · {by["documented-open"]} open · {EXACT_STEP_SOLIDS} exact STEP solids</span>'
+        f' · {by["documented-open"]} open · {EXACT_STEP_SOLIDS_BASELINE}</span>'
     ) in page
     assert f"{resolved}/{total} resolved" not in page, (
         "'resolved' reads as done; print the decoded/negative/open split instead"
@@ -235,7 +235,8 @@ def test_l3_pill_and_support_quote_the_last_accepted_l3_row() -> None:
             f"the L3 support line does not quote {key}={count}"
         )
     assert "%" not in text, "L3 is construct coverage; never print it as a percentage"
-    assert "Phase 7 closed 2026-11-18" in text
+    assert "Phase 7 close-out measured 0/1,442 exact STEP solids on 2026-11-18" in text
+    assert "current post-v1 corpus score is pending a full rerun" in text
     assert "docs/evidence/2026-11-18-phase7-close.md" in html
 
 
