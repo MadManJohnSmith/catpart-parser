@@ -50,6 +50,7 @@ _spec.loader.exec_module(esv)
 
 from catpart.brep.exact_types import (  # noqa: E402
     ALLOWED_ENTITIES,
+    METRIC_ALLOWED_ENTITIES,
     ExactStepExport,
     FaceGroup,
     FaceSurface,
@@ -597,11 +598,19 @@ def _plane_params(**overrides):
 
 
 def test_allowed_and_provenance_constants() -> None:
+    # ALLOWED_ENTITIES is the exporter-support contract: revolution is
+    # emittable.  METRIC_ALLOWED_ENTITIES is the narrower pre-registered
+    # §1 metric list and must not contain it.
     assert ALLOWED_ENTITIES == frozenset({
         "PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE", "SURFACE_OF_REVOLUTION",
         "B_SPLINE_SURFACE_WITH_KNOTS",
     })
+    assert METRIC_ALLOWED_ENTITIES == frozenset({
+        "PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE",
+        "TOROIDAL_SURFACE", "B_SPLINE_SURFACE_WITH_KNOTS",
+    })
+    assert esv.METRIC_ENTITIES_SET == METRIC_ALLOWED_ENTITIES
     assert FaceGroup(
         face_id=0, component_id=1, triangles=((0, 1, 2),), provenance="record-merged"
     ).provenance == "record-merged"
@@ -748,6 +757,65 @@ def test_rule1_refusals() -> None:
     alien = alien.replace("face[0] decoded rms=0 max=0", "face[0] fitted rms=0 max=0")
     non_exact = esv.analyze_rule1(alien)
     assert not non_exact.ok and "BEZIER_SURFACE" in (non_exact.refusal or "")
+
+
+def test_rule1_revolution_is_supported_but_not_metric_eligible() -> None:
+    """The exporter supports revolution; §1 does not admit it to the metric."""
+    text = cube_step().replace("PLANE('',", "SURFACE_OF_REVOLUTION('',", 1)
+    outcome = esv.analyze_rule1(text)
+    assert not outcome.ok
+    assert "SURFACE_OF_REVOLUTION" in (outcome.refusal or "")
+    assert "pre-registered metric" in (outcome.refusal or "")
+    # A non-B-spline metric surface keeps both provenances legal.
+    for provenance in ("decoded", "fitted"):
+        face = text.replace("face[0] decoded", f"face[0] {provenance}")
+        face = face.replace("SURFACE_OF_REVOLUTION('',", "PLANE('',", 1)
+        assert esv.analyze_rule1(face).ok
+
+
+def test_rule1_bspline_requires_decoded_provenance() -> None:
+    text = esv._selftest_step()
+    assert esv.analyze_rule1(text).ok
+    fitted = text.replace("face[6] decoded", "face[6] fitted")
+    outcome = esv.analyze_rule1(fitted)
+    assert not outcome.ok
+    assert "B_SPLINE_SURFACE_WITH_KNOTS" in (outcome.refusal or "")
+    assert "decoded" in (outcome.refusal or "")
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["0", "0.001", ".5", "5.", "1.5e-3", "2E+4", "+3.0", "1e-999"],
+)
+def test_rule1_metric_number_accepts_ascii_decimals(token: str) -> None:
+    assert esv._metric_number(token) is not None
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "", " 1", "1 ", "1e", "1.2.3", "nan", "inf", "-0", "-1", "1e999",
+        "\u0661", "0x10", "0\n",
+    ],
+)
+def test_rule1_metric_number_rejects_ineligible_tokens(token: str) -> None:
+    assert esv._metric_number(token) is None
+
+
+@pytest.mark.parametrize("token", ["-1", "1e999", "\u0661", "1e"])
+def test_rule1_rejects_bad_rms_max_in_face_name(token: str) -> None:
+    text = cube_step().replace("face[3] decoded rms=0 max=0",
+                               f"face[3] decoded rms={token} max=0")
+    outcome = esv.analyze_rule1(text)
+    assert not outcome.ok
+    assert "rms" in (outcome.refusal or "")
+
+
+def test_rule1_rejects_unicode_face_id_and_trailing_newline() -> None:
+    unicode_id = cube_step().replace("face[3]", "face[\u0663]")
+    outcome = esv.analyze_rule1(unicode_id)
+    assert not outcome.ok and "does not match" in (outcome.refusal or "")
+    assert esv.FACE_NAME_RE.match("face[0] decoded rms=0 max=0\n") is None
 
 
 # ---------------------------------------------------------------------------

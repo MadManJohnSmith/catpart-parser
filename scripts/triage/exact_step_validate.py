@@ -5,10 +5,14 @@ Implements the pre-registered metric of
 
 1. **Rule 1 — lexical/provenance (pure Python).**  Every
    ``ADVANCED_FACE`` must be named ``face[<id>] (decoded|fitted)
-   rms=<x> max=<y>`` and reference a surface in
-   ``catpart.brep.exact_types.ALLOWED_ENTITIES`` (complex entities
-   ``B_SPLINE_SURFACE_WITH_KNOTS`` + ``RATIONAL_B_SPLINE_SURFACE``
-   count as the former).  Facet/derived_from output is refused.
+   rms=<x> max=<y>`` with ASCII ids and finite non-negative
+   decimal/exponent residuals, and reference a surface in
+   ``catpart.brep.exact_types.METRIC_ALLOWED_ENTITIES`` (the §1 list;
+   complex entities ``B_SPLINE_SURFACE_WITH_KNOTS`` +
+   ``RATIONAL_B_SPLINE_SURFACE`` count as the former).  A
+   ``B_SPLINE_SURFACE_WITH_KNOTS`` face must carry ``decoded``
+   provenance.  ``SURFACE_OF_REVOLUTION`` is supported by the exporter
+   but is not metric-eligible.  Facet/derived_from output is refused.
 2. **Rule 2 — kernel validity.**  A persistent worker process
    (:class:`PersistentOCCTValidator`, one cold-start per batch, 10-20x
    faster than per-part spawns) runs ``STEPControl_Reader`` ->
@@ -79,9 +83,36 @@ MAX_VERTEX_DIST_MM = 1e-3
 #: Rule 3: relative volume tolerance for all-planar solids.
 PLANE_VOLUME_TOL_REL = 1e-6
 
+#: ``ADVANCED_FACE`` provenance name.  The id and the numeric tokens are
+#: ASCII-only and the pattern is anchored with ``\Z`` (not ``$``, which
+#: also matches before a trailing newline).  The tokens themselves are
+#: checked by :func:`_metric_number`, not by this pattern.
 FACE_NAME_RE = re.compile(
-    r"^face\[(\d+)\] (decoded|fitted) rms=([-+0-9.eE]+) max=([-+0-9.eE]+)$"
+    r"^face\[([0-9]+)\] (decoded|fitted) rms=(\S+) max=(\S+)\Z"
 )
+
+#: One ASCII decimal/exponent token: optional ``+``, digits with an
+#: optional fraction, and an optional ``e``/``E`` exponent.  No sign
+#: before the mantissa (negative values are never metric residuals), no
+#: Unicode digits, no whitespace.
+_NUMBER_TOKEN_RE = re.compile(
+    r"\+?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\Z"
+)
+
+
+def _metric_number(token: str) -> float | None:
+    """Parse one ``rms=``/``max=`` token, or ``None`` when ineligible.
+
+    A metric residual is a finite, non-negative ASCII decimal/exponent
+    value.  Malformed tokens, Unicode digits, negative values and
+    overflow to infinity all return ``None``.
+    """
+    if _NUMBER_TOKEN_RE.fullmatch(token) is None:
+        return None
+    value = float(token)
+    if not math.isfinite(value) or value < 0.0:
+        return None
+    return value
 
 
 # ---------------------------------------------------------------------------
@@ -346,13 +377,22 @@ def analyze_rule1(text: str) -> Rule1Outcome:
                 refusal=f"rule1: facet/derived_from output refused "
                 f"(face name {name!r} is not an exact provenance name)",
             )
-        if FACE_NAME_RE.match(name) is None:
+        match = FACE_NAME_RE.match(name)
+        if match is None:
             return Rule1Outcome(
                 ok=False,
                 n_faces=len(faces),
                 refusal=f"rule1: ADVANCED_FACE name {name!r} does not match "
                 "'face[<id>] (decoded|fitted) rms=<x> max=<y>'",
             )
+        for token_label, token in (("rms", match.group(3)), ("max", match.group(4))):
+            if _metric_number(token) is None:
+                return Rule1Outcome(
+                    ok=False,
+                    n_faces=len(faces),
+                    refusal=f"rule1: ADVANCED_FACE name {name!r} has {token_label}="
+                    f"{token!r}, not a finite non-negative ASCII decimal/exponent number",
+                )
         entity = surface_entity(face["surface_ref"])
         if entity is None:
             return Rule1Outcome(
@@ -360,14 +400,24 @@ def analyze_rule1(text: str) -> Rule1Outcome:
                 n_faces=len(faces),
                 refusal=f"rule1: face {name!r} references a missing surface entity",
             )
-        if entity not in ALLOWED_ENTITIES_SET:
+        if entity not in METRIC_ENTITIES_SET:
             return Rule1Outcome(
                 ok=False,
                 n_faces=len(faces),
                 refusal=f"rule1: surface entity {entity!r} (face {name!r}) is not "
-                "an exact analytic/B-spline surface",
+                "eligible under the pre-registered metric (plan §1 lists PLANE, "
+                "CYLINDRICAL_SURFACE, CONICAL_SURFACE, SPHERICAL_SURFACE, "
+                "TOROIDAL_SURFACE and decoded B_SPLINE_SURFACE_WITH_KNOTS)",
             )
-        provenance = FACE_NAME_RE.match(name).group(2)
+        provenance = match.group(2)
+        if entity == "B_SPLINE_SURFACE_WITH_KNOTS" and provenance != "decoded":
+            return Rule1Outcome(
+                ok=False,
+                n_faces=len(faces),
+                refusal=f"rule1: B_SPLINE_SURFACE_WITH_KNOTS face {name!r} has "
+                f"provenance {provenance!r}; plan §1 admits only byte-decoded "
+                "B-spline surfaces",
+            )
         by_surface[entity] = by_surface.get(entity, 0) + 1
         by_provenance[provenance] = by_provenance.get(provenance, 0) + 1
 
@@ -379,16 +429,17 @@ def analyze_rule1(text: str) -> Rule1Outcome:
                         by_provenance=by_provenance)
 
 
-# ALLOWED_ENTITIES mirrored locally: the worker branch cannot import
-# catpart, and the lexical layer must work under the OCCT venv too.
-ALLOWED_ENTITIES_SET = frozenset(
+# exact_types.METRIC_ALLOWED_ENTITIES mirrored locally: the worker branch
+# cannot import catpart, and the lexical layer must work under the OCCT
+# venv too.  This is the pre-registered §1 list, deliberately narrower than
+# the exporter's supported set (which also admits SURFACE_OF_REVOLUTION).
+METRIC_ENTITIES_SET = frozenset(
     {
         "PLANE",
         "CYLINDRICAL_SURFACE",
         "CONICAL_SURFACE",
         "SPHERICAL_SURFACE",
         "TOROIDAL_SURFACE",
-        "SURFACE_OF_REVOLUTION",
         "B_SPLINE_SURFACE_WITH_KNOTS",
     }
 )
