@@ -121,6 +121,39 @@ def _segmented_track(triangles) -> _FaceTrack:
     return _FaceTrack([0] * len(triangles), {})
 
 
+@dataclasses.dataclass(frozen=True)
+class RecordSetComponentExport:
+    """One opt-in record-set component (dyn-77 pilot).
+
+    ``points``/``triangles``/``face_groups`` are the component's OWN
+    spaces (local point ids and face ids); ``placement`` (centroid plus
+    bbox) says where the set sits in the part.  A consumer that merges
+    components must offset the point ids and namespace the face ids --
+    the ids are never shared across components.
+    """
+
+    component_id: int
+    node_offset: int
+    decode_law: str
+    element_count: int
+    points: tuple
+    triangles: tuple
+    face_groups: tuple
+    centroid: tuple
+    bbox_min: tuple
+    bbox_max: tuple
+    degenerate: int
+    mesh: dict
+
+
+@dataclasses.dataclass(frozen=True)
+class RecordSetExport:
+    """The opt-in record-set export: one summary plus one component per set."""
+
+    summary: dict
+    components: tuple[RecordSetComponentExport, ...]
+
+
 def _tracked(result, track, track_faces):
     """Append the face channel to a 3-tuple result when tracking."""
     if track_faces:
@@ -397,7 +430,11 @@ def _export_routes(data, *, track_faces: bool = False):
 
 
 def _export_store_data(
-    data, spans: list[tuple[int, int]] | None = None, *, track_faces: bool = False
+    data,
+    spans: list[tuple[int, int]] | None = None,
+    *,
+    track_faces: bool = False,
+    record_sets: bool = False,
 ):
     """Decode ``data``'s first exportable nested store.
 
@@ -439,7 +476,9 @@ def _export_store_data(
         if spans is not None:
             spans.append((span.body_lo, span.body_hi))
         try:
-            result = _export_store(data, span, ordinal, track_faces=track_faces)
+            result = _export_store(
+                data, span, ordinal, track_faces=track_faces, record_sets=record_sets
+            )
         except ExportError as exc:
             if first_error is None:
                 first_error = _recovered_error(exc, span, data)
@@ -472,7 +511,11 @@ def _export_store_data(
                     spans.append((span.body_lo, span.body_hi))
                 try:
                     result = _export_store(
-                        data, span, ordinal, track_faces=track_faces
+                        data,
+                        span,
+                        ordinal,
+                        track_faces=track_faces,
+                        record_sets=record_sets,
                     )
                 except ExportError as exc:
                     if first_error is None:
@@ -508,7 +551,11 @@ def _export_store_data(
                     spans.append((span.body_lo, span.body_hi))
                 try:
                     result = _export_store(
-                        data, span, ordinal, track_faces=track_faces
+                        data,
+                        span,
+                        ordinal,
+                        track_faces=track_faces,
+                        record_sets=record_sets,
                     )
                 except ExportError as exc:
                     if first_error is None:
@@ -1226,15 +1273,19 @@ def _store_recovery_record(data, span: store.StoreSpan) -> dict | None:
 
 
 def _export_store(
-    data, span, ordinal: int, *, track_faces: bool = False
-) -> tuple[dict, list, list]:
+    data, span, ordinal: int, *, track_faces: bool = False, record_sets: bool = False
+) -> tuple[dict, list, list] | RecordSetExport:
     """Decode one store span through G3's export gate.
 
     With ``track_faces`` the face side channel is the fourth return value
     (see :func:`export_mesh_with_faces`); the first three are exactly the
-    default call's.
+    default call's.  With ``record_sets`` the opt-in dyn-77 pilot returns a
+    :class:`RecordSetExport` instead of a single mesh; the default call
+    never sets it.
     """
     groups, kinds = pool.scan_pool_groups(data, span.body_lo, span.body_hi)
+    if record_sets:
+        return _export_record_sets(data, span, ordinal, groups)
     if pool.has_composite_space(kinds):
         # G6 stage 2c (#34): composite stores decode under the recovered
         # merge law (the pool + the list node's decoded points, M2b).
@@ -1750,6 +1801,164 @@ def _export_composite_store(
     if track_faces:
         return (*result, track)
     return result
+
+
+def _export_record_sets(data, span, ordinal: int, groups):
+    """The opt-in dyn-77 record-set pilot over one located store.
+
+    Each independently decoded record set becomes its own component with
+    local point ids, local face ids and its own placement.  The default
+    single-mesh export is never consulted or modified; a malformed or
+    ambiguous set raises from :func:`composite.decode_record_sets`.
+    """
+    components, info = composite.decode_record_sets(
+        data, span, groups, track_faces=True
+    )
+    exported: list[RecordSetComponentExport] = []
+    rows: list[dict] = []
+    warnings: list[dict] = []
+    all_points: list = []
+    edge_count = 0
+    boundary_edges = 0
+    manifold = closed = oriented = True
+    for comp in components:
+        track = _FaceTrack(list(comp.tri_face_ids), dict(comp.face_meta))
+        face_groups = _build_face_groups(list(comp.triangles), track)
+        stats = mesh.mesh_stats(list(comp.triangles))
+        edge_count += stats.edge_count
+        boundary_edges += stats.boundary_edges
+        manifold = manifold and stats.manifold
+        closed = closed and stats.closed
+        oriented = oriented and stats.oriented
+        all_points.extend(comp.points)
+        if comp.degenerate:
+            warnings.append(
+                {
+                    "class": WARN_DEGENERATE,
+                    "detail": f"record set {comp.component_id}: "
+                    f"{comp.degenerate} degenerate strip triangles skipped "
+                    "(G3 F7 export convention, per record set)",
+                }
+            )
+        if stats.boundary_edges:
+            warnings.append(
+                {
+                    "class": WARN_OPEN_SHELL,
+                    "detail": f"record set {comp.component_id}: "
+                    f"{stats.boundary_edges} boundary edges (a manifold but "
+                    "not closed candidate; G3 F6 sheet-like shells are "
+                    "legitimate geometry)",
+                }
+            )
+        unused = len(comp.points) - mesh.used_vertex_count(
+            list(comp.triangles), len(comp.points)
+        )
+        if unused:
+            warnings.append(
+                {
+                    "class": WARN_UNUSED_VERTICES,
+                    "detail": f"record set {comp.component_id}: {unused} of "
+                    f"{len(comp.points)} local points are not referenced by "
+                    "any exported triangle",
+                }
+            )
+        if comp.skipped_markers:
+            warnings.append(
+                {
+                    "class": WARN_UNRESOLVED_FAMILY,
+                    "detail": f"record set {comp.component_id}: facet "
+                    "records of families whose primitive reading G3 has not "
+                    f"pinned: {_marker_names(comp.skipped_markers)}",
+                }
+            )
+        exported.append(
+            RecordSetComponentExport(
+                component_id=comp.component_id,
+                node_offset=comp.node_offset,
+                decode_law=comp.decode_law,
+                element_count=comp.element_count,
+                points=comp.points,
+                triangles=comp.triangles,
+                face_groups=face_groups,
+                centroid=comp.centroid,
+                bbox_min=comp.bbox_min,
+                bbox_max=comp.bbox_max,
+                degenerate=comp.degenerate,
+                mesh={
+                    "edge_count": stats.edge_count,
+                    "manifold": stats.manifold,
+                    "closed": stats.closed,
+                    "oriented": stats.oriented,
+                    "boundary_edge_count": stats.boundary_edges,
+                },
+            )
+        )
+        rows.append(
+            {
+                "component_id": comp.component_id,
+                "node_offset": comp.node_offset,
+                "decode_law": comp.decode_law,
+                "element_count": comp.element_count,
+                "vertex_count": len(comp.points),
+                "triangle_count": len(comp.triangles),
+                "face_id_count": len(comp.face_ids),
+                "face_ids": list(comp.face_ids),
+                "face_group_count": len(face_groups),
+                "centroid": list(comp.centroid),
+                "bbox": {
+                    "min": list(comp.bbox_min),
+                    "max": list(comp.bbox_max),
+                },
+                "mesh": exported[-1].mesh,
+            }
+        )
+    bbox_min, bbox_max = mesh.bounding_box(all_points)
+    summary = {
+        "schema_version": EXPORT_SCHEMA_VERSION,
+        "vertex_count": len(all_points),
+        "triangle_count": sum(len(c.triangles) for c in components),
+        "bounding_box": {"min": bbox_min, "max": bbox_max},
+        "warnings": warnings,
+        "store_ordinal": ordinal,
+        "origin_kind": span.origin_kind,
+        "pool_group_count": len(groups),
+        "facet_candidate_count": info["facet_candidates"],
+        "facet_record_count": info["facet_records"],
+        "degenerate_triangle_count": info["degenerate_triangles"],
+        "mesh": {
+            "edge_count": edge_count,
+            "manifold": manifold,
+            "closed": closed,
+            "oriented": oriented,
+            "boundary_edge_count": boundary_edges,
+        },
+        "composite": info,
+        # The opt-in side channel: one row per component, each in its OWN
+        # point/face id space (never merged or renumbered).
+        "record_sets": rows,
+    }
+    recovery = _store_recovery_record(data, span)
+    if recovery is not None:
+        summary["store_recovery"] = recovery
+    _self_check(summary)
+    return RecordSetExport(summary, tuple(exported))
+
+
+def export_record_set_components(data) -> RecordSetExport:
+    """Opt-in dyn-77 pilot: export every record set as a component.
+
+    Returns a :class:`RecordSetExport` whose ``components`` each carry
+    their own local points, triangles, face groups and placement.
+    Raises :class:`ExportError` when the store cannot be located, when it
+    carries ``01 06`` pool groups (the per-rep reading's territory --
+    ambiguous for a record-set split), or when any token node fails to
+    decode, overlaps the next one, leaves its own element space or yields
+    no triangle (fail-closed; no partial export).
+
+    The default :func:`build_export` path never calls this function, so
+    its summary and PLY stay byte-for-byte unchanged.
+    """
+    return _export_store_data(data, record_sets=True)
 
 
 def _marker_names(skipped: dict[int, int]) -> str:

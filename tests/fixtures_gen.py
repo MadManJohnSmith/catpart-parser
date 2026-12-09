@@ -255,6 +255,12 @@ VALID_VARIANTS = (
     # to the unchanged composite decode (the stage-13 finding).
     "geometry-unrouted-elementspace-refs-beyond",
     "geometry-unrouted-elementspace-no-pool",
+    # dyn-77 opt-in record-set pilot: two independent token-node record
+    # sets, no pool group (default exports set 0 only; the opt-in path
+    # exports both).  The malformed-second variant keeps the default
+    # export unchanged and makes the opt-in path fail closed.
+    "geometry-unrouted-elementspace-two-record-sets",
+    "geometry-unrouted-elementspace-two-record-sets-malformed-second",
     # Stage-3d identity-law variants (#34): both forms export under the
     # table walk + element-index refs.
     "geometry-composite-law-big",
@@ -450,6 +456,12 @@ COMPOSITE_VARIANTS = (
     # clean-path error).
     "geometry-unrouted-elementspace-refs-beyond",
     "geometry-unrouted-elementspace-no-pool",
+    # dyn-77 opt-in record-set pilot: two independent token-node record
+    # sets, no pool group (default exports set 0 only; the opt-in path
+    # exports both).  The malformed-second variant keeps the default
+    # export unchanged and makes the opt-in path fail closed.
+    "geometry-unrouted-elementspace-two-record-sets",
+    "geometry-unrouted-elementspace-two-record-sets-malformed-second",
     "geometry-unrouted-elementspace-no-node",
     "geometry-unrouted-elementspace-walk-mismatch",
     "geometry-composite-law-big",
@@ -1346,6 +1358,8 @@ def _composite_store(variant: str) -> bytes:
     """A composite store: pool + edge group + the list node (point
     region under the stage-3b table law) + facet records whose
     references are 0-based element indices in region order."""
+    if variant.startswith("geometry-unrouted-elementspace-two-record-sets"):
+        return _record_sets_store(variant)
     if variant.startswith("geometry-unrouted-elementspace"):
         return _unrouted_elementspace_store(variant)
     if variant in (
@@ -1871,6 +1885,59 @@ def _unrouted_elementspace_store(variant: str) -> bytes:
         body_parts.append(_facet_record(marker, normal, refs))
     body = b"".join(body_parts)
 
+    catalog_len = NESTED_CATALOG_LEN
+    d8n = 32 + len(body)
+    header = (
+        MAGIC
+        + struct.pack(">II", d8n, catalog_len)
+        + b"\xff" * 8
+        + b"\x00" * 8
+    )
+    catalog = NESTED_CB0001 + struct.pack(
+        ">7I", 1, 0, 0xE7, 0xE7, 0, 0, catalog_len
+    ) + TRAILER_MARKER
+    tail126 = registration_block() + b"\x00" * (126 - 41)
+    return header + body + catalog + tail126
+
+
+def _record_sets_store(variant: str) -> bytes:
+    """Two independent record sets, no pool group (dyn-77 pilot fixture).
+
+    Each set is a token-bearing list node with its OWN element space and
+    its own facet records in ``[region_end, next token node)`` -- the
+    dyn-76 record-set shape (Nut-Z04: 32 such sets, no ``01 06`` group).
+    Set 1 is the 12-point box translated +200 in y.
+
+    - ``...-two-record-sets``: both sets well-formed.  The shipped
+      single-rep reading exports set 0 only (``find_list_node`` is the
+      largest payload before the first strip header); the opt-in path
+      exports both as independent components.
+    - ``...-two-record-sets-malformed-second``: set 1's declared write
+      count overruns its payload -- the shipped reading still exports
+      set 0 unchanged, the opt-in path fails closed on set 1.
+    """
+    elements0 = _composite_elements(COMPOSITE_POINTS)
+    payload0 = _composite_node_payload(elements0)
+    pts1 = [(x, y + 200.0, z) for x, y, z in COMPOSITE_POINTS]
+    elements1 = _composite_elements(pts1)
+    payload1 = _composite_node_payload(
+        elements1,
+        write_count_override=(
+            17 + 2 if variant.endswith("malformed-second") else None
+        ),
+    )
+    body = (
+        b"\x04\x04\xfd\xff"
+        + payload0
+        + b"".join(
+            _facet_record(marker, normal, refs) for marker, normal, refs in COMPOSITE_FACES
+        )
+        + b"\x04\x04\xfd\xff"
+        + payload1
+        + b"".join(
+            _facet_record(marker, normal, refs) for marker, normal, refs in COMPOSITE_FACES
+        )
+    )
     catalog_len = NESTED_CATALOG_LEN
     d8n = 32 + len(body)
     header = (

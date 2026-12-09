@@ -3675,6 +3675,227 @@ def _decode_per_rep(
     return points, triangles, degenerate, info
 
 
+@dataclasses.dataclass(frozen=True)
+class RecordSetComponent:
+    """One independently decoded token-node record set (dyn-77 pilot).
+
+    A record set is a token-bearing list node's decoded point territory
+    plus the facet records in ``[region_end, next token node)`` (the
+    same territory law :func:`_decode_per_rep` uses).  Every field is
+    LOCAL to the set: ``points`` is its own written-point list,
+    ``triangles`` index it, and ``tri_face_ids``/``face_meta`` are its
+    own face-id space starting at 0.  ``centroid``/``bbox_*`` carry the
+    set's placement, so merging components must offset point ids and
+    namespace face ids rather than overwrite them.
+    """
+
+    component_id: int
+    node_offset: int
+    region_end: int
+    territory_end: int
+    decode_law: str
+    element_count: int
+    points: tuple
+    triangles: tuple
+    tri_face_ids: tuple
+    face_meta: dict
+    write_count: int
+    table_bytes: int
+    facet_candidates: int
+    facet_records: int
+    facet_records_extended: int
+    skipped_markers: dict
+    loop_stats: dict
+    degenerate: int
+    centroid: tuple
+    bbox_min: tuple
+    bbox_max: tuple
+
+    @property
+    def face_ids(self) -> tuple[int, ...]:
+        return tuple(sorted(set(self.tri_face_ids)))
+
+
+def decode_record_sets(data, span, groups=(), *, track_faces=False):
+    """Opt-in pilot: every token-node record set of one store, decoded.
+
+    This is the dyn-77 export path built on the dyn-76 evidence: a
+    no-pool composite store (``pool_group_count == 0``) can carry many
+    token-bearing list nodes, each with a private element space and its
+    own facet territory.  The shipped single-rep reading exports exactly
+    one of them (:func:`find_list_node` picks the largest payload before
+    the first strip header); this function returns ALL of them as
+    independent components, each with local point/face ids and its own
+    placement.
+
+    Deliberately narrow and fail-closed:
+
+    * A store with ``01 06`` pool groups is refused: the per-rep reading
+      owns those token nodes, so a second reading would be ambiguous
+      (no double decoding).
+    * Every token node must decode under :func:`_decode_rep_node`; its
+      point territory must end before the next token node; its gated
+      references must resolve inside its OWN element space; it must
+      produce at least one triangle.  Any failure raises
+      ``undecoded-variant`` naming the set and the reason -- no partial
+      export, no guessing.
+    * ``pool_group_count`` is 0, so no record set is claimed as a proven
+      CATPart body; each is a solid CANDIDATE.
+
+    Returns ``(components, info)``.  The default export path never calls
+    this function, so its output is untouched.
+    """
+    lo, hi = span.body_lo, span.body_hi
+    if groups:
+        raise ExportError(
+            "undecoded-variant",
+            f"record-set export is ambiguous for a store with {len(groups)} "
+            "01 06 pool group(s): the per-rep reading owns those token "
+            "nodes (the dyn-77 pilot is defined for no-pool stores only)",
+        )
+    scanned = _scan_token_nodes(data, lo, hi)
+    if not scanned:
+        raise ExportError(
+            "undecoded-variant",
+            "record-set export needs at least one token-bearing list node; "
+            "none found in the store body",
+        )
+    positions = [npos for npos, _p, _c1, _c2 in scanned]
+    components: list[RecordSetComponent] = []
+    for index, (npos, payload, c1, _c2) in enumerate(scanned):
+        record, failure = _decode_rep_node(payload, c1, [])
+        if record is None:
+            raise ExportError(
+                "undecoded-variant",
+                f"record set {index} at {npos} does not decode under the "
+                f"committed table layout or the stage-8 extent/raw/flat "
+                f"laws: {failure}",
+            )
+        region_end = npos + 4 + record["region_end_rel"]
+        territory_end = positions[index + 1] if index + 1 < len(positions) else hi
+        if region_end > territory_end:
+            raise ExportError(
+                "undecoded-variant",
+                f"record set {index} at {npos}: its point region ends at "
+                f"{region_end}, past the next token node {territory_end} -- "
+                "the record-set territory is ambiguous (overlapping sets)",
+            )
+        records, n_hdrs = parse_strip_records(
+            data, region_end, territory_end, c1, elements=record["elements"]
+        )
+        extended, ext_cands = parse_extended_facet_records(
+            data,
+            region_end,
+            territory_end,
+            c1,
+            elements=record["elements"],
+            shipped_spans=_short_record_spans(
+                data, region_end, territory_end, records
+            ),
+        )
+        grefs = [r for _o, mk, _n, _c, refs, _w in records if mk in GATED for r in refs]
+        grefs += [r for rec in extended for r in rec.refs]
+        if grefs and max(grefs) >= c1:
+            raise ExportError(
+                "undecoded-variant",
+                f"record set {index} at {npos}: facet references beyond its "
+                f"own element space (max ref {max(grefs)} >= element count "
+                f"{c1}); the set is malformed (M2b identity per set)",
+            )
+        points = tuple(record["pts"])
+        if not points:
+            raise ExportError(
+                "undecoded-variant",
+                f"record set {index} at {npos}: no written points in its "
+                "element space",
+            )
+        tracker = _FaceTracker() if track_faces else None
+        triangles, degenerate, stats = _triangulate(
+            record["elements"],
+            records,
+            extended=extended,
+            track_faces=track_faces,
+            tracker=tracker,
+        )
+        tri_face_ids = tuple(stats.pop("_tri_face_ids", ()))
+        face_meta = dict(stats.pop("_face_meta", {}))
+        dup = stats.pop("dup_pin", None)
+        if dup is not None and dup["loops"]:
+            triangles = triangles + dup["triangles"]
+            if track_faces:
+                tri_face_ids += tuple(dup.get("tri_face_ids", ()))
+            degenerate += dup["degenerate"]
+            stats["loops_exported"] = stats.get("loops_exported", 0) + dup["loops"]
+            stats["loops_curve_entry"] = (
+                stats.get("loops_curve_entry", 0) - dup["loops"]
+            )
+        if not triangles:
+            raise ExportError(
+                "undecoded-variant",
+                f"record set {index} at {npos}: no exportable triangle -- "
+                f"{len(records)} short record(s), {len(extended)} extended "
+                "record(s); the set is not a solid candidate",
+            )
+        skipped_markers: dict[int, int] = {}
+        for _o, mk, _n, _c, _refs, _w in records:
+            if mk not in EXPORTED_SHORT_MARKERS and mk not in RELAXED_SHORT_MARKERS:
+                skipped_markers[mk] = skipped_markers.get(mk, 0) + 1
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        zs = [p[2] for p in points]
+        components.append(
+            RecordSetComponent(
+                component_id=index,
+                node_offset=npos,
+                region_end=region_end,
+                territory_end=territory_end,
+                decode_law=record["law"],
+                element_count=c1,
+                points=points,
+                triangles=tuple(triangles),
+                tri_face_ids=tri_face_ids,
+                face_meta=face_meta,
+                write_count=record["write_count"],
+                table_bytes=record["table_bytes"],
+                facet_candidates=n_hdrs + ext_cands,
+                facet_records=len(records),
+                facet_records_extended=len(extended),
+                skipped_markers=skipped_markers,
+                loop_stats=dict(stats),
+                degenerate=degenerate,
+                centroid=(
+                    sum(xs) / len(xs),
+                    sum(ys) / len(ys),
+                    sum(zs) / len(zs),
+                ),
+                bbox_min=(min(xs), min(ys), min(zs)),
+                bbox_max=(max(xs), max(ys), max(zs)),
+            )
+        )
+    info = {
+        "stage": "identity-record-sets",
+        "record_set_count": len(scanned),
+        "record_sets_exported": len(components),
+        "pool_group_count": 0,
+        "element_decl": sum(c.element_count for c in components),
+        "node_points": sum(len(c.points) for c in components),
+        "curve_entries": sum(
+            c.element_count - len(c.points) for c in components
+        ),
+        "write_count": sum(c.write_count for c in components),
+        "table_bytes": sum(c.table_bytes for c in components),
+        "facet_candidates": sum(c.facet_candidates for c in components),
+        "facet_records": sum(
+            c.facet_records + c.facet_records_extended for c in components
+        ),
+        "degenerate_triangles": sum(c.degenerate for c in components),
+        "record_set_decode_laws": [
+            f"{c.component_id}:{c.decode_law}" for c in components
+        ],
+    }
+    return tuple(components), info
+
+
 # --- stage-6: the walk-mismatch residue's raw-array law (stage 4a,
 # integrated 2026-11-12, #34) -------------------------------------------
 #
