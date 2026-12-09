@@ -45,14 +45,33 @@ for everyone who receives CATIA files without owning a CATIA seat.
 | **L2 — mesh export** (`catpart-export` → binary PLY) | 90.44% Dev (1,249/1,381) produce a **non-empty manifold mesh**; held-out 57/61 — **one repository** (`Guilherme115/Motor-V6`, R20/R21 only, 61 of 1,442 parts = 4.2%). Run `20261129T192008Z-6b280b` (2026-11-29). Phase 4 closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%). **L2 is a sanity gate, not geometric fidelity** — see the breakdown below. | [close-out](docs/evidence/2026-11-13-phase4-close.md), [honesty audit](docs/evidence/audit-honesty.md) |
 | **Part viewer** (WASM, in the browser) | Full-corpus parity on the current decoder (2026-11-29, `93760ce`): Python ≡ native Rust **3,266/3,266** (summary parsed-equal, PLY byte-identical, error classes); Python ≡ the shipped WASM bundle **1,442/1,442** parts (summary incl. the `quality` block, f32 vertex and u32 triangle buffers, and per-triangle native colors on the 80 parts that carry them). The first pass found 6 summary-only divergences (a split-skip counter and two WASM serialization gaps), fixed before the second. | [Phase 3 parity](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md#3-parity-on-the-full-corpus-agentvm2) |
 | **Assembly viewer** (`.CATProduct`, multi-file) | Folder/`.zip` drag-drop ingestion, decoded `[tx, ty, tz, qw, qx, qy, qz]` transforms (f64le, w-first quaternion), GPU-instanced rendering, exploded view, 4-state classification tree; P4 Assembly Bar met on the 2026-11-16 acceptance set. **Fixed 2026-11-29:** the 3 instances the submarine STEP oracle rotates (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) were shown as `identity`; a rotation-bearing shared body that cannot be attributed now decodes `undecodable` (STEP-refuted identities 3 → 0; 17 sibling instances in the same documents also become `undecodable`, because their identity was not derivable from the bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [bar](docs/evidence/2026-11-14-p4-assembly-bar.md), [W9 oracle](docs/evidence/2026-11-22-w9-step-assemblies.md) |
-| **L3 — B-rep constructs** | Of the 23 frozen constructs: **14 decoded · 3 documented negative · 6 documented open · 0/1,442 exact STEP solids**. | [close-out](docs/evidence/2026-11-18-phase7-close.md) |
-| **STEP export** | **Faceted STEP only (triangle mesh, not exact B-rep).** | [close-out](docs/evidence/2026-11-18-phase7-close.md) |
+| **L3 — B-rep constructs** | Phase 7 closed 2026-11-18 with 23/23 construct classes resolved (14 decoded · 3 negative · 6 open). Its **0/1,442 exact STEP** figure is a dated close-out baseline, not a current corpus result. | [close-out](docs/evidence/2026-11-18-phase7-close.md), [current exact STEP progress](docs/exact-step-progress.md) |
+| **STEP export** | `catpart-export` writes a binary PLY mesh and prints a JSON summary; faceted STEP is produced by a separate workflow. Exact B-rep STEP generation is under opt-in research; the current whole-Dev result is pending a rerun under the corrected Rule 1 and signed-volume checks. | [current exact STEP progress](docs/exact-step-progress.md) |
+
+### Exact STEP work — current status (2026-12-09)
+
+The project is measuring whether decoded CATIA geometry can produce exact,
+OCCT-valid STEP solids. This work is separate from the shipped faceted mesh
+export. Keep the three scoreboards distinct:
+
+| Measure | Latest measured result | What it means |
+|---|---|---|
+| Whole Dev corpus (1,381 parts) | **502 exact** in wave 5 (2026-12-07); historical result under the earlier Rule 1 contract. Current count is **pending rerun** after the Rule 1 and signed-volume corrections. | Do not present 502/1,381 as the current score. |
+| Opt-in record-set probe | The dyn-81 run recorded **92/92 candidates + 2 controls** passing Rules 1–3; 984 emitted faces across 94 rows. | A bounded pre-fix run, not 94 corpus parts or proof that record sets are CATIA bodies. Its surfaces and names remain eligible under the corrected Rule 1; a rerun has not been made. |
+| TR-1700 / Issue #83 | **Historical verdict: 0/9 STEP files** exceeded 50% matched oracle faces (strict and half-cylinder metrics). Target: at least 5/9. | The verdict predates the Rule 1 correction and needs a current-contract rerun. Separate CATIA-fidelity goal; exact-solid validity does not imply oracle-face matching. |
+
+Recent changes merged to `main`: mixed compact see-body decoder recovery (#185),
+the opt-in record-set exact-STEP probe (#187), restoration of the preregistered
+Rule 1 contract (#189), and signed mesh-volume handling (#188). The next
+scorekeeping step is a full Dev rerun under the current rules. The evidence,
+definitions, and next steps live in the [exact STEP progress page](docs/exact-step-progress.md).
 
 > **L3 quadrics are recognized from the tessellation, not read as exact
 > B-rep records.** The cylinders, cones and spheres counted as "decoded"
-> are fitted to CATIA's stored triangles; no exact analytic surface,
-> trimming curve or solid is read from the file. Exact STEP solids: 0 of
-> 1,442 parts.
+> are fitted to CATIA's stored triangles; that construct-coverage result
+> does not establish exact solids. The Phase 7 close-out measured 0/1,442
+> exact STEP solids on 2026-11-18; the current post-v1 exact STEP score is
+> pending a full Dev rerun ([progress](docs/exact-step-progress.md)).
 
 ### What an L2 pass means — quality breakdown (Dev, 1,381 parts)
 
@@ -191,10 +210,11 @@ artifact, cited as path:line. The terminal-scope statement is
 [ADR-0004](docs/adr/0004-terminal-state-web-viewer.md).
 
 - **Exact geometry / manufacturing (B-rep, STEP AP203/AP214 solids):** the
-  output is triangles. Exact STEP solids: 0 of 1,442 parts; 0/76 closed
-  shells satisfy the loop-segment B-rep pairing law and the exporter
-  refuses rather than invents topology
-  ([docs/ROADMAP.md:288-290](docs/ROADMAP.md)). The shipped STEP surface
+  default output is triangles. The Phase 7 close-out measured 0/1,442 exact
+  STEP solids; the current full-Dev result is pending a rerun. At that close,
+  0/76 closed shells satisfied the loop-segment B-rep pairing law and the
+  exporter refused rather than inventing topology
+  ([docs/ROADMAP.md:288-294](docs/ROADMAP.md), [current status](docs/exact-step-progress.md)). The shipped STEP surface
   is faceted (53/1,442) and carries no product structure
   ([docs/releases/v1.0.md:239-247](docs/releases/v1.0.md)).
 - **Metrology and tolerances:** an L2 pass certifies topology legality —
@@ -202,8 +222,9 @@ artifact, cited as path:line. The terminal-scope statement is
   the real geometry
   ([docs/releases/v1.0.md:182-186](docs/releases/v1.0.md)). 84 passing Dev
   parts declined geometry and 732 depend on the `dup-pin` inference
-  (`README.md:78-80`); only two parts have a valid external reference and
-  those figures hold only for them (`README.md:94-99`). Always read the
+  ([README.md:97-98](README.md#L97-L98)); only two parts have a valid
+  external reference and those figures hold only for them
+  ([README.md:113-124](README.md#L113-L124)). Always read the
   export summary's `quality` block and warnings.
 - **Files whose payload holds no meshable content:** the Phase-4 close
   byte-closed the failure families — 128 no-pool stores carry zero facet
@@ -236,7 +257,7 @@ artifact, cited as path:line. The terminal-scope statement is
   R25–R32 have 5 parts in Dev and the no-marker band is 0/7 in held-out
   v2; R33–R35 are untested — no candidate source was found
   (L2-by-version table, blind spot and baseline-B bands above,
-  `README.md:121-154`;
+  [README.md:140-154](README.md#L140-L154);
   [docs/design/heldout-v2.md:65-67](docs/design/heldout-v2.md)).
 - **Extracting geometry from a `.CATProduct` itself:** products carry no
   geometry store — census 0/382, 0/374 name-table hierarchy — and the
@@ -304,7 +325,7 @@ curve overlay, in-browser sanity gate, exploded assembly view.
 | L2 | Geometry basics: renderable meshes; **faceted STEP (triangle mesh, not exact B-rep)** | closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%); current rate 90.44% (run 20261129T192008Z-6b280b) |
 | Phase 5 (Viewer: Parts) | Client-side .CATPart parsing in WebAssembly, 3D WebGL render | done (Phase 5) |
 | Phase 6 (Assemblies) | Client-side .CATProduct parsing, multi-part instancing, 3D placement | done (Phase 6) |
-| L3 | B-rep constructs: topology graph + **faceted STEP (not exact B-rep)** | closed 2026-11-18 as construct coverage — 14 decoded · 3 negative · 6 open · 0/1,442 exact STEP solids |
+| L3 | B-rep constructs: topology graph + **faceted STEP (not exact B-rep)** | Phase 7 construct coverage closed 2026-11-18 — 14 decoded · 3 negative · 6 open. Exact STEP progress is tracked separately; current corpus rerun pending. |
 
 ## Progress
 

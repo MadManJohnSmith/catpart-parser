@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exact STEP progress — catpart-parser</title>
+<meta name="description" content="Current evidence and next steps for exact STEP solids and CATIA face fidelity in catpart-parser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page"><div class="wrap">
+  <nav data-page="exact-step"></nav>
+
+  <header class="hero">
+    <h1>Exact STEP <span class="grad">progress</span></h1>
+    <p class="sub">A plain-language status page for the work after v1.0. It separates the whole-Dev score, the record-set experiment, and the CATIA oracle goal so that a result in one track is not mistaken for progress in another.</p>
+    <p class="section-sub">Snapshot: 2026-12-09 · code baseline <code>main@ab7ee3d</code></p>
+  </header>
+
+  <div class="panel">
+    <h2>What success means</h2>
+    <p class="lede"><strong>Exact-solid track:</strong> produce STEP B-reps that pass the preregistered surface-eligibility, OCCT validity, volume, and vertex-distance checks. The official Dev population is 1,381 parts.</p>
+    <p class="lede"><strong>CATIA fidelity track (Issue #83):</strong> match more than 50% of oracle faces on at least 5 of 9 TR-1700 STEP files. A valid solid is not automatically a face match to CATIA's output.</p>
+    <p class="section-sub">Development uses Dev and the TR-1700 oracle. Held-out v1 is reserved for the final evaluation; held-out v2 remains unopened.</p>
+  </div>
+
+  <h2 class="section">Three separate scoreboards</h2>
+  <table class="road">
+    <tr><th>Track</th><th>Latest measured result</th><th>How to read it</th></tr>
+    <tr><td>Whole Dev exact STEP</td><td><strong>502 / 1,381 (36.35%)</strong><br>Wave 5, 2026-12-07</td><td>Historical baseline under the earlier Rule 1 contract. No full-Dev rerun has measured the current rules yet.</td></tr>
+    <tr><td>Opt-in record-set probe</td><td><strong>92 / 92 candidates + 2 / 2 controls</strong><br>984 emitted faces across 94 rows</td><td>The dyn-81 run passed Rules 1–3 before later fixes. Its surfaces/names are eligible and mesh volumes positive under the current contract, but it has not been rerun. A record-set territory is not proven to be a distinct CATIA body or a new corpus part.</td></tr>
+    <tr><td>TR-1700 / Issue #83</td><td><strong>Historical: 0 / 9</strong> exceeded 50% matched faces under strict and half-cylinder metrics</td><td>The committed verdict predates the Rule 1 correction. Re-evaluate it under the current contract. Target: at least 5 / 9.</td></tr>
+  </table>
+
+  <div class="panel">
+    <h2>What changed recently</h2>
+    <ul class="section-sub">
+      <li><strong>#185 · dyn-80:</strong> recover measured mixed split-table `0x50` see-body records.</li>
+      <li><strong>#187 · dyn-77/dyn-81:</strong> add opt-in record-set component export and validate a fixed sample through the existing exact STEP and OCCT path.</li>
+      <li><strong>#189 · dyn-121:</strong> restore the preregistered Rule 1 surface eligibility and validate numeric provenance fields. Exporter support for revolution surfaces remains, but Rule 1 does not count them; B-spline surfaces must be byte-decoded.</li>
+      <li><strong>#188 · dyn-123:</strong> preserve signed mesh volume so inward winding cannot pass by comparing its absolute volume.</li>
+    </ul>
+    <p class="section-sub">These changes are merged to <code>main</code>. <code>catpart-export</code> writes a binary PLY mesh and JSON summary; faceted STEP is a separate workflow, and exact B-rep STEP remains opt-in research.</p>
+  </div>
+
+  <h2 class="section">What happens next</h2>
+  <ol class="section-sub">
+    <li>Run the full 1,381-part Dev evaluation under the current Rule 1 and signed-volume behavior, then publish its row-level CSV and checked summary.</li>
+    <li>Recompute the TR-1700 Issue #83 verdict under the current contract, preserving separate strict and half-cylinder scores.</li>
+    <li>Keep record-set results labeled as candidates until CATIA body identity is established. Any default exporter adoption needs a measured before/after evaluation.</li>
+  </ol>
+
+  <h2 class="section">Evidence</h2>
+  <ul class="section-sub">
+    <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/exact-step-progress.md">Full status, definitions, and reproduction commands</a></li>
+    <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/data/exact-step-wave5-dev-parts.csv">Wave-5 Dev parts CSV</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-12-07-exact-step-wave5-dev-run.md">wave-5 note</a></li>
+    <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/data/dyn81-record-set-exact.csv">dyn-81 probe detail CSV</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-12-08-dyn-81-record-set-exact.md">dyn-81 note</a></li>
+    <li><a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/data/issue83-verdict-per-step.csv">Issue #83 per-STEP CSV</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-12-07-issue83-verdict.md">verdict note</a></li>
+  </ul>
+
+  <p class="section-sub">All changes above were merged to <code>main</code> by the snapshot date. GitHub showed no open pull requests when this page was prepared.</p>
+  <footer data-common></footer>
+</div></div>
+<script src="common.js"></script>
+</body>
+</html>
