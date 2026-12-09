@@ -62,6 +62,14 @@ still applies to each of them):
    color is claimed from it.  Where the block is node-final (nothing
    follows but the terminator) the preceding record still refuses —
    the variant closes exactly the 4/6 measured rows.
+8. An ``extra <= 256`` ``0x50`` header (the W26 up-front class) may
+   carry the split-table body when it mixes strips and fans (``ns > 0
+   and nf > 0``).  The up-front reading is always tried first; the
+   split reading is committed only when it ends exactly at the same
+   record boundary and every ref/count passes the same guards (the two
+   measured ``FlangeForVirtualUsage`` records, ``nt=45/ns=30/nf=2``,
+   ``extra=18``).  Records that close exactly up front never reach the
+   fallback, and every currently accepted record keeps its reading.
 
 Fail-closed: a node that does not walk exact is skipped, a record that
 does not close byte-exact is not emitted, every emitted member passes the
@@ -266,6 +274,104 @@ class _KeepResolver:
         return self._origin_rank
 
 
+def _read_ref(data: bytes, p: int, width: int) -> tuple[int, int]:
+    """One topology reference at ``p``: u8, or u16be on a wide node."""
+    if width == 1:
+        return data[p], p + 1
+    return int.from_bytes(data[p : p + 2], "big"), p + 2
+
+
+def _decode_loop_tables(
+    data: bytes,
+    p: int,
+    rend: int,
+    width: int,
+    n_strips: int,
+    n_fans: int,
+    *,
+    split: bool,
+    resolver: _KeepResolver,
+    points: list[tuple[float, float, float]],
+) -> tuple[bool, int, list[tuple[int, int, int]], int]:
+    """Walk a record's strip/fan tables under one of the two body orders.
+
+    ``split=False`` is the W26 up-front law: one counts table holding the
+    strips' and fans' counts, then their values in the same order.
+    ``split=True`` is the W28 split law: the strips' counts and values,
+    then the fans' counts and values.  The caller's byte-exact closure
+    gate alone decides whether either reading is the record's body.
+    """
+    tris: list[tuple[int, int, int]] = []
+    degenerate = 0
+    ok = True
+
+    def read_count(at: int) -> int:
+        if width == 1:
+            return data[at]
+        return int.from_bytes(data[at : at + 2], "big")
+
+    if split:
+        for phase, count_n in ((0, n_strips), (1, n_fans)):
+            if not ok:
+                break
+            cnts = []
+            for _ in range(count_n):
+                if p + width > rend:
+                    ok = False
+                    break
+                c = read_count(p)
+                p += width
+                cnts.append(c)
+            if not ok:
+                break
+            for c in cnts:
+                if c < 3 or p + c * width > rend:
+                    ok = False
+                    break
+                rloop = []
+                for _j in range(c):
+                    r, p = _read_ref(data, p, width)
+                    rr = resolver.resolve(r)
+                    if rr is None:
+                        ok = False
+                        break
+                    rloop.append(rr)
+                if not ok:
+                    break
+                kind_m = 0x42 if phase == 0 else 0x4C
+                t, d = composite._loop_triangles(kind_m, rloop, points)
+                tris.extend(t)
+                degenerate += d
+    else:
+        if p + (n_strips + n_fans) * width > rend:
+            ok = False
+        else:
+            cnts = []
+            for _ in range(n_strips + n_fans):
+                c = read_count(p)
+                p += width
+                cnts.append(c)
+            for s_i, c in enumerate(cnts):
+                if c < 3 or p + c * width > rend:
+                    ok = False
+                    break
+                rloop = []
+                for _j in range(c):
+                    r, p = _read_ref(data, p, width)
+                    rr = resolver.resolve(r)
+                    if rr is None:
+                        ok = False
+                        break
+                    rloop.append(rr)
+                if not ok:
+                    break
+                kind_m = 0x42 if s_i < n_strips else 0x4C
+                t, d = composite._loop_triangles(kind_m, rloop, points)
+                tris.extend(t)
+                degenerate += d
+    return ok, p, tris, degenerate
+
+
 def _scan(data: bytes) -> SeeBodyScan | None:
     nodes = _find_cgr_nodes(data)
     if not nodes:
@@ -335,11 +441,6 @@ def _scan(data: bytes) -> SeeBodyScan | None:
         points: list[tuple[float, float, float]] = []
         resolver = _KeepResolver(elems, points)
 
-        def _read_ref(p: int) -> tuple[int, int]:
-            if width == 1:
-                return data[p], p + 1
-            return int.from_bytes(data[p : p + 2], "big"), p + 2
-
         guard = mesh.EdgeGuard()
         node_tris: list[tuple[int, int, int]] = []
         node_cols: list[tuple[int, int, int]] = []
@@ -374,9 +475,9 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                 if p + 3 * width > rend:
                     ok = False
                     break
-                a, p = _read_ref(p)
-                b, p = _read_ref(p)
-                c, p = _read_ref(p)
+                a, p = _read_ref(data, p, width)
+                b, p = _read_ref(data, p, width)
+                c, p = _read_ref(data, p, width)
                 ra, rb, rc = resolver.resolve(a), resolver.resolve(b), resolver.resolve(c)
                 if ra is None or rb is None or rc is None:
                     ok = False
@@ -401,7 +502,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                                 break
                             rloop = []
                             for _j in range(c):
-                                r, p = _read_ref(p)
+                                r, p = _read_ref(data, p, width)
                                 rr = resolver.resolve(r)
                                 if rr is None:
                                     ok = False
@@ -412,67 +513,56 @@ def _scan(data: bytes) -> SeeBodyScan | None:
                             t, degenerate = composite._loop_triangles(0x42, rloop, points)
                             rec_tris.extend(t)
                             rec_degenerate += degenerate
-                elif fmt == "split":
-                    # formats A / A-51: the strips' counts + their values,
-                    # then the fans' counts + their values
-                    for phase, count_n in ((0, n_strips), (1, n_fans)):
-                        if not ok:
-                            break
-                        cnts = []
-                        for _ in range(count_n):
-                            if p + width > rend:
-                                ok = False
-                                break
-                            c = data[p] if width == 1 else int.from_bytes(data[p : p + 2], "big")
-                            p += width
-                            cnts.append(c)
-                        if not ok:
-                            break
-                        for c in cnts:
-                            if c < 3 or p + c * width > rend:
-                                ok = False
-                                break
-                            rloop = []
-                            for _j in range(c):
-                                r, p = _read_ref(p)
-                                rr = resolver.resolve(r)
-                                if rr is None:
-                                    ok = False
-                                    break
-                                rloop.append(rr)
-                            if not ok:
-                                break
-                            kind_m = 0x42 if phase == 0 else 0x4C
-                            t, degenerate = composite._loop_triangles(kind_m, rloop, points)
-                            rec_tris.extend(t)
-                            rec_degenerate += degenerate
                 else:
-                    if p + (n_strips + n_fans) * width > rend:
-                        ok = False
-                    else:
-                        cnts = []
-                        for _ in range(n_strips + n_fans):
-                            c = data[p] if width == 1 else int.from_bytes(data[p : p + 2], "big")
-                            p += width
-                            cnts.append(c)
-                        for s_i, c in enumerate(cnts):
-                            if c < 3 or p + c * width > rend:
-                                ok = False
-                                break
-                            rloop = []
-                            for _j in range(c):
-                                r, p = _read_ref(p)
-                                rr = resolver.resolve(r)
-                                if rr is None:
-                                    ok = False
-                                    break
-                                rloop.append(rr)
-                            if not ok:
-                                break
-                            kind_m = 0x42 if s_i < n_strips else 0x4C
-                            t, degenerate = composite._loop_triangles(kind_m, rloop, points)
-                            rec_tris.extend(t)
-                            rec_degenerate += degenerate
+                    loop_start = p
+                    prefix_len = len(rec_tris)
+                    prefix_degenerate = rec_degenerate
+                    loop_point_len = len(points)
+                    loop_origin_rank = resolver._origin_rank
+                    loop_ok, p, loop_tris, loop_degenerate = _decode_loop_tables(
+                        data,
+                        p,
+                        rend,
+                        width,
+                        n_strips,
+                        n_fans,
+                        split=(fmt == "split"),
+                        resolver=resolver,
+                        points=points,
+                    )
+                    ok = loop_ok
+                    rec_tris.extend(loop_tris)
+                    rec_degenerate += loop_degenerate
+                    if (
+                        flag == 0x50
+                        and fmt == "upfront"
+                        and n_strips > 0
+                        and n_fans > 0
+                        and not (ok and p in (rend, rend - 1))
+                    ):
+                        # The measured extra <= 256 mixed records carry the
+                        # split-table body; retry that ordering only after
+                        # the up-front reading missed exact closure.  The
+                        # same-signature 0x51 tails are unverified and stay
+                        # outside this fallback.
+                        del rec_tris[prefix_len:]
+                        rec_degenerate = prefix_degenerate
+                        del points[loop_point_len:]
+                        resolver._origin_rank = loop_origin_rank
+                        p = loop_start
+                        ok, p, loop_tris, loop_degenerate = _decode_loop_tables(
+                            data,
+                            p,
+                            rend,
+                            width,
+                            n_strips,
+                            n_fans,
+                            split=True,
+                            resolver=resolver,
+                            points=points,
+                        )
+                        rec_tris.extend(loop_tris)
+                        rec_degenerate += loop_degenerate
             if ok and p in (rend, rend - 1):
                 tot_exact += 1
             if ok and p in (rend, rend - 1) and rec_tris and guard.admit(rec_tris):
