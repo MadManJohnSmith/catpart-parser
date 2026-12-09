@@ -1,5 +1,5 @@
 /* Shared chrome for the catpart-parser Pages site: nav, footer, helpers.
-   Each page carries <nav data-page="index|format|viewer|gallery|evidence|grind"></nav>
+   Each page carries <nav data-page="index|format|viewer|gallery|evidence|grind|exact-step"></nav>
    and a <footer data-common></footer> placeholder. */
 (function () {
   var PAGES = [
@@ -9,6 +9,7 @@
     ["gallery", "Gallery", "gallery.html"],
     ["evidence", "Evidence", "evidence.html"],
     ["grind", "The grind", "grind.html"],
+    ["exact-step", "Exact STEP", "exact-step.html"],
     ["repo", "GitHub", "https://github.com/MadManJohnSmith/catpart-parser"],
   ];
   var current = document.querySelector("nav[data-page]");
