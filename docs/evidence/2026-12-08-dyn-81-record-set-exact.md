@@ -2,8 +2,8 @@
 
 **Date**: 2026-12-08
 **Status**: COMPLETE, opt-in research probe. Default exporters, caps,
-thresholds, `check.sh` behaviour and the TR-1700 fidelity matcher are
-untouched.
+thresholds and the TR-1700 fidelity matcher are untouched. `check.sh`
+now includes the dyn-81 evidence checker.
 
 **Question** (dyn-77 leftover): the 92 pre-registered record-set
 components are closed manifold candidates, but the pilot exported only
