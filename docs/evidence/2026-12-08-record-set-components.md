@@ -8,7 +8,7 @@ triangulate to a closed manifold solid and match the 32 oracle
 placements, but the shipped mesh exports only one set. Can every set be
 exported as its own component WITHOUT touching the default output?
 
-**Answer**: **yes, as a strictly opt-in side path.** 
+**Answer**: **yes, as a strictly opt-in side path.**
 `catpart.geometry.export.export_record_set_components` decodes every
 token-node record set of a no-pool store into independent components,
 each in its own point/face id space with its own placement. The default

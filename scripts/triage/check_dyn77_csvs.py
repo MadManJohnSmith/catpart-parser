@@ -70,6 +70,24 @@ def _quantile(values, q: float) -> float:
     return ordered[lo] * (1 - (pos - lo)) + ordered[hi] * (pos - lo)
 
 
+def _lattice(comps: list[dict]) -> tuple[list[int], bool]:
+    """Recompute the generator's rounded-centroid lattice from detail rows."""
+    centroids = [
+        tuple(round(float(row[f"centroid_{axis}_mm"]), 4) for axis in "xyz")
+        for row in comps
+    ]
+    axes = [{point[index] for point in centroids} for index in range(3)]
+    dims = [len(values) for values in axes]
+    full = (
+        math.prod(dims) == len(centroids)
+        and len(set(centroids)) == len(centroids)
+    )
+    if full:
+        grid = {(x, y, z) for x in axes[0] for y in axes[1] for z in axes[2]}
+        full = grid == set(centroids)
+    return dims, full
+
+
 def _check(rows: dict, headers: dict) -> None:
     _require(headers["components"] == COMPONENT_HEADER, "components header")
     _require(headers["summary"] == SUMMARY_HEADER, "summary header")
@@ -129,8 +147,15 @@ def _check(rows: dict, headers: dict) -> None:
             f"{stem}: conclusion",
         )
         _require(row["occt_volume"] == "", f"{stem}: invented OCCT volume")
-        dims = [int(x) for x in row["lattice_dims"].split(";")]
-        _require(math.prod(dims) >= n, f"{stem}: lattice dims")
+        dims, full = _lattice(comps)
+        _require(
+            row["lattice_dims"] == ";".join(map(str, dims)),
+            f"{stem}: lattice dims disagree with component centroids",
+        )
+        _require(
+            row["lattice_full"] == str(int(full)),
+            f"{stem}: lattice_full disagrees with component centroids",
+        )
 
     cohort = rows["cohort"]
     _require(len(cohort) == 5, f"cohort rows: {len(cohort)}")
@@ -149,6 +174,13 @@ def _check(rows: dict, headers: dict) -> None:
         if row["cohort_role"] == "dyn76-record-sets":
             _require(row["opt_in_run"] == "1", "cohort: dyn-76 not run")
             _require(row["file_available"] == "1", "cohort: dyn-76 file")
+            summary_row = next(
+                s for s in summary if s["catpart_stem"] == row["catpart_stem"]
+            )
+            _require(
+                row["source_id"] == f"sha256:{summary_row['catpart_sha256']}",
+                f"{row['catpart_stem']}: cohort source id disagrees with summary",
+            )
             expected = int(
                 next(
                     s["components_exported"]
