@@ -1,0 +1,6 @@
+cohort_role,catpart_stem,rows,exact_ok,emitter_refused,validation_failed,error,rule1_ok_rows,rule2_ok_rows,rule3_ok_rows,rule1_fail_rows,rule2_fail_rows,rule3_fail_rows,refusal_rows,solid_count,face_count,surface_counts,provenance_counts
+dyn76-record-sets,MD-Div-nut-Midd,28,28,0,0,0,28,28,28,0,0,0,0,28,280,CYLINDRICAL_SURFACE=28;PLANE=252,decoded=252;fitted=28
+dyn76-record-sets,Nut-Z04,32,32,0,0,0,32,32,32,0,0,0,0,32,320,CYLINDRICAL_SURFACE=32;PLANE=288,decoded=285;fitted=35
+dyn76-record-sets,Nut-Z04B,32,32,0,0,0,32,32,32,0,0,0,0,32,320,CYLINDRICAL_SURFACE=32;PLANE=288,decoded=283;fitted=37
+previously-exact-control,TUBE (1),1,1,0,0,0,1,1,1,0,0,0,0,1,4,CYLINDRICAL_SURFACE=2;PLANE=2,decoded=2;fitted=2
+refused-control,SP02_ALPHA5_SEPA2_RETENUE_ROULEMENT,1,1,0,0,0,1,1,1,0,0,0,0,1,60,CYLINDRICAL_SURFACE=38;PLANE=22,decoded=14;fitted=46
