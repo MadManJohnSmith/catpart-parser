@@ -83,3 +83,5 @@ def test_capture_recipe_names_the_viewer_labels_and_source_specific_cut():
     assert "756/756 meshes" in text
     assert "single-sweep procedure" in text
     assert "not a universal endpoint finder" in text
+    assert "zero-based frames 0–32" in text
+    assert "end one frame earlier" in text

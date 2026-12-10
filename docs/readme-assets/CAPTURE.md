@@ -65,12 +65,12 @@ The `flatCapture=1` view fills the viewport, starts in Front, and labels the
 loaded mesh count. Wait for the camera transition to settle, then record one
 out-and-back orbit. The checked-in WebM was recorded with that earlier
 single-sweep procedure.
-Its source duration is 181.6 seconds. The GIF uses the first 33 frames after
-acceleration; decoded frames 1 and 33 match at 47.4 dB PSNR, so the loop
+Its source duration is 181.6 seconds. The GIF uses zero-based frames 0–32 after
+acceleration; frames 0 and 32 match at 47.4 dB PSNR, so the loop
 returns near its starting profile.
 
 The checked-in GIF's frame count and endpoint are specific to its source
-recording. For a new recording, do not assume frame 33 is the right endpoint.
+recording. For a new recording, do not assume index 32 is the right endpoint.
 
 ```sh
 agent-browser --session "$S" record start /tmp/submarine.webm --fps 5
@@ -97,11 +97,12 @@ SPEED=$(python3 -c 'import sys; print(float(sys.argv[1]) / 4.5)' "$DURATION")
 ```
 
 For a new recording, compare frame 0 with candidate end frames in the
-accelerated 10-fps video and choose the last frame that returns to the starting
+accelerated 10-fps video and find an index that returns to the starting
 profile. The checked-in loop measures 47.4 dB PSNR at its seam; aim for a
-similar score, then try nearby frame numbers to avoid ending mid-motion. For
-example, extract frame 0 and candidate frame `N` and compare them with
-ImageMagick:
+similar score, then try nearby indices to avoid ending mid-motion. If the
+matching frame duplicates the starting pose, end one frame earlier to avoid a
+brief hold at the loop seam. For example, extract frame 0 and candidate frame
+`N` and compare them with ImageMagick:
 
 ```sh
 ffmpeg -y -i /tmp/submarine.webm \
@@ -110,7 +111,7 @@ ffmpeg -y -i /tmp/submarine.webm \
 compare -metric PSNR /tmp/profile-01.png /tmp/profile-02.png null:
 ```
 
-Replace `32` with the candidate zero-based frame number. This selects frames
+Replace `32` with the candidate zero-based frame index. This selects frames
 from the specific source recording; it is not a universal endpoint finder.
 
 Encode with the committed dimensions and palette:
@@ -124,11 +125,11 @@ ffmpeg -y -i /tmp/submarine.webm -i /tmp/palette.png \
   docs/readme-assets/viewer-demo.gif
 ```
 
-The commands below reproduce the checked-in encoding from the original
+The commands above reproduce the checked-in encoding from the original
 181.6-second WebM: speed factor `40.3556` (181.6 / 4.5), then frames 0–32.
 The 4.5-second intermediate duration is intentional; retaining 33 frames at
 10 fps produces the final 3.3-second loop. For a new recording, replace the
-fixed `32` endpoint in both ffmpeg filters with the frame selected by the
+fixed `32` frame index in both ffmpeg filters with the endpoint selected by the
 profile comparison above.
 
 The checked-in GIF is the rendered artifact; the snapshot and staged viewer
