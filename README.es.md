@@ -14,9 +14,8 @@ carpeta de piezas / `.zip` — sobre el
 Más ejemplos de salida decodificada en la
 [galería de exportaciones](https://madmanjohnsmith.github.io/catpart-parser/gallery.html).
 
-![Demo del visor: un .CATPart del corpus Dev (un conector USB) se
-decodifica con WebAssembly y se renderiza en el navegador mientras la cámara
-orbita la pieza cargada](docs/readme-assets/viewer-demo.gif)
+![El submarino TR-1700 S42 en el visor, armado con las 757 mallas CATPart
+únicas de la instantánea local; la cámara hace un giro lateral corto](docs/readme-assets/viewer-demo.gif)
 
 El badge L1 es el titular de fitness (un titular por nivel, ADR-0001), leído
 del endpoint de `gh-pages` y refrescado localmente por

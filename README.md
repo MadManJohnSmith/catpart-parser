@@ -14,9 +14,9 @@ folder / `.zip` — onto the
 More decoded-output examples in the
 [export gallery](https://madmanjohnsmith.github.io/catpart-parser/gallery.html).
 
-![Viewer demo: a Dev-corpus USB connector .CATPart is decoded by the
-WebAssembly pipeline and rendered in-browser while the camera orbits the
-loaded part](docs/readme-assets/viewer-demo.gif)
+![The TR-1700 S42 submarine in the browser viewer, assembled from all 757
+unique CATPart meshes in the local snapshot; the camera makes a short
+side-to-side orbit](docs/readme-assets/viewer-demo.gif)
 
 The L1 badge is the fitness headline (one headline per level, ADR-0001),
 read from the `gh-pages` endpoint and refreshed locally by

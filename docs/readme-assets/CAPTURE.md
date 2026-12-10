@@ -1,89 +1,88 @@
 # Capturing `viewer-demo.gif`
 
-`viewer-demo.gif` is a screen recording of the static WebAssembly viewer
-decoding one registered **Dev** corpus part. The current capture uses:
+The README demo shows the complete local TR-1700 S42 CATPart mesh set in the
+WebAssembly viewer. It contains **757/757 unique CATPart meshes**, rendered at
+720×576 and 10 fps in a 4.5-second looping GIF (128-colour palette, about
+583 KB). The source snapshot is local-only and is not part of the Dev fitness
+corpus or committed to this repository.
 
-| field | value |
-|---|---|
-| part sha256 (manifest `sha256` field) | `02ee154402795740f131b7c87c4a950664d188eb6356ceb0e85793aefae662b5` |
-| manifest file sha256 | `dc75f8fe9156dd69b26f2a44ff642c396c7c484d4049a831b88cf6b91d11b164` |
-| corpus path | `corpus/dolganin/SO_SPIDAR300/spidar300/robot/cad/Electronica/Raspberry pi - model B/672982090_USB.CATPart` |
-| split / kind | `dev` / `part` |
-| viewer summary | 2,152 vertices, 4,408 triangles, manifold and closed |
-| output | 720x576, 10 fps, 71 frames (7.1 s), 128-colour palette, 1.4 MB |
+## Why the flat capture is used
 
-The CATPart and the recorded video are **not** committed; only the GIF and
-this recipe are.
+The snapshot contains 199 `.CATProduct` and 757 `.CATPart` files. Its root
+product does not carry complete usable placements for every nested occurrence.
+The part meshes themselves include assembly-world coordinates (confirmed on
+the pressure-hull sections and the assembled viewer bounds), so the capture
+loads each unique CATPart file once with an identity instance transform. It
+does not recursively stack nested products or duplicate shared part files.
 
-## Why not the submarine
+The current WASM summary serializer rejects two parts because their summary
+contains non-string map keys. The capture builder decodes those two files with
+the native parser and stages their triangle meshes as binary sidecars; the
+remaining 755 are decoded by the browser WASM path. The viewer status and
+capture label must report **757 decoded meshes** before recording.
 
-The README demo used to show the spur gear from `Guilherme115/Motor-V6`,
-which the frozen manifest now marks `held-out`. It was replaced with a Dev
-part. The TR-1700 submarine is not in the Dev manifest, and the local
-documented snapshot is a nested `CATProduct` tree: the viewer loads one
-product level at a time, the top product resolves only eight child
-products (all unresolved), and most decoded placements are identity, so a
-full non-exploded capture would be a pile of parts rather than the boat.
-The snapshot is also not a metrics input. Held-out v1/v2 were not opened.
+## Build and open the local capture page
 
-## Prerequisites
-
-* `agent-browser` (Chromium) with `ffmpeg` on `PATH` for `record`;
-* `ffmpeg` with the `libvpx` encoder and the `palettegen`/`paletteuse`
-  filters (for the GIF);
-* ImageMagick (`magick`) only for the framing check.
-
-## Steps
-
-Serve the static site (the viewer needs HTTP for its ES modules and WASM):
+Prerequisites: Python dependencies from the repository environment,
+`agent-browser`, and `ffmpeg` with `libvpx`, `palettegen`, and `paletteuse`.
 
 ```sh
-python3 -m http.server 8799 --bind 127.0.0.1 \
-  --directory /path/to/catpart-parser/site
+SNAPSHOT=/path/to/Submarine-Tr-1700-S42-Catia
+OUT=/tmp/submarine-viewer
+.venv/bin/python scripts/capture_submarine_viewer.py "$SNAPSHOT" "$OUT"
+python3 -m http.server 8799 --bind 127.0.0.1 --directory "$OUT/web"
 ```
 
-Open the viewer and load the part:
+In another terminal, use a 720×576 viewport and open the staged viewer:
 
 ```sh
-S=demo-capture
-agent-browser --session $S open http://127.0.0.1:8799/viewer/viewer.html
-agent-browser --session $S set viewport 720 576
-agent-browser --session $S upload "#file-input" \
-  /home/alan/dev/catpart-corpus/corpus/dolganin/SO_SPIDAR300/spidar300/robot/cad/Electronica/Raspberry\ pi\ -\ model\ B/672982090_USB.CATPart
+S=submarine-capture
+S="$(agent-browser session id --scope worktree --prefix "$S")"
+agent-browser --session "$S" open \
+  'http://127.0.0.1:8799/viewer/viewer.html?flatAssembly=%2Fdata%2Fassembly.json&flatCapture=1'
+agent-browser --session "$S" set viewport 720 576
 ```
 
-Click **Iso**, then scroll the canvas into view and zoom out with the wheel
-until the model has clear margins (`mouse wheel <positive>` dollies out).
-With `FRAME_MARGIN = 2.2` and a 50 degree vertical FOV, the default fit can
-clip the bounding sphere at the top/bottom, so do not skip the zoom-out.
-
-Verify framing before recording: take a screenshot, crop the canvas
-rectangle reported by `getBoundingClientRect()`, and trim against the solid
-background. Every margin must stay positive (the accepted still was
-`199x228+222+92` inside a `638x420` canvas). This checks that still pose only;
-the manual orbit recipe does not include a per-frame clipping sweep, so it
-does not guarantee that every part of the model stays inside the frame during
-the whole animation.
-
-Record a slow orbit:
+Before recording, confirm the page has `status="loaded"`, `total=757`,
+`uniqueGeometries=757`, and zero unresolved or undecodable instances:
 
 ```sh
-agent-browser --session $S record start /tmp/viewer-demo.webm
-agent-browser --session $S mouse move 320 300
-agent-browser --session $S mouse down
-agent-browser --session $S mouse move 470 325 --duration 5000 --steps 100
-agent-browser --session $S mouse up
-agent-browser --session $S record stop
+agent-browser --session "$S" eval \
+  'JSON.stringify({status:viewer.status,counts:viewer.assembly.counts,unique:viewer.assembly.uniqueGeometries})'
 ```
 
-Encode the GIF (same size/fps/palette conventions):
+The `flatCapture=1` view fills the viewport, starts in Front, and labels the
+loaded mesh count. Wait for the camera transition to settle, then record a
+slow side-to-side orbit. The selected capture starts and ends at the same
+profile, with a roughly 32° yaw swing. Because the full mesh is costly to
+render in headless Chromium, record at 5 fps and speed the clip up 10× during
+encoding:
 
 ```sh
-ffmpeg -y -i /tmp/viewer-demo.webm \
-  -vf "fps=10,scale=720:576:flags=lanczos,palettegen=max_colors=128" palette.png
-ffmpeg -y -i /tmp/viewer-demo.webm -i palette.png \
-  -lavfi "fps=10,scale=720:576:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5" \
+agent-browser --session "$S" record start /tmp/submarine.webm --fps 5
+agent-browser --session "$S" mouse move 320 288
+agent-browser --session "$S" mouse down
+agent-browser --session "$S" mouse move 390 288 --duration 1800 --steps 8
+agent-browser --session "$S" mouse up
+agent-browser --session "$S" mouse move 390 288
+agent-browser --session "$S" mouse down
+agent-browser --session "$S" mouse move 320 288 --duration 1800 --steps 8
+agent-browser --session "$S" mouse up
+agent-browser --session "$S" record stop
+```
+
+Encode with the committed dimensions and palette:
+
+```sh
+ffmpeg -y -i /tmp/submarine.webm \
+  -vf "setpts=PTS/10,fps=10,scale=720:576:flags=lanczos,palettegen=max_colors=128" \
+  /tmp/palette.png
+ffmpeg -y -i /tmp/submarine.webm -i /tmp/palette.png \
+  -lavfi "[0:v]setpts=PTS/10,fps=10,scale=720:576:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5" \
   docs/readme-assets/viewer-demo.gif
 ```
 
-`tests/test_readme_gif.py` pins the GIF format, dimensions and size budget.
+The checked-in GIF is the rendered artifact; the snapshot and staged viewer
+data stay outside the repository. This capture demonstrates the browser
+viewer and mesh coverage. It is not evidence for the exact-STEP fitness score
+or CATIA placement fidelity.
