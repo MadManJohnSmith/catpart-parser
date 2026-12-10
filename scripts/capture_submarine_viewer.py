@@ -8,6 +8,7 @@ the snapshot itself is never copied into the repository.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import struct
 import sys
@@ -17,12 +18,17 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from catpart.assembly.graph import build_assembly_graph, flatten  # noqa: E402
 from catpart.geometry.export import export_mesh_with_faces  # noqa: E402
 
 PREDECODED_PARTS = (
     "BW-Eske-33dZ-YL",
     "BW-Eske-33dZ-YR",
 )
+ROOT_PRODUCT = "Submarine-Tr-1700-S42.CATProduct"
+KNOWN_UNREACHABLE_PARTS = {"ST-hull-pink-blue-stern"}
+EXPECTED_PART_FILES = 757
+EXPECTED_RENDERED_PARTS = 756
 
 
 def _write_predecoded_mesh(part_path: Path, output_path: Path) -> tuple[int, int]:
@@ -35,10 +41,40 @@ def _write_predecoded_mesh(part_path: Path, output_path: Path) -> tuple[int, int
     return len(vertices), len(triangles)
 
 
+def _source_inventory_sha256(parts: list[Path]) -> str:
+    inventory = hashlib.sha256()
+    for part in parts:
+        content_hash = hashlib.sha256()
+        with part.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                content_hash.update(chunk)
+        inventory.update(part.name.encode("utf-8"))
+        inventory.update(b"\0")
+        inventory.update(content_hash.hexdigest().encode("ascii"))
+        inventory.update(b"\n")
+    return inventory.hexdigest()
+
+
 def stage(snapshot: Path, output: Path) -> Path:
     parts = sorted(snapshot.glob("*.CATPart"), key=lambda path: (path.name.casefold(), path.name))
     if not parts:
         raise ValueError(f"no top-level .CATPart files found in {snapshot}")
+    if len(parts) != EXPECTED_PART_FILES:
+        raise ValueError(f"expected {EXPECTED_PART_FILES} CATPart files, found {len(parts)}")
+    graph = build_assembly_graph(
+        snapshot / ROOT_PRODUCT,
+        resolve_parts=False,
+        resolution="normalised",
+    )
+    reachable = {Path(leaf["part_name"]).stem for leaf in flatten(graph)}
+    available = {part.stem for part in parts}
+    unreachable = available - reachable
+    if unreachable != KNOWN_UNREACHABLE_PARTS:
+        raise ValueError(f"unexpected CATPart reachability difference: {sorted(unreachable)}")
+    source_inventory_sha256 = _source_inventory_sha256(parts)
+    parts = [part for part in parts if part.stem in reachable]
+    if len(parts) != EXPECTED_RENDERED_PARTS:
+        raise ValueError(f"expected {EXPECTED_RENDERED_PARTS} reachable CATPart files, found {len(parts)}")
     if output.exists() and any(output.iterdir()):
         raise ValueError(f"output directory must be empty: {output}")
 
@@ -81,6 +117,8 @@ def stage(snapshot: Path, output: Path) -> Path:
         "schema": "catpart-viewer-flat-assembly-v1",
         "title": f"Submarine TR-1700 S42 — {len(records)} unique CATPart meshes",
         "coordinate_frame": "mesh-assembly-world",
+        "source_file_manifest_sha256": source_inventory_sha256,
+        "excluded_parts": sorted(unreachable),
         "instances": records,
     }
     manifest_path = data_dir / "assembly.json"

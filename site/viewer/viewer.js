@@ -29,7 +29,7 @@ import {
   STATUS_UNRESOLVED,
   STATUS_UNDECODABLE,
   buildBufferGeometry,
-} from "./assembly_scene.js?flatcapture=1";
+} from "./assembly_scene.js";
 import { AssemblyUI } from "./assembly_ui.js";
 
 const els = {
@@ -960,6 +960,9 @@ async function loadFlatAssemblyFromQuery() {
   const captureMode = query.get("flatCapture") === "1";
 
   const manifestUrl = new URL(manifestPath, window.location.href);
+  if (manifestUrl.origin !== window.location.origin) {
+    throw new Error("flat assembly manifest must be served from the viewer's origin");
+  }
   const response = await fetch(manifestUrl);
   if (!response.ok) throw new Error(`flat assembly manifest fetch failed: ${response.status}`);
   const manifest = await response.json();
@@ -972,6 +975,7 @@ async function loadFlatAssemblyFromQuery() {
   }
   if (captureMode) {
     const style = document.createElement("style");
+    style.id = "flat-capture-style";
     style.textContent = `
       html, body { margin: 0 !important; width: 100vw !important; height: 100vh !important;
         overflow: hidden !important; background: #080f1d !important; }
@@ -1004,8 +1008,14 @@ async function loadFlatAssemblyFromQuery() {
         if (!partResponse.ok) throw new Error(`part fetch failed: ${partResponse.status}`);
         return new Uint8Array(await partResponse.arrayBuffer());
       },
-      ...(record.mesh_url ? {
+      ...(typeof record.mesh_url === "string" ? {
         getGeometry: async () => {
+          if (
+            !Number.isSafeInteger(record.vertex_count) || record.vertex_count <= 0 ||
+            !Number.isSafeInteger(record.triangle_count) || record.triangle_count <= 0
+          ) {
+            throw new Error(`invalid predecoded mesh counts for ${record.part_number}`);
+          }
           const meshUrl = new URL(record.mesh_url, manifestUrl);
           if (meshUrl.origin !== manifestUrl.origin) {
             throw new Error(`flat assembly mesh must be same-origin: ${record.part_number}`);
@@ -1015,11 +1025,19 @@ async function loadFlatAssemblyFromQuery() {
           const meshBuffer = await meshResponse.arrayBuffer();
           const vertexBytes = record.vertex_count * 3 * Float32Array.BYTES_PER_ELEMENT;
           const indexBytes = record.triangle_count * 3 * Uint32Array.BYTES_PER_ELEMENT;
+          if (!Number.isSafeInteger(vertexBytes + indexBytes)) {
+            throw new Error(`predecoded mesh is too large for ${record.part_number}`);
+          }
           if (meshBuffer.byteLength !== vertexBytes + indexBytes) {
             throw new Error(`predecoded mesh size mismatch for ${record.part_number}`);
           }
           const vertices = new Float32Array(meshBuffer.slice(0, vertexBytes));
           const triangles = new Uint32Array(meshBuffer.slice(vertexBytes));
+          for (const index of triangles) {
+            if (index >= record.vertex_count) {
+              throw new Error(`predecoded mesh index out of range for ${record.part_number}`);
+            }
+          }
           return {
             geometry: buildBufferGeometry(vertices, triangles),
             summary: { vertex_count: record.vertex_count, triangle_count: record.triangle_count },
@@ -1051,6 +1069,16 @@ async function loadFlatAssemblyFromQuery() {
     orbit,
     autoFrame: true,
   });
+  if (
+    counts.totalInstances !== manifest.instances.length ||
+    counts.uniqueGeometries !== manifest.instances.length ||
+    counts.unresolvedInstances || counts.undecodableInstances
+  ) {
+    throw new Error(
+      `flat assembly is incomplete: ${counts.unresolvedInstances} unresolved, ` +
+      `${counts.undecodableInstances} undecodable`,
+    );
+  }
   if (captureMode) {
     assemblyScene.setEdges(false);
     showEdges = false;
@@ -1632,7 +1660,19 @@ init()
   .then(async () => {
     setStatus("Drop a .CATPart, .CATProduct, or .zip — runs fully in your browser.");
     resize();
-    await loadFlatAssemblyFromQuery();
+    try {
+      await loadFlatAssemblyFromQuery();
+    } catch (err) {
+      clearScene();
+      els.canvas.hidden = true;
+      document.getElementById("flat-capture-style")?.remove();
+      document.getElementById("capture-title")?.remove();
+      viewerState.status = "failed";
+      viewerState.error = { error_class: "flat-assembly-error", detail: String(err) };
+      showError(viewerState.error.error_class, viewerState.error.detail);
+      setStatus("Failed to load flat assembly");
+      publishState();
+    }
   })
   .catch((err) => {
     setStatus("the viewer failed to initialise");

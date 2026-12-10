@@ -1,25 +1,34 @@
 # Capturing `viewer-demo.gif`
 
-The README demo shows the complete local TR-1700 S42 CATPart mesh set in the
-WebAssembly viewer. It contains **757/757 unique CATPart meshes**, rendered at
+The README demo shows the local TR-1700 S42 submarine mesh view in the
+WebAssembly viewer. It contains **756/756 reachable unique CATPart meshes**,
+rendered at
 720×576 and 10 fps in a 4.5-second looping GIF (128-colour palette, about
-583 KB). The source snapshot is local-only and is not part of the Dev fitness
+1.7 MB). The source snapshot is local-only and is not part of the Dev fitness
 corpus or committed to this repository.
+
+Source inventory SHA-256: `e632a7cd4bedb6ae57d80007a84a8a93463cbd9088be152617194a66c34efb34`
+(sorted top-level CATPart filenames, each followed by its file SHA-256; includes
+the one excluded, unreferenced duplicate).
 
 ## Why the flat capture is used
 
-The snapshot contains 199 `.CATProduct` and 757 `.CATPart` files. Its root
-product does not carry complete usable placements for every nested occurrence.
-The part meshes themselves include assembly-world coordinates (confirmed on
-the pressure-hull sections and the assembled viewer bounds), so the capture
-loads each unique CATPart file once with an identity instance transform. It
-does not recursively stack nested products or duplicate shared part files.
+The snapshot contains 199 `.CATProduct` and 757 `.CATPart` files. The root
+product graph reaches 756 unique CATPart files. It leaves
+`ST-hull-pink-blue-stern.CATPart` unresolved because a product file has the
+same stem; that mesh overlaps the reachable `ST-hull-pink-blue-stern-ext-YL`
+part, so the capture omits it. The part meshes themselves include
+assembly-world coordinates (confirmed on pressure-hull sections and in the
+render), so the capture loads each reachable unique CATPart file once with an
+identity instance transform. It does not reproduce repeated product
+occurrences or validate their placements against the product tree or STEP
+oracles. This is a mesh view, not an assembly-placement or fitness result.
 
 The current WASM summary serializer rejects two parts because their summary
 contains non-string map keys. The capture builder decodes those two files with
 the native parser and stages their triangle meshes as binary sidecars; the
-remaining 755 are decoded by the browser WASM path. The viewer status and
-capture label must report **757 decoded meshes** before recording.
+remaining 754 are decoded by the browser WASM path. The viewer status and
+capture label must report **756 decoded meshes** before recording.
 
 ## Build and open the local capture page
 
@@ -43,8 +52,8 @@ agent-browser --session "$S" open \
 agent-browser --session "$S" set viewport 720 576
 ```
 
-Before recording, confirm the page has `status="loaded"`, `total=757`,
-`uniqueGeometries=757`, and zero unresolved or undecodable instances:
+Before recording, confirm the page has `status="loaded"`, `total=756`,
+`uniqueGeometries=756`, and zero unresolved or undecodable instances:
 
 ```sh
 agent-browser --session "$S" eval \
@@ -53,10 +62,12 @@ agent-browser --session "$S" eval \
 
 The `flatCapture=1` view fills the viewport, starts in Front, and labels the
 loaded mesh count. Wait for the camera transition to settle, then record a
-slow side-to-side orbit. The selected capture starts and ends at the same
-profile, with a roughly 32° yaw swing. Because the full mesh is costly to
-render in headless Chromium, record at 5 fps and speed the clip up 10× during
-encoding:
+side-to-side orbit. Repeat the sweep until the clip has enough distinct frames;
+the 756-mesh render can make browser input and recording much slower than the
+requested mouse duration. The checked-in source lasted 181.6 seconds and
+contained 41 distinct captured frames. The final GIF starts and ends at the
+same profile. Check the actual duration with `ffprobe` and compute a speed
+factor that produces a 4.5-second GIF.
 
 ```sh
 agent-browser --session "$S" record start /tmp/submarine.webm --fps 5
@@ -71,18 +82,31 @@ agent-browser --session "$S" mouse up
 agent-browser --session "$S" record stop
 ```
 
+Read the recording duration and derive the speed factor before encoding:
+
+```sh
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 /tmp/submarine.webm
+```
+
+```sh
+DURATION=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 /tmp/submarine.webm)
+SPEED=$(python3 -c 'import sys; print(float(sys.argv[1]) / 4.5)' "$DURATION")
+```
+
 Encode with the committed dimensions and palette:
 
 ```sh
 ffmpeg -y -i /tmp/submarine.webm \
-  -vf "setpts=PTS/10,fps=10,scale=720:576:flags=lanczos,palettegen=max_colors=128" \
+  -vf "setpts=PTS/$SPEED,fps=10,scale=720:576:flags=lanczos,palettegen=max_colors=128" \
   /tmp/palette.png
 ffmpeg -y -i /tmp/submarine.webm -i /tmp/palette.png \
-  -lavfi "[0:v]setpts=PTS/10,fps=10,scale=720:576:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5" \
+  -lavfi "[0:v]setpts=PTS/$SPEED,fps=10,scale=720:576:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5" \
   docs/readme-assets/viewer-demo.gif
 ```
 
+For the checked-in source, the speed factor was `40.3556` (181.6 / 4.5).
+
 The checked-in GIF is the rendered artifact; the snapshot and staged viewer
-data stay outside the repository. This capture demonstrates the browser
-viewer and mesh coverage. It is not evidence for the exact-STEP fitness score
-or CATIA placement fidelity.
+data stay outside the repository. It demonstrates the browser mesh view and
+the 756 reachable source files. It is not evidence for exact-STEP fitness,
+complete occurrence coverage, or CATIA placement fidelity.
