@@ -1075,8 +1075,9 @@ async function loadFlatAssemblyFromQuery() {
     counts.unresolvedInstances || counts.undecodableInstances
   ) {
     throw new Error(
-      `flat assembly is incomplete: ${counts.unresolvedInstances} unresolved, ` +
-      `${counts.undecodableInstances} undecodable`,
+      `flat assembly is incomplete: ${counts.totalInstances}/${manifest.instances.length} instances, ` +
+      `${counts.uniqueGeometries}/${manifest.instances.length} meshes, ` +
+      `${counts.unresolvedInstances} unresolved, ${counts.undecodableInstances} undecodable`,
     );
   }
   if (captureMode) {
@@ -1667,6 +1668,8 @@ init()
       els.canvas.hidden = true;
       document.getElementById("flat-capture-style")?.remove();
       document.getElementById("capture-title")?.remove();
+      setUIMode("part");
+      els.drop.classList.remove("compact");
       viewerState.status = "failed";
       viewerState.error = { error_class: "flat-assembly-error", detail: String(err) };
       showError(viewerState.error.error_class, viewerState.error.detail);

@@ -3,8 +3,8 @@
 The README demo shows the local TR-1700 S42 submarine mesh view in the
 WebAssembly viewer. It contains **756/756 reachable unique CATPart meshes**,
 rendered at
-720×576 and 10 fps in a 4.5-second looping GIF (128-colour palette, about
-1.7 MB). The source snapshot is local-only and is not part of the Dev fitness
+720×576 and 10 fps in a 3.3-second looping GIF (128-colour palette, about
+1.1 MB). The source snapshot is local-only and is not part of the Dev fitness
 corpus or committed to this repository.
 
 Source inventory SHA-256: `e632a7cd4bedb6ae57d80007a84a8a93463cbd9088be152617194a66c34efb34`
@@ -64,21 +64,24 @@ The `flatCapture=1` view fills the viewport, starts in Front, and labels the
 loaded mesh count. Wait for the camera transition to settle, then record a
 side-to-side orbit. Repeat the sweep until the clip has enough distinct frames;
 the 756-mesh render can make browser input and recording much slower than the
-requested mouse duration. The checked-in source lasted 181.6 seconds and
-contained 41 distinct captured frames. The final GIF starts and ends at the
-same profile. Check the actual duration with `ffprobe` and compute a speed
-factor that produces a 4.5-second GIF.
+requested mouse duration. The checked-in source lasted 181.6 seconds. The GIF
+uses the first 33 frames after acceleration; the decoded first and last frames
+match at 47.4 dB PSNR, so the loop returns near its starting profile.
+Check the actual duration with `ffprobe`, compute a speed factor for a 4.5-second
+intermediate clip, and retain only the first 33 frames.
 
 ```sh
 agent-browser --session "$S" record start /tmp/submarine.webm --fps 5
-agent-browser --session "$S" mouse move 320 288
-agent-browser --session "$S" mouse down
-agent-browser --session "$S" mouse move 390 288 --duration 1800 --steps 8
-agent-browser --session "$S" mouse up
-agent-browser --session "$S" mouse move 390 288
-agent-browser --session "$S" mouse down
-agent-browser --session "$S" mouse move 320 288 --duration 1800 --steps 8
-agent-browser --session "$S" mouse up
+for sweep in {1..11}; do
+  agent-browser --session "$S" mouse move 320 288
+  agent-browser --session "$S" mouse down
+  agent-browser --session "$S" mouse move 390 288 --duration 1800 --steps 8
+  agent-browser --session "$S" mouse up
+  agent-browser --session "$S" mouse move 390 288
+  agent-browser --session "$S" mouse down
+  agent-browser --session "$S" mouse move 320 288 --duration 1800 --steps 8
+  agent-browser --session "$S" mouse up
+done
 agent-browser --session "$S" record stop
 ```
 
@@ -97,14 +100,15 @@ Encode with the committed dimensions and palette:
 
 ```sh
 ffmpeg -y -i /tmp/submarine.webm \
-  -vf "setpts=PTS/$SPEED,fps=10,scale=720:576:flags=lanczos,palettegen=max_colors=128" \
+  -vf "setpts=PTS/$SPEED,fps=10,scale=720:576:flags=lanczos,select='lte(n,32)',palettegen=max_colors=128" \
   /tmp/palette.png
 ffmpeg -y -i /tmp/submarine.webm -i /tmp/palette.png \
-  -lavfi "[0:v]setpts=PTS/$SPEED,fps=10,scale=720:576:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5" \
+  -lavfi "[0:v]setpts=PTS/$SPEED,fps=10,scale=720:576:flags=lanczos,select='lte(n,32)'[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5" \
   docs/readme-assets/viewer-demo.gif
 ```
 
-For the checked-in source, the speed factor was `40.3556` (181.6 / 4.5).
+For the checked-in source, the speed factor was `40.3556` (181.6 / 4.5); it
+produced 33 frames and a 3.3-second loop.
 
 The checked-in GIF is the rendered artifact; the snapshot and staged viewer
 data stay outside the repository. It demonstrates the browser mesh view and
