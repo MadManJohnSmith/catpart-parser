@@ -1,57 +1,57 @@
-# dyn-125: provisional full Dev exact STEP under the current Rule 1 contract (2026-12-09)
+# dyn-125: full Dev exact STEP under the current Rule 1 contract (2026-12-09)
 
-Provisional first full-`dev` measurement of the pre-registered exact-SOLID metric
+Full-`dev` measurement of the pre-registered exact-SOLID metric
 ([plan §1](../agents/exact-step-coding-plan-2026-12-06.md)) after the
 dyn-121 Rule 1 eligibility correction ([#189](https://github.com/MadManJohnSmith/catpart-parser/pull/189))
-and the dyn-123 signed-volume fix ([#188](https://github.com/MadManJohnSmith/catpart-parser/pull/188)).
-It resumes a prior stopped attempt at 184 flushed rows instead of
-restarting the corpus.
+and the dyn-123 signed-volume fix ([#188](https://github.com/MadManJohnSmith/catpart-parser/pull/188)),
+with the applied Rule 3 volume tolerance now persisted per row.
 
-Measured source: `main` at **ced22e25df94f37d3b01c6a044dd4bd94c140c42**
-(`ced22e2`, clean at launch; the evidence commits in this branch are not
-part of the measured source).
+Measured source: `main` at **ced22e2** plus this branch's additive
+instrumentation. The run spans three segments on the same
+runner/validator/emitter source: rows 1-980 at `153e6eb`, rows 981-1196
+at `fa4e667`, and rows 1197-1381 at `fa4e667`. The final HEAD is recorded
+in the run-config CSV's `source_sha`; the segment list is
+`source_segments`.
 
 Data committed with this note:
 
 * [`dyn-125-dev-parts.csv`](data/dyn-125-dev-parts.csv) -- one row per
   `dev` part (1,381 rows): status, primary cause, OCCT statuses, solid and
   face counts, the emitter-declared surface and provenance mix, volume /
-  mesh-volume / relative error / max vertex distance, timings, RSS,
-  refusal, `magic_ok`, the wave-5 status/cause cells and the payload path.
+  mesh-volume / relative error / max vertex distance / **applied volume
+  tolerance**, timings, RSS, refusal, `magic_ok`, the wave-5 status/cause
+  cells and the payload path.
 * [`dyn-125-dev-taxonomy.csv`](data/dyn-125-dev-taxonomy.csv) --
   `status,primary_cause,count,pct,sample_part_ids`, recomputed from the
   parts.
 * [`dyn-125-dev-summary.csv`](data/dyn-125-dev-summary.csv) -- the
-  denominator table (all dev, census closed-shell population, 477-part
-  pilot slice, every cp-03 fidelity band, the unclassified decoded-ok and
-  export-error split, open-shell rescue candidates, `magic_ok=no`) with
-  the wave-5 comparison cells and an explicit observational-only
-  comparability cell.
+  denominator table with the wave-5 comparison cells and an explicit
+  observational-only comparability cell.
 * [`dyn-125-vs-wave5.csv`](data/dyn-125-vs-wave5.csv) -- one row per part
   with the wave-5 and dyn-125 status/cause and the movement label.
 * [`dyn-125-volume-strata.csv`](data/dyn-125-volume-strata.csv) -- the
   recorded Rule 3 relative-volume-error strata over the exact rows.
-* [`dyn-125-run-config.csv`](data/dyn-125-run-config.csv) -- the run
-  provenance: source SHA and dirty state, argv, emitter and validator
-  mode, OCP version, manifest and JSONL hashes, batch/timeout/resume,
-  memory cap, lock, start/end/wall, and the inferred-provenance note.
+* [`dyn-125-run-config.csv`](data/dyn-125-run-config.csv) -- run
+  provenance: source SHA and segments, argv, emitter and validator mode,
+  OCP version, manifest and JSONL hashes, batch/timeout/resume, resumed
+  rows, memory cap, lock, timestamps, wall, RSS max, tolerance source and
+  reconstructability, and payload-identity verification.
 * [`scripts/triage/build_exact_step_dyn125_csvs.py`](../../scripts/triage/build_exact_step_dyn125_csvs.py)
   -- deterministic builder from the runtime JSONL.
 * [`scripts/triage/check_exact_step_dyn125_csvs.py`](../../scripts/triage/check_exact_step_dyn125_csvs.py)
-  (`--selftest`, `--summary`) --
-  [`tests/test_exact_step_dyn125_csvs.py`](../../tests/test_exact_step_dyn125_csvs.py)
-  is the CI-safe test; the checker is wired into `scripts/check.sh`.
+  (`--selftest`, `--summary`); the CI-safe test is
+  [`tests/test_exact_step_dyn125_csvs.py`](../../tests/test_exact_step_dyn125_csvs.py),
+  and the checker is wired into `scripts/check.sh`.
+* [`scripts/triage/run_exact_step_dyn125_dev.py`](../../scripts/triage/run_exact_step_dyn125_dev.py)
+  -- the preflight/launch wrapper for future dyn-125 runs
+  ([preflight note](dyn-125-preflight.md)).
 
 Every figure below is a cell or arithmetic over those committed CSVs;
 `check_exact_step_dyn125_csvs.py --summary` prints the same numbers.
 
 ## Run contract
 
-The documented runner was used with the production tuple emitter and the
-authoritative metric. The exact command is the `argv` cell of the
-run-config CSV; the settings that matter:
-
-* `--split dev --manifest manifests/corpus-manifest.csv`, all 1,381
+* `--split dev --manifest manifests/corpus-manifest.csv`: all 1,381
   `dev` `kind=part` rows, including the four `magic_ok=no` rows, the 29
   census export errors and every refusal/error in the denominator.
 * `--batch-size 25 --part-timeout-s 300 --resume`, one process under
@@ -62,30 +62,22 @@ run-config CSV; the settings that matter:
 * The validator resolved to
   `exact_step_validate.validate_exact_step` with
   `catpart.brep.exact_types` importable; the runner's weaker fallback
-  metric was **not** used (`fallback_used=no` in the run-config CSV).
+  metric was **not** used (`fallback_used=no`).
 * OCP 8.0.1.1 at `~/.local/share/catpart-occ/bin/python`.
 
-`exact_ok` here means Rule 1 **and** Rule 2 **and** Rule 3 **and** no
-refusal. Rule 2's gate is at least one valid solid, not exactly one.
-The surface and provenance counts are the emitter's declaration, not a
-re-analysis of the emitted STEP.
+`exact_ok` means Rule 1 **and** Rule 2 **and** Rule 3 **and** no refusal.
+Rule 2's gate is at least one valid solid, not exactly one. The surface
+and provenance counts are the emitter's declaration, not a re-analysis
+of the emitted STEP.
 
-## Resume provenance
+## Resume provenance and payload identity
 
-The prior stopped attempt had 184 rows. Before resuming, the prefix was
-validated as 184 unique IDs, an exact prefix of the manifest `dev` part
-order, with every payload path equal to the manifest `local_path` and
-every row tagged `dev`; it contained two recorded 300 s emitter
-timeouts. The resumed runner skipped those 184 IDs (including the
-timeouts; the denominator stays inclusive) and processed the remaining
-1,197.
-
-The first 184 rows' code provenance is **inferred**, not proven: the
-pre-resume argv and log were not preserved. The task record gives source
-`main` `ced22e2` for that attempt, which equals this run's HEAD, and the
-IDs/paths match the manifest exactly. No separate rerun of positions
-0-183 was performed. The final JSONL is 1,381 unique IDs in exact
-manifest order.
+The run resumed 1,196 rows written earlier in this same instrumented run
+family (not a legacy uninstrumented attempt). The strict resume validator
+passed on the 1,196-row prefix and on the complete 1,381-row JSONL, and
+all 1,381 corpus payloads match their manifest `size_bytes` and
+`sha256`. The multi-segment `run.log` was not 1:1 checkable after the
+restarts, which is recorded rather than smoothed over.
 
 ## Headline result
 
@@ -103,34 +95,35 @@ manifest order.
 | open-shell rescue candidates | 2 | 68 | 2.9412% | 2 | 2.9412% | 0 |
 | `magic_ok=no` (kept in the denominator) | 0 | 4 | 0.0000% | 0 | 0.0000% | 0 |
 
-The all-Dev result is **provisional 530 / 1,381 (38.3780%)**; the census
-closed-shell population is **525 / 992 (52.9234%)** and the pilot slice
-is **441 / 477 (92.4528%)**.
+The all-Dev result is **530 / 1,381 (38.3780%)**; the census closed-shell
+population is **525 / 992 (52.9234%)** and the pilot slice is
+**441 / 477 (92.4528%)**.
 
 The wave-5 column is a **historical observation, not a causal delta**.
 Wave 5 predates the dyn-121 Rule 1 boundary, so a part can move for
 reasons this run cannot separate. The dyn-123 signed-volume fix should
-not change this runner at all: the runner supplies an explicitly signed
-mesh volume, so no count impact is claimed for it. The per-part movement
-is recorded without attribution: 502 retained exact, 28 gained, 0 lost,
-851 still failing.
+not change this runner: it supplies an explicitly signed mesh volume, so
+no count impact is claimed for it. Movement is recorded without
+attribution: 502 retained exact, 28 gained, 0 lost, 851 still failing.
 
 ## Rule 3 volume tolerance
 
-`exact_ok` is the validator's verdict with the emitter's per-part
-`chord_vol_tol_rel`, which is written into the STEP annotation and deleted
-with the run's temporary directory. The JSONL does not persist it, so the
-committed artifacts establish only that the effective tolerance was at
-least the observed error; they cannot reconstruct each row's tolerance
-independently. The recorded relative volume error is at most 1e-6 for 120
-exact rows, in (1e-6, 1e-4] for 75, in (1e-4, 1e-3] for 160, in
-(1e-3, 1e-2] for 125, in (1e-2, 1e-1] for 47, and above 1e-1 for 3 (max
-0.110721). This is not tight volume agreement and not an independent
-per-row Rule 3 reconstruction. The strata are **inferred from the
-recorded error**, not from a persisted tolerance: they only prove that the
-applied tolerance was at least each observed error, and they are not a
-substitute for persisting `volume_tol_rel`. A fresh run with the
-instrumented field is required before treating this score as auditable.
+`volume_tol_rel` is the tolerance the authoritative validator actually
+applied: `1e-6` for all-PLANE solids, otherwise the chord tolerance
+passed by the runner. It is now a field of `SolidValidation`, carried
+through `to_dict`/`from_dict` and the runner JSONL, so each exact row's
+recorded relative volume error can be checked against it. All 530 exact
+rows satisfy `rel_volume_err <= volume_tol_rel` and
+`max_vertex_dist_mm <= 1e-3`.
+
+Of the 530 exact rows, 88 are all-planar (all with the 1e-6 tolerance)
+and 442 are curved (smallest applied tolerance 1e-4). The recorded
+relative volume error is at most 1e-6 for 120 rows, in (1e-6, 1e-4] for
+75, in (1e-4, 1e-3] for 160, in (1e-3, 1e-2] for 125, in (1e-2, 1e-1] for
+47, and above 1e-1 for 3 (max 0.110721). The largest applied tolerance on
+an exact row is 8.617412. This is **not** tight volume agreement: a pass
+means the row is within its own per-part chord tolerance, and that
+tolerance can be loose for coarsely tessellated curved parts.
 
 ## Census/fidelity bands are not the whole manifest
 
@@ -138,20 +131,20 @@ The cp-03 ceiling partitions only the 992 parts with at least one closed
 manifold shell (92 `planar_only`, 385 `planar_cyl`, 206
 `unfit_with_bspline_bytes`, 309 `unfit_other`). It does not classify all
 1,381 parts: 360 rows decode ok with no closed shell, and 29 rows are
-census export errors. The summary keeps those as separate rows rather
-than folding them into a single `no_closed_shell` bucket, and it does
-not claim that 992 + 389 is a status partition of the corpus. This is the
-census/fidelity-band source, not the format-law H1.
+census export errors. The summary keeps those separate rather than
+folding them into one `no_closed_shell` bucket, and it does not claim
+that 992 + 389 is a status partition. This is the census/fidelity-band
+source, not the format-law H1.
 
 ## Classifications
 
 The taxonomy CSV is the full cause table. The largest non-exact classes
 are `emitter_refused,no-closed-shell` (311), `emitter_refused,
-unfitted-faces` (298) and `emitter_refused,edge-spline-exceeded` (133).
-The taxonomy also records 12 `validation_failed,BRepCheck_CheckFail`,
-12 `validation_failed,rule3`, 7 `validation_failed,rule1`, 2
-`validation_failed,rule2`, and 6 `error,timeout` rows (all 300 s emitter
-timeouts; 2 inherited from the resumed prefix and 4 from this run).
+unfitted-faces` (298) and `emitter_refused,edge-spline-exceeded` (134).
+It also records 12 `validation_failed,BRepCheck_CheckFail`, 12
+`validation_failed,rule3`, 7 `validation_failed,rule1`, 2
+`validation_failed,rule2`, and 5 `error,timeout` rows (300 s emitter
+timeouts).
 
 ## Limits
 
@@ -160,30 +153,31 @@ timeouts; 2 inherited from the resumed prefix and 4 from this run).
   historical verdict (0/9 STEP files over 50% matched faces, strict and
   half-cylinder) remains historical, and the target is at least 5/9.
 * Held-out v1 was not opened; held-out v2 was never touched.
-* The resumed prefix's code provenance is inferred (above).
 * No STEP is retained per part: the emitted STEP and its tolerance
-  annotation live only in the runner's temporary directory. The row-level
-  Rule 3 tolerance therefore cannot be replayed from committed artifacts.
+  annotation live only in the runner's temporary directory. Tolerance is
+  persisted in the row, but the STEP itself cannot be replayed from
+  committed artifacts.
+* The wave-5 comparison is observational only.
 * No CATIA binaries, emitted STEP files, raw OCCT files or input
   payloads are committed.
 * Wave-5 and earlier CSVs are left intact; this family has its own names.
 
 ## Reproduction
 
-```bash
-ulimit -Sv 8388608
-flock -n /tmp/catpart-corpus-run.lock env PYTHONPATH=scripts/triage \
-  .venv/bin/python scripts/triage/exact_step_corpus_run.py \
-  --split dev --manifest manifests/corpus-manifest.csv \
-  --corpus-root /home/alan/dev/catpart-corpus \
-  --batch-size 25 --part-timeout-s 300 --resume \
-  --out-jsonl ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev/dev-parts.jsonl \
-  --taxonomy-csv ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev/dev-taxonomy-raw.csv \
-  --summary-json ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev/dev-summary.json \
-  --emitter exact_step_emitter:emit_exact_step \
-  --occ-python ~/.local/share/catpart-occ/bin/python
+The completed instrumented continuation was independently preflight-checked
+after the corpus process exited. The wrapper verified all selected payloads,
+the complete JSONL prefix and persisted tolerances, the authoritative
+validator/emitter, OCP version and selftests, then invoked the runner in resume
+mode against the already-complete 1,381-row JSONL. That invocation was a
+verified no-op; the preflight record is
+`~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev-r2/preflight-invocations.jsonl`.
 
+Use the preflight wrapper for future runs
+([preflight note](dyn-125-preflight.md)); the historical command is in the
+run-config CSV's `argv` cell. To rebuild and check the committed family:
+
+```sh
 .venv/bin/python scripts/triage/build_exact_step_dyn125_csvs.py \
-  --jsonl ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev/dev-parts.jsonl
+  --jsonl ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev-r2/dev-parts.jsonl
 .venv/bin/python scripts/triage/check_exact_step_dyn125_csvs.py --summary
 ```

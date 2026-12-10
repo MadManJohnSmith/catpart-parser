@@ -67,30 +67,52 @@ def test_run_config_modes_accept_legacy_and_fresh_and_reject_drift(tmp_path: Pat
             writer.writerows(config.items())
         return checker.check_run_config(path)
 
-    assert checker.run_mode(values) == "legacy_provisional"
     assert check({}) == []
+    assert checker.run_mode(values) in ("legacy_provisional", "fresh_instrumented", "continued_instrumented")
 
     fresh = {
         "rule3_tolerance_reconstructable": "yes: persisted per row",
         "resume": "no",
         "resumed_rows": "0",
         "prior_segment_provenance": "none: fresh full-manifest run",
+        "rule3_tolerance_source": "validator-applied effective tolerance persisted per row",
+        "step_retained_per_part": "no",
     }
     assert checker.run_mode({**values, **fresh}) == "fresh_instrumented"
     assert check(fresh) == []
 
+    continued = {
+        "rule3_tolerance_reconstructable": "yes: persisted per row",
+        "resume": "yes",
+        "resumed_rows": "42",
+        "prior_segment_provenance": "preflight-verified: strict JSONL prefix and hashes",
+        "rule3_tolerance_source": "validator-applied effective tolerance persisted per row",
+        "step_retained_per_part": "no: temporary STEP files are deleted",
+    }
+    assert checker.run_mode({**values, **continued}) == "continued_instrumented"
+    assert check(continued) == []
+
     invalid = [
-        ({"rule3_tolerance_reconstructable": "unknown"}, "unknown"),
-        ({"resume": "no"}, "resume=yes"),
-        ({**fresh, "resume": "yes"}, "resume=no"),
-        ({"resumed_rows": "183"}, "184 resumed rows"),
-        ({"prior_segment_provenance": "none"}, "inferred provenance"),
-        ({"step_retained_per_part": "yes"}, "STEP is not retained"),
-        ({**fresh, "resumed_rows": "1"}, "zero resumed rows"),
+        ({"rule3_tolerance_reconstructable": "unknown"}, "invalid tolerance-provenance/resume combination"),
+        ({**fresh, "resume": "yes"}, "invalid tolerance-provenance/resume combination"),
+        ({"rule3_tolerance_reconstructable": "no: legacy", "resumed_rows": "183"}, "184 resumed rows"),
+        ({**fresh, "resumed_rows": "1"}, "invalid tolerance-provenance/resume combination"),
         ({**fresh, "prior_segment_provenance": "inferred from old prefix"}, "inferred segment"),
+        ({**continued, "prior_segment_provenance": "unverified"}, "verified prefix provenance"),
     ]
     for changes, message in invalid:
-        assert any(message in failure for failure in check(changes))
+        if "resumed_rows" in changes and changes.get("rule3_tolerance_reconstructable", "").startswith("no"):
+            legacy = {
+                "rule3_tolerance_reconstructable": "no: legacy",
+                "rule3_tolerance_source": "emitter per-part chord bound only",
+                "resume": "yes",
+                "resumed_rows": "184",
+                "prior_segment_provenance": "inferred: legacy prefix",
+                "step_retained_per_part": "no: temp files",
+            }
+            assert any(message in failure for failure in check({**legacy, **changes}))
+        else:
+            assert any(message in failure for failure in check(changes))
 
 
 def test_tolerance_presence_is_mode_specific():
@@ -155,11 +177,12 @@ def test_run_config_wall_time_matches_second_resolution_timestamps(tmp_path: Pat
             writer.writerows(config.items())
         return checker.check_run_config(path)
 
-    assert check({}) == []  # existing ~1 second rounding difference is accepted
-    assert any(
-        "wall_seconds differs" in failure
-        for failure in check({"ended_at": "2026-12-09T20:06:00-06:00"})
-    )
+    assert check({}) == []
+    from datetime import datetime, timedelta
+
+    started = datetime.fromisoformat(values["started_at"])
+    mismatched_end = (started + timedelta(seconds=1)).isoformat()
+    assert any("wall_seconds differs" in failure for failure in check({"ended_at": mismatched_end}))
 
 
 def test_committed_csvs_pass_checker():

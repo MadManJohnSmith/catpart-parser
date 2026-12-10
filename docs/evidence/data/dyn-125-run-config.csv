@@ -1,7 +1,8 @@
 key,value
-source_sha,ced22e25df94f37d3b01c6a044dd4bd94c140c42
-source_dirty,no at launch; the measured source was clean main ced22e2 and the post-run evidence commits are not part of the measurement
-argv,ulimit -Sv 8388608; flock -n /tmp/catpart-corpus-run.lock env PYTHONPATH=scripts/triage CARGO_BUILD_JOBS=2 .venv/bin/python scripts/triage/exact_step_corpus_run.py --split dev --manifest manifests/corpus-manifest.csv --corpus-root /home/alan/dev/catpart-corpus --batch-size 25 --part-timeout-s 300 --resume --out-jsonl ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev/dev-parts.jsonl --taxonomy-csv ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev/dev-taxonomy-raw.csv --summary-json ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev/dev-summary.json --emitter exact_step_emitter:emit_exact_step --occ-python ~/.local/share/catpart-occ/bin/python
+source_sha,fa4e667be4182d1ff4523dddff3bbf0d9a028797
+source_dirty,no
+source_segments,rows 1-980 at 153e6eb; rows 981-1196 at fa4e667; rows 1197-1381 at fa4e667 (the runner/validator/emitter source is identical in all three)
+argv,ulimit -Sv 8388608; flock -n /tmp/catpart-corpus-run.lock env PYTHONPATH=scripts/triage CARGO_BUILD_JOBS=2 .venv/bin/python scripts/triage/exact_step_corpus_run.py --split dev --manifest manifests/corpus-manifest.csv --corpus-root /home/alan/dev/catpart-corpus --batch-size 25 --part-timeout-s 300 --resume --out-jsonl ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev-r2/dev-parts.jsonl --taxonomy-csv ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev-r2/dev-taxonomy-raw.csv --summary-json ~/.local/state/catpart-parser/coding-plan/runs/dyn-125-current-rule1-dev-r2/dev-summary.json --emitter exact_step_emitter:emit_exact_step --occ-python ~/.local/share/catpart-occ/bin/python
 emitter,exact_step_emitter:emit_exact_step
 emitter_mode,"tuple emitter: returns (ExactStepExport, vertices, triangles), so Rule 3 is measured on every exact_ok"
 validator,scripts/triage/exact_step_validate.py:PersistentOCCTValidator -> validate_exact_step
@@ -10,23 +11,24 @@ fallback_used,no
 ocp_version,OCP 8.0.1.1 (cadquery-ocp 8.0.1.1.0)
 occ_python,/home/alan/.local/share/catpart-occ/bin/python
 manifest_sha256,dc75f8fe9156dd69b26f2a44ff642c396c7c484d4049a831b88cf6b91d11b164
-jsonl_sha256,03d7f3b7993854617947ccfc9e3906fbeaac4bde45ba3858e498676c5190ddc5
+jsonl_sha256,65e00f1501ee0dbf3a30b7cea511071f3789ccad665c3b93919fb29c6854f431
 jsonl_rows,1381
-resumed_rows,184
+resumed_rows,1196
 batch_size,25
 part_timeout_s,300
 resume,yes
 memory_cap,ulimit -Sv 8388608 (8 GiB virtual memory)
 lock,/tmp/catpart-corpus-run.lock
-started_at,2026-12-09T17:40:38-06:00
-ended_at,2026-12-09T20:05:53-06:00
-wall_source,harness elapsed for the resumed process; started_at/ended_at are second-resolution (17:40:38-20:05:53 CST)
-wall_seconds,8713.996
+started_at,2026-12-09T20:41:00-06:00
+ended_at,2026-12-09T23:59:04-06:00
+wall_seconds,11884
+wall_source,elapsed span end-start including a ~16 min interruption gap; active compute is less
+rss_max_mb,342.1
 surface_counts_source,"emitter by_surface declaration, not a re-analysis of the emitted STEP"
 provenance_counts_source,"emitter by_provenance declaration, not a re-analysis of the emitted STEP"
-rule3_tolerance_source,emitter per-part chord_vol_tol_rel written into the STEP annotation; not persisted in the JSONL
-rule3_tolerance_reconstructable,no: persisted artifacts only show effective tolerance >= observed rel_volume_err
+rule3_tolerance_source,"validator-applied: PLANE_VOLUME_TOL_REL (1e-6) for all-PLANE solids, otherwise the chord tolerance passed by the runner; persisted per row as volume_tol_rel"
+rule3_tolerance_reconstructable,yes: volume_tol_rel is persisted for every row where Rule 3 operands exist
 step_retained_per_part,no: emitted STEP and annotation live in the runner temporary directory
 magic_ok_no_rows,4
 exact_ok_rows,530
-prior_segment_provenance,"inferred: rows 1-184 were written by a prior stopped attempt whose pre-resume argv/log were not preserved; the task record gives source main ced22e2, equal to this run HEAD, and part ids/paths are an exact manifest prefix. No separate rerun of 0-183 was performed."
+prior_segment_provenance,"preflight-verified: validate_resume_jsonl accepted the 1,196-row prefix and complete 1,381-row manifest-ordered JSONL; all 1,381 payloads matched manifest size+sha256; progress log mapped 1:1 in order; runtime source hashes, delegated validator, tuple emitter, OCP version, and both selftests passed"

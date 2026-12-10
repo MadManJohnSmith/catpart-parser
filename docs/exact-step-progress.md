@@ -1,6 +1,6 @@
 # Exact STEP progress
 
-**Status snapshot: 2026-12-09 · original provisional run measured source `main` at `ced22e2`**
+**Status snapshot: 2026-12-09 · measured source `main` at `ced22e2` plus this branch's additive instrumentation**
 
 This page is the current guide to the post-v1 exact STEP work. It separates
 whole-corpus results from opt-in experiments and from the CATIA fidelity
@@ -25,7 +25,7 @@ There are two related measures:
 
 | Track | Latest committed measurement | Current interpretation |
 |---|---|---|
-| Whole Dev exact STEP | The completed original dyn-125 run recorded **provisional 530/1,381 (38.38%)**, measured 2026-12-09 under the current Rule 1 contract. [Parts CSV](evidence/data/dyn-125-dev-parts.csv) · [summary CSV](evidence/data/dyn-125-dev-summary.csv) · [dyn-125 evidence](evidence/2026-12-09-dyn-125-current-rule1-dev.md) | The original run completed, but the applied Rule 3 volume tolerance was not persisted per row, so its score is not yet independently auditable. A new clean instrumented full-Dev run is in progress. Historical wave 5 was 502/1,381 (36.35%) under the earlier Rule 1 contract; the comparison is observational, not causal. Separate from CATIA face fidelity. |
+| Whole Dev exact STEP | dyn-125: **530/1,381 (38.38%)**, measured 2026-12-09 under the current Rule 1 contract. [Parts CSV](evidence/data/dyn-125-dev-parts.csv) · [summary CSV](evidence/data/dyn-125-dev-summary.csv) · [dyn-125 evidence](evidence/2026-12-09-dyn-125-current-rule1-dev.md) | Current whole-Dev exact-solid score from the instrumented dyn-125 run. The applied Rule 3 volume tolerance is persisted per row; it is per-part (max 8.617412), so 335 exact rows exceed 1e-4 relative volume error. Historical wave 5 was 502/1,381 (36.35%) under the earlier Rule 1 contract; the comparison is observational, not causal. Separate from CATIA face fidelity. |
 | Record-set exact STEP probe | The dyn-81 run recorded **92/92 candidates** and **2/2 controls** passing Rules 1–3; 94 rows and **984 emitted faces**. [Detail CSV](evidence/data/dyn81-record-set-exact.csv) · [summary CSV](evidence/data/dyn81-record-set-exact-summary.csv) · [dyn-81 note](evidence/2026-12-08-dyn-81-record-set-exact.md) | A fixed, opt-in run from before the later Rule 1 and signed-volume fixes. The rows use eligible surfaces/names and positive mesh volumes, but the probe has not been rerun. These are decoded record-set territories, not 92 proven CATIA bodies or 92 new corpus parts. |
 | TR-1700 Issue #83 | Historical committed verdict: **0/9** exceeded 50% matched faces under both strict and half-cylinder metrics. [Per-STEP CSV](evidence/data/issue83-verdict-per-step.csv) · [verdict note](evidence/2026-12-07-issue83-verdict.md) | The run predates the Rule 1 correction; the current-contract verdict still needs re-evaluation. Target: at least 5/9. |
 
@@ -67,18 +67,35 @@ Faceted STEP output is a separate workflow; it is not produced by
 ## Branch and merge status at this snapshot
 
 The decoder, record-set probe, Rule 1 correction, and signed-volume fix listed
-above have all been merged to `main`. The original dyn-125 whole-Dev run
-completed and is committed on its branch with the evidence above; its 530 score
-is provisional because tolerance provenance was not persisted. A clean,
-instrumented full-Dev run is in progress. The CATIA TR-1700 face-fidelity track
-still needs its own current-contract rerun. Phase 7's 0/1,442 remains a dated
-2026-11-18 historical baseline.
+above have all been merged to `main`. The dyn-125 whole-Dev run is committed on
+its branch with the evidence above; the applied Rule 3 volume tolerance is
+persisted per row and the strict artifact checker passes. After the active
+runner exited, the preflight wrapper validated all 1,381 payload hashes, the
+complete manifest-ordered JSONL, source hashes, validator/emitter selection,
+OCP version, and selftests. It then resumed the complete JSONL as a no-op and
+reconfirmed 530/1,381. Any later continuation must use
+`scripts/triage/run_exact_step_dyn125_dev.py --mode continue`; a fresh run must
+use `scripts/triage/run_exact_step_dyn125_dev.py --mode fresh` with a new run
+directory. The wrapper verifies payload hashes,
+manifest-ordered resume coverage, Rule 3 tolerance coverage, the authoritative
+validator/emitter, and both light selftests before launching the runner. The
+CATIA TR-1700 face-fidelity track still needs its own current-contract rerun.
+Phase 7's 0/1,442 remains a dated 2026-11-18 historical baseline.
 
 The committed evidence and its checkers are the source for the figures above:
 
 ```sh
 python scripts/triage/check_exact_step_wave5_csvs.py
 python scripts/triage/check_exact_step_dyn125_csvs.py
+python -m pytest -q tests/test_dyn125_preflight.py
 python scripts/triage/check_dyn81_csvs.py
 python scripts/triage/check_issue83_verdict_csvs.py
 ```
+
+The corpus-free test exercises JSONL prefix rejection and command construction.
+Before a long run or continuation, the preflight wrapper additionally hashes
+all 1,381 Dev/part payloads against the frozen manifest, checks metric source
+hashes and the OCCT interpreter, proves delegation and tuple-emitter selection,
+runs the runner and evidence-checker selftests, and records the invocation in
+`preflight-invocations.jsonl` under the run directory. Use `--check-only` to
+run these gates without launching the corpus process.

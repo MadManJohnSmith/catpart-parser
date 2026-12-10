@@ -132,6 +132,9 @@ REQUIRED_RUN_KEYS = (
     "jsonl_sha256",
     "jsonl_rows",
     "resumed_rows",
+    "rule3_tolerance_reconstructable",
+    "rule3_tolerance_source",
+    "step_retained_per_part",
     "batch_size",
     "part_timeout_s",
     "resume",
@@ -140,6 +143,7 @@ REQUIRED_RUN_KEYS = (
     "started_at",
     "ended_at",
     "wall_seconds",
+    "wall_source",
     "surface_counts_source",
     "provenance_counts_source",
     "prior_segment_provenance",
@@ -614,12 +618,20 @@ def run_config_values(path: Path = RUN_CONFIG) -> dict[str, str]:
 
 
 def run_mode(values: dict[str, str]) -> str | None:
-    """Classify only the two auditable tolerance-provenance modes."""
+    """Classify only the three auditable tolerance-provenance modes."""
     reconstructable = values.get("rule3_tolerance_reconstructable", "")
-    if reconstructable == "yes" or reconstructable.startswith("yes:"):
-        return "fresh_instrumented"
     if reconstructable == "no" or reconstructable.startswith("no:"):
         return "legacy_provisional"
+    if reconstructable == "yes" or reconstructable.startswith("yes:"):
+        resume = values.get("resume")
+        resumed = values.get("resumed_rows")
+        if resume == "no" and resumed == "0":
+            return "fresh_instrumented"
+        try:
+            if resume == "yes" and int(resumed or "0") > 0:
+                return "continued_instrumented"
+        except ValueError:
+            pass
     return None
 
 
@@ -642,6 +654,11 @@ def check_run_config(
         failures.append(f"run-config: missing keys {missing}")
     if not re.fullmatch(r"[0-9a-f]{40}", values.get("source_sha", "")):
         failures.append("run-config: source_sha is not a 40-hex SHA")
+    if not re.fullmatch(r"[0-9a-f]{64}", values.get("jsonl_sha256", "")):
+        failures.append("run-config: jsonl_sha256 is not a 64-hex SHA")
+    for key in ("argv", "ocp_version", "wall_source", "surface_counts_source", "provenance_counts_source"):
+        if not values.get(key, "").strip():
+            failures.append(f"run-config: {key} must be recorded")
     digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
     if values.get("manifest_sha256") != digest:
         failures.append("run-config: manifest_sha256 does not match the manifest")
@@ -653,8 +670,8 @@ def check_run_config(
     mode = run_mode(values)
     if mode is None:
         failures.append(
-            "run-config: unknown rule3_tolerance_reconstructable value; "
-            "expected legacy_provisional (no...) or fresh_instrumented (yes...)"
+            "run-config: invalid tolerance-provenance/resume combination; "
+            "expected legacy_provisional, fresh_instrumented, or continued_instrumented"
         )
     if mode == "legacy_provisional":
         if values.get("resume") != "yes":
@@ -665,6 +682,8 @@ def check_run_config(
             failures.append("run-config: legacy run must disclose inferred provenance")
         if not values.get("step_retained_per_part", "").startswith("no"):
             failures.append("run-config: legacy run must disclose that STEP is not retained")
+        if not values.get("rule3_tolerance_source", "").startswith("emitter per-part"):
+            failures.append("run-config: legacy run must identify emitter-declared tolerance source")
     elif mode == "fresh_instrumented":
         if values.get("resume") != "no":
             failures.append("run-config: fresh_instrumented mode requires resume=no")
@@ -672,16 +691,37 @@ def check_run_config(
             failures.append("run-config: fresh_instrumented mode requires zero resumed rows")
         if values.get("prior_segment_provenance", "").startswith("inferred"):
             failures.append("run-config: fresh_instrumented mode cannot contain an inferred segment")
+        if not values.get("rule3_tolerance_source", "").startswith("validator-applied"):
+            failures.append("run-config: fresh mode must identify validator-applied tolerance")
+        if values.get("step_retained_per_part") not in ("yes", "no"):
+            failures.append("run-config: fresh mode must state whether STEP is retained")
+    elif mode == "continued_instrumented":
+        if values.get("resume") != "yes":
+            failures.append("run-config: continued_instrumented mode requires resume=yes")
+        try:
+            resumed_rows = int(values.get("resumed_rows", ""))
+            if not 0 < resumed_rows < 1381:
+                failures.append("run-config: continued_instrumented requires 1..1380 resumed rows")
+        except ValueError:
+            failures.append("run-config: continued_instrumented resumed_rows is not an integer")
+        if not values.get("prior_segment_provenance", "").startswith(
+            ("preflight-verified:", "verified instrumented prefix:")
+        ):
+            failures.append("run-config: continued_instrumented mode requires verified prefix provenance")
+        if not values.get("step_retained_per_part", "").startswith("no"):
+            failures.append("run-config: continued run must disclose that STEP is not retained")
+        if not values.get("rule3_tolerance_source", "").startswith("validator-applied"):
+            failures.append("run-config: continued run must identify validator-applied tolerance")
     if (values.get("batch_size"), values.get("part_timeout_s"), values.get("resume")) != (
         "25",
         "300",
-        "yes" if mode == "legacy_provisional" else "no",
+        "yes" if mode in ("legacy_provisional", "continued_instrumented") else "no",
     ):
         failures.append("run-config: batch/timeout/resume drift")
     _header, parts = read_rows(parts_path) if parts_path.exists() else ((), [])
     if values.get("jsonl_rows") != str(len(parts)):
         failures.append("run-config: jsonl_rows != parts rows")
-    if mode == "fresh_instrumented":
+    if mode in ("fresh_instrumented", "continued_instrumented"):
         manifest_rows = manifest_dev_parts(manifest_path)
         part_ids = [row.get("sha256", "") for row in parts]
         manifest_ids = [row["sha256"] for row in manifest_rows]
@@ -740,7 +780,7 @@ def check_all(
     _baseline_header, baseline_rows = read_rows(baseline_path)
     baseline_by_id = {row["sha256"]: row for row in baseline_rows}
     config = run_config_values()
-    tolerance_required = run_mode(config) == "fresh_instrumented"
+    tolerance_required = run_mode(config) in ("fresh_instrumented", "continued_instrumented")
     failures += check_parts(
         parts,
         census_populations(census_path),
@@ -917,7 +957,24 @@ def selftest() -> int:
         tmp_path = Path(tmp)
         failures = _check_family("taxonomy", tmp_path / "missing.csv", TAXONOMY_HEADER, taxonomy)
         assert failures == ["taxonomy: missing missing.csv"]
-        config_values = run_config_values()
+        config_values = {
+            **run_config_values(),
+            "rule3_tolerance_reconstructable": "no: legacy rows lack applied tolerance",
+            "rule3_tolerance_source": "emitter per-part chord bound only",
+            "resume": "yes",
+            "resumed_rows": "184",
+            "prior_segment_provenance": "inferred: legacy prefix",
+            "step_retained_per_part": "no: temporary STEP deleted",
+        }
+
+        legacy_values = {
+            "rule3_tolerance_reconstructable": "no: legacy rows lack applied tolerance",
+            "rule3_tolerance_source": "emitter per-part chord bound only",
+            "resume": "yes",
+            "resumed_rows": "184",
+            "prior_segment_provenance": "inferred: legacy prefix",
+            "step_retained_per_part": "no: temporary STEP deleted",
+        }
 
         def check_config_case(changes: dict[str, str]) -> list[str]:
             values = {**config_values, **changes}
@@ -928,28 +985,30 @@ def selftest() -> int:
                 writer.writerows(values.items())
             return check_run_config(config_path)
 
-        assert check_config_case({}) == []  # committed legacy provisional mode
+        assert check_config_case({}) == []  # explicit legacy provisional fixture
         fresh_values = {
             "rule3_tolerance_reconstructable": "yes: persisted per exact STEP row",
             "resume": "no",
             "resumed_rows": "0",
             "prior_segment_provenance": "none: fresh full-manifest run",
+            "rule3_tolerance_source": "validator-applied effective tolerance persisted per row",
+            "step_retained_per_part": "no",
         }
         assert check_config_case(fresh_values) == []
         assert any(
-            "unknown rule3_tolerance_reconstructable" in failure
+            "invalid tolerance-provenance/resume combination" in failure
             for failure in check_config_case({"rule3_tolerance_reconstructable": "maybe"})
         )
         assert any(
-            "resume=no" in failure
+            "invalid tolerance-provenance/resume combination" in failure
             for failure in check_config_case({**fresh_values, "resume": "yes"})
         )
         assert any(
             "184 resumed rows" in failure
-            for failure in check_config_case({"resumed_rows": "183"})
+            for failure in check_config_case({**legacy_values, "resumed_rows": "183"})
         )
         assert any(
-            "zero resumed rows" in failure
+            "invalid tolerance-provenance/resume combination" in failure
             for failure in check_config_case({**fresh_values, "resumed_rows": "1"})
         )
     print("selftest ok")

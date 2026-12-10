@@ -45,7 +45,7 @@ for everyone who receives CATIA files without owning a CATIA seat.
 | **Part viewer** (WASM, in the browser) | Full-corpus parity on the current decoder (2026-11-29, `93760ce`): Python ≡ native Rust **3,266/3,266** (summary parsed-equal, PLY byte-identical, error classes); Python ≡ the shipped WASM bundle **1,442/1,442** parts (summary incl. the `quality` block, f32 vertex and u32 triangle buffers, and per-triangle native colors on the 80 parts that carry them). The first pass found 6 summary-only divergences (a split-skip counter and two WASM serialization gaps), fixed before the second. | [Phase 3 parity](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md#3-parity-on-the-full-corpus-agentvm2) |
 | **Assembly viewer** (`.CATProduct`, multi-file) | Folder/`.zip` drag-drop ingestion, decoded `[tx, ty, tz, qw, qx, qy, qz]` transforms (f64le, w-first quaternion), GPU-instanced rendering, exploded view, 4-state classification tree; P4 Assembly Bar met on the 2026-11-16 acceptance set. **Fixed 2026-11-29:** the 3 instances the submarine STEP oracle rotates (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) were shown as `identity`; a rotation-bearing shared body that cannot be attributed now decodes `undecodable` (STEP-refuted identities 3 → 0; 17 sibling instances in the same documents also become `undecodable`, because their identity was not derivable from the bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [bar](docs/evidence/2026-11-14-p4-assembly-bar.md), [W9 oracle](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — B-rep constructs** | Phase 7 closed 2026-11-18 with 23/23 construct classes resolved (14 decoded · 3 negative · 6 open). Its **0/1,442 exact STEP** figure is a dated close-out baseline, not a current corpus result. | [close-out](docs/evidence/2026-11-18-phase7-close.md), [current exact STEP progress](docs/exact-step-progress.md) |
-| **STEP export** | `catpart-export` writes a binary PLY mesh and prints a JSON summary; faceted STEP is produced by a separate workflow. Exact B-rep STEP generation is under opt-in research; the completed dyn-125 run recorded a **provisional 530/1,381 (38.38%)** (2026-12-09) under the corrected Rule 1 contract. | [exact STEP progress](docs/exact-step-progress.md) |
+| **STEP export** | `catpart-export` writes a binary PLY mesh and prints a JSON summary; faceted STEP is produced by a separate workflow. Exact B-rep STEP generation is under opt-in research; the dyn-125 run measured **530/1,381 (38.38%)** (2026-12-09) under the corrected Rule 1 contract. | [exact STEP progress](docs/exact-step-progress.md) |
 
 ### Exact STEP work — current status (2026-12-09)
 
@@ -55,25 +55,25 @@ export. Keep the three scoreboards distinct:
 
 | Measure | Latest measured result | What it means |
 |---|---|---|
-| Whole Dev corpus (1,381 parts) | The completed dyn-125 run recorded **provisional 530 exact of 1,381 (38.38%)**, measured 2026-12-09 under the corrected Rule 1 contract. Historical wave 5 was 502 (36.35%) under the earlier contract. | The original run completed, but is not independently auditable per row because Rule 3's applied volume tolerance was not persisted. A new clean instrumented full-Dev run is in progress. The wave-5 comparison is observational, not causal. CATIA face fidelity is a separate, unrerun track. |
+| Whole Dev corpus (1,381 parts) | **530 exact of 1,381 (38.38%)**, measured 2026-12-09 (dyn-125) under the current Rule 1 contract. Historical wave 5 was 502 (36.35%) under the earlier contract. | Current exact-solid score with the applied Rule 3 volume tolerance persisted per row. That tolerance is per-part (max 8.617412), so 335 exact rows have a relative volume error above 1e-4: a pass is not tight volume agreement. The wave-5 comparison is observational, not causal. CATIA face fidelity is a separate, unrerun track. |
 | Opt-in record-set probe | The dyn-81 run recorded **92/92 candidates + 2 controls** passing Rules 1–3; 984 emitted faces across 94 rows. | A bounded pre-fix run, not 94 corpus parts or proof that record sets are CATIA bodies. Its surfaces and names remain eligible under the corrected Rule 1; a rerun has not been made. |
 | TR-1700 / Issue #83 | **Historical verdict: 0/9 STEP files** exceeded 50% matched oracle faces (strict and half-cylinder metrics). Target: at least 5/9. | The verdict predates the Rule 1 correction and needs a current-contract rerun. Separate CATIA-fidelity goal; exact-solid validity does not imply oracle-face matching. |
 
 Recent changes merged to `main`: mixed compact see-body decoder recovery (#185),
 the opt-in record-set exact-STEP probe (#187), restoration of the preregistered
 Rule 1 contract (#189), and signed mesh-volume handling (#188). The full Dev
-completed run under the current rules is recorded as provisional dyn-125; its
-clean instrumented rerun is in progress. The next scorekeeping step after that
-is the separate TR-1700 face-fidelity re-evaluation. The evidence,
-definitions, and next steps live in the [exact STEP progress page](docs/exact-step-progress.md).
+completed run under the current rules is recorded as provisional dyn-125; the
+instrumented rerun has now completed and passed the preflight and artifact
+checks. The next scorekeeping step is the separate TR-1700 face-fidelity
+re-evaluation. The evidence, definitions, and next steps live in the
+[exact STEP progress page](docs/exact-step-progress.md).
 
 > **L3 quadrics are recognized from the tessellation, not read as exact
 > B-rep records.** The cylinders, cones and spheres counted as "decoded"
 > are fitted to CATIA's stored triangles; that construct-coverage result
 > does not establish exact solids. The Phase 7 close-out measured 0/1,442
-> exact STEP solids on 2026-11-18; the completed dyn-125 run later recorded a
-> provisional 530/1,381 (38.38%). A clean instrumented full-Dev rerun is in progress
-> ([progress](docs/exact-step-progress.md)).
+> exact STEP solids on 2026-11-18; the dyn-125 run later measured
+> 530/1,381 (38.38%) ([progress](docs/exact-step-progress.md)).
 
 ### What an L2 pass means — quality breakdown (Dev, 1,381 parts)
 
@@ -214,7 +214,8 @@ artifact, cited as path:line. The terminal-scope statement is
 - **Exact geometry / manufacturing (B-rep, STEP AP203/AP214 solids):** the
   default output is triangles. The Phase 7 close-out measured 0/1,442 exact
   STEP solids; the later dyn-125 run completed with a provisional result, and
-  its clean instrumented rerun is in progress. At that close,
+  its instrumented rerun has now completed and passed the preflight and
+  artifact checks. At that close,
   0/76 closed shells satisfied the loop-segment B-rep pairing law and the
   exporter refused rather than inventing topology
   ([docs/ROADMAP.md:288-294](docs/ROADMAP.md), [exact STEP status](docs/exact-step-progress.md)). The shipped STEP surface
@@ -328,7 +329,7 @@ curve overlay, in-browser sanity gate, exploded assembly view.
 | L2 | Geometry basics: renderable meshes; **faceted STEP (triangle mesh, not exact B-rep)** | closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%); current rate 90.44% (run 20261129T192008Z-6b280b) |
 | Phase 5 (Viewer: Parts) | Client-side .CATPart parsing in WebAssembly, 3D WebGL render | done (Phase 5) |
 | Phase 6 (Assemblies) | Client-side .CATProduct parsing, multi-part instancing, 3D placement | done (Phase 6) |
-| L3 | B-rep constructs: topology graph + **faceted STEP (not exact B-rep)** | Phase 7 construct coverage closed 2026-11-18 — 14 decoded · 3 negative · 6 open. Its dated 0/1,442 exact STEP baseline is historical; the later dyn-125 run completed provisionally, and a clean instrumented run is in progress. |
+| L3 | B-rep constructs: topology graph + **faceted STEP (not exact B-rep)** | Phase 7 construct coverage closed 2026-11-18 — 14 decoded · 3 negative · 6 open. Its dated 0/1,442 exact STEP baseline is historical; dyn-125 later measured 530/1,381 with the applied Rule 3 tolerance persisted per row. |
 
 ## Progress
 

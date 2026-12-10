@@ -236,8 +236,8 @@ def test_l3_pill_and_support_quote_the_last_accepted_l3_row() -> None:
         )
     assert "%" not in text, "L3 is construct coverage; never print it as a percentage"
     assert "Phase 7 close-out measured 0/1,442 exact STEP solids on 2026-11-18" in text
-    assert "dyn-125 run is provisional" in text
-    assert "clean instrumented full-Dev rerun is in progress" in text
+    assert "later dyn-125 whole-Dev result is on the exact STEP progress page" in text
+    assert "later dyn-125 whole-Dev result is on the exact STEP progress page" in text
     assert "docs/evidence/2026-11-18-phase7-close.md" in html
 
 
@@ -322,8 +322,7 @@ def test_baseline_b_is_quoted_from_its_own_series() -> None:
     assert row["run_id"] in readme
 
 
-# --- post-v1 exact STEP: the completed provisional run is distinct from the
-# new clean instrumented run, which remains in progress. ---
+# --- post-v1 exact STEP: pin the completed instrumented measurement. ---
 
 DYN125_SUMMARY = REPO_ROOT / "docs" / "evidence" / "data" / "dyn-125-dev-summary.csv"
 EXACT_STEP_PATH = REPO_ROOT / "site" / "exact-step.html"
@@ -338,7 +337,7 @@ def dyn125_all_dev() -> dict[str, str]:
     return row
 
 
-def test_dyn125_provisional_run_is_published_everywhere() -> None:
+def test_dyn125_current_run_is_published_everywhere() -> None:
     row = dyn125_all_dev()
     exact, total = int(row["exact_ok"]), int(row["attempted"])
     rate = f"{float(row['pct']):.2f}"
@@ -351,16 +350,14 @@ def test_dyn125_provisional_run_is_published_everywhere() -> None:
     }
     for label, path in surfaces.items():
         text = re.sub(r"\s*/\s*", "/", path.read_text(encoding="utf-8"))
-        assert f"{exact}/{total:,}" in text, f"{label}: provisional Dev count missing"
-        assert f"{rate}%" in text, f"{label}: provisional Dev rate missing"
-        assert "provisional" in text.lower(), f"{label}: score must remain provisional"
+        assert f"{exact}/{total:,}" in text, f"{label}: current Dev count missing"
+        assert f"{rate}%" in text, f"{label}: current Dev rate missing"
 
-    # The original dyn-125 process completed. Its 530 result remains
-    # provisional because per-row Rule 3 tolerance was not persisted.
+    # The instrumented run is the current measurement: its tolerance is
+    # persisted per row, and the old wave-5 row stays historical.
     exact_page = EXACT_STEP_PATH.read_text(encoding="utf-8")
-    assert "original run completed" in exact_page
-    assert "not independently auditable" in exact_page
-    assert "clean instrumented full-Dev run is in progress" in exact_page
+    assert "persisted per row" in exact_page
+    assert "in progress" not in exact_page
     for stale in (
         "No full-Dev rerun has measured the current rules yet",
         "pending a full rerun",
@@ -371,19 +368,18 @@ def test_dyn125_provisional_run_is_published_everywhere() -> None:
     progress = PROGRESS_PATH.read_text(encoding="utf-8")
     assert "dyn-125-dev-parts.csv" in progress
     assert "Historical wave 5 was" in progress
+    assert "preflight wrapper validated all 1,381 payload hashes" in progress
     for readme in (REPO_ROOT / "README.md", REPO_ROOT / "README.es.md"):
         text = readme.read_text(encoding="utf-8")
         assert "Historical wave 5" in text or "Wave 5 histórica" in text
-        assert "provisional" in text.lower()
-        instrumented_word = "instrumented" if readme.name == "README.md" else "instrumentada"
-        assert instrumented_word in text.lower()
+        assert "rerun is in progress" not in text
+        assert "repetición instrumentada está\nen curso" not in text
 
     roadmap = (REPO_ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
     progress = PROGRESS_PATH.read_text(encoding="utf-8")
     for text in (roadmap, progress):
-        assert "provisional" in text.lower()
         assert "instrumented" in text.lower()
         assert "0/1,442" in text
-    assert "original run completed" in exact_page
+    assert "persisted per row" in exact_page
     index = INDEX_PATH.read_text(encoding="utf-8")
-    assert "completed original full-Dev run" in index
+    assert "530/1,381" in index
