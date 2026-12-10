@@ -837,7 +837,21 @@ export class AssemblyScene {
 
       if (!this.geometryPool.has(partNumber) && catalog && typeof catalog.resolvePart === "function") {
         const catEntry = catalog.resolvePart(partNumber);
-        if (catEntry && typeof catEntry.getBytes === "function" && decodeFn) {
+        if (catEntry && typeof catEntry.getGeometry === "function") {
+          try {
+            const decoded = await catEntry.getGeometry();
+            if (decoded && decoded.geometry) {
+              this.registerGeometry(
+                partNumber,
+                decoded.geometry,
+                decoded.curves || null,
+                decoded.summary || null,
+              );
+            }
+          } catch (err) {
+            console.warn(`Failed to load predecoded geometry for part "${partNumber}":`, err);
+          }
+        } else if (catEntry && typeof catEntry.getBytes === "function" && decodeFn) {
           try {
             const bytes = await catEntry.getBytes();
             if (bytes && bytes.length > 0) {

@@ -28,6 +28,7 @@ import {
   STATUS_IDENTITY,
   STATUS_UNRESOLVED,
   STATUS_UNDECODABLE,
+  buildBufferGeometry,
 } from "./assembly_scene.js";
 import { AssemblyUI } from "./assembly_ui.js";
 
@@ -947,6 +948,192 @@ function publishState() {
   window.viewer = viewerState;
 }
 
+/* Optional flat-assembly capture input. The ordinary CATProduct path remains
+   unchanged; this accepts a generated manifest whose CATPart meshes already
+   use assembly-world coordinates (for legacy products with baked placement).
+   Keeping this explicit avoids treating undecodable product placements as
+   identity during normal uploads. */
+async function loadFlatAssemblyFromQuery() {
+  const query = new URLSearchParams(window.location.search);
+  const manifestPath = query.get("flatAssembly");
+  if (!manifestPath) return false;
+  const captureMode = query.get("flatCapture") === "1";
+
+  const manifestUrl = new URL(manifestPath, window.location.href);
+  if (manifestUrl.origin !== window.location.origin) {
+    throw new Error("flat assembly manifest must be served from the viewer's origin");
+  }
+  const response = await fetch(manifestUrl);
+  if (!response.ok) throw new Error(`flat assembly manifest fetch failed: ${response.status}`);
+  const manifest = await response.json();
+  if (
+    manifest.schema !== "catpart-viewer-flat-assembly-v1" ||
+    manifest.coordinate_frame !== "mesh-assembly-world" ||
+    !Array.isArray(manifest.instances) || manifest.instances.length === 0
+  ) {
+    throw new Error("invalid flat assembly manifest or coordinate frame");
+  }
+  if (captureMode) {
+    const style = document.createElement("style");
+    style.id = "flat-capture-style";
+    style.textContent = `
+      html, body { margin: 0 !important; width: 100vw !important; height: 100vh !important;
+        overflow: hidden !important; background: #080f1d !important; }
+      body * { visibility: hidden !important; }
+      #scene { visibility: visible !important; position: fixed !important; inset: 0 !important;
+        left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important;
+        margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; }
+      #capture-title { visibility: visible !important; position: fixed; left: 22px; top: 18px;
+        color: #b8d4f1; font: 600 15px system-ui, sans-serif; letter-spacing: .03em;
+        text-shadow: 0 1px 4px #000; z-index: 99999; pointer-events: none; }
+    `;
+    document.head.append(style);
+  }
+
+  const entries = new Map();
+  for (const record of manifest.instances) {
+    if (
+      !record || typeof record.part_number !== "string" ||
+      typeof record.source_url !== "string" || entries.has(record.part_number)
+    ) {
+      throw new Error("flat assembly manifest has an invalid or duplicate part entry");
+    }
+    const assetUrl = new URL(record.source_url, manifestUrl);
+    if (assetUrl.origin !== manifestUrl.origin) {
+      throw new Error(`flat assembly part must be same-origin: ${record.part_number}`);
+    }
+    entries.set(record.part_number, {
+      getBytes: async () => {
+        const partResponse = await fetch(assetUrl);
+        if (!partResponse.ok) throw new Error(`part fetch failed: ${partResponse.status}`);
+        return new Uint8Array(await partResponse.arrayBuffer());
+      },
+      ...(typeof record.mesh_url === "string" ? {
+        getGeometry: async () => {
+          if (
+            !Number.isSafeInteger(record.vertex_count) || record.vertex_count <= 0 ||
+            !Number.isSafeInteger(record.triangle_count) || record.triangle_count <= 0
+          ) {
+            throw new Error(`invalid predecoded mesh counts for ${record.part_number}`);
+          }
+          const meshUrl = new URL(record.mesh_url, manifestUrl);
+          if (meshUrl.origin !== manifestUrl.origin) {
+            throw new Error(`flat assembly mesh must be same-origin: ${record.part_number}`);
+          }
+          const meshResponse = await fetch(meshUrl);
+          if (!meshResponse.ok) throw new Error(`mesh fetch failed: ${meshResponse.status}`);
+          const meshBuffer = await meshResponse.arrayBuffer();
+          const vertexBytes = record.vertex_count * 3 * Float32Array.BYTES_PER_ELEMENT;
+          const indexBytes = record.triangle_count * 3 * Uint32Array.BYTES_PER_ELEMENT;
+          if (!Number.isSafeInteger(vertexBytes + indexBytes)) {
+            throw new Error(`predecoded mesh is too large for ${record.part_number}`);
+          }
+          if (meshBuffer.byteLength !== vertexBytes + indexBytes) {
+            throw new Error(`predecoded mesh size mismatch for ${record.part_number}`);
+          }
+          const vertices = new Float32Array(meshBuffer.slice(0, vertexBytes));
+          const triangles = new Uint32Array(meshBuffer.slice(vertexBytes));
+          for (const index of triangles) {
+            if (index >= record.vertex_count) {
+              throw new Error(`predecoded mesh index out of range for ${record.part_number}`);
+            }
+          }
+          return {
+            geometry: buildBufferGeometry(vertices, triangles),
+            summary: { vertex_count: record.vertex_count, triangle_count: record.triangle_count },
+          };
+        },
+      } : {}),
+    });
+  }
+  const catalog = { resolvePart: (name) => entries.get(name) || null };
+
+  setUIMode("assembly");
+  els.drop.classList.add("compact");
+  clearGate();
+  clearError();
+  clearFeatureTree();
+  clearScene();
+  viewerState.status = "decoding";
+  viewerState.fileName = manifest.title || "flat assembly";
+  viewerState.error = null;
+  viewerState.gate = null;
+  viewerState.summary = null;
+  viewerState.inspect = null;
+  viewerState.assembly = null;
+  publishState();
+  setStatus(`decoding ${manifest.instances.length} assembly parts…`);
+
+  const counts = await assemblyScene.loadAssembly(manifest, catalog, {
+    decodeExport: decode_export,
+    orbit,
+    autoFrame: true,
+  });
+  if (
+    counts.totalInstances !== manifest.instances.length ||
+    counts.uniqueGeometries !== manifest.instances.length ||
+    counts.unresolvedInstances || counts.undecodableInstances
+  ) {
+    throw new Error(
+      `flat assembly is incomplete: ${counts.totalInstances}/${manifest.instances.length} instances, ` +
+      `${counts.uniqueGeometries}/${manifest.instances.length} meshes, ` +
+      `${counts.unresolvedInstances} unresolved, ${counts.undecodableInstances} undecodable`,
+    );
+  }
+  if (captureMode) {
+    assemblyScene.setEdges(false);
+    showEdges = false;
+  }
+  const sphereData = assemblyScene.computeBoundingSphere("world");
+  orbit.setPreset(captureMode ? "front" : "iso", {
+    center: sphereData.center,
+    radius: Math.max(sphereData.radius, 1e-6),
+  });
+  viewerState.assembly = {
+    document: manifest,
+    catalog,
+    totalInstances: counts.totalInstances,
+    placedInstances: counts.placedInstances,
+    identityInstances: counts.identityInstances,
+    unresolvedInstances: counts.unresolvedInstances,
+    undecodableInstances: counts.undecodableInstances,
+    uniqueGeometries: counts.uniqueGeometries,
+    uniqueMeshAllocations: counts.uniqueGeometries,
+    counts: {
+      total: counts.totalInstances,
+      placed: counts.placedInstances,
+      identity: counts.identityInstances,
+      unresolved: counts.unresolvedInstances,
+      undecodable: counts.undecodableInstances,
+    },
+    boundingSphere: {
+      center: [sphereData.center.x, sphereData.center.y, sphereData.center.z],
+      radius: sphereData.radius,
+    },
+    instances: Array.from(assemblyScene.instances.values()).map((inst) => ({
+      instanceName: inst.userData.instanceName,
+      partNumber: inst.userData.partNumber,
+      status: inst.userData.placementStatus,
+      placementStatus: inst.userData.placementStatus,
+      transform: inst.userData.transform,
+      isPlacedSpatial: inst.userData.isPlacedSpatial,
+      visible: inst.visible,
+    })),
+  };
+  els.canvas.hidden = false;
+  setStatus(`${manifest.title || "flat assembly"} — ${counts.uniqueGeometries} decoded parts`);
+  if (captureMode) {
+    const label = document.createElement("div");
+    label.id = "capture-title";
+    label.textContent = `${manifest.title || "flat assembly"} · ${counts.uniqueGeometries}/${manifest.instances.length} meshes`;
+    document.body.append(label);
+  }
+  viewerState.status = "loaded";
+  publishState();
+  resize();
+  return true;
+}
+
 /* The current fit bounds for the standard-view buttons: the mesh's
    bounding sphere in part mode (already computed at build time), the
    scene's world bounding sphere in assembly mode. Camera-only work. */
@@ -1471,9 +1658,25 @@ els.bodiesList.addEventListener("click", (ev) => {
 /* ---- boot: the wasm module initialises before the first decode ---- */
 
 init()
-  .then(() => {
+  .then(async () => {
     setStatus("Drop a .CATPart, .CATProduct, or .zip — runs fully in your browser.");
     resize();
+    try {
+      await loadFlatAssemblyFromQuery();
+    } catch (err) {
+      clearScene();
+      els.canvas.hidden = true;
+      document.getElementById("flat-capture-style")?.remove();
+      document.getElementById("capture-title")?.remove();
+      setUIMode("part");
+      els.drop.classList.remove("compact");
+      viewerState.status = "failed";
+      viewerState.fileName = null;
+      viewerState.error = { error_class: "flat-assembly-error", detail: String(err) };
+      showError(viewerState.error.error_class, viewerState.error.detail);
+      setStatus("Failed to load flat assembly");
+      publishState();
+    }
   })
   .catch((err) => {
     setStatus("the viewer failed to initialise");

@@ -236,7 +236,8 @@ def test_l3_pill_and_support_quote_the_last_accepted_l3_row() -> None:
         )
     assert "%" not in text, "L3 is construct coverage; never print it as a percentage"
     assert "Phase 7 close-out measured 0/1,442 exact STEP solids on 2026-11-18" in text
-    assert "current post-v1 corpus score is pending a full rerun" in text
+    assert "later dyn-125 whole-Dev result is on the exact STEP progress page" in text
+    assert "later dyn-125 whole-Dev result is on the exact STEP progress page" in text
     assert "docs/evidence/2026-11-18-phase7-close.md" in html
 
 
@@ -319,3 +320,66 @@ def test_baseline_b_is_quoted_from_its_own_series() -> None:
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert f"**{l2['pass']}/{l2['total']} ({pct(l2['rate'])}%)**" in readme
     assert row["run_id"] in readme
+
+
+# --- post-v1 exact STEP: pin the completed instrumented measurement. ---
+
+DYN125_SUMMARY = REPO_ROOT / "docs" / "evidence" / "data" / "dyn-125-dev-summary.csv"
+EXACT_STEP_PATH = REPO_ROOT / "site" / "exact-step.html"
+PROGRESS_PATH = REPO_ROOT / "docs" / "exact-step-progress.md"
+
+
+def dyn125_all_dev() -> dict[str, str]:
+    with DYN125_SUMMARY.open(newline="", encoding="utf-8") as handle:
+        rows = {row["row"]: row for row in __import__("csv").DictReader(handle)}
+    row = rows["all_dev_parts"]
+    assert row["attempted"] == "1381"
+    return row
+
+
+def test_dyn125_current_run_is_published_everywhere() -> None:
+    row = dyn125_all_dev()
+    exact, total = int(row["exact_ok"]), int(row["attempted"])
+    rate = f"{float(row['pct']):.2f}"
+    surfaces = {
+        "site/index.html": INDEX_PATH,
+        "site/exact-step.html": EXACT_STEP_PATH,
+        "docs/exact-step-progress.md": PROGRESS_PATH,
+        "README.md": REPO_ROOT / "README.md",
+        "README.es.md": REPO_ROOT / "README.es.md",
+    }
+    for label, path in surfaces.items():
+        text = re.sub(r"\s*/\s*", "/", path.read_text(encoding="utf-8"))
+        assert f"{exact}/{total:,}" in text, f"{label}: current Dev count missing"
+        assert f"{rate}%" in text, f"{label}: current Dev rate missing"
+
+    # The instrumented run is the current measurement: its tolerance is
+    # persisted per row, and the old wave-5 row stays historical.
+    exact_page = EXACT_STEP_PATH.read_text(encoding="utf-8")
+    assert "persisted per row" in exact_page
+    assert "in progress" not in exact_page
+    for stale in (
+        "No full-Dev rerun has measured the current rules yet",
+        "pending a full rerun",
+    ):
+        assert stale not in exact_page, f"site/exact-step.html still says {stale!r}"
+    assert "Wave 5 was" in exact_page
+    assert "dyn-125-dev-parts.csv" in exact_page
+    progress = PROGRESS_PATH.read_text(encoding="utf-8")
+    assert "dyn-125-dev-parts.csv" in progress
+    assert "Historical wave 5 was" in progress
+    assert "preflight wrapper validated all 1,381 payload hashes" in progress
+    for readme in (REPO_ROOT / "README.md", REPO_ROOT / "README.es.md"):
+        text = readme.read_text(encoding="utf-8")
+        assert "Historical wave 5" in text or "Wave 5 histórica" in text
+        assert "rerun is in progress" not in text
+        assert "repetición instrumentada está\nen curso" not in text
+
+    roadmap = (REPO_ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+    progress = PROGRESS_PATH.read_text(encoding="utf-8")
+    for text in (roadmap, progress):
+        assert "instrumented" in text.lower()
+        assert "0/1,442" in text
+    assert "persisted per row" in exact_page
+    index = INDEX_PATH.read_text(encoding="utf-8")
+    assert "530/1,381" in index

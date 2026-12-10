@@ -551,6 +551,7 @@ class SolidValidation:
     mesh_volume_mm3: float | None
     rel_volume_err: float | None
     max_vertex_dist_mm: float | None
+    volume_tol_rel: float | None = None
     occt_statuses: tuple[str, ...] = ()
     refusal: str | None = None
     elapsed_ms: float = 0.0
@@ -572,6 +573,7 @@ class SolidValidation:
             "mesh_volume_mm3": self.mesh_volume_mm3,
             "rel_volume_err": self.rel_volume_err,
             "max_vertex_dist_mm": self.max_vertex_dist_mm,
+            "volume_tol_rel": self.volume_tol_rel,
             "occt_statuses": list(self.occt_statuses),
             "refusal": self.refusal,
             "elapsed_ms": self.elapsed_ms,
@@ -607,6 +609,7 @@ class SolidValidation:
             max_vertex_dist_mm=_optional_num(
                 data.get("max_vertex_dist_mm"), "max_vertex_dist_mm"
             ),
+            volume_tol_rel=_optional_num(data.get("volume_tol_rel"), "volume_tol_rel"),
             occt_statuses=tuple(str(s) for s in statuses),
             refusal=data.get("refusal"),
             elapsed_ms=float(data.get("elapsed_ms") or 0.0),

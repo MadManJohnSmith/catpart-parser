@@ -289,9 +289,11 @@ refuses rather than invents: **0/76** closed shells satisfy the
 loop-segment B-rep pairing law, **exact STEP exports 0/1,442** parts at
 the 2026-11-18 Phase 7 close-out, and `facet` mode 53/1,442. The old exact
 STEP figure is a dated baseline, not a current post-v1 corpus result. Exact
-STEP research resumed separately; see
-[docs/exact-step-progress.md](exact-step-progress.md) for the current
-scoreboard and pending full-Dev re-evaluation. Disclosure: 8 of the frozen vocabulary's 23
+STEP research resumed separately; the instrumented dyn-125 run measured
+530/1,381 (38.38%, 2026-12-09) with the applied Rule 3 volume tolerance
+persisted per row. The separate TR-1700 face-fidelity verdict still needs a
+current-contract rerun; see
+[docs/exact-step-progress.md](exact-step-progress.md). Disclosure: 8 of the frozen vocabulary's 23
 count/rate cells have no committed generator
 (`docs/agents/br6-vocabulary-provenance.md`); the L3 headline is
 row-level construct coverage and does not rest on them, and the corpus
@@ -343,9 +345,10 @@ Starting point (2026-11-29): diffing is feasible on the read side today
 the stored tessellation. Native create/edit is not feasible short-term:
 the parser is read-only, the specification tree is a documented negative,
 and only CATIA can validate a written file. The Phase 7 close-out recorded
-0/1,442 exact STEP solids; post-v1 exact STEP research and its current
-measurement status are tracked separately in
-[docs/exact-step-progress.md](exact-step-progress.md).
+0/1,442 exact STEP solids; post-v1 exact STEP research is tracked separately
+in [docs/exact-step-progress.md](exact-step-progress.md), where the instrumented
+dyn-125 run measured 530/1,381 (38.38%, 2026-12-09) with the applied Rule 3
+volume tolerance persisted per row.
 Exact-geometry feasibility: `docs/agents/brep-feasibility.md` (branch
 `fleet/x1-brep-feasibility`), "partially feasible".
 

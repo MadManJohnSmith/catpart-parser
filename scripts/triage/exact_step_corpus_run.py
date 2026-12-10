@@ -413,6 +413,7 @@ def _fallback_metric(
         "mesh_volume_mm3": None,
         "rel_volume_err": None,
         "max_vertex_dist_mm": None,
+        "volume_tol_rel": None,
         "occt_statuses": [],
         "validate_ms": None,
     }
@@ -522,6 +523,7 @@ def _fallback_metric(
         "mesh_volume_mm3": mesh_volume,
         "rel_volume_err": _json_num(rel_volume_err),
         "max_vertex_dist_mm": max_dist,
+        "volume_tol_rel": volume_tol if require_volume else None,
         "occt_statuses": statuses,
         "validate_ms": validate_ms,
         "refusal": refusal,
@@ -550,6 +552,7 @@ def _metric_from_solid_validation(validation: Any) -> dict[str, Any]:
         "mesh_volume_mm3": _json_num(data.get("mesh_volume_mm3")),
         "rel_volume_err": _json_num(data.get("rel_volume_err")),
         "max_vertex_dist_mm": _json_num(data.get("max_vertex_dist_mm")),
+        "volume_tol_rel": _json_num(data.get("volume_tol_rel")),
         "validate_ms": _json_num(data.get("elapsed_ms")),
     }
 
@@ -611,6 +614,7 @@ def _empty_row(item: dict[str, Any]) -> dict[str, Any]:
         "mesh_volume_mm3": None,
         "rel_volume_err": None,
         "max_vertex_dist_mm": None,
+        "volume_tol_rel": None,
         "emit_ms": None,
         "validate_ms": None,
         "rss_mb": None,
@@ -737,6 +741,7 @@ def _process_part(
         "volume_mm3",
         "rel_volume_err",
         "max_vertex_dist_mm",
+        "volume_tol_rel",
     ):
         if key in metric and metric[key] is not None:
             row[key] = metric[key]
