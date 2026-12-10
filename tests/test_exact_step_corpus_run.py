@@ -738,3 +738,48 @@ def test_delegation_normalizes_solid_validation(tmp_path):
     row = _read_rows(cfg2.out_jsonl)[0]
     assert row["status"] == "validation_failed"
     assert row["refusal"].startswith("rule2:")
+
+
+def test_runner_serializes_the_applied_planar_volume_tolerance(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+    module.run_corpus(
+        module.replace(cfg, emitter=_scripted_emitter(),
+                       validator_factory=_make_validator(_respond_ok)[0])
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "exact_ok"
+    assert row["volume_tol_rel"] == 1e-6
+
+
+def test_runner_serializes_the_applied_curved_volume_tolerance(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+
+    def emit(path):
+        vertices = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+        triangles = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
+        export = _FakeExport(
+            step_text=(
+                "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n"
+                "#1 = ADVANCED_FACE('face[0] fitted rms=0 max=0',(#10),#20,.T.);\n"
+                "#10 = FACE_OUTER_BOUND('',#30,.T.);\n"
+                "#20 = CYLINDRICAL_SURFACE('',#40,5.);\n"
+                "#30 = EDGE_LOOP('',());\n"
+                "#40 = AXIS2_PLACEMENT_3D('',#41,#42,#43);\n"
+                "#41 = CARTESIAN_POINT('',(0.,0.,0.));\n"
+                "#42 = DIRECTION('',(0.,0.,1.));\n"
+                "#43 = DIRECTION('',(1.,0.,0.));\n"
+                "ENDSEC;\nEND-ISO-10303-21;\n"
+            ),
+            faces=(_FakeFace(entity="CYLINDRICAL_SURFACE"),),
+            chord_vol_tol_rel=1e-3,
+        )
+        return export, vertices, triangles
+
+    module.run_corpus(
+        module.replace(cfg, emitter=emit,
+                       validator_factory=_make_validator(_respond_ok)[0])
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["volume_tol_rel"] == 1e-3

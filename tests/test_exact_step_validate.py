@@ -568,6 +568,14 @@ def test_signed_mesh_volume_fallback_keeps_winding_sign() -> None:
     assert esv._effective_mesh_volume_mm3(None, inward_vertices, []) is None
 
 
+def test_rule3_records_the_applied_volume_tolerance(tmp_path: Path) -> None:
+    planar = _validate_with_facts(tmp_path, cube_step(), cube_mesh())
+    assert planar.volume_tol_rel == esv.PLANE_VOLUME_TOL_REL == 1e-6
+    curved = _validate_with_facts(tmp_path, cylinder_step(), cylinder_mesh())
+    assert "CYLINDRICAL_SURFACE" in curved.by_surface
+    assert curved.volume_tol_rel == 1e-4
+
+
 def test_rule3_accepts_outward_mesh_without_supplied_volume(tmp_path: Path) -> None:
     result = _validate_with_facts(tmp_path, cube_step(), cube_mesh())
     assert result.rule1_ok and result.rule2_ok and result.rule3_ok
@@ -714,7 +722,19 @@ def test_solid_validation_round_trip() -> None:
         rel_volume_err=1e-16, max_vertex_dist_mm=0.0,
         occt_statuses=(), refusal=None, elapsed_ms=12.5,
     )
+    assert v.volume_tol_rel is None
     assert SolidValidation.from_dict(json.loads(json.dumps(v.to_dict()))) == v
+    with_tol = SolidValidation(
+        ok=False, rule1_ok=True, rule2_ok=True, rule3_ok=False,
+        n_solids=1, n_faces=3, by_surface={"CYLINDRICAL_SURFACE": 1},
+        by_provenance={"fitted": 3}, is_valid=True, free_edges=0,
+        volume_mm3=1.0, mesh_volume_mm3=2.0, rel_volume_err=0.5,
+        max_vertex_dist_mm=0.0, volume_tol_rel=1e-3,
+    )
+    assert SolidValidation.from_dict(with_tol.to_dict()) == with_tol
+    legacy = with_tol.to_dict()
+    del legacy["volume_tol_rel"]
+    assert SolidValidation.from_dict(legacy).volume_tol_rel is None
     empty = SolidValidation(
         ok=False, rule1_ok=False, rule2_ok=False, rule3_ok=False,
         n_solids=0, n_faces=0, by_surface={}, by_provenance={},

@@ -1,6 +1,6 @@
 # Exact STEP progress
 
-**Status snapshot: 2026-12-09 · `main` at `ab7ee3d`**
+**Status snapshot: 2026-12-09 · measured source `main` at `ced22e2`**
 
 This page is the current guide to the post-v1 exact STEP work. It separates
 whole-corpus results from opt-in experiments and from the CATIA fidelity
@@ -25,7 +25,7 @@ There are two related measures:
 
 | Track | Latest committed measurement | Current interpretation |
 |---|---|---|
-| Whole Dev exact STEP | Wave 5: **502/1,381 (36.35%)**, measured 2026-12-07. [Parts CSV](evidence/data/exact-step-wave5-dev-parts.csv) · [wave-5 evidence](evidence/2026-12-07-exact-step-wave5-dev-run.md) | Historical baseline. It predates the Rule 1 eligibility correction and signed-volume fallback fix. The whole-Dev result under current code is **not yet measured**. |
+| Whole Dev exact STEP | dyn-125: **provisional 530/1,381 (38.38%)**, measured 2026-12-09 under the current Rule 1 contract. [Parts CSV](evidence/data/dyn-125-dev-parts.csv) · [summary CSV](evidence/data/dyn-125-dev-summary.csv) · [dyn-125 evidence](evidence/2026-12-09-dyn-125-current-rule1-dev.md) | Provisional: the applied Rule 3 volume tolerance was not persisted per row, so this figure is not yet independently auditable; a fresh instrumented full-Dev run is in progress. Historical wave 5 was 502/1,381 (36.35%) under the earlier Rule 1 contract; the comparison is observational, not causal. Separate from CATIA face fidelity. |
 | Record-set exact STEP probe | The dyn-81 run recorded **92/92 candidates** and **2/2 controls** passing Rules 1–3; 94 rows and **984 emitted faces**. [Detail CSV](evidence/data/dyn81-record-set-exact.csv) · [summary CSV](evidence/data/dyn81-record-set-exact-summary.csv) · [dyn-81 note](evidence/2026-12-08-dyn-81-record-set-exact.md) | A fixed, opt-in run from before the later Rule 1 and signed-volume fixes. The rows use eligible surfaces/names and positive mesh volumes, but the probe has not been rerun. These are decoded record-set territories, not 92 proven CATIA bodies or 92 new corpus parts. |
 | TR-1700 Issue #83 | Historical committed verdict: **0/9** exceeded 50% matched faces under both strict and half-cylinder metrics. [Per-STEP CSV](evidence/data/issue83-verdict-per-step.csv) · [verdict note](evidence/2026-12-07-issue83-verdict.md) | The run predates the Rule 1 correction; the current-contract verdict still needs re-evaluation. Target: at least 5/9. |
 
@@ -56,12 +56,10 @@ Faceted STEP output is a separate workflow; it is not produced by
 
 ## Next steps
 
-1. Run the full 1,381-part Dev exact STEP evaluation with the current Rule 1
-   and signed-volume behavior, then commit its detail CSV and checker-backed
-   summary. This replaces the old wave-5 number as the current corpus result.
-2. Re-evaluate the TR-1700 Issue #83 verdict under the current Rule 1
-   contract, keeping strict and half-cylinder metrics separate.
-3. Use the record-set probe as evidence for the opt-in component path, while
+1. Re-evaluate the TR-1700 Issue #83 verdict under the current Rule 1
+   contract, keeping strict and half-cylinder metrics separate. The
+   exact-solid run does not answer this; TR-1700 was not rerun.
+2. Use the record-set probe as evidence for the opt-in component path, while
    continuing to label the sets as candidates until CATIA body identity is
    established. Any default-path adoption needs its own measured before/after
    result.
@@ -69,15 +67,16 @@ Faceted STEP output is a separate workflow; it is not produced by
 ## Branch and merge status at this snapshot
 
 The decoder, record-set probe, Rule 1 correction, and signed-volume fix listed
-above have all been merged to `main`. GitHub showed no open pull requests when
-this page was prepared. The current official corpus score is pending a new
-run; keeping that distinction visible is more useful than carrying forward a
-stale percentage.
+above have all been merged to `main`. The dyn-125 whole-Dev run is committed
+on its branch with the evidence above; it replaces wave 5 as the current
+exact-solid score. The CATIA TR-1700 face-fidelity track still needs its own
+current-contract rerun.
 
 The committed evidence and its checkers are the source for the figures above:
 
 ```sh
 python scripts/triage/check_exact_step_wave5_csvs.py
+python scripts/triage/check_exact_step_dyn125_csvs.py
 python scripts/triage/check_dyn81_csvs.py
 python scripts/triage/check_issue83_verdict_csvs.py
 ```

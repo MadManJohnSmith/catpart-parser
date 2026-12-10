@@ -1513,6 +1513,7 @@ def validate_exact_step(
         kwargs.setdefault("mesh_volume_mm3", None)
         kwargs.setdefault("rel_volume_err", None)
         kwargs.setdefault("max_vertex_dist_mm", None)
+        kwargs.setdefault("volume_tol_rel", None)
         return SolidValidation(
             ok=bool(kwargs.get("rule1_ok") and kwargs.get("rule2_ok") and kwargs.get("rule3_ok")
                     and not kwargs.get("refusal")),
@@ -1639,6 +1640,10 @@ def validate_exact_step(
         mesh_volume_mm3=mesh_volume,
         rel_volume_err=rel_volume_err,
         max_vertex_dist_mm=max_dist,
+        # The tolerance the metric actually applied (planar 1e-6, otherwise
+        # the declared chord tolerance).  Persisted for audit; None when
+        # Rule 3 did not run.
+        volume_tol_rel=volume_tol if require_volume else None,
         occt_statuses=statuses,
         refusal=refusal,
     )

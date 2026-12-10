@@ -117,6 +117,11 @@ echo "check: revolution/B-spline CSVs"
 echo "check: exact-step wave-5 CSVs"
 "$PY" scripts/triage/check_exact_step_wave5_csvs.py
 
+# dyn-125 current-rule full-dev CSVs: parts, taxonomy, summary, wave-5
+# observational delta and the run provenance record.
+echo "check: exact-step dyn-125 CSVs"
+"$PY" scripts/triage/check_exact_step_dyn125_csvs.py
+
 # dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
 echo "check: emitter timeout CSVs"
 "$PY" scripts/triage/check_emitter_timeouts_csvs.py

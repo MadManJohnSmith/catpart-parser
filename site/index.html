@@ -61,7 +61,7 @@
     <a class="card" href="gallery.html"><div class="ic">Meshes</div><h3>Export gallery</h3><p>Real <code>catpart-export</code> output rendered in 3D — corpus-free fixtures plus the G3 precedent part, with the summary JSON each run emits.</p></a>
     <a class="card" href="evidence.html"><div class="ic">▤</div><h3>Evidence browser</h3><p>The committed claims and validation CSVs — searchable, sortable. The byte-ranged discipline behind every number.</p></a>
     <a class="card" href="grind.html"><div class="ic">⚡</div><h3>The grind</h3><p>The #34 timeline: laws decoded, hypotheses refuted, fitness rows accepted — and exactly where the remaining mass sits.</p></a>
-    <a class="card" href="exact-step.html"><div class="ic">B-rep</div><h3>Exact STEP progress</h3><p>Current corpus status, the opt-in record-set probe, the TR-1700 target, and what still needs a full rerun.</p></a>
+    <a class="card" href="exact-step.html"><div class="ic">B-rep</div><h3>Exact STEP progress</h3><p>Current Dev exact-solid score, the opt-in record-set probe, the TR-1700 target, and what still needs a rerun.</p></a>
   </div>
 
   <h2 class="section">Three CLIs, one job</h2>
@@ -93,7 +93,7 @@ catpart-inspect bracket.CATPart</pre>
   </table>
   <p class="section-sub" id="l3-status">L3 construct coverage of the 23 frozen constructs — 14 decoded · 3 documented negative · 6 documented open with published ceilings · 0 candidate · 0 pending-merge.
   <strong>The quadrics counted as decoded are recognized from CATIA's stored tessellation, not read as exact B-rep records.</strong>
-  The Phase 7 close-out measured 0/1,442 exact STEP solids on 2026-11-18. That is a dated baseline; the current post-v1 corpus score is pending a full rerun after the Rule 1 and signed-volume corrections.
+  The Phase 7 close-out measured 0/1,442 exact STEP solids on 2026-11-18. That is a dated baseline; the current post-v1 whole-Dev exact-solid result is on the exact STEP progress page.
   <a href="exact-step.html">See current exact STEP progress</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-11-18-phase7-close.md">Phase 7 close note</a>.</p>
 
   <h2 class="section">What an L2 pass means</h2>
@@ -129,7 +129,7 @@ catpart-inspect bracket.CATPart</pre>
 
   <h2 class="section">When NOT to use this</h2>
   <ul class="section-sub">
-    <li><strong>Exact geometry / manufacturing:</strong> the default export is triangles (faceted STEP). Exact STEP is an opt-in research path; the full-Dev result under the current metric is pending. <a href="exact-step.html">Track its status</a>.</li>
+    <li><strong>Exact geometry / manufacturing:</strong> the default export is triangles (faceted STEP). Exact STEP is an opt-in research path; the full-Dev exact-solid result under the current metric is provisionally 530/1,381 (38.38%), pending an instrumented rerun. <a href="exact-step.html">Track its status</a>.</li>
     <li><strong>Metrology and tolerances:</strong> L2 never measures distance to the real geometry, 84 passing Dev parts declined geometry (53 with measurable declined area), and only two parts have a valid external reference; read the export's quality badge and warnings.</li>
     <li><strong>CATIA V5 R18, pre-R15 or R25+:</strong> R18 passes 48.3%; files with no version marker (154 of 240 carry only V5R8–R14 tokens) pass 68.3%; R25–R32 are 5 parts and R33–R35 are untested.</li>
     <li><strong>Assemblies with unattributable placements:</strong> such instances are classified <code>undecodable</code> and shown without a placement (20 in the submarine's MD-MTU-16V-652-MB81, 17 of which STEP places at identity).</li>
