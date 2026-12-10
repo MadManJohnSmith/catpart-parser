@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from datetime import datetime
 import hashlib
 import re
 import tempfile
@@ -166,6 +167,9 @@ CEILING_BANDS = (
 NO_SHELL_CLASS = "no_closed_shell"
 PILOT_BANDS = ("planar_only", "planar_cyl")
 TAXONOMY_SAMPLE_LIMIT = 5
+# Timestamp fields have whole-second resolution; allow at most two seconds of
+# rounding/measurement difference from the harness's fractional wall clock.
+TIMESTAMP_WALL_TOLERANCE_SECONDS = 2.0
 COMPARABILITY = (
     "observational only: wave 5 predates the dyn-121 Rule 1 boundary; "
     "no causal attribution"
@@ -336,6 +340,14 @@ def check_parts(
             if tolerance_required and not row["volume_tol_rel"]:
                 failures.append(f"{part_id}: exact_ok without the applied volume tolerance")
         tol = row["volume_tol_rel"]
+        if (
+            tolerance_required
+            and row["status"] != "exact_ok"
+            and row["rule1_ok"] == "1"
+            and row["rule3_ok"] in ("0", "1")
+            and not tol
+        ):
+            failures.append(f"{part_id}: Rule 3 row has no persisted applied tolerance")
         if not tolerance_required:
             if tol:
                 failures.append(
@@ -601,6 +613,16 @@ def run_config_values(path: Path = RUN_CONFIG) -> dict[str, str]:
     return {row["key"]: row["value"] for row in rows}
 
 
+def run_mode(values: dict[str, str]) -> str | None:
+    """Classify only the two auditable tolerance-provenance modes."""
+    reconstructable = values.get("rule3_tolerance_reconstructable", "")
+    if reconstructable == "yes" or reconstructable.startswith("yes:"):
+        return "fresh_instrumented"
+    if reconstructable == "no" or reconstructable.startswith("no:"):
+        return "legacy_provisional"
+    return None
+
+
 def check_run_config(
     path: Path = RUN_CONFIG,
     parts_path: Path = PARTS,
@@ -628,31 +650,52 @@ def check_run_config(
     if values.get("fallback_used") != "no":
         failures.append("run-config: fallback metric was used")
     reconstructable = values.get("rule3_tolerance_reconstructable", "")
-    if not reconstructable:
-        failures.append("run-config: rule3_tolerance_reconstructable missing")
-    elif reconstructable.startswith("yes") and values.get("resumed_rows") != "0":
-        failures.append("run-config: a reconstructable run must not reuse legacy rows")
-    elif reconstructable.startswith("no"):
+    mode = run_mode(values)
+    if mode is None:
+        failures.append(
+            "run-config: unknown rule3_tolerance_reconstructable value; "
+            "expected legacy_provisional (no...) or fresh_instrumented (yes...)"
+        )
+    if mode == "legacy_provisional":
+        if values.get("resume") != "yes":
+            failures.append("run-config: legacy_provisional mode requires resume=yes")
+        if values.get("resumed_rows") != "184":
+            failures.append("run-config: legacy_provisional mode requires 184 resumed rows")
         if not values.get("prior_segment_provenance", "").startswith("inferred"):
             failures.append("run-config: legacy run must disclose inferred provenance")
         if not values.get("step_retained_per_part", "").startswith("no"):
             failures.append("run-config: legacy run must disclose that STEP is not retained")
+    elif mode == "fresh_instrumented":
+        if values.get("resume") != "no":
+            failures.append("run-config: fresh_instrumented mode requires resume=no")
+        if values.get("resumed_rows") != "0":
+            failures.append("run-config: fresh_instrumented mode requires zero resumed rows")
+        if values.get("prior_segment_provenance", "").startswith("inferred"):
+            failures.append("run-config: fresh_instrumented mode cannot contain an inferred segment")
     if (values.get("batch_size"), values.get("part_timeout_s"), values.get("resume")) != (
         "25",
         "300",
-        "yes",
+        "yes" if mode == "legacy_provisional" else "no",
     ):
         failures.append("run-config: batch/timeout/resume drift")
     _header, parts = read_rows(parts_path) if parts_path.exists() else ((), [])
     if values.get("jsonl_rows") != str(len(parts)):
         failures.append("run-config: jsonl_rows != parts rows")
-    if values.get("resumed_rows") != "184":
-        failures.append("run-config: resumed_rows != 184")
+    if mode == "fresh_instrumented":
+        manifest_rows = manifest_dev_parts(manifest_path)
+        part_ids = [row.get("sha256", "") for row in parts]
+        manifest_ids = [row["sha256"] for row in manifest_rows]
+        if len(manifest_rows) != 1381 or part_ids != manifest_ids:
+            failures.append(
+                "run-config: fresh_instrumented mode requires exactly the 1,381 "
+                "manifest dev/part rows in manifest order"
+            )
     summary = {row["row"]: row for row in summary_from_parts(parts)} if parts else {}
     if summary and values.get("exact_ok_rows") != summary["all_dev_parts"]["exact_ok"]:
         failures.append("run-config: exact_ok_rows != summary")
     if summary and values.get("magic_ok_no_rows") != summary["manifest_magic_ok_no"]["attempted"]:
         failures.append("run-config: magic_ok_no_rows != summary")
+    wall: float | None = None
     try:
         wall = float(values.get("wall_seconds", ""))
     except ValueError:
@@ -660,6 +703,21 @@ def check_run_config(
     else:
         if wall <= 0:
             failures.append("run-config: wall_seconds must be positive")
+    try:
+        started = datetime.fromisoformat(values.get("started_at", ""))
+        ended = datetime.fromisoformat(values.get("ended_at", ""))
+        elapsed = (ended - started).total_seconds()
+        if started.tzinfo is None or ended.tzinfo is None:
+            failures.append("run-config: started_at/ended_at must include timezone offsets")
+        elif elapsed <= 0:
+            failures.append("run-config: ended_at must be after started_at")
+        elif wall is not None and abs(wall - elapsed) > TIMESTAMP_WALL_TOLERANCE_SECONDS:
+            failures.append(
+                "run-config: wall_seconds differs from timestamp elapsed time "
+                f"by more than {TIMESTAMP_WALL_TOLERANCE_SECONDS:g}s"
+            )
+    except (ValueError, TypeError):
+        failures.append("run-config: started_at/ended_at must be ISO timestamps with timezone")
     return failures
 
 
@@ -682,7 +740,7 @@ def check_all(
     _baseline_header, baseline_rows = read_rows(baseline_path)
     baseline_by_id = {row["sha256"]: row for row in baseline_rows}
     config = run_config_values()
-    tolerance_required = config.get("rule3_tolerance_reconstructable", "").startswith("yes")
+    tolerance_required = run_mode(config) == "fresh_instrumented"
     failures += check_parts(
         parts,
         census_populations(census_path),
@@ -704,6 +762,16 @@ def check_all(
         VOLUME_STRATA_HEADER,
         volume_strata_from_parts(parts),
     )
+    try:
+        _strata_header, strata_rows = read_rows(VOLUME_STRATA)
+        exact_count = sum(1 for row in parts if row["status"] == "exact_ok")
+        strata_count = sum(int(row["count"]) for row in strata_rows)
+        if strata_count != exact_count:
+            failures.append(
+                f"volume-strata: counts sum to {strata_count}, expected {exact_count} exact rows"
+            )
+    except (OSError, ValueError, KeyError):
+        failures.append("volume-strata: counts are missing or non-numeric")
     if any(row["movement"] not in MOVEMENTS for row in delta):
         failures.append("delta: unknown movement label")
     failures += check_run_config(manifest_path=manifest_path)
@@ -822,7 +890,7 @@ def selftest() -> int:
     )
     r1_fail = [dict(part) for part in parts]
     r1_fail[0].update(
-        status="validation_failed", primary_cause="rule1", rule3_ok="0",
+        status="validation_failed", primary_cause="rule1", rule1_ok="0", rule3_ok="0",
         rel_volume_err="", max_vertex_dist_mm="", volume_tol_rel="",
         refusal="rule1: surface not eligible",
     )
@@ -849,6 +917,41 @@ def selftest() -> int:
         tmp_path = Path(tmp)
         failures = _check_family("taxonomy", tmp_path / "missing.csv", TAXONOMY_HEADER, taxonomy)
         assert failures == ["taxonomy: missing missing.csv"]
+        config_values = run_config_values()
+
+        def check_config_case(changes: dict[str, str]) -> list[str]:
+            values = {**config_values, **changes}
+            config_path = tmp_path / "run-config.csv"
+            with config_path.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(RUN_CONFIG_HEADER)
+                writer.writerows(values.items())
+            return check_run_config(config_path)
+
+        assert check_config_case({}) == []  # committed legacy provisional mode
+        fresh_values = {
+            "rule3_tolerance_reconstructable": "yes: persisted per exact STEP row",
+            "resume": "no",
+            "resumed_rows": "0",
+            "prior_segment_provenance": "none: fresh full-manifest run",
+        }
+        assert check_config_case(fresh_values) == []
+        assert any(
+            "unknown rule3_tolerance_reconstructable" in failure
+            for failure in check_config_case({"rule3_tolerance_reconstructable": "maybe"})
+        )
+        assert any(
+            "resume=no" in failure
+            for failure in check_config_case({**fresh_values, "resume": "yes"})
+        )
+        assert any(
+            "184 resumed rows" in failure
+            for failure in check_config_case({"resumed_rows": "183"})
+        )
+        assert any(
+            "zero resumed rows" in failure
+            for failure in check_config_case({**fresh_values, "resumed_rows": "1"})
+        )
     print("selftest ok")
     return 0
 

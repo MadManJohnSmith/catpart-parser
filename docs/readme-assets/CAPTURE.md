@@ -5,7 +5,8 @@ decoding one registered **Dev** corpus part. The current capture uses:
 
 | field | value |
 |---|---|
-| manifest sha256 | `02ee154402795740f131b7c87c4a950664d188eb6356ceb0e85793aefae662b5` |
+| part sha256 (manifest `sha256` field) | `02ee154402795740f131b7c87c4a950664d188eb6356ceb0e85793aefae662b5` |
+| manifest file sha256 | `dc75f8fe9156dd69b26f2a44ff642c396c7c484d4049a831b88cf6b91d11b164` |
 | corpus path | `corpus/dolganin/SO_SPIDAR300/spidar300/robot/cad/Electronica/Raspberry pi - model B/672982090_USB.CATPart` |
 | split / kind | `dev` / `part` |
 | viewer summary | 2,152 vertices, 4,408 triangles, manifold and closed |
@@ -58,8 +59,11 @@ clip the bounding sphere at the top/bottom, so do not skip the zoom-out.
 
 Verify framing before recording: take a screenshot, crop the canvas
 rectangle reported by `getBoundingClientRect()`, and trim against the solid
-background. Every margin must stay positive (the accepted capture was
-`199x228+222+92` inside a `638x420` canvas).
+background. Every margin must stay positive (the accepted still was
+`199x228+222+92` inside a `638x420` canvas). This checks that still pose only;
+the manual orbit recipe does not include a per-frame clipping sweep, so it
+does not guarantee that every part of the model stays inside the frame during
+the whole animation.
 
 Record a slow orbit:
 

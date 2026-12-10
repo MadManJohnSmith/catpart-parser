@@ -1,6 +1,6 @@
 # Exact STEP progress
 
-**Status snapshot: 2026-12-09 · measured source `main` at `ced22e2`**
+**Status snapshot: 2026-12-09 · original provisional run measured source `main` at `ced22e2`**
 
 This page is the current guide to the post-v1 exact STEP work. It separates
 whole-corpus results from opt-in experiments and from the CATIA fidelity
@@ -25,7 +25,7 @@ There are two related measures:
 
 | Track | Latest committed measurement | Current interpretation |
 |---|---|---|
-| Whole Dev exact STEP | dyn-125: **provisional 530/1,381 (38.38%)**, measured 2026-12-09 under the current Rule 1 contract. [Parts CSV](evidence/data/dyn-125-dev-parts.csv) · [summary CSV](evidence/data/dyn-125-dev-summary.csv) · [dyn-125 evidence](evidence/2026-12-09-dyn-125-current-rule1-dev.md) | Provisional: the applied Rule 3 volume tolerance was not persisted per row, so this figure is not yet independently auditable; a fresh instrumented full-Dev run is in progress. Historical wave 5 was 502/1,381 (36.35%) under the earlier Rule 1 contract; the comparison is observational, not causal. Separate from CATIA face fidelity. |
+| Whole Dev exact STEP | The completed original dyn-125 run recorded **provisional 530/1,381 (38.38%)**, measured 2026-12-09 under the current Rule 1 contract. [Parts CSV](evidence/data/dyn-125-dev-parts.csv) · [summary CSV](evidence/data/dyn-125-dev-summary.csv) · [dyn-125 evidence](evidence/2026-12-09-dyn-125-current-rule1-dev.md) | The original run completed, but the applied Rule 3 volume tolerance was not persisted per row, so its score is not yet independently auditable. A new clean instrumented full-Dev run is in progress. Historical wave 5 was 502/1,381 (36.35%) under the earlier Rule 1 contract; the comparison is observational, not causal. Separate from CATIA face fidelity. |
 | Record-set exact STEP probe | The dyn-81 run recorded **92/92 candidates** and **2/2 controls** passing Rules 1–3; 94 rows and **984 emitted faces**. [Detail CSV](evidence/data/dyn81-record-set-exact.csv) · [summary CSV](evidence/data/dyn81-record-set-exact-summary.csv) · [dyn-81 note](evidence/2026-12-08-dyn-81-record-set-exact.md) | A fixed, opt-in run from before the later Rule 1 and signed-volume fixes. The rows use eligible surfaces/names and positive mesh volumes, but the probe has not been rerun. These are decoded record-set territories, not 92 proven CATIA bodies or 92 new corpus parts. |
 | TR-1700 Issue #83 | Historical committed verdict: **0/9** exceeded 50% matched faces under both strict and half-cylinder metrics. [Per-STEP CSV](evidence/data/issue83-verdict-per-step.csv) · [verdict note](evidence/2026-12-07-issue83-verdict.md) | The run predates the Rule 1 correction; the current-contract verdict still needs re-evaluation. Target: at least 5/9. |
 
@@ -67,10 +67,12 @@ Faceted STEP output is a separate workflow; it is not produced by
 ## Branch and merge status at this snapshot
 
 The decoder, record-set probe, Rule 1 correction, and signed-volume fix listed
-above have all been merged to `main`. The dyn-125 whole-Dev run is committed
-on its branch with the evidence above; it replaces wave 5 as the current
-exact-solid score. The CATIA TR-1700 face-fidelity track still needs its own
-current-contract rerun.
+above have all been merged to `main`. The original dyn-125 whole-Dev run
+completed and is committed on its branch with the evidence above; its 530 score
+is provisional because tolerance provenance was not persisted. A clean,
+instrumented full-Dev run is in progress. The CATIA TR-1700 face-fidelity track
+still needs its own current-contract rerun. Phase 7's 0/1,442 remains a dated
+2026-11-18 historical baseline.
 
 The committed evidence and its checkers are the source for the figures above:
 

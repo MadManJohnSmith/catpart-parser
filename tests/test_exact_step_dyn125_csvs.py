@@ -54,6 +54,114 @@ def test_checker_selftest():
     assert "selftest ok" in proc.stdout
 
 
+def test_run_config_modes_accept_legacy_and_fresh_and_reject_drift(tmp_path: Path):
+    checker = _load_checker()
+    values = checker.run_config_values()
+
+    def check(changes: dict[str, str]) -> list[str]:
+        config = {**values, **changes}
+        path = tmp_path / "run-config.csv"
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(checker.RUN_CONFIG_HEADER)
+            writer.writerows(config.items())
+        return checker.check_run_config(path)
+
+    assert checker.run_mode(values) == "legacy_provisional"
+    assert check({}) == []
+
+    fresh = {
+        "rule3_tolerance_reconstructable": "yes: persisted per row",
+        "resume": "no",
+        "resumed_rows": "0",
+        "prior_segment_provenance": "none: fresh full-manifest run",
+    }
+    assert checker.run_mode({**values, **fresh}) == "fresh_instrumented"
+    assert check(fresh) == []
+
+    invalid = [
+        ({"rule3_tolerance_reconstructable": "unknown"}, "unknown"),
+        ({"resume": "no"}, "resume=yes"),
+        ({**fresh, "resume": "yes"}, "resume=no"),
+        ({"resumed_rows": "183"}, "184 resumed rows"),
+        ({"prior_segment_provenance": "none"}, "inferred provenance"),
+        ({"step_retained_per_part": "yes"}, "STEP is not retained"),
+        ({**fresh, "resumed_rows": "1"}, "zero resumed rows"),
+        ({**fresh, "prior_segment_provenance": "inferred from old prefix"}, "inferred segment"),
+    ]
+    for changes, message in invalid:
+        assert any(message in failure for failure in check(changes))
+
+
+def test_tolerance_presence_is_mode_specific():
+    checker = _load_checker()
+    parts = checker._synthetic_parts()
+    expected = {
+        "all_dev": 3,
+        "closed_shell": 3,
+        "pilot_slice": 3,
+        "open_shell_rescue": 0,
+        "census_export_errors": 0,
+        "bands": {
+            "planar_only": 0,
+            "planar_cyl": 3,
+            "unfit_with_bspline_bytes": 0,
+            "unfit_other": 0,
+            "no_closed_shell": 0,
+        },
+    }
+    manifest = [
+        {key: part[key] for key in ("sha256", "local_path", "magic_ok")}
+        for part in parts
+    ]
+    baseline = {
+        part["sha256"]: {
+            "status": part["wave5_status"],
+            "primary_cause": part["wave5_cause"],
+        }
+        for part in parts
+    }
+    legacy_parts = [dict(part, volume_tol_rel="") for part in parts]
+    assert checker.check_parts(
+        legacy_parts, expected, manifest, baseline, tolerance_required=False
+    ) == []
+    assert any(
+        "tolerance recorded" in failure
+        for failure in checker.check_parts(
+            parts, expected, manifest, baseline, tolerance_required=False
+        )
+    )
+    assert checker.check_parts(parts, expected, manifest, baseline, tolerance_required=True) == []
+    fresh_missing = [dict(part) for part in parts]
+    fresh_missing[0]["volume_tol_rel"] = ""
+    assert any(
+        "without the applied volume tolerance" in failure
+        for failure in checker.check_parts(
+            fresh_missing, expected, manifest, baseline, tolerance_required=True
+        )
+    )
+
+
+def test_run_config_wall_time_matches_second_resolution_timestamps(tmp_path: Path):
+    checker = _load_checker()
+    values = checker.run_config_values()
+
+    def check(changes: dict[str, str]) -> list[str]:
+        config = {**values, **changes}
+        path = tmp_path / "run-config.csv"
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(checker.RUN_CONFIG_HEADER)
+            writer.writerows(config.items())
+        return checker.check_run_config(path)
+
+    assert check({}) == []  # existing ~1 second rounding difference is accepted
+    assert any(
+        "wall_seconds differs" in failure
+        for failure in check({"ended_at": "2026-12-09T20:06:00-06:00"})
+    )
+
+
 def test_committed_csvs_pass_checker():
     for path in (PARTS, TAXONOMY, SUMMARY, DELTA, RUN_CONFIG, VOLUME_STRATA):
         assert path.exists(), path

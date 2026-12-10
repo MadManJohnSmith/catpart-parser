@@ -15,9 +15,8 @@ Más ejemplos de salida decodificada en la
 [galería de exportaciones](https://madmanjohnsmith.github.io/catpart-parser/gallery.html).
 
 ![Demo del visor: un .CATPart del corpus Dev (un conector USB) se
-decodifica con el pipeline WebAssembly y se renderiza en el navegador; la
-cámara orbita lentamente el modelo completo, encuadrado automáticamente y
-sin vista explotada](docs/readme-assets/viewer-demo.gif)
+decodifica con WebAssembly y se renderiza en el navegador mientras la cámara
+orbita la pieza cargada](docs/readme-assets/viewer-demo.gif)
 
 El badge L1 es el titular de fitness (un titular por nivel, ADR-0001), leído
 del endpoint de `gh-pages` y refrescado localmente por
@@ -47,7 +46,7 @@ tooling para quien recibe archivos CATIA sin tener un puesto de CATIA.
 | **Visor de piezas** (WASM, en el navegador) | Paridad en todo el corpus sobre el decodificador actual (2026-11-29, `93760ce`): Python ≡ Rust nativo **3,266/3,266** (resumen igual al parsearlo, PLY byte-idéntico, clases de error); Python ≡ el bundle WASM publicado **1,442/1,442** piezas (resumen con el bloque `quality`, buffers f32 de vértices y u32 de triángulos, y colores nativos por triángulo en las 80 piezas que los tienen). La primera pasada encontró 6 divergencias solo de resumen (un contador de split-skips y dos huecos de serialización WASM), corregidas antes de la segunda. | [paridad de la Fase 3](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md#3-parity-on-the-full-corpus-agentvm2) |
 | **Visor de ensamblajes** (`.CATProduct`, multi-archivo) | Ingesta por arrastre de carpeta/`.zip`, transformaciones decodificadas `[tx, ty, tz, qw, qx, qy, qz]` (f64le, cuaternión w-first), render instanciado en GPU, vista explosionada, árbol de clasificación de 4 estados; Barra de Ensamblaje P4 cumplida sobre el conjunto de aceptación del 2026-11-16. **Corregido 2026-11-29:** las 3 instancias que el oráculo STEP del submarino rota (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) se mostraban como `identity`; un cuerpo compartido con rotación que no se puede atribuir ahora decodifica `undecodable` (identidades refutadas por el STEP 3 → 0; 17 instancias hermanas en los mismos documentos también pasan a `undecodable`, porque su identidad no se podía derivar de los bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [barra](docs/evidence/2026-11-14-p4-assembly-bar.md), [oráculo W9](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — constructos B-rep** | La Fase 7 cerró el 2026-11-18 con 23/23 clases resueltas (14 decodificadas · 3 negativas · 6 abiertas). Su cifra de **0/1,442 STEP exactos** es una línea base histórica, no un resultado actual del corpus. | [cierre](docs/evidence/2026-11-18-phase7-close.md), [progreso actual de STEP exacto](docs/exact-step-progress.md) |
-| **Exportación STEP** | `catpart-export` escribe una malla PLY binaria y muestra un resumen JSON; el STEP facetado se genera mediante otro flujo. La generación B-rep STEP exacta está en investigación optativa; el resultado actual de Dev es **530/1,381 (38.38%)** (dyn-125, 2026-12-09) con el contrato Rule 1 corregido. | [progreso actual de STEP exacto](docs/exact-step-progress.md) |
+| **Exportación STEP** | `catpart-export` escribe una malla PLY binaria y muestra un resumen JSON; el STEP facetado se genera mediante otro flujo. La generación B-rep STEP exacta está en investigación optativa; la corrida dyn-125 completada registró un resultado **provisional de 530/1,381 (38.38%)** (2026-12-09) con el contrato Rule 1 corregido. | [progreso de STEP exacto](docs/exact-step-progress.md) |
 
 ### STEP exacto — estado actual (2026-12-09)
 
@@ -58,7 +57,7 @@ marcadores:
 
 | Medida | Último resultado medido | Qué significa |
 |---|---|---|
-| Corpus Dev completo (1,381 piezas) | **provisional 530 exactas de 1,381 (38.38%)**, medidas el 2026-12-09 (dyn-125) con el contrato Rule 1 actual. Wave 5 histórica fue 502 (36.35%) con el contrato anterior. | Provisional / aún no auditable por fila: no se persistió la tolerancia de volumen aplicada por Rule 3, así que hay una corrida instrumentada nueva en curso. La comparación con wave 5 es observacional, no causal. La fidelidad de caras CATIA es una vía aparte, sin repetir. |
+| Corpus Dev completo (1,381 piezas) | La corrida dyn-125 completada registró **530 exactas de 1,381 (38.38%) de forma provisional**, el 2026-12-09, con el contrato Rule 1 corregido. Wave 5 histórica fue 502 (36.35%) con el contrato anterior. | La corrida original terminó, pero no se puede auditar por fila porque no persistió la tolerancia de volumen aplicada por Rule 3. Hay una corrida instrumentada nueva y limpia de todo Dev en curso. La comparación con wave 5 es observacional, no causal. La fidelidad de caras CATIA es una vía aparte, sin repetir. |
 | Prueba optativa de record sets | La corrida dyn-81 registró **92/92 candidatos + 2 controles** pasando las reglas 1–3; 984 caras emitidas en 94 filas. | Prueba acotada, anterior a las correcciones; no son 94 piezas del corpus ni prueba de que cada record set sea un cuerpo CATIA. Sus superficies y nombres siguen siendo elegibles con Rule 1 corregida; no se ha repetido la corrida. |
 | TR-1700 / Issue #83 | **Veredicto histórico: 0/9 archivos STEP** superó el 50% de caras del oráculo emparejadas (métricas estricta y half-cylinder). La meta es al menos 5/9. | El veredicto es anterior a la corrección de Rule 1 y requiere repetirse con el contrato actual. Objetivo distinto de fidelidad frente a CATIA; validar un sólido no implica emparejar sus caras con el oráculo. |
 
@@ -66,16 +65,19 @@ Cambios recientes ya integrados en `main`: recuperación del decoder compact see
 (#185), prueba optativa de exact STEP por record set (#187), restauración del
 contrato preregistrado de Rule 1 (#189) y conservación del signo del volumen de
 malla (#188). La repetición completa de Dev con las reglas actuales ya está
-registrada como dyn-125; el siguiente paso de medición es reevaluar por separado
-la fidelidad de caras en TR-1700. Definiciones, evidencia y próximos pasos están
+registrada como provisional dyn-125; su repetición limpia e instrumentada está
+en curso. Después, el siguiente paso de medición es reevaluar por separado la
+fidelidad de caras en TR-1700. Definiciones, evidencia y próximos pasos están
 en la [página de progreso de STEP exacto](docs/exact-step-progress.md).
 
 > **Las cuádricas de L3 se reconocen a partir de la teselación, no se leen
 > como registros B-rep exactos.** Los cilindros, conos y esferas contados
 > como "decodificados" se ajustan a los triángulos guardados por CATIA; esa
 > cobertura de constructos no demuestra sólidos exactos. El cierre de Fase 7
-> midió 0/1,442 sólidos STEP exactos el 2026-11-18; la cifra actual de Dev
-> completo es 530/1,381 (38.38%) ([progreso](docs/exact-step-progress.md)).
+> midió 0/1,442 sólidos STEP exactos el 2026-11-18; la corrida dyn-125
+> completada después registró 530/1,381 (38.38%) de forma provisional. Hay
+> una repetición limpia e instrumentada en curso
+> ([progreso](docs/exact-step-progress.md)).
 
 ### Qué significa pasar L2 — desglose de calidad (Dev, 1,381 piezas)
 
