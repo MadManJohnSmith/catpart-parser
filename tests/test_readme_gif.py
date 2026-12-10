@@ -75,3 +75,11 @@ def test_both_readmes_reference_the_gif():
         text = readme.read_text(encoding="utf-8")
         assert "docs/readme-assets/viewer-demo.gif" in text
         assert "![" in text
+
+
+def test_capture_recipe_names_the_viewer_labels_and_source_specific_cut():
+    text = (ROOT / "docs" / "readme-assets" / "CAPTURE.md").read_text(encoding="utf-8")
+    assert "756 decoded parts" in text
+    assert "756/756 meshes" in text
+    assert "single-sweep procedure" in text
+    assert "not a universal endpoint finder" in text

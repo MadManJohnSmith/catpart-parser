@@ -1671,6 +1671,7 @@ init()
       setUIMode("part");
       els.drop.classList.remove("compact");
       viewerState.status = "failed";
+      viewerState.fileName = null;
       viewerState.error = { error_class: "flat-assembly-error", detail: String(err) };
       showError(viewerState.error.error_class, viewerState.error.detail);
       setStatus("Failed to load flat assembly");

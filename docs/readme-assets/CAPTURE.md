@@ -27,8 +27,9 @@ oracles. This is a mesh view, not an assembly-placement or fitness result.
 The current WASM summary serializer rejects two parts because their summary
 contains non-string map keys. The capture builder decodes those two files with
 the native parser and stages their triangle meshes as binary sidecars; the
-remaining 754 are decoded by the browser WASM path. The viewer status and
-capture label must report **756 decoded meshes** before recording.
+remaining 754 are decoded by the browser WASM path. Before recording, the
+viewer status should say **756 decoded parts** and the capture label should
+say **756/756 meshes**.
 
 ## Build and open the local capture page
 
@@ -61,27 +62,26 @@ agent-browser --session "$S" eval \
 ```
 
 The `flatCapture=1` view fills the viewport, starts in Front, and labels the
-loaded mesh count. Wait for the camera transition to settle, then record a
-side-to-side orbit. Repeat the sweep until the clip has enough distinct frames;
-the 756-mesh render can make browser input and recording much slower than the
-requested mouse duration. The checked-in source lasted 181.6 seconds. The GIF
-uses the first 33 frames after acceleration; the decoded first and last frames
-match at 47.4 dB PSNR, so the loop returns near its starting profile.
-Check the actual duration with `ffprobe`, compute a speed factor for a 4.5-second
-intermediate clip, and retain only the first 33 frames.
+loaded mesh count. Wait for the camera transition to settle, then record one
+out-and-back orbit. The checked-in WebM was recorded with that earlier
+single-sweep procedure.
+Its source duration is 181.6 seconds. The GIF uses the first 33 frames after
+acceleration; decoded frames 1 and 33 match at 47.4 dB PSNR, so the loop
+returns near its starting profile.
+
+The checked-in GIF's frame count and endpoint are specific to its source
+recording. For a new recording, do not assume frame 33 is the right endpoint.
 
 ```sh
 agent-browser --session "$S" record start /tmp/submarine.webm --fps 5
-for sweep in {1..11}; do
-  agent-browser --session "$S" mouse move 320 288
-  agent-browser --session "$S" mouse down
-  agent-browser --session "$S" mouse move 390 288 --duration 1800 --steps 8
-  agent-browser --session "$S" mouse up
-  agent-browser --session "$S" mouse move 390 288
-  agent-browser --session "$S" mouse down
-  agent-browser --session "$S" mouse move 320 288 --duration 1800 --steps 8
-  agent-browser --session "$S" mouse up
-done
+agent-browser --session "$S" mouse move 320 288
+agent-browser --session "$S" mouse down
+agent-browser --session "$S" mouse move 390 288 --duration 1800 --steps 8
+agent-browser --session "$S" mouse up
+agent-browser --session "$S" mouse move 390 288
+agent-browser --session "$S" mouse down
+agent-browser --session "$S" mouse move 320 288 --duration 1800 --steps 8
+agent-browser --session "$S" mouse up
 agent-browser --session "$S" record stop
 ```
 
@@ -96,6 +96,23 @@ DURATION=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 
 SPEED=$(python3 -c 'import sys; print(float(sys.argv[1]) / 4.5)' "$DURATION")
 ```
 
+For a new recording, compare frame 0 with candidate end frames in the
+accelerated 10-fps video and choose the last frame that returns to the starting
+profile. The checked-in loop measures 47.4 dB PSNR at its seam; aim for a
+similar score, then try nearby frame numbers to avoid ending mid-motion. For
+example, extract frame 0 and candidate frame `N` and compare them with
+ImageMagick:
+
+```sh
+ffmpeg -y -i /tmp/submarine.webm \
+  -vf "setpts=PTS/$SPEED,fps=10,scale=720:576:flags=lanczos,select='eq(n,0)+eq(n,32)'" \
+  -vsync 0 /tmp/profile-%02d.png
+compare -metric PSNR /tmp/profile-01.png /tmp/profile-02.png null:
+```
+
+Replace `32` with the candidate zero-based frame number. This selects frames
+from the specific source recording; it is not a universal endpoint finder.
+
 Encode with the committed dimensions and palette:
 
 ```sh
@@ -107,8 +124,12 @@ ffmpeg -y -i /tmp/submarine.webm -i /tmp/palette.png \
   docs/readme-assets/viewer-demo.gif
 ```
 
-For the checked-in source, the speed factor was `40.3556` (181.6 / 4.5); it
-produced 33 frames and a 3.3-second loop.
+The commands below reproduce the checked-in encoding from the original
+181.6-second WebM: speed factor `40.3556` (181.6 / 4.5), then frames 0–32.
+The 4.5-second intermediate duration is intentional; retaining 33 frames at
+10 fps produces the final 3.3-second loop. For a new recording, replace the
+fixed `32` endpoint in both ffmpeg filters with the frame selected by the
+profile comparison above.
 
 The checked-in GIF is the rendered artifact; the snapshot and staged viewer
 data stay outside the repository. It demonstrates the browser mesh view and
