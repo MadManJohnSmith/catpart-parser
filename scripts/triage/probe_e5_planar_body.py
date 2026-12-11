@@ -29,6 +29,8 @@ CASES = {
     "accepted-plate": "2aa2dc84be5d",
     "cylinder-target": "4360727601d9",
     "cylinder-target-nut4": "d5fe542dd694",
+    "pocket-target": "b6c0ff54d155",
+    "pocket-target-instance": "d7e4a65dec9a",
     "stepped-target": "951e4ca2550a",
 }
 TARGET_WARNING = "e5-planar-body-meshed"
@@ -105,6 +107,19 @@ def run(corpus_root: Path, manifest: Path) -> list[dict]:
                 ):
                     raise ValueError(
                         "stepped target's pinned baseline is no longer empty-mesh"
+                    )
+            elif name in ("pocket-target", "pocket-target-instance"):
+                if (
+                    decoded is None
+                    or l2["status"] != L2_PASS
+                    or summary["vertex_count"] != 120
+                    or summary["triangle_count"] != 236
+                    or TARGET_WARNING not in warning_classes
+                ):
+                    raise ValueError(f"{name} did not produce the measured pocket pass")
+                if baseline_row["l2"]["status"] != L2_FAIL:
+                    raise ValueError(
+                        "pocket target unexpectedly passed in the baseline"
                     )
             elif name in ("cylinder-target", "cylinder-target-nut4"):
                 expected = {

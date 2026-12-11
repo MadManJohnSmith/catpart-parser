@@ -195,9 +195,12 @@ tessellation rim vertices fix the centre at the payload origin
 x/y and the radius at the payload slot):
 
 - A class-0xc9 payload is 129 B (16 f64) or 137 B (17 f64, trailing
-  radius-half slot): origin, orthonormal U/V, radius, u/v limits
-  closing on a full turn (`umax − umin == 2πR`), then two 1.0 markers.
-  Evaluation is `φ = (u − umin)/R`,
+  radius-half slot): origin, orthonormal U/V, radius, u/v limits,
+  then two 1.0 markers. Hole walls carry full-turn limits
+  (`umax − umin == 2πR`); fillet faces carry trimmed limits (a
+  quarter turn on the measured pocket corners), so only the
+  full-turn upper bound is enforced.
+  Evaluation is `φ = u/R` (absolute arc-length parameter),
   `point = origin + R(cosφ·U + sinφ·V) + v·(U×V)`.
 - Edge endpoints come from the edge-use parameter records keyed by
   p-curve (three-reference records on arc edges), not from a
@@ -240,19 +243,45 @@ pass-to-fail, and zero triangle-count changes on already-passing
 parts. The report is
 [`fitness/reports/20261211T225523Z-234f8b.json`](../../fitness/reports/20261211T225523Z-234f8b.json).
 
-Measured next step (probed, deliberately not shipped): the
-cylinder phase is the absolute `φ = u/R`, not `(u − umin)/R` — the
+## Addendum (2026-12-11): pocket fillets and the absolute phase
+
+The shipped cylinder law above misplaces trimmed fillet faces:
+the phase is the absolute `φ = u/R`, not `(u − umin)/R` — the
 accepted `CAAPriChangeHole` rim vertex at φ = 0.5 rad (umin = 2.5,
 R = 5) and the pocket fillet corners of
 `CAAPmiDoublePocketUdfTemplate` (umin = πR/2 at the second corner,
 trimmed quarter-turn limits) both measure the absolute parameter.
-With that phase, trimmed limits up to one full turn, the pocket
-edge-use tail forms (`01 00 80 02 00 80`, `ff ff 80 02 00 80`) and
-parameter-keyed endpoint attempts, all 24 faces of the DoublePocket
-final body decode with a unique vertex assignment — but the
-resulting shell self-intersects (signed volume 487700 mm³ above its
-288000 mm³ bounding box), so that family is not shipped: its
-triangulation interaction (multi-hole top faces / fillet strips)
-needs its own measured diagnosis before any pocket part is claimed.
-The shipped law above is unchanged by this probe (full-turn hole
-walls are invariant under the phase correction).
+Full-turn hole walls are invariant under the correction. With
+trimmed limits admitted up to one full turn, the pocket edge-use
+tail forms (`01 00 80 02 00 80`, `ff ff 80 02 00 80`), endpoints
+from p-curve-keyed parameter records before native ranges, and
+partner-native fallback for arc edges, both DoublePocket finals
+decode (120 vertices / 236 triangles each): Template volume
+487700.74 mm³ against the analytic plate-minus-pockets value
+≈487816 mm³ (0.02 %, fillet tessellation; plate 180×140×30, deep
+pocket 120×80 outline to z=12, shallow pocket to z=20), Instance
+740058.11 mm³ on a 250×180×25 plate. The Instance file stores the
+same final shape twice under renumbered records (two tied 24-face
+bodies); tied largest bodies are now accepted only when every tied
+body decodes to the same surface (quantized vertex set plus volume
+and area — triangulations may differ in their diagonals).
+Corpus sweep before acceptance: 28 already-passing decodes all
+bbox-exact (volumes exact except the two known Plaque open-shell
+lids; `RefProt`/`CAAPstBlockMovable_link` accept as open shells, so
+their divergence volumes are not comparable), and exactly the two
+DoublePocket files decode among the failures. An earlier alarm
+that the Template mesh self-intersected was an arithmetic error in
+this investigation (pocket outline mistaken for plate outline);
+the analytic volume check above is the corrective evidence.
+
+### Full-run acceptance of the pocket law
+
+Run `20261211T232754Z-ea7c07` was accepted against baseline
+`20261211T225523Z-234f8b` (same corpus digest, Python engine,
+`include_exact_step=False`): Dev L2 **1,272/1,381 (92.11%)**,
+held-out-v1 61/61. The per-SHA join found exactly two fail-to-pass
+transitions — `CAAPmiDoublePocketUdfTemplate` and
+`CAAPmiDoublePocketUdfInstance` — zero pass-to-fail, and zero
+triangle/vertex-count changes on already-passing Dev parts. The
+report is
+[`fitness/reports/20261211T232754Z-ea7c07.json`](../../fitness/reports/20261211T232754Z-ea7c07.json).

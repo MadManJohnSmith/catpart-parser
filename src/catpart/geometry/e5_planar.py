@@ -65,6 +65,8 @@ _EDGE_USE_TAILS = (
     b"\x02",
     b"\x01\x00\x80",
     b"\xff\xff\x80",
+    b"\x01\x00\x80\x02\x00\x80",
+    b"\xff\xff\x80\x02\x00\x80",
 )
 
 Vec3 = tuple[float, float, float]
@@ -112,14 +114,52 @@ def decode(data) -> PlanarBodyMesh | None:
 
 
 def _decode_records(records: dict[int, tuple[int, bytes]]) -> PlanarBodyMesh | None:
-    candidates = _linked_bodies(records)
+    candidates = list(dict.fromkeys(_linked_bodies(records)))
     if not candidates:
         return None
     max_faces = max(len(face_ids) for _, face_ids in candidates)
     winners = [candidate for candidate in candidates if len(candidate[1]) == max_faces]
-    if len(winners) != 1:
+    if len(winners) == 1:
+        body_id, face_ids = winners[0]
+        return _decode_body(body_id, face_ids, records)
+    # Tied largest bodies: CATIA sometimes stores the same final
+    # shape twice under renumbered records. Accept only when every
+    # tied body decodes to the identical mesh.
+    decoded = [
+        _decode_body(body_id, face_ids, records) for body_id, face_ids in winners
+    ]
+    if any(mesh_body is None for mesh_body in decoded):
         return None
-    body_id, face_ids = winners[0]
+    signatures = {
+        _mesh_signature(mesh_body) for mesh_body in decoded if mesh_body is not None
+    }
+    if len(signatures) != 1:
+        return None
+    return decoded[0]
+
+
+def _mesh_signature(mesh_body: PlanarBodyMesh) -> object:
+    # Quantized vertex set plus surface invariants (volume, area):
+    # renumbered duplicate bodies compute ulp-identical coordinates
+    # and may triangulate planar faces with different diagonals, but
+    # the surface they bound is the same.
+    vertices = [
+        tuple(round(value, 9) for value in point) for point in mesh_body.vertices
+    ]
+    volume = abs(_signed_volume(mesh_body.vertices, list(mesh_body.triangles)))
+    area = mesh.mesh_area(list(mesh_body.triangles), list(mesh_body.vertices))
+    return (
+        frozenset(vertices),
+        round(volume, 4),
+        round(area, 4),
+    )
+
+
+def _decode_body(
+    body_id: int,
+    face_ids: tuple[int, ...],
+    records: dict[int, tuple[int, bytes]],
+) -> PlanarBodyMesh | None:
 
     decoded_faces: list[tuple[int, int, int, tuple[_Face, ...]]] = []
     edge_count = 0
@@ -406,8 +446,11 @@ def _cylinder_basis(
     137 B / 17 f64 writer form with a trailing radius-half slot).
 
     Layout measured on the hole walls of passing controls: origin,
-    U and V orthonormal axes, radius, u/v parameter limits closing on
-    a full turn (``umax - umin == 2*pi*R``), then the two 1.0 markers.
+    U and V orthonormal axes, radius, u/v parameter limits, then
+    the two 1.0 markers. Hole walls carry full-turn limits
+    (``umax - umin == 2*pi*R``); fillet faces carry trimmed limits
+    (a quarter turn on the measured pocket corners), so only the
+    full-turn upper bound is enforced.
     """
     if len(payload) not in (129, 137) or payload[0] != 0x80:
         return None
@@ -427,7 +470,7 @@ def _cylinder_basis(
     if radius <= 0.0 or not u_min < u_max or not v_min < v_max:
         return None
     width = u_max - u_min
-    if abs(width - 2.0 * math.pi * radius) > 1e-7 * max(1.0, width):
+    if width > 2.0 * math.pi * radius * (1.0 + 1e-7):
         return None
     return origin, u_axis, v_axis, radius, u_min, u_max, v_min, v_max
 
@@ -437,8 +480,8 @@ def _cylinder_point(
     u: float,
     v: float,
 ) -> Vec3 | None:
-    origin, u_axis, v_axis, radius, u_min, _u_max, _v_min, _v_max = basis
-    phi = (u - u_min) / radius
+    origin, u_axis, v_axis, radius, _u_min, _u_max, _v_min, _v_max = basis
+    phi = u / radius
     axial = (
         u_axis[1] * v_axis[2] - u_axis[2] * v_axis[1],
         u_axis[2] * v_axis[0] - u_axis[0] * v_axis[2],
@@ -516,7 +559,9 @@ def _pcurve96_points(
             return None
         radius = basis[3]
         delta_phi = abs(du * (end_parameter - start_parameter)) / radius
-        segments = max(1, math.ceil(delta_phi / _ARC_STEP_RAD)) if delta_phi else 1
+        segments = (
+            max(1, math.ceil(delta_phi / _ARC_STEP_RAD - 1e-9)) if delta_phi else 1
+        )
         if segments > MAX_FACE_VERTICES:
             return None
         points: list[Vec3] = []
@@ -656,33 +701,21 @@ def _decode_edge(
         native = struct.unpack_from("<8d", record[1], record_refs[1])
         attempts.append((pcurve_record_id, native[5], native[6]))
 
-    # Planar 0x96 p-curves carry their trimmed native range (the law the
-    # planar route has always used); cylinder 0x96 p-curves carry the
-    # surface extent instead, so their endpoints come from the
-    # edge-use parameter records, keyed by p-curve where present.
-    loop_is_plane96 = False
-    loop_pcurve = records.get(pcurve_id)
-    if loop_pcurve is not None and loop_pcurve[0] == PCURVE:
-        loop_refs = _references(loop_pcurve[1])
-        if loop_refs is not None and len(loop_refs[0]) == 1:
-            loop_surface = records.get(loop_refs[0][0])
-            loop_is_plane96 = loop_surface is not None and loop_surface[0] == PLANE
-    if loop_is_plane96 and curve_id in start_values and curve_id in end_values:
-        # Planar parameter records carry one value per referencing
-        # curve form; a curve/p-curve disagreement is the measured
-        # inconsistency the fail-closed law rejects.
-        for values in (start_values, end_values):
-            if pcurve_id in values and values[pcurve_id] != values[curve_id]:
-                return None
-    if loop_is_plane96:
-        native_attempt(pcurve_id)
+    # Endpoints are trimmed by the edge-use parameter records keyed
+    # by p-curve (own form first, then the paired form on the
+    # adjacent face); native p-curve ranges are the fallback for
+    # forms no parameter record keys.
+    for values in (start_values, end_values):
+        if len(values) == 2 and len(set(values.values())) != 1:
+            return None
     for candidate_id in candidate_order:
         start_parameter = start_values.get(candidate_id)
         end_parameter = end_values.get(candidate_id)
         if start_parameter is not None and end_parameter is not None:
             attempts.append((candidate_id, start_parameter, end_parameter))
-    if not loop_is_plane96:
-        native_attempt(pcurve_id)
+    native_attempt(pcurve_id)
+    for candidate_id in candidate_order[1:]:
+        native_attempt(candidate_id)
     for candidate_id, start_parameter, end_parameter in attempts:
         candidate = records.get(candidate_id)
         if candidate is None or candidate[0] != PCURVE:

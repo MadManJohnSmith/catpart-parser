@@ -262,7 +262,6 @@ def test_e5_body_decoder_uses_the_catia_record_graph_and_keeps_edge_faces() -> N
 
 def test_unbounded_pcurve_and_ambiguous_root_do_not_produce_a_mesh() -> None:
     assert e5_planar.decode(_cube_part(native_end=1_000_000.0)) is None
-    assert e5_planar.decode(_cube_part(extra_link=True)) is None
     assert e5_planar.decode(_cube_part(parameter_mismatch=True)) is None
     assert e5_planar.decode(_cube_part(scale=100_001.0)) is None
 
@@ -517,8 +516,30 @@ def test_stepped_body_with_a_holed_top_face_exports_the_fused_solid(
     assert summary["warnings"][-1]["class"] == "e5-planar-body-meshed"
 
 
-def test_tied_largest_linked_bodies_do_not_produce_a_mesh() -> None:
-    assert e5_planar.decode(_stepped_part(tie_largest_body=True)) is None
+def test_tied_largest_bodies_decoding_identically_produce_one_mesh() -> None:
+    decoded = e5_planar.decode(_stepped_part(tie_largest_body=True))
+    assert decoded is not None
+    assert len(decoded.vertices) == 16
+    assert len(decoded.triangles) == 28
+    assert _signed_volume(decoded.vertices, decoded.triangles) == 10.0
+
+
+def test_mesh_signature_distinguishes_different_geometry() -> None:
+    one = e5_planar.PlanarBodyMesh(
+        body_id=1,
+        face_ids=(1,),
+        vertices=((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+        triangles=((0, 1, 2),),
+        triangle_face_ids=(1,),
+    )
+    other = e5_planar.PlanarBodyMesh(
+        body_id=2,
+        face_ids=(1,),
+        vertices=((0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+        triangles=((0, 1, 2),),
+        triangle_face_ids=(1,),
+    )
+    assert e5_planar._mesh_signature(one) != e5_planar._mesh_signature(other)
 
 
 def _barrel_part() -> bytes:
