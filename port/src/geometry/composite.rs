@@ -114,7 +114,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Serialize, Serializer, ser::SerializeMap};
 
 use super::errors::{ExportError, UNDECODED_VARIANT};
 use super::facets;
@@ -330,6 +330,42 @@ pub struct RepLaws {
     pub flat: u32,
 }
 
+fn serialize_skipped_markers<S>(
+    markers: &BTreeMap<u8, u32>,
+    serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    let mut map = serializer.serialize_map(Some(markers.len()))?;
+    for (marker, count) in markers {
+        map.serialize_entry(&marker.to_string(), count)?;
+    }
+    map.end()
+}
+
+#[cfg(test)]
+mod serialization_tests {
+    use super::*;
+
+    #[derive(Serialize)]
+    struct MarkerSummary<'a> {
+        #[serde(serialize_with = "serialize_skipped_markers")]
+        skipped_markers: &'a BTreeMap<u8, u32>,
+    }
+
+    #[test]
+    fn skipped_marker_keys_serialize_as_json_object_keys() {
+        let markers = BTreeMap::from([(0x47, 2), (0x4f, 3)]);
+        let value = serde_json::to_value(MarkerSummary {
+            skipped_markers: &markers,
+        })
+        .unwrap();
+        assert_eq!(value["skipped_markers"]["71"], 2);
+        assert_eq!(value["skipped_markers"]["79"], 3);
+    }
+}
+
 /// The twin's composite ``info`` dict — the summary's additive
 /// ``composite`` block (``export-summary-v1.json`` properties.composite,
 /// ``additionalProperties: true``). Field declaration order = the
@@ -366,6 +402,7 @@ pub struct CompositeInfo {
     /// ``dict[int, int]`` — JSON string keys, first-occurrence order
     /// on the twin, sorted here: parsed-document equality, §3.2, is
     /// order-insensitive on object keys).
+    #[serde(serialize_with = "serialize_skipped_markers")]
     pub skipped_markers: BTreeMap<u8, u32>,
     /// The decoded list-node payload byte span(s) (the stage-5
     /// fold-in; over 4096 B marks the big-form family).

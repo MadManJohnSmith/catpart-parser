@@ -831,9 +831,13 @@ export class AssemblyScene {
     const decodeFn = options.decodeExport;
 
     // 1. Resolve and decode geometries
-    for (const record of productDoc.instances) {
+    for (let index = 0; index < productDoc.instances.length; index += 1) {
+      const record = productDoc.instances[index];
       const partNumber = record.part_number;
-      if (!partNumber) continue;
+      if (!partNumber) {
+        options.onProgress?.({ completed: index + 1, total: productDoc.instances.length });
+        continue;
+      }
 
       if (!this.geometryPool.has(partNumber) && catalog && typeof catalog.resolvePart === "function") {
         const catEntry = catalog.resolvePart(partNumber);
@@ -868,6 +872,7 @@ export class AssemblyScene {
           }
         }
       }
+      options.onProgress?.({ completed: index + 1, total: productDoc.instances.length, partNumber });
     }
 
     // 2. Instantiate all declared instances

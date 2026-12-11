@@ -295,8 +295,8 @@
           },
           "detected_version": {
             "type": ["string", "null"],
-            "pattern": "^(unknown|V5R[0-9]{2}SP[0-9]+HF[0-9]+)$",
-            "description": "CNEXTINFOS version from the catpart-inspect output; null when the file was never parsed (unavailable)."
+            "pattern": "^(unknown|V5R[0-9]{1,2}|V5R[0-9]{2}SP[0-9]+HF[0-9]+)$",
+            "description": "Detected release token from catpart-inspect: anchored CNEXTINFOS V5RxxSPxxHFxx or anchored pre-R15 CATIAV5Rnn property/build-tag form (V5Rnn); null when the file was never parsed (unavailable)."
           },
           "container_names": {
             "type": ["array", "null"],

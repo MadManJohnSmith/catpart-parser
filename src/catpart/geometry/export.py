@@ -1068,6 +1068,7 @@ def _seebody_fallback(
         "seebody_gp": {
             "source": seebody_gp.SOURCE,
             "nodes": scan.nodes,
+            "full_write_nodes": scan.full_write_nodes,
             "records_total": scan.records_total,
             "records_exact_close": scan.records_exact_close,
             "records_accepted": scan.records_accepted,
