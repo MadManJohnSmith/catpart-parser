@@ -133,12 +133,17 @@ def test_l1_tile_quotes_the_last_accepted_row() -> None:
 
 def test_l2_held_out_tile_quotes_the_last_accepted_row() -> None:
     # The tile that drifted: static percentage plus pass/total prose.
-    l2 = last_row()["scalars"]["L2"]
+    row = last_row()
+    l2 = row["scalars"]["L2"]
     held_out = l2["held-out"]
     value, detail = stat_tiles(INDEX_PATH.read_text(encoding="utf-8"))["L2 held-out"]
 
     assert value == pct(held_out["rate"])
-    assert detail == f"{held_out['pass']} / {held_out['total']} parts · {HELD_OUT_SCOPE}"
+    assert not row["no_regret"]["l2_held_out_fell"]
+    assert detail == (
+        f"{held_out['pass']} / {held_out['total']} parts · {HELD_OUT_SCOPE}"
+        " · no regression"
+    )
 
 
 def test_l2_dev_tile_has_a_static_fallback_from_the_committed_row() -> None:
