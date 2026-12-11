@@ -69,7 +69,7 @@ L3_BLOCK = {
 }
 
 #: The last accepted committed row (W28 face-GP extra-variant records, 2026-11-29).
-LAST_ACCEPTED_RUN_ID = "20261129T192008Z-6b280b"
+LAST_ACCEPTED_RUN_ID = "20261211T083831Z-5ec009"
 
 
 def row_with_l3(l3: object) -> dict:
@@ -170,7 +170,7 @@ def test_every_committed_history_row_still_validates() -> None:
         for line in HISTORY_PATH.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-    assert len(rows) == 33
+    assert len(rows) == 35
     for row in rows:
         validate(row, ROW_SCHEMA)
     # The 14 pre-#58 rows are unchanged; every post-#58 row carries L3.
@@ -183,7 +183,7 @@ def test_last_accepted_row_keeps_its_recorded_verdict() -> None:
     assert row is not None
     assert row["run_id"] == LAST_ACCEPTED_RUN_ID
     assert row["accepted"] is True
-    # The post-fix row raises L2 Dev with L1 flat; L3 stays at 23/23.
+    # The latest full-XYZ row raises L2 Dev with L1 flat; L3 stays at 23/23.
     assert row["no_regret"]["reason"] == "L2 dev rose with L1 dev flat"
     assert row["no_regret"]["dev_rose"] is True
     assert row["no_regret"]["held_out_fell"] is False

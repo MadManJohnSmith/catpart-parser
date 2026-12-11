@@ -301,7 +301,7 @@ def test_grind_headline_quotes_the_last_accepted_l2_rate() -> None:
     # the only other page quoting a fitness percentage in prose.
     l2 = last_row()["scalars"]["L2"]
     lead = " ".join(GRIND_PATH.read_text(encoding="utf-8").split())
-    match = re.search(r"to (\d+\.\d{2})% ", lead)
+    match = re.search(r"is now at (\d+\.\d{2})% ", lead)
     assert match, f"{GRIND_PATH}: the climb headline no longer quotes a percentage"
     assert match.group(1) == pct(l2["dev"]["rate"])
 

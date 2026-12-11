@@ -239,15 +239,14 @@ fn find_cgr_nodes(data: &[u8]) -> Vec<CgrNode> {
 /// count-first form; one node per magic, the shipped priority kept.
 fn node_at(data: &[u8], npos: usize, n: usize) -> Option<CgrNode> {
     let limit = (npos + 64).min(n);
-    if let Some(tok) = find_bytes(data, CGR_TOKEN, npos + 4, limit) {
-        if let Some((n_floats, after)) = read_p1g(data, tok + 4) {
-            if let Some(node) = walk_vertex_region(data, npos, n_floats, after) {
-                return Some(node);
-            }
-            if let Some(node) = walk_full_write_vertex_region(data, npos, n_floats, after) {
-                return Some(node);
-            }
-        }
+    if let Some(node) = find_bytes(data, CGR_TOKEN, npos + 4, limit)
+        .and_then(|tok| read_p1g(data, tok + 4))
+        .and_then(|(n_floats, after)| {
+            walk_vertex_region(data, npos, n_floats, after)
+                .or_else(|| walk_full_write_vertex_region(data, npos, n_floats, after))
+        })
+    {
+        return Some(node);
     }
     let tok = find_bytes(data, CGR_COUNT_FIRST_TOKEN, npos + 4, limit)?;
     let count_bytes: [u8; 4] = data.get(tok + 4..tok + 8)?.try_into().ok()?;
@@ -353,7 +352,11 @@ fn walk_full_write_vertex_region(
     let end = fp.checked_add(byte_count)?;
     let bytes = data.get(fp..end)?;
     let mut elems = Vec::with_capacity(n_verts);
-    for chunk in bytes.chunks_exact(12) {
+    let (chunks, remainder) = bytes.as_chunks::<12>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    for chunk in chunks {
         let x = f32::from_le_bytes(chunk[0..4].try_into().ok()?) as f64;
         let y = f32::from_le_bytes(chunk[4..8].try_into().ok()?) as f64;
         let z = f32::from_le_bytes(chunk[8..12].try_into().ok()?) as f64;
