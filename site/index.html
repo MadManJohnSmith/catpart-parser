@@ -33,7 +33,7 @@
 
     <div class="stats">
       <div class="stat"><div class="k">L1 clean-parse (Dev)</div><div class="v good">99.66<span class="unit">%</span></div><div class="d">1,745 / 1,751 files · held-out 73/73</div></div>
-      <div class="stat"><div class="k">L2 geometry-sanity (Dev)</div><div class="v accent" id="stat-l2">91.67<span class="unit">%</span></div><div class="d">1,266 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%</div></div>
+      <div class="stat"><div class="k">L2 geometry-sanity (Dev)</div><div class="v accent" id="stat-l2">91.82<span class="unit">%</span></div><div class="d">1,268 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%</div></div>
       <div class="stat"><div class="k">L2 held-out</div><div class="v good">100.00<span class="unit">%</span></div><div class="d">61 / 61 parts · one repository (Guilherme115/Motor-V6, R20/R21) · no regression</div></div>
       <div class="stat"><div class="k">Phase 6 Assemblies</div><div class="v good">100<span class="unit">%</span></div><div class="d">Product pairing &amp; 3D instancing · P4 bar met on the 2026-11-16 set · STEP-refuted identities 3 → 0 (2026-11-29), at the cost of 20 MB81 instances now undecodable (17 STEP-identity siblings)</div></div>
     </div>
@@ -88,7 +88,7 @@ catpart-inspect bracket.CATPart</pre>
     <tr><th>Level / Phase</th><th>Deliverable</th><th>Status</th></tr>
     <tr><td>L0 (Phases 0–1)</td><td>Public corpus + byte-level triage with reproducible evidence</td><td><span class="pill done">done</span></td></tr>
     <tr><td>L1 (Phases 2–3)</td><td>Container map, metadata, inventory, names</td><td><span class="pill done">done</span></td></tr>
-    <tr><td>L2 (Phase 4)</td><td>Geometry: renderable meshes · faceted STEP (triangle mesh, not exact B-rep) · closed 2026-11-13 at the re-adjusted 74.80% bar</td><td><span class="pill good">91.67% current</span></td></tr>
+    <tr><td>L2 (Phase 4)</td><td>Geometry: renderable meshes · faceted STEP (triangle mesh, not exact B-rep) · closed 2026-11-13 at the re-adjusted 74.80% bar</td><td><span class="pill good">91.82% current</span></td></tr>
     <tr><td>Phase 5</td><td>Web Viewer: client-side .CATPart parsing in WebAssembly</td><td><span class="pill done">done</span></td></tr>
     <tr><td>Phase 6</td><td>Assemblies: .CATProduct pairing, spatial instancing &amp; UI tree</td><td><span class="pill done">done</span></td></tr>
     <tr><td>L3 (Phase 7)</td><td>B-rep construct coverage: topology graph + faceted STEP (triangle mesh, not exact B-rep)</td><td><span class="pill good">14 decoded · 3 negative · 6 open · Phase 7 close-out baseline: 0/1,442 exact STEP solids</span></td></tr>
@@ -99,7 +99,7 @@ catpart-inspect bracket.CATPart</pre>
   <a href="exact-step.html">See exact STEP progress</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-11-18-phase7-close.md">Phase 7 close note</a>.</p>
 
   <h2 class="section">What an L2 pass means</h2>
-  <p class="section-sub">Dev, 1,381 parts, accepted run <code>20261211T083831Z-5ec009</code>; exclusive classes, each part counted once.</p>
+  <p class="section-sub">Dev, 1,381 parts, accepted run <code>20261211T221938Z-514e45</code>; exclusive classes, each part counted once.</p>
   <table class="road" id="l2-quality">
     <tr><th>Class</th><th>Parts</th><th>Share</th></tr>
     <tr><td>Pass, quality complete: nothing declined, nothing inferred</td><td>501</td><td>36.3%</td></tr>

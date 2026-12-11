@@ -60,6 +60,7 @@ except ImportError:
 from catpart.geometry.errors import ExportError
 from catpart.geometry import (
     display,
+    e5_planar,
     face_gp,
     facets,
     grid,
@@ -99,6 +100,7 @@ WARN_GRID_REFUSED = "grid-candidates-refused"
 WARN_FACE_GP_MESHED = "bagrep-face-gp-meshed"
 WARN_SEEBODY_GP_MESHED = "seebody-compact-face-gp-meshed"
 WARN_NO_SURFACE_DISPLAY = "no-surface-display"
+WARN_E5_PLANAR_BODY_MESHED = "e5-planar-body-meshed"
 
 
 @dataclasses.dataclass
@@ -1106,6 +1108,58 @@ def _display_fallback(
     """
     previous_vertices = list(previous[1]) if previous is not None else []
     scan = display.scan_part(data, spans, previous_vertices)
+    planar_body = e5_planar.decode(data)
+    if planar_body is not None:
+        tree = display.scan_feature_tree(data)
+        summary, _, _ = _display_summary(previous, scan, tree, grid_scan)
+        summary["warnings"] = [
+            warning
+            for warning in summary["warnings"]
+            if warning["class"] != WARN_NO_SURFACE_DISPLAY
+        ]
+        summary["warnings"].append(
+            {
+                "class": WARN_E5_PLANAR_BODY_MESHED,
+                "detail": (
+                    f"the largest directly linked E5 face body ({len(planar_body.face_ids)} "
+                    "class-0 faces) decoded through class-0xc8 plane records, "
+                    "bounded class-0x96 p-curves and class-0xff edge-use vertex IDs; "
+                    "the resulting shell is closed, manifold and oriented "
+                    "(docs/evidence/2026-12-11-e5-planar-body.md)"
+                ),
+            }
+        )
+        vertices = list(planar_body.vertices)
+        triangles = list(planar_body.triangles)
+        stats = mesh.mesh_stats(triangles)
+        summary.update(
+            {
+                "vertex_count": len(vertices),
+                "triangle_count": len(triangles),
+                "bounding_box": {
+                    "min": mesh.bounding_box(vertices)[0],
+                    "max": mesh.bounding_box(vertices)[1],
+                },
+                "degenerate_triangle_count": 0,
+                "mesh": {
+                    "edge_count": stats.edge_count,
+                    "manifold": stats.manifold,
+                    "closed": stats.closed,
+                    "oriented": stats.oriented,
+                    "boundary_edge_count": stats.boundary_edges,
+                },
+                "e5_planar_body": {
+                    "body_id": planar_body.body_id,
+                    "face_ids": list(planar_body.face_ids),
+                    "connectivity": "decoded-edge-use-vertex-ids",
+                    "body_selection": "unique-largest-linked-body",
+                    "planar_faces_convex": True,
+                },
+            }
+        )
+        _self_check(summary)
+        track = _FaceTrack(list(planar_body.triangle_face_ids), {})
+        return _tracked((summary, vertices, triangles), track, track_faces)
     if not scan.has_carriers:
         if previous is not None:
             return _tracked(
