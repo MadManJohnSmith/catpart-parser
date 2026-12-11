@@ -27,7 +27,8 @@ CASES = {
     "accepted-cube": "aa5f5e28eedf",
     "accepted-r13-cube": "e2aea6b9298d",
     "accepted-plate": "2aa2dc84be5d",
-    "ambiguous-multi-root": "4360727601d9",
+    "cylinder-target": "4360727601d9",
+    "cylinder-target-nut4": "d5fe542dd694",
     "stepped-target": "951e4ca2550a",
 }
 TARGET_WARNING = "e5-planar-body-meshed"
@@ -105,18 +106,23 @@ def run(corpus_root: Path, manifest: Path) -> list[dict]:
                     raise ValueError(
                         "stepped target's pinned baseline is no longer empty-mesh"
                     )
-            elif name == "ambiguous-multi-root":
+            elif name in ("cylinder-target", "cylinder-target-nut4"):
+                expected = {
+                    "cylinder-target": (60, 120),
+                    "cylinder-target-nut4": (56, 112),
+                }[name]
                 if (
-                    decoded is not None
-                    or l2["status"] != L2_FAIL
-                    or summary["triangle_count"] != 0
+                    decoded is None
+                    or l2["status"] != L2_PASS
+                    or (summary["vertex_count"], summary["triangle_count"]) != expected
+                    or TARGET_WARNING not in warning_classes
                 ):
                     raise ValueError(
-                        "ambiguous multi-root control did not remain rejected"
+                        f"{name} did not produce the measured cylinder pass"
                     )
                 if baseline_row["l2"]["status"] != L2_FAIL:
                     raise ValueError(
-                        "negative control unexpectedly passed in the baseline"
+                        "cylinder target unexpectedly passed in the baseline"
                     )
             else:
                 old = baseline_row["l2"]

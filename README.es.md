@@ -44,7 +44,7 @@ tooling para quien recibe archivos CATIA sin tener un puesto de CATIA.
 | Capacidad | Resultado | Evidencia |
 |---|---|---|
 | **L1 — metadatos y contenedores** (`catpart-inspect`) | 99.66% Dev (1,745/1,751), 100% held-out (73/73) — Fase 3 cerrada 2026-11-08 | [ROADMAP](docs/ROADMAP.md), [docs de formato](docs/format/README.md) |
-| **L2 — exportación de mallas** (`catpart-export` → PLY binario) | **91.82% Dev (1,268/1,381)** producen una **malla manifold no vacía**; held-out **61/61 (100%)** en un solo repositorio (`Guilherme115/Motor-V6`, solo R20/R21, 61 de 1,442 piezas = 4.2%). Corrida aceptada `20261211T221938Z-514e45` (2026-12-11): +19 pases Dev y +4 held-out, sin regresiones frente a la línea base del 2026-11-29. La Fase 4 cerró el 2026-11-13 con la barra re-ajustada de 74.80% (barra original 80%). **L2 es un sanity gate, no fidelidad geométrica** — ver el desglose abajo. | [evidencia de la corrida](docs/evidence/2026-12-11-l2-full-xyz-run.md), [cierre](docs/evidence/2026-11-13-phase4-close.md), [auditoría de honestidad](docs/evidence/audit-honesty.md) |
+| **L2 — exportación de mallas** (`catpart-export` → PLY binario) | **91.96% Dev (1,270/1,381)** producen una **malla manifold no vacía**; held-out **61/61 (100%)** en un solo repositorio (`Guilherme115/Motor-V6`, solo R20/R21, 61 de 1,442 piezas = 4.2%). Corrida aceptada `20261211T225523Z-234f8b` (2026-12-11): +21 pases Dev y +4 held-out, sin regresiones frente a la línea base del 2026-11-29. La Fase 4 cerró el 2026-11-13 con la barra re-ajustada de 74.80% (barra original 80%). **L2 es un sanity gate, no fidelidad geométrica** — ver el desglose abajo. | [evidencia de la corrida](docs/evidence/2026-12-11-l2-full-xyz-run.md), [cierre](docs/evidence/2026-11-13-phase4-close.md), [auditoría de honestidad](docs/evidence/audit-honesty.md) |
 | **Visor de piezas** (WASM, en el navegador) | Paridad en todo el corpus sobre el decodificador actual (2026-11-29, `93760ce`): Python ≡ Rust nativo **3,266/3,266** (resumen igual al parsearlo, PLY byte-idéntico, clases de error); Python ≡ el bundle WASM publicado **1,442/1,442** piezas (resumen con el bloque `quality`, buffers f32 de vértices y u32 de triángulos, y colores nativos por triángulo en las 80 piezas que los tienen). La primera pasada encontró 6 divergencias solo de resumen (un contador de split-skips y dos huecos de serialización WASM), corregidas antes de la segunda. | [paridad de la Fase 3](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md#3-parity-on-the-full-corpus-agentvm2) |
 | **Visor de ensamblajes** (`.CATProduct`, multi-archivo) | Ingesta por arrastre de carpeta/`.zip`, transformaciones decodificadas `[tx, ty, tz, qw, qx, qy, qz]` (f64le, cuaternión w-first), render instanciado en GPU, vista explosionada, árbol de clasificación de 4 estados; Barra de Ensamblaje P4 cumplida sobre el conjunto de aceptación del 2026-11-16. **Vista de mallas del submarino TR-1700 S42:** usa el enlace directo en Main o abre el visor web y pulsa **Open S42 submarine mesh preview**; el navegador descarga el paquete de mallas preparado desde el sitio. Si tienes tu propia copia, también puedes elegir la carpeta `Submarine-Tr-1700-S42-Catia`. Muestra 756 mallas de piezas alcanzables; no reconstruye el árbol de ocurrencias CATProduct ni certifica la fidelidad de colocación. **Corregido 2026-11-29:** las 3 instancias que el oráculo STEP del submarino rota (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) se mostraban como `identity`; un cuerpo compartido con rotación que no se puede atribuir ahora decodifica `undecodable` (identidades refutadas por el STEP 3 → 0; 17 instancias hermanas en los mismos documentos también pasan a `undecodable`, porque su identidad no se podía derivar de los bytes). | [visor](site/viewer/viewer.html), [spec](docs/specs/phase6-assembly-viewer-spec.md), [barra](docs/evidence/2026-11-14-p4-assembly-bar.md), [oráculo W9](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — constructos B-rep** | La Fase 7 cerró el 2026-11-18 con 23/23 clases resueltas (14 decodificadas · 3 negativas · 6 abiertas). Su cifra de **0/1,442 STEP exactos** es una línea base histórica, no un resultado actual del corpus. | [cierre](docs/evidence/2026-11-18-phase7-close.md), [progreso actual de STEP exacto](docs/exact-step-progress.md) |
@@ -89,7 +89,7 @@ manifold y filtra los miembros degenerados, así que esos dos chequeos
 nunca fallan. Pasar L2 significa por tanto "la pieza produjo una malla no
 vacía"; no mide completitud ni distancia a la geometría real. Clases
 exclusivas (cada pieza contada una vez). El estado L2 y las categorías de
-calidad vienen de la corrida aceptada `20261211T221938Z-514e45`. Pérdida e
+calidad vienen de la corrida aceptada `20261211T225523Z-234f8b`. Pérdida e
 inferencia vienen del bloque `quality` del resumen
 de exportación sobre el mismo `src/`, la misma definición que usa el aviso del
 visor:
@@ -156,10 +156,10 @@ nunca vistos se propone aparte
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | R19–R21 | 948 | 930 | 98.1% | 236 | 3 | 631 | 60 | 18 |
 | R15–R18 | 158 | 127 | 80.4% | 101 | 0 | 26 | 0 | 31 |
-| Sin marcador CNEXTINFOS (154 traen tokens pre-R15 V5R8–R14) | 240 | 178 | 74.2% | 141 | 22 | 15 | 0 | 62 |
+| Sin marcador CNEXTINFOS (154 traen tokens pre-R15 V5R8–R14) | 240 | 180 | 75.0% | 143 | 22 | 15 | 0 | 60 |
 | R23–R24 | 30 | 28 | 93.3% | 22 | 0 | 6 | 0 | 2 |
 | R25+ (R25, R26, R28, R32) | 5 | 5 | 100% | 3 | 0 | 2 | 0 | 0 |
-| **Todas** | **1,381** | **1,268** | **91.82%** | **503** | **25** | **680** | **60** | **113** |
+| **Todas** | **1,381** | **1,270** | **91.96%** | **505** | **25** | **680** | **60** | **111** |
 
 **Punto ciego de versiones:** las versiones modernas casi no están
 representadas — R25–R32 suman **5 piezas (6 archivos) en Dev y ninguna en
@@ -346,7 +346,7 @@ explosionada.
 |---|---|---|
 | L0 | Corpus público + triage a nivel de bytes con evidencia reproducible | hecho (Fases 0/1) |
 | L1 | Mapa de contenedores/secciones, metadatos, inventario de contenedores, nombres | hecho (Fase 3) |
-| L2 | Geometría básica: mallas renderizables; **STEP facetado (malla triangular, no B-rep exacto)** | cerrada el 2026-11-13 con la barra re-ajustada de 74.80% (barra original 80%); tasa actual 91.82% (corrida 20261211T221938Z-514e45; 1,268/1,381 Dev, 61/61 held-out) |
+| L2 | Geometría básica: mallas renderizables; **STEP facetado (malla triangular, no B-rep exacto)** | cerrada el 2026-11-13 con la barra re-ajustada de 74.80% (barra original 80%); tasa actual 91.96% (corrida 20261211T225523Z-234f8b; 1,270/1,381 Dev, 61/61 held-out) |
 | Fase 5 (Visor: Piezas) | Parseo de .CATPart en WebAssembly en cliente, render 3D WebGL | hecho (Fase 5) |
 | Fase 6 (Ensamblajes) | Parseo de .CATProduct en cliente, instanciación multi-pieza, colocación 3D | hecho (Fase 6) |
 | L3 | Constructos B-rep: grafo topológico + **STEP facetado (no B-rep exacto, sin sólidos CAD precisos)** | La cobertura de constructos cerró el 2026-11-18 — 14 decodificados · 3 negativos · 6 abiertos. La medición dyn-125 posterior registró 530/1,381 con la tolerancia aplicada de Rule 3 persistida por fila. |
@@ -361,7 +361,7 @@ Resumen spec por spec — el estado autoritativo por ticket vive en el
 | A — tooling y CI ([#8](https://github.com/MadManJohnSmith/catpart-parser/issues/8)) | esqueleto del paquete, CLI, generador de fixtures, runner de fitness, GitHub Actions, gh-pages | 6/6 hecho (2026-11-09) |
 | B — inferencia de formato ([#9](https://github.com/MadManJohnSmith/catpart-parser/issues/9)) | tabla de contenedores y trailer, semántica de cabecera/cola, payload blocks, CGMGeom/CATCGRCont, R19 vs R21, doc de formato v1 | 6/6 hecho (2026-11-09) |
 | C — parser L1 ([#10](https://github.com/MadManJohnSmith/catpart-parser/issues/10)) | schema v1 + baseline, árbol de features, nombres/unidades, aceptación, publicación | 5/5 hecho (Fase 3, 2026-11-08) |
-| D — geometría L2 ([#28](https://github.com/MadManJohnSmith/catpart-parser/issues/28)) | navegación de stores, vertex pool, semántica de primitivas, CLI de exportación, fitness L2, grind hasta la barra | 6/6 hecho (Fase 4, 2026-11-13; ahora 91.82% tras el fallback see-body de coordenadas XYZ completas, además de los fixes post-v1.0, la ley de facetas 4-bit, W26 y W28) |
+| D — geometría L2 ([#28](https://github.com/MadManJohnSmith/catpart-parser/issues/28)) | navegación de stores, vertex pool, semántica de primitivas, CLI de exportación, fitness L2, grind hasta la barra | 6/6 hecho (Fase 4, 2026-11-13; ahora 91.96% tras el fallback see-body de coordenadas XYZ completas, además de los fixes post-v1.0, la ley de facetas 4-bit, W26 y W28) |
 | E — visor WASM ([#39](https://github.com/MadManJohnSmith/catpart-parser/issues/39)) | toolchain Rust, port L1/L2 + arnés de fidelidad, decode composite, límite WASM + shell del visor, reproducción en el navegador, publicación | 7/7 hecho (Fase 5, 2026-11-14) |
 | F — ensamblajes ([#45](https://github.com/MadManJohnSmith/catpart-parser/issues/45)) | censo de products, ley de emparejamiento, transformaciones y binding de instancias, núcleo de producto en WASM, ingesta multi-archivo, colocación 3D, UI + árbol de clasificación, aceptación headless con Playwright | 12/12 hecho (Fase 6, 2026-11-16) |
 | G — B-rep ([#47](https://github.com/MadManJohnSmith/catpart-parser/issues/47)) | vocabulario de constructos B-rep, decode por constructo, grafo topológico + STEP facetado (no B-rep exacto), cierre L3 | 6/6 hecho (Fase 7, 2026-11-18) |

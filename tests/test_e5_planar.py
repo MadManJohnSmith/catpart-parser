@@ -12,6 +12,8 @@ import math
 import struct
 from pathlib import Path
 
+import pytest
+
 from catpart.fitness.runner import L2_PASS, _score_export
 from catpart.geometry import build_export, e5_planar, mesh
 from catpart.schema import load_schema
@@ -517,6 +519,377 @@ def test_stepped_body_with_a_holed_top_face_exports_the_fused_solid(
 
 def test_tied_largest_linked_bodies_do_not_produce_a_mesh() -> None:
     assert e5_planar.decode(_stepped_part(tie_largest_body=True)) is None
+
+
+def _barrel_part() -> bytes:
+    """Build a solid cylinder: two half-cylinder faces, two disc faces.
+
+    Record forms follow the measured hole-wall law: a class-0xc9
+    cylinder surface (origin, axes, radius, u/v limits), class-0x96
+    p-curves on the cylinder, class-0x97 arc p-curves on the discs,
+    class-0xbf circle curves pairing them, and three-reference
+    parameter records keyed by curve and both p-curves.
+    """
+    records: list[bytes] = []
+    next_id = 200
+
+    def alloc() -> int:
+        nonlocal next_id
+        value = next_id
+        next_id += 1
+        return value
+
+    def parameters(refs: tuple[int, ...], values: tuple[float, ...]) -> bytes:
+        payload = _refs(refs) + struct.pack("<I", len(refs))
+        for value in values:
+            payload += struct.pack("<dI", value, 1)
+        return payload
+
+    radius, height = 2.0, 3.0
+    # Seam vertices: A/B at z=0 (phi 0/pi), C/D at z=height.
+    vertex_a, vertex_b, vertex_c, vertex_d = alloc(), alloc(), alloc(), alloc()
+    cylinder_id = alloc()
+    cylinder_values = (
+        0.0,
+        0.0,
+        height,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        radius,
+        0.0,
+        2.0 * math.pi * radius,
+        -3.41,
+        0.41,
+        1.0,
+        1.0,
+    )
+    records.append(
+        _record(
+            cylinder_id,
+            0x00C9,
+            b"\x80" + struct.pack("<16d", *cylinder_values),
+        )
+    )
+    planes = {}
+    for name, z_value in (("bottom", 0.0), ("top", height)):
+        plane_id = alloc()
+        planes[name] = plane_id
+        plane_values = (
+            0.0,
+            0.0,
+            z_value,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            1.0,
+            1.0,
+            -1_000_000.0,
+            1_000_000.0,
+            -1_000_000.0,
+            1_000_000.0,
+        )
+        records.append(
+            _record(plane_id, 0x00C8, b"\x80" + struct.pack("<15d", *plane_values))
+        )
+
+    def arc_edge(
+        first_vertex: int, second_vertex: int, v_cyl: float, u_center: float
+    ) -> dict:
+        """One semicircular rim edge shared by a disc and a wall face."""
+        cyl_pcurve = alloc()
+        records.append(
+            _record(
+                cyl_pcurve,
+                0x0096,
+                _refs((cylinder_id,))
+                + struct.pack(
+                    "<8d",
+                    u_center,
+                    v_cyl,
+                    -6.637330037401465e302,
+                    -1.0,
+                    0.0,
+                    -math.pi,
+                    math.pi,
+                    1.0,
+                ),
+            )
+        )
+        plane_pcurve = alloc()
+        disc_plane = planes["top"] if v_cyl == 0.0 else planes["bottom"]
+        records.append(
+            _record(
+                plane_pcurve,
+                0x0097,
+                _refs((disc_plane,))
+                + struct.pack(
+                    "<7d",
+                    0.0,
+                    0.0,
+                    0.0,
+                    radius,
+                    u_center,
+                    u_center + math.pi * radius,
+                    1.0,
+                ),
+            ),
+        )
+        curve_id = alloc()
+        records.append(
+            _record(
+                curve_id,
+                0x00BF,
+                _refs((plane_pcurve, cyl_pcurve)) + b"\x00" * 8,
+            )
+        )
+        u_start = u_center + math.pi * radius
+        u_end = u_start + math.pi * radius
+        start_parameter = alloc()
+        end_parameter = alloc()
+        records.append(
+            _record(
+                start_parameter,
+                0x000E,
+                parameters(
+                    (curve_id, plane_pcurve, cyl_pcurve),
+                    (u_start, u_start, -math.pi),
+                ),
+            )
+        )
+        records.append(
+            _record(
+                end_parameter,
+                0x000E,
+                parameters(
+                    (curve_id, plane_pcurve, cyl_pcurve),
+                    (u_end, u_end, math.pi),
+                ),
+            )
+        )
+        edge_id = alloc()
+        records.append(
+            _record(
+                edge_id,
+                0x00FF,
+                _refs(
+                    (
+                        curve_id,
+                        first_vertex,
+                        second_vertex,
+                        start_parameter,
+                        end_parameter,
+                    )
+                )
+                + b"\x21",
+            )
+        )
+        return {
+            "edge": edge_id,
+            "cyl_pcurve": cyl_pcurve,
+            "plane_pcurve": plane_pcurve,
+            "first": first_vertex,
+            "second": second_vertex,
+        }
+
+    def axial_edge(first_vertex: int, second_vertex: int, u_const: float) -> dict:
+        cyl_pcurve = alloc()
+        records.append(
+            _record(
+                cyl_pcurve,
+                0x0096,
+                _refs((cylinder_id,))
+                + struct.pack(
+                    "<8d",
+                    u_const,
+                    -height / 2.0,
+                    -6.637330037401465e302,
+                    0.0,
+                    -1.0,
+                    -1.61,
+                    1.61,
+                    1.0,
+                ),
+            )
+        )
+        curve_id = alloc()
+        records.append(_record(curve_id, 0x00C0, _refs((cyl_pcurve,)) + b"\x00" * 8))
+        start_parameter = alloc()
+        end_parameter = alloc()
+        records.append(
+            _record(
+                start_parameter,
+                0x000E,
+                parameters((curve_id, cyl_pcurve), (-height / 2.0, -height / 2.0)),
+            )
+        )
+        records.append(
+            _record(
+                end_parameter,
+                0x000E,
+                parameters((curve_id, cyl_pcurve), (height / 2.0, height / 2.0)),
+            )
+        )
+        edge_id = alloc()
+        records.append(
+            _record(
+                edge_id,
+                0x00FF,
+                _refs(
+                    (
+                        curve_id,
+                        first_vertex,
+                        second_vertex,
+                        start_parameter,
+                        end_parameter,
+                    )
+                )
+                + b"\x21",
+            )
+        )
+        return {"edge": edge_id, "cyl_pcurve": cyl_pcurve}
+
+    # Top rim: arc through +y (phi 0..pi), arc through -y (phi pi..2pi).
+    top_arc_a = arc_edge(vertex_d, vertex_c, 0.0, math.pi)
+    top_arc_b = arc_edge(vertex_c, vertex_d, 0.0, 3.0 * math.pi)
+    bottom_arc_a = arc_edge(vertex_b, vertex_a, -height, math.pi)
+    bottom_arc_b = arc_edge(vertex_a, vertex_b, -height, 3.0 * math.pi)
+    seam_c = axial_edge(vertex_c, vertex_a, 0.0)
+    seam_d = axial_edge(vertex_d, vertex_b, 2.0 * math.pi)
+
+    def loop_record(pairs: list[tuple[int, int]], surface_id: int) -> int:
+        loop_id = alloc()
+        refs: list[int] = []
+        for pcurve_id, edge_id in pairs:
+            refs.extend((pcurve_id, edge_id))
+        records.append(
+            _record(
+                loop_id,
+                0x0209,
+                _refs((*refs, surface_id)) + b"\x00" * (9 + 6 * len(pairs)),
+            )
+        )
+        return loop_id
+
+    face_ids = tuple(alloc() for _ in range(4))
+    body_id = alloc()
+    records.append(
+        _record(
+            body_id,
+            0x0008,
+            _refs(face_ids)
+            + bytes((0x80 + len(face_ids),))
+            + b"\x01\x00"
+            + b"\xff\xff" * len(face_ids)
+            + b"\xff\xff",
+        )
+    )
+    records.append(_record(alloc(), 0x0001, _refs((body_id,))))
+
+    def face_record(face_id: int, surface_id: int, loop_ids: list[int]) -> None:
+        records.append(
+            _record(
+                face_id,
+                0x0000,
+                _refs((surface_id, *loop_ids)) + b"\x01\x00",
+            )
+        )
+
+    face_record(
+        face_ids[0],
+        planes["top"],
+        [
+            loop_record(
+                [
+                    (top_arc_a["plane_pcurve"], top_arc_a["edge"]),
+                    (top_arc_b["plane_pcurve"], top_arc_b["edge"]),
+                ],
+                planes["top"],
+            )
+        ],
+    )
+    face_record(
+        face_ids[1],
+        planes["bottom"],
+        [
+            loop_record(
+                [
+                    (bottom_arc_a["plane_pcurve"], bottom_arc_a["edge"]),
+                    (bottom_arc_b["plane_pcurve"], bottom_arc_b["edge"]),
+                ],
+                planes["bottom"],
+            )
+        ],
+    )
+    face_record(
+        face_ids[2],
+        cylinder_id,
+        [
+            loop_record(
+                [
+                    (top_arc_a["cyl_pcurve"], top_arc_a["edge"]),
+                    (seam_d["cyl_pcurve"], seam_d["edge"]),
+                    (bottom_arc_a["cyl_pcurve"], bottom_arc_a["edge"]),
+                    (seam_c["cyl_pcurve"], seam_c["edge"]),
+                ],
+                cylinder_id,
+            )
+        ],
+    )
+    face_record(
+        face_ids[3],
+        cylinder_id,
+        [
+            loop_record(
+                [
+                    (top_arc_b["cyl_pcurve"], top_arc_b["edge"]),
+                    (seam_c["cyl_pcurve"], seam_c["edge"]),
+                    (bottom_arc_b["cyl_pcurve"], bottom_arc_b["edge"]),
+                    (seam_d["cyl_pcurve"], seam_d["edge"]),
+                ],
+                cylinder_id,
+            )
+        ],
+    )
+
+    payload = (
+        fixtures_gen.storage_property_block(b"CATPrtCont", b"CATContainer")
+        + b"\x00" * 64
+        + b"".join(records)
+    )
+    return fixtures_gen.build_catpart(
+        header_dword=0x0000_0100,
+        payload=payload,
+        pad_before_table=0x600,
+    )
+
+
+def test_cylinder_body_exports_a_closed_mesh_at_the_tessellated_volume(
+    tmp_path: Path,
+) -> None:
+    part = tmp_path / "cylinder-body.CATPart"
+    part.write_bytes(_barrel_part())
+
+    decoded = e5_planar.decode(_barrel_part())
+    assert decoded is not None
+    assert len(decoded.face_ids) == 4
+    # 4 seam vertices plus 11 interior points on each of the 4 arcs.
+    assert len(decoded.vertices) == 48
+    expected_volume = 3.0 * 0.5 * 24 * 2.0**2 * math.sin(2.0 * math.pi / 24)
+    assert _signed_volume(decoded.vertices, decoded.triangles) == pytest.approx(
+        expected_volume, rel=1e-9
+    )
+
+    summary = build_export(part, tmp_path / "cylinder-body.ply")
+    validate(summary, load_schema("export-summary-v1"))
+    assert _score_export(summary)["status"] == L2_PASS
+    assert summary["warnings"][-1]["class"] == "e5-planar-body-meshed"
 
 
 def test_existing_mesh_routes_keep_priority_over_the_e5_fallback(

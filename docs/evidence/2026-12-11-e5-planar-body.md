@@ -184,3 +184,58 @@ ceiling is therefore below 100 % (see
 `2026-11-29-reference-plane-only.md` §3), and the next named lever is
 the cylinder surface/p-curve law validated against
 `CAAPriChangeHole`.
+
+## Addendum (2026-12-11): cylinder hole walls
+
+The largest bodies of `CAANuts6Sides` and `CAANuts4Sides` carry
+class-0xc9 faces (the through-holes) that the planar law rejected.
+The measured cylinder law, fitted on those walls and validated
+against the passing control `CAAPriChangeHole` (whose accepted
+tessellation rim vertices fix the centre at the payload origin
+x/y and the radius at the payload slot):
+
+- A class-0xc9 payload is 129 B (16 f64) or 137 B (17 f64, trailing
+  radius-half slot): origin, orthonormal U/V, radius, u/v limits
+  closing on a full turn (`umax − umin == 2πR`), then two 1.0 markers.
+  Evaluation is `φ = (u − umin)/R`,
+  `point = origin + R(cosφ·U + sinφ·V) + v·(U×V)`.
+- Edge endpoints come from the edge-use parameter records keyed by
+  p-curve (three-reference records on arc edges), not from a
+  p-curve's native extent: planar 0x96 p-curves carry their trimmed
+  native range, cylinder 0x96 p-curves carry the surface extent
+  (axial hole-wall edges measure ±10.31 natively against ±10
+  trimmed). A planar arc edge (class-0x97 p-curve on the disc face)
+  is evaluated through its paired cylinder 0x96 from the class-0xbf
+  circle curve; a lone 0x97 fails closed.
+- Arcs are subdivided at ≤15° steps; interior rim points are keyed
+  by (edge-use, segment index) so disc hole loops and cylinder wall
+  strips tessellate identically. Cylinder faces triangulate as an
+  arc×axial strip in parameter space (fan chords across the wall
+  were measured and rejected: +2.2 % volume error on Nuts6).
+  Seam vertices arriving at either u end are unwrapped by
+  continuity along the loop.
+
+Validation: over every Dev row the decoder now emits for 23
+already-passing parts — all bounding boxes match the accepted mesh,
+and signed volumes match exactly except the two `Plaque` open-shell
+lids already explained and one tessellation-level 0.02 % (`Part_ToolMotion`).
+Exactly two Dev failures decode: `CAANuts6Sides` (60 vertices /
+120 triangles; volume 173788.34 mm³ against the analytic
+hex-prism-minus-hole 173716.81, the inscribed-24-gon tessellation
+error) and `CAANuts4Sides` (56 / 112). The remaining cylinder-bearing
+finals (`HolesWithChecksRules`, `CAAPmiDoublePocket*`,
+`CAAMaiUdfFor2DProfileContouringInstance`, the last with class-0xd2
+faces) still fail closed. A synthetic barrel fixture (2 half-cylinder
+faces + 2 arc-loop discs, 48 vertices) pins the law at the exact
+tessellated volume; the probe gains both nuts as targets.
+
+### Full-run acceptance of the cylinder law
+
+Run `20261211T225523Z-234f8b` was accepted against baseline
+`20261211T221938Z-514e45` (same corpus digest, Python engine,
+`include_exact_step=False`): Dev L2 **1,270/1,381 (91.96%)**,
+held-out-v1 61/61. The per-SHA join found exactly two fail-to-pass
+transitions — `CAANuts6Sides` and `CAANuts4Sides` — zero
+pass-to-fail, and zero triangle-count changes on already-passing
+parts. The report is
+[`fitness/reports/20261211T225523Z-234f8b.json`](../../fitness/reports/20261211T225523Z-234f8b.json).

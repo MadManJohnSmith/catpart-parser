@@ -41,15 +41,20 @@ FACE = 0x00
 LOOP = 0x09
 PARAMETER = 0x0E
 PCURVE = 0x96
+ARC_PCURVE = 0x97
 EDGE_USE = 0xFF
 CURVE = 0xC0
+CIRCLE_CURVE = 0xBF
 LINK = 0x01
 BODY = 0x08
 PLANE = 0xC8
+CYLINDER = 0xC9
 UNBOUNDED_PARAMETER = 1e6
 MAX_FACES = 256
 MAX_EDGES = 2048
-MAX_FACE_VERTICES = 256
+MAX_FACE_VERTICES = 512
+MAX_MID_POINTS = 8192
+_ARC_STEP_RAD = math.pi / 12.0
 MAX_ASSIGNMENT_NODES = 20000
 MAX_MODEL_COORDINATE = grid.COORD_CEIL
 _FACE_TAILS = (b"\x01\x00", b"\xff\xff")
@@ -84,6 +89,12 @@ class _Edge:
     v1: int
     p0: Vec3
     p1: Vec3
+    # Interior tessellation points of a curved edge, in v0 -> v1 order,
+    # with the (u, v) parameter of every point on the edge (only set for
+    # cylinder edges, whose faces triangulate in parameter space).
+    mid_points: tuple[Vec3, ...] = ()
+    edge_id: int = 0
+    uv_points: tuple[Vec2, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -110,41 +121,66 @@ def _decode_records(records: dict[int, tuple[int, bytes]]) -> PlanarBodyMesh | N
         return None
     body_id, face_ids = winners[0]
 
-    decoded_faces: list[tuple[int, int, tuple[_Face, ...]]] = []
+    decoded_faces: list[tuple[int, int, int, tuple[_Face, ...]]] = []
     edge_count = 0
     for face_id in face_ids:
         decoded = _decode_face(face_id, records)
         if decoded is None:
             return None
-        surface_id, loops = decoded
+        surface_id, surface_class, loops = decoded
         edge_count += sum(len(loop.edges) for loop in loops)
         if edge_count > MAX_EDGES:
             return None
-        decoded_faces.append((face_id, surface_id, loops))
+        decoded_faces.append((face_id, surface_id, surface_class, loops))
 
     solved = _solve_vertex_coordinates(
-        [loop for _, _, loops in decoded_faces for loop in loops]
+        [loop for _, _, _, loops in decoded_faces for loop in loops]
     )
     if solved is None:
         return None
     coordinates, tolerance = solved
 
-    per_face_triangles: list[list[Triangle]] = []
-    for face_id, surface_id, loops in decoded_faces:
-        basis = _plane_basis(records[surface_id][1])
-        if basis is None:
-            return None
-        origin, u_axis, v_axis = basis
-        polygons: list[tuple[list[int], list[Vec2], float]] = []
+    # Interior arc points, keyed by (edge-use, segment index) so the two
+    # faces sharing a curved edge tessellate it identically.
+    mid_points: dict[tuple[str, int, int], Vec3] = {}
+    for _, _, _, loops in decoded_faces:
         for loop in loops:
-            cycle = _face_cycle(loop.edges)
-            if cycle is None or len(cycle) > MAX_FACE_VERTICES:
+            for edge in loop.edges:
+                for index, point in enumerate(edge.mid_points):
+                    key = ("m", edge.edge_id, index)
+                    prior = mid_points.setdefault(key, point)
+                    if math.dist(prior, point) > tolerance:
+                        return None
+                    if len(mid_points) > MAX_MID_POINTS:
+                        return None
+
+    per_face_triangles: list[list[tuple[tuple[str, int, int], ...]]] = []
+    for face_id, surface_id, surface_class, loops in decoded_faces:
+        if surface_class == CYLINDER:
+            basis = _cylinder_basis(records[surface_id][1])
+            if basis is None:
                 return None
-            points3 = [coordinates[vertex_id] for vertex_id in cycle]
+        else:
+            plane_basis = _plane_basis(records[surface_id][1])
+            if plane_basis is None:
+                return None
+        if surface_class == CYLINDER:
+            triangles = _triangulate_cylinder_face(loops[0], coordinates)
+            if triangles is None:
+                return None
+            per_face_triangles.append(triangles)
+            continue
+        polygons: list[tuple[list[tuple[str, int, int]], list[Vec2], float]] = []
+        for loop in loops:
+            sequence = _loop_sequence(loop, coordinates)
+            if sequence is None:
+                return None
+            keys, points3 = sequence
+            origin, u_axis, v_axis = plane_basis  # type: ignore[misc]
             if not _is_convex_polygon(points3, tolerance):
                 return None
             points2 = [_project(point, origin, u_axis, v_axis) for point in points3]
-            polygons.append((cycle, points2, abs(_signed_area(points2))))
+            polygons.append((keys, points2, abs(_signed_area(points2))))
         triangles = _triangulate_loops(polygons)
         if triangles is None:
             return None
@@ -153,14 +189,24 @@ def _decode_records(records: dict[int, tuple[int, bytes]]) -> PlanarBodyMesh | N
     all_vertex_ids = sorted(coordinates)
     if len(all_vertex_ids) < 4:
         return None
-    vertices = tuple(coordinates[vertex_id] for vertex_id in all_vertex_ids)
+    vertices = tuple(coordinates[vertex_id] for vertex_id in all_vertex_ids) + tuple(
+        mid_points[key] for key in sorted(mid_points)
+    )
     if not all(
         math.isfinite(value) and abs(value) <= MAX_MODEL_COORDINATE
         for point in vertices
         for value in point
     ):
         return None
-    vertex_index = {vertex_id: index for index, vertex_id in enumerate(all_vertex_ids)}
+    vertex_index: dict[tuple[str, int, int], int] = {
+        ("v", vertex_id, 0): index for index, vertex_id in enumerate(all_vertex_ids)
+    }
+    vertex_index.update(
+        {
+            key: len(all_vertex_ids) + offset
+            for offset, key in enumerate(sorted(mid_points))
+        }
+    )
     indexed: list[list[Triangle]] = [
         [tuple(vertex_index[v] for v in triangle) for triangle in triangles]  # type: ignore[arg-type]
         for triangles in per_face_triangles
@@ -185,7 +231,7 @@ def _decode_records(records: dict[int, tuple[int, bytes]]) -> PlanarBodyMesh | N
         return None
     triangle_face_ids = tuple(
         face_id
-        for (face_id, _, _), triangles_for_face in zip(
+        for (face_id, _, _, _), triangles_for_face in zip(
             decoded_faces, indexed, strict=True
         )
         for _ in triangles_for_face
@@ -292,8 +338,8 @@ def _parameter_map(payload: bytes) -> dict[int, float] | None:
     refs = _references(payload)
     if (
         refs is None
-        or len(refs[0]) != 2
-        or len(set(refs[0])) != 2
+        or len(refs[0]) < 2
+        or len(set(refs[0])) != len(refs[0])
         or refs[1] >= len(payload)
     ):
         return None
@@ -353,6 +399,59 @@ def _plane_basis(payload: bytes) -> tuple[Vec3, Vec3, Vec3] | None:
     return origin, u_axis, v_axis
 
 
+def _cylinder_basis(
+    payload: bytes,
+) -> tuple[Vec3, Vec3, Vec3, float, float, float, float, float] | None:
+    """Parse a class-0xc9 cylinder surface (129 B / 16 f64, or the
+    137 B / 17 f64 writer form with a trailing radius-half slot).
+
+    Layout measured on the hole walls of passing controls: origin,
+    U and V orthonormal axes, radius, u/v parameter limits closing on
+    a full turn (``umax - umin == 2*pi*R``), then the two 1.0 markers.
+    """
+    if len(payload) not in (129, 137) or payload[0] != 0x80:
+        return None
+    count = (len(payload) - 1) // 8
+    values = struct.unpack_from(f"<{count}d", payload, 1)
+    if not all(math.isfinite(value) for value in values):
+        return None
+    origin, u_axis, v_axis = values[:3], values[3:6], values[6:9]
+    radius, u_min, u_max, v_min, v_max = values[9:14]
+    if values[14] != 1.0 or values[15] != 1.0:
+        return None
+    u_norm = sum(value * value for value in u_axis)
+    v_norm = sum(value * value for value in v_axis)
+    uv_dot = sum(u_axis[i] * v_axis[i] for i in range(3))
+    if abs(u_norm - 1.0) > 1e-9 or abs(v_norm - 1.0) > 1e-9 or abs(uv_dot) > 1e-9:
+        return None
+    if radius <= 0.0 or not u_min < u_max or not v_min < v_max:
+        return None
+    width = u_max - u_min
+    if abs(width - 2.0 * math.pi * radius) > 1e-7 * max(1.0, width):
+        return None
+    return origin, u_axis, v_axis, radius, u_min, u_max, v_min, v_max
+
+
+def _cylinder_point(
+    basis: tuple[Vec3, Vec3, Vec3, float, float, float, float, float],
+    u: float,
+    v: float,
+) -> Vec3 | None:
+    origin, u_axis, v_axis, radius, u_min, _u_max, _v_min, _v_max = basis
+    phi = (u - u_min) / radius
+    axial = (
+        u_axis[1] * v_axis[2] - u_axis[2] * v_axis[1],
+        u_axis[2] * v_axis[0] - u_axis[0] * v_axis[2],
+        u_axis[0] * v_axis[1] - u_axis[1] * v_axis[0],
+    )
+    cos_phi, sin_phi = math.cos(phi), math.sin(phi)
+    point = tuple(
+        origin[i] + radius * (cos_phi * u_axis[i] + sin_phi * v_axis[i]) + v * axial[i]
+        for i in range(3)
+    )
+    return point if all(math.isfinite(value) for value in point) else None
+
+
 def _plane_point(payload: bytes, u: float, v: float) -> Vec3 | None:
     basis = _plane_basis(payload)
     if basis is None:
@@ -362,12 +461,21 @@ def _plane_point(payload: bytes, u: float, v: float) -> Vec3 | None:
     return point if all(math.isfinite(value) for value in point) else None
 
 
-def _pcurve_endpoints(
+def _pcurve96_points(
     payload: bytes,
     surface_id: int,
-    surface_payload: bytes,
-    curve_parameters: tuple[float, float],
-) -> tuple[Vec3, Vec3] | None:
+    surface_record: tuple[int, bytes],
+    start_parameter: float,
+    end_parameter: float,
+) -> tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None:
+    """Evaluate one class-0x96 p-curve between its parameter records.
+
+    Endpoints come from the edge-use parameter values, not the
+    p-curve's native extent (the axial hole-wall edges measure the
+    difference: parameters \u00b110 against a \u00b110.31 extent). A
+    cylinder arc is subdivided at \u226415\u00b0 steps so the rim points
+    are shared with the adjacent planar faces' hole loops.
+    """
     refs = _references(payload)
     if refs is None or refs[0] != [surface_id] or len(payload) != refs[1] + 64:
         return None
@@ -381,30 +489,56 @@ def _pcurve_endpoints(
         or native_start >= native_end
         or abs(native_start) >= UNBOUNDED_PARAMETER
         or abs(native_end) >= UNBOUNDED_PARAMETER
-        or any(
-            not math.isfinite(value) or abs(value) >= UNBOUNDED_PARAMETER
-            for value in curve_parameters
-        )
+        or not math.isfinite(start_parameter)
+        or not math.isfinite(end_parameter)
+        or abs(start_parameter) >= UNBOUNDED_PARAMETER
+        or abs(end_parameter) >= UNBOUNDED_PARAMETER
+        or start_parameter >= end_parameter
         or marker != 1.0
     ):
         return None
-    start = _plane_point(
-        surface_payload,
-        u0 + du * native_start,
-        v0 + dv * native_start,
-    )
-    end = _plane_point(
-        surface_payload,
-        u0 + du * native_end,
-        v0 + dv * native_end,
-    )
-    return (start, end) if start is not None and end is not None else None
+    if surface_record[0] == PLANE:
+        basis = _plane_basis(surface_record[1])
+        if basis is None:
+            return None
+        origin, u_axis, v_axis = basis
+        points = []
+        for parameter in (start_parameter, end_parameter):
+            u, v = u0 + du * parameter, v0 + dv * parameter
+            point = tuple(origin[i] + u * u_axis[i] + v * v_axis[i] for i in range(3))
+            if not all(math.isfinite(value) for value in point):
+                return None
+            points.append(point)
+        return tuple(points), ()
+    if surface_record[0] == CYLINDER:
+        basis = _cylinder_basis(surface_record[1])
+        if basis is None:
+            return None
+        radius = basis[3]
+        delta_phi = abs(du * (end_parameter - start_parameter)) / radius
+        segments = max(1, math.ceil(delta_phi / _ARC_STEP_RAD)) if delta_phi else 1
+        if segments > MAX_FACE_VERTICES:
+            return None
+        points: list[Vec3] = []
+        uv_points: list[Vec2] = []
+        for index in range(segments + 1):
+            parameter = start_parameter + (end_parameter - start_parameter) * (
+                index / segments
+            )
+            u, v = u0 + du * parameter, v0 + dv * parameter
+            point = _cylinder_point(basis, u, v)
+            if point is None:
+                return None
+            points.append(point)
+            uv_points.append((u, v))
+        return tuple(points), tuple(uv_points)
+    return None
 
 
 def _decode_face(
     face_id: int, records: dict[int, tuple[int, bytes]]
-) -> tuple[int, tuple[_Face, ...]] | None:
-    """Decode one face's surface and every loop it references."""
+) -> tuple[int, int, tuple[_Face, ...]] | None:
+    """Decode one face's surface (plane or cylinder) and its loops."""
     face_record = records.get(face_id)
     if face_record is None or face_record[0] != FACE:
         return None
@@ -417,22 +551,23 @@ def _decode_face(
         return None
     surface_id, loop_ids = face_refs[0][0], face_refs[0][1:]
     surface_record = records.get(surface_id)
-    if surface_record is None or surface_record[0] != PLANE:
+    if surface_record is None or surface_record[0] not in (PLANE, CYLINDER):
+        return None
+    if surface_record[0] == CYLINDER and len(loop_ids) != 1:
         return None
 
     loops: list[_Face] = []
     for loop_id in loop_ids:
-        loop = _decode_loop(loop_id, surface_id, surface_record[1], records)
+        loop = _decode_loop(loop_id, surface_id, records)
         if loop is None:
             return None
         loops.append(_Face(face_id=face_id, edges=loop))
-    return surface_id, tuple(loops)
+    return surface_id, surface_record[0], tuple(loops)
 
 
 def _decode_loop(
     loop_id: int,
     surface_id: int,
-    surface_payload: bytes,
     records: dict[int, tuple[int, bytes]],
 ) -> tuple[_Edge, ...] | None:
     loop_record = records.get(loop_id)
@@ -454,7 +589,7 @@ def _decode_loop(
 
     edges: list[_Edge] = []
     for pcurve_id, edge_id in zip(edge_refs[::2], edge_refs[1::2], strict=True):
-        edge = _decode_edge(pcurve_id, edge_id, surface_id, surface_payload, records)
+        edge = _decode_edge(pcurve_id, edge_id, records)
         if edge is None:
             return None
         edges.append(edge)
@@ -464,18 +599,18 @@ def _decode_loop(
 def _decode_edge(
     pcurve_id: int,
     edge_id: int,
-    surface_id: int,
-    surface_payload: bytes,
     records: dict[int, tuple[int, bytes]],
 ) -> _Edge | None:
-    pcurve = records.get(pcurve_id)
+    """Decode one edge-use from any p-curve its curve record lists.
+
+    The curve record names one p-curve per adjacent face (a planar
+    0x96, a cylinder 0x96, or a planar arc 0x97 paired with the
+    cylinder 0x96). Endpoints are evaluated from the first listed
+    0x96 p-curve whose parameter values the edge-use records carry;
+    a lone 0x97 arc has no measured evaluation and fails closed.
+    """
     edge_use = records.get(edge_id)
-    if (
-        pcurve is None
-        or pcurve[0] != PCURVE
-        or edge_use is None
-        or edge_use[0] != EDGE_USE
-    ):
+    if edge_use is None or edge_use[0] != EDGE_USE:
         return None
     edge_refs = _references(edge_use[1])
     if (
@@ -491,7 +626,7 @@ def _decode_edge(
     if (
         v0 == v1
         or curve_record is None
-        or curve_record[0] != CURVE
+        or curve_record[0] not in (CURVE, CIRCLE_CURVE)
         or (curve_refs := _references(curve_record[1])) is None
         or pcurve_id not in curve_refs[0]
         or start_record is None
@@ -504,27 +639,285 @@ def _decode_edge(
     end_values = _parameter_map(end_record[1])
     if start_values is None or end_values is None:
         return None
-    if (
-        curve_id not in start_values
-        or curve_id not in end_values
-        or set(start_values) != set(end_values)
-        or len(set(start_values.values())) != 1
-        or len(set(end_values.values())) != 1
-        or any(
-            abs(value) >= UNBOUNDED_PARAMETER
-            for value in (*start_values.values(), *end_values.values())
+
+    points_and_uv: tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None = None
+    candidate_order = [pcurve_id] + [
+        candidate for candidate in curve_refs[0] if candidate != pcurve_id
+    ]
+    attempts: list[tuple[int, float, float]] = []
+
+    def native_attempt(pcurve_record_id: int) -> None:
+        record = records.get(pcurve_record_id)
+        if record is None or record[0] != PCURVE:
+            return
+        record_refs = _references(record[1])
+        if record_refs is None or len(record[1]) != record_refs[1] + 64:
+            return
+        native = struct.unpack_from("<8d", record[1], record_refs[1])
+        attempts.append((pcurve_record_id, native[5], native[6]))
+
+    # Planar 0x96 p-curves carry their trimmed native range (the law the
+    # planar route has always used); cylinder 0x96 p-curves carry the
+    # surface extent instead, so their endpoints come from the
+    # edge-use parameter records, keyed by p-curve where present.
+    loop_is_plane96 = False
+    loop_pcurve = records.get(pcurve_id)
+    if loop_pcurve is not None and loop_pcurve[0] == PCURVE:
+        loop_refs = _references(loop_pcurve[1])
+        if loop_refs is not None and len(loop_refs[0]) == 1:
+            loop_surface = records.get(loop_refs[0][0])
+            loop_is_plane96 = loop_surface is not None and loop_surface[0] == PLANE
+    if loop_is_plane96 and curve_id in start_values and curve_id in end_values:
+        # Planar parameter records carry one value per referencing
+        # curve form; a curve/p-curve disagreement is the measured
+        # inconsistency the fail-closed law rejects.
+        for values in (start_values, end_values):
+            if pcurve_id in values and values[pcurve_id] != values[curve_id]:
+                return None
+    if loop_is_plane96:
+        native_attempt(pcurve_id)
+    for candidate_id in candidate_order:
+        start_parameter = start_values.get(candidate_id)
+        end_parameter = end_values.get(candidate_id)
+        if start_parameter is not None and end_parameter is not None:
+            attempts.append((candidate_id, start_parameter, end_parameter))
+    if not loop_is_plane96:
+        native_attempt(pcurve_id)
+    for candidate_id, start_parameter, end_parameter in attempts:
+        candidate = records.get(candidate_id)
+        if candidate is None or candidate[0] != PCURVE:
+            continue
+        candidate_refs = _references(candidate[1])
+        if candidate_refs is None or len(candidate_refs[0]) != 1:
+            continue
+        surface_record = records.get(candidate_refs[0][0])
+        if surface_record is None or surface_record[0] not in (PLANE, CYLINDER):
+            continue
+        points_and_uv = _pcurve96_points(
+            candidate[1],
+            candidate_refs[0][0],
+            surface_record,
+            start_parameter,
+            end_parameter,
         )
-    ):
+        if points_and_uv is not None:
+            break
+    if points_and_uv is None:
         return None
-    endpoints = _pcurve_endpoints(
-        pcurve[1],
-        surface_id,
-        surface_payload,
-        (start_values[curve_id], end_values[curve_id]),
+    points, uv_points = points_and_uv
+    return _Edge(
+        v0=v0,
+        v1=v1,
+        p0=points[0],
+        p1=points[-1],
+        mid_points=points[1:-1],
+        edge_id=edge_id,
+        uv_points=uv_points,
     )
-    if endpoints is None:
+
+
+def _cycle_edge_order(
+    edges: tuple[_Edge, ...],
+) -> list[tuple[_Edge, bool]] | None:
+    """Walk a loop's edges in cycle order: (edge, traversed v0 -> v1)."""
+    adjacency: dict[int, list[int]] = collections.defaultdict(list)
+    for index, edge in enumerate(edges):
+        adjacency[edge.v0].append(index)
+        adjacency[edge.v1].append(index)
+    if any(len(incident) != 2 for incident in adjacency.values()):
         return None
-    return _Edge(v0=v0, v1=v1, p0=endpoints[0], p1=endpoints[1])
+    start_vertex = min(adjacency)
+    current = start_vertex
+    previous_edge = None
+    visited = [start_vertex]
+    order: list[tuple[_Edge, bool]] = []
+    used: set[int] = set()
+    while True:
+        candidates = [index for index in adjacency[current] if index != previous_edge]
+        if not candidates:
+            return None
+        edge_index = min(candidates) if previous_edge is None else candidates[0]
+        if edge_index in used:
+            return None
+        used.add(edge_index)
+        edge = edges[edge_index]
+        forward = current == edge.v0
+        order.append((edge, forward))
+        following = edge.v1 if forward else edge.v0
+        if following == start_vertex:
+            break
+        if following in visited:
+            return None
+        visited.append(following)
+        current, previous_edge = following, edge_index
+    if len(order) != len(edges):
+        return None
+    return order
+
+
+def _edge_entries(
+    edge: _Edge, coordinates: dict[int, Vec3]
+) -> list[tuple[tuple[str, int, int], Vec3, Vec2 | None]]:
+    """One edge's points in geometric v0 -> v1 order.
+
+    The endpoint assignment solver may flip an edge (its p0 lands on
+    v1), so orientation is read from the solved coordinates, never
+    from the raw p0/p1 order.
+    """
+    flipped = math.dist(coordinates[edge.v0], edge.p0) > math.dist(
+        coordinates[edge.v0], edge.p1
+    )
+    points = [edge.p0, *edge.mid_points, edge.p1]
+    keys_p0_order = (
+        [("v", edge.v1, 0)]
+        + [("m", edge.edge_id, index) for index in range(len(edge.mid_points))]
+        + [("v", edge.v0, 0)]
+        if flipped
+        else [("v", edge.v0, 0)]
+        + [("m", edge.edge_id, index) for index in range(len(edge.mid_points))]
+        + [("v", edge.v1, 0)]
+    )
+    uv_list: list[Vec2 | None] = list(edge.uv_points) if edge.uv_points else []
+    entries: list[tuple[tuple[str, int, int], Vec3, Vec2 | None]] = []
+    for index, (key, point) in enumerate(zip(keys_p0_order, points, strict=True)):
+        if key[0] == "v":
+            point = coordinates[key[1]]
+        entries.append((key, point, uv_list[index] if uv_list else None))
+    if flipped:
+        entries.reverse()
+    return entries
+
+
+def _loop_sequence(
+    loop: _Face, coordinates: dict[int, Vec3]
+) -> tuple[list[tuple[str, int, int]], list[Vec3]] | None:
+    """Cycle keys and 3D points with curved-edge interiors inserted."""
+    order = _cycle_edge_order(loop.edges)
+    if order is None:
+        return None
+    first_edge, first_forward = order[0]
+    start_vertex = first_edge.v0 if first_forward else first_edge.v1
+    keys: list[tuple[str, int, int]] = [("v", start_vertex, 0)]
+    points3: list[Vec3] = [coordinates[start_vertex]]
+    for edge, forward in order:
+        entries = _edge_entries(edge, coordinates)
+        if not forward:
+            entries.reverse()
+        for key, point, _uv in entries[1:]:
+            if key == keys[-1]:
+                continue
+            keys.append(key)
+            points3.append(point)
+    if keys[-1] == keys[0]:
+        keys.pop()
+        points3.pop()
+    if len(keys) > MAX_FACE_VERTICES:
+        return None
+    return keys, points3
+
+
+def _loop_uv(
+    loop: _Face,
+    keys: list[tuple[str, int, int]],
+    coordinates: dict[int, Vec3],
+    width: float,
+) -> list[Vec2] | None:
+    """Parameter-space points of a cylinder loop, in cycle order.
+
+    The same seam vertex can arrive with u at either end of the
+    surface range (67.83 vs 5.0 on the measured hole wall); u is
+    unwrapped by continuity along the loop so the face polygon stays
+    on one sheet.
+    """
+    order = _cycle_edge_order(loop.edges)
+    if order is None:
+        return None
+    ordered: list[Vec2] = []
+    for edge_position, (edge, forward) in enumerate(order):
+        entries = _edge_entries(edge, coordinates)
+        if not forward:
+            entries.reverse()
+        segment = entries if edge_position == 0 else entries[1:]
+        for _key, _point, uv in segment:
+            if uv is None:
+                return None
+            ordered.append(uv)
+    if len(ordered) != len(keys) + 1:
+        return None
+    ordered.pop()
+    unwrapped: list[Vec2] = []
+    for uv in ordered:
+        u, v = uv
+        if unwrapped:
+            while u - unwrapped[-1][0] > width / 2.0:
+                u -= width
+            while unwrapped[-1][0] - u > width / 2.0:
+                u += width
+        unwrapped.append((u, v))
+    return unwrapped
+
+
+def _is_convex_polygon2d(points2: list[Vec2]) -> bool:
+    """Convexity in parameter space; collinear edge points allowed."""
+    if len(points2) < 3:
+        return False
+    scale = max(1.0, *(abs(value) for point in points2 for value in point))
+    epsilon = 1e-9 * scale * scale
+    signs = set()
+    for index in range(len(points2)):
+        turn = _orientation(
+            points2[index - 1], points2[index], points2[(index + 1) % len(points2)]
+        )
+        if abs(turn) > epsilon:
+            signs.add(turn > 0.0)
+    return len(signs) == 1
+
+
+def _triangulate_cylinder_face(
+    loop: _Face, coordinates: dict[int, Vec3]
+) -> list[tuple[tuple[str, int, int], ...]] | None:
+    """Triangulate a cylinder face as an arc-by-axial strip.
+
+    The measured hole-wall faces are rectangles in parameter space:
+    two arc edges (subdivided) joined by two axial edges. Quads
+    between corresponding arc points keep the tessellation on the
+    cylinder surface instead of fanning chords across it.
+    """
+    order = _cycle_edge_order(loop.edges)
+    if order is None or len(order) != 4:
+        return None
+    # Rotate the cycle so an arc edge (one carrying interior points)
+    # comes first; the walk start vertex is arbitrary.
+    for rotation in range(4):
+        rotated = order[rotation:] + order[:rotation]
+        if len(rotated[0][0].mid_points) >= 1 and len(rotated[2][0].mid_points) >= 1:
+            order = rotated
+            break
+    else:
+        return None
+    arcs: list[list[tuple[str, int, int]]] = []
+    for position, (edge, forward) in enumerate(order):
+        entries = _edge_entries(edge, coordinates)
+        if not forward:
+            entries.reverse()
+        keys = [key for key, _point, _uv in entries]
+        if position % 2 == 0:
+            if len(keys) < 3:
+                return None
+            arcs.append(keys)
+        elif len(keys) != 2:
+            return None
+    first_arc, second_arc = arcs
+    if len(first_arc) != len(second_arc):
+        return None
+    second_arc.reverse()
+    triangles: list[tuple[tuple[str, int, int], ...]] = []
+    for index in range(len(first_arc) - 1):
+        triangles.append(
+            (first_arc[index], first_arc[index + 1], second_arc[index + 1])
+        )
+        triangles.append((first_arc[index], second_arc[index + 1], second_arc[index]))
+    return triangles
 
 
 def _solve_vertex_coordinates(
@@ -784,7 +1177,17 @@ def _triangulate_loops(
             return None
         merged_ids, merged_points = merged
 
-    triangles = _ear_clip(merged_points, merged_ids)
+    if not holes and _is_convex_polygon2d(outer_points):
+        # Fan from the first corner: collinear parameter-space points
+        # on a straight UV edge (arc subdivisions of a cylinder face)
+        # stall ear clipping, while their 3D triangles are valid and
+        # carry the shared rim edges the adjacent faces need.
+        triangles = [
+            (merged_ids[0], merged_ids[index], merged_ids[index + 1])
+            for index in range(1, len(merged_ids) - 1)
+        ]
+    else:
+        triangles = _ear_clip(merged_points, merged_ids)
     if triangles is None:
         return None
     points_by_id = dict(zip(outer_ids, outer_points, strict=True))
