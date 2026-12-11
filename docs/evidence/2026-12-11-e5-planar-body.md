@@ -239,3 +239,20 @@ transitions — `CAANuts6Sides` and `CAANuts4Sides` — zero
 pass-to-fail, and zero triangle-count changes on already-passing
 parts. The report is
 [`fitness/reports/20261211T225523Z-234f8b.json`](../../fitness/reports/20261211T225523Z-234f8b.json).
+
+Measured next step (probed, deliberately not shipped): the
+cylinder phase is the absolute `φ = u/R`, not `(u − umin)/R` — the
+accepted `CAAPriChangeHole` rim vertex at φ = 0.5 rad (umin = 2.5,
+R = 5) and the pocket fillet corners of
+`CAAPmiDoublePocketUdfTemplate` (umin = πR/2 at the second corner,
+trimmed quarter-turn limits) both measure the absolute parameter.
+With that phase, trimmed limits up to one full turn, the pocket
+edge-use tail forms (`01 00 80 02 00 80`, `ff ff 80 02 00 80`) and
+parameter-keyed endpoint attempts, all 24 faces of the DoublePocket
+final body decode with a unique vertex assignment — but the
+resulting shell self-intersects (signed volume 487700 mm³ above its
+288000 mm³ bounding box), so that family is not shipped: its
+triangulation interaction (multi-hole top faces / fillet strips)
+needs its own measured diagnosis before any pocket part is claimed.
+The shipped law above is unchanged by this probe (full-turn hole
+walls are invariant under the phase correction).
