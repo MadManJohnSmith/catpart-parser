@@ -285,3 +285,64 @@ transitions — `CAAPmiDoublePocketUdfTemplate` and
 triangle/vertex-count changes on already-passing Dev parts. The
 report is
 [`fitness/reports/20261211T232754Z-ea7c07.json`](../../fitness/reports/20261211T232754Z-ea7c07.json).
+
+## Addendum (2026-12-12): cone faces and arc-keyed cylinder rims
+
+Class-0xca cone surfaces decode. The 185-byte payload carries
+origin, orthonormal U/V/W axes, half-angle, base radius, angle
+limits closing on a full turn, slant-distance limits, an
+arc-length scale, then 1.0/0.0 markers and the repeated angle
+limits. Evaluation: `theta = u / scale`,
+`radius(v) = R0 + v*sin(alpha)`, axial `v*cos(alpha)` — v is the
+slant distance along the generator, u is angle times the stored
+scale (measured 3.645710678118655 on the Patin frustum, 100 on the
+Holes drill cones; seam u-values divided by the scale reproduce
+the surface angle limits exactly on both). Cone p-curves come in
+the 68-byte form and a 48-byte form (`u0, v0, du, dv, native_start,
+native_end` — no sentinel/marker); both are accepted now, for
+plane/cylinder/cone surfaces alike. Cone faces triangulate with
+the same arc-by-slant strip as hole walls.
+
+Two attempt-law findings shipped with the cone. First, disc-rim
+parameter records on `HolesWithChecksRules` are keyed by the
+planar 0x97 arc form (and the curve), not by the paired cylinder
+p-curve, while the values are the shared circle arc-length
+parameter the cylinder form consumes: cylinder forms are now
+also driven by values keyed by a listed 0x97 form. Values keyed
+by another 0x96 form are *not* reused that way — the pocket
+axial edges measure the misplacement (a paired form's values fed
+into the loop's own form shift the endpoints by the form offset),
+and cone forms consume their own scaled parameter, so cone arcs
+keep direct/native attempts. Second, two-reference parameter
+records agree only to writer rounding on cone rims (1 ulp), so
+the fail-closed equality guard is tolerance-based (1e-9 relative)
+instead of exact.
+
+Validation before acceptance: the passing control
+`Patin.CATPart`'s two cone faces decode (its full E5 body still
+fails on unrelated planar arc edges; the part passes through the
+primary route, so the fallback is never consulted for it).
+`HolesWithChecksRules` decodes closed (248 vertices / 492
+triangles, volume 281766.21 mm³ on its 20×160×90 plate,
+288000 mm³ bounding box). `CAAOmbPart1ForSamplePDM` is a
+radius-30 puck: decoded 55904.91 mm³ against the analytic
+cylinder 56548.67 mm³, the exact inscribed-24-gon ratio.
+`PN-27112000-1700`'s failing row decodes byte-identically to its
+passing sibling row's mesh. A synthetic cone-frustum fixture
+(two half-cone faces + two discs, 48 vertices) pins the law at
+the exact tessellated frustum volume. Corpus sweep before
+acceptance: exactly those three Dev failures decode among the
+failures; already-passing files are unaffected because the E5
+route remains the last fallback behind the primary exporters.
+
+### Full-run acceptance of the cone law
+
+Run `20261212T000004Z-0bfab4` was accepted against baseline
+`20261211T232754Z-ea7c07` (same corpus digest, Python engine,
+`include_exact_step=False`): Dev L2 **1,275/1,381 (92.32%)**,
+held-out-v1 61/61. The per-SHA join found exactly three
+fail-to-pass transitions — `HolesWithChecksRules`,
+`CAAOmbPart1ForSamplePDM`, `PN-27112000-1700` — zero pass-to-fail,
+and zero triangle/vertex-count changes on already-passing Dev
+parts. The report is
+[`fitness/reports/20261212T000004Z-0bfab4.json`](../../fitness/reports/20261212T000004Z-0bfab4.json).

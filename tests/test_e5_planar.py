@@ -891,6 +891,389 @@ def _barrel_part() -> bytes:
     )
 
 
+def _cone_frustum_part() -> bytes:
+    """Build a cone frustum: two half-cone faces, two disc faces.
+
+    Record forms follow the measured class-0xca law: a 185-byte cone
+    surface (origin, axes, half-angle, base radius, angle limits,
+    slant limits, arc-length scale), 48-byte 0x96 forms on the cone
+    (u = angle * scale, v = slant distance), 0x97 arc p-curves on
+    the discs, and 0xbf circle curves pairing them.
+    """
+    records: list[bytes] = []
+    next_id = 200
+
+    def alloc() -> int:
+        nonlocal next_id
+        value = next_id
+        next_id += 1
+        return value
+
+    def parameters(refs: tuple[int, ...], values: tuple[float, ...]) -> bytes:
+        payload = _refs(refs) + struct.pack("<I", len(refs))
+        for value in values:
+            payload += struct.pack("<dI", value, 1)
+        return payload
+
+    radius_bottom, radius_top, height = 1.0, 3.0, 2.0
+    half_angle = math.pi / 4.0
+    slant_top = height / math.cos(half_angle)
+    scale = 1.75
+    vertex_a, vertex_b, vertex_c, vertex_d = alloc(), alloc(), alloc(), alloc()
+    cone_id = alloc()
+    cone_values = (
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        half_angle,
+        radius_bottom,
+        0.0,
+        2.0 * math.pi,
+        0.0,
+        slant_top + 0.2,
+        scale,
+        1.0,
+        0.0,
+        0.0,
+        2.0 * math.pi,
+    )
+    records.append(
+        _record(cone_id, 0x00CA, b"\x80" + struct.pack("<23d", *cone_values))
+    )
+    planes = {}
+    for name, z_value in (("bottom", 0.0), ("top", height)):
+        plane_id = alloc()
+        planes[name] = plane_id
+        plane_values = (
+            0.0,
+            0.0,
+            z_value,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            1.0,
+            1.0,
+            -1_000_000.0,
+            1_000_000.0,
+            -1_000_000.0,
+            1_000_000.0,
+        )
+        records.append(
+            _record(plane_id, 0x00C8, b"\x80" + struct.pack("<15d", *plane_values))
+        )
+
+    def arc_edge(
+        first_vertex: int,
+        second_vertex: int,
+        slant_v: float,
+        theta_start: float,
+        theta_end: float,
+        ring_radius: float,
+    ) -> dict:
+        """One semicircular rim edge shared by a disc and a cone face."""
+        cone_pcurve = alloc()
+        records.append(
+            _record(
+                cone_pcurve,
+                0x0096,
+                _refs((cone_id,))
+                + struct.pack(
+                    "<6d",
+                    theta_start * scale,
+                    slant_v,
+                    (theta_end - theta_start) * scale,
+                    0.0,
+                    0.0,
+                    1.0,
+                ),
+            )
+        )
+        plane_pcurve = alloc()
+        disc_plane = planes["top"] if slant_v else planes["bottom"]
+        records.append(
+            _record(
+                plane_pcurve,
+                0x0097,
+                _refs((disc_plane,))
+                + struct.pack(
+                    "<7d",
+                    0.0,
+                    0.0,
+                    0.0,
+                    ring_radius,
+                    theta_start * ring_radius,
+                    theta_end * ring_radius,
+                    1.0,
+                ),
+            )
+        )
+        curve_id = alloc()
+        records.append(
+            _record(
+                curve_id,
+                0x00BF,
+                _refs((plane_pcurve, cone_pcurve)) + b"\x00" * 8,
+            )
+        )
+        arc_start = theta_start * ring_radius
+        arc_end = theta_end * ring_radius
+        start_parameter = alloc()
+        end_parameter = alloc()
+        records.append(
+            _record(
+                start_parameter,
+                0x000E,
+                parameters(
+                    (curve_id, plane_pcurve, cone_pcurve), (arc_start, arc_start, 0.0)
+                ),
+            )
+        )
+        records.append(
+            _record(
+                end_parameter,
+                0x000E,
+                parameters(
+                    (curve_id, plane_pcurve, cone_pcurve), (arc_end, arc_end, 1.0)
+                ),
+            )
+        )
+        edge_id = alloc()
+        records.append(
+            _record(
+                edge_id,
+                0x00FF,
+                _refs(
+                    (
+                        curve_id,
+                        first_vertex,
+                        second_vertex,
+                        start_parameter,
+                        end_parameter,
+                    )
+                )
+                + b"\x21",
+            )
+        )
+        return {
+            "edge": edge_id,
+            "cone_pcurve": cone_pcurve,
+            "plane_pcurve": plane_pcurve,
+            "first": first_vertex,
+            "second": second_vertex,
+        }
+
+    def slant_edge(first_vertex: int, second_vertex: int, theta: float) -> dict:
+        cone_pcurve = alloc()
+        records.append(
+            _record(
+                cone_pcurve,
+                0x0096,
+                _refs((cone_id,))
+                + struct.pack(
+                    "<6d",
+                    theta * scale,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    slant_top + 0.2,
+                ),
+            )
+        )
+        curve_id = alloc()
+        records.append(_record(curve_id, 0x00C0, _refs((cone_pcurve,)) + b"\x00" * 8))
+        start_parameter = alloc()
+        end_parameter = alloc()
+        records.append(
+            _record(
+                start_parameter,
+                0x000E,
+                parameters((curve_id, cone_pcurve), (0.0, 0.0)),
+            )
+        )
+        records.append(
+            _record(
+                end_parameter,
+                0x000E,
+                parameters((curve_id, cone_pcurve), (slant_top, slant_top)),
+            )
+        )
+        edge_id = alloc()
+        records.append(
+            _record(
+                edge_id,
+                0x00FF,
+                _refs(
+                    (
+                        curve_id,
+                        first_vertex,
+                        second_vertex,
+                        start_parameter,
+                        end_parameter,
+                    )
+                )
+                + b"\x21",
+            )
+        )
+        return {"edge": edge_id, "cone_pcurve": cone_pcurve}
+
+    # Bottom rim at slant 0 (radius 1), top rim at slant_top (radius 3).
+    bottom_arc_a = arc_edge(vertex_a, vertex_b, 0.0, 0.0, math.pi, radius_bottom)
+    bottom_arc_b = arc_edge(
+        vertex_b, vertex_a, 0.0, math.pi, 2.0 * math.pi, radius_bottom
+    )
+    top_arc_a = arc_edge(vertex_c, vertex_d, slant_top, 0.0, math.pi, radius_top)
+    top_arc_b = arc_edge(
+        vertex_d, vertex_c, slant_top, math.pi, 2.0 * math.pi, radius_top
+    )
+    seam_c = slant_edge(vertex_a, vertex_c, 0.0)
+    seam_d = slant_edge(vertex_b, vertex_d, math.pi)
+
+    def loop_record(pairs: list[tuple[int, int]], surface_id: int) -> int:
+        loop_id = alloc()
+        refs: list[int] = []
+        for pcurve_id, edge_id in pairs:
+            refs.extend((pcurve_id, edge_id))
+        records.append(
+            _record(
+                loop_id,
+                0x0209,
+                _refs((*refs, surface_id)) + b"\x00" * (9 + 6 * len(pairs)),
+            )
+        )
+        return loop_id
+
+    face_ids = tuple(alloc() for _ in range(4))
+    body_id = alloc()
+    records.append(
+        _record(
+            body_id,
+            0x0008,
+            _refs(face_ids)
+            + bytes((0x80 + len(face_ids),))
+            + b"\x01\x00"
+            + b"\xff\xff" * len(face_ids)
+            + b"\xff\xff",
+        )
+    )
+    records.append(_record(alloc(), 0x0001, _refs((body_id,))))
+
+    def face_record(face_id: int, surface_id: int, loop_ids: list[int]) -> None:
+        records.append(
+            _record(
+                face_id,
+                0x0000,
+                _refs((surface_id, *loop_ids)) + b"\x01\x00",
+            )
+        )
+
+    face_record(
+        face_ids[0],
+        planes["top"],
+        [
+            loop_record(
+                [
+                    (top_arc_a["plane_pcurve"], top_arc_a["edge"]),
+                    (top_arc_b["plane_pcurve"], top_arc_b["edge"]),
+                ],
+                planes["top"],
+            )
+        ],
+    )
+    face_record(
+        face_ids[1],
+        planes["bottom"],
+        [
+            loop_record(
+                [
+                    (bottom_arc_a["plane_pcurve"], bottom_arc_a["edge"]),
+                    (bottom_arc_b["plane_pcurve"], bottom_arc_b["edge"]),
+                ],
+                planes["bottom"],
+            )
+        ],
+    )
+    face_record(
+        face_ids[2],
+        cone_id,
+        [
+            loop_record(
+                [
+                    (top_arc_a["cone_pcurve"], top_arc_a["edge"]),
+                    (seam_d["cone_pcurve"], seam_d["edge"]),
+                    (bottom_arc_a["cone_pcurve"], bottom_arc_a["edge"]),
+                    (seam_c["cone_pcurve"], seam_c["edge"]),
+                ],
+                cone_id,
+            )
+        ],
+    )
+    face_record(
+        face_ids[3],
+        cone_id,
+        [
+            loop_record(
+                [
+                    (top_arc_b["cone_pcurve"], top_arc_b["edge"]),
+                    (seam_c["cone_pcurve"], seam_c["edge"]),
+                    (bottom_arc_b["cone_pcurve"], bottom_arc_b["edge"]),
+                    (seam_d["cone_pcurve"], seam_d["edge"]),
+                ],
+                cone_id,
+            )
+        ],
+    )
+
+    payload = (
+        fixtures_gen.storage_property_block(b"CATPrtCont", b"CATContainer")
+        + b"\x00" * 64
+        + b"".join(records)
+    )
+    return fixtures_gen.build_catpart(
+        header_dword=0x0000_0100,
+        payload=payload,
+        pad_before_table=0x600,
+    )
+
+
+def test_cone_frustum_exports_a_closed_mesh_at_the_tessellated_volume(
+    tmp_path: Path,
+) -> None:
+    part = tmp_path / "cone-frustum.CATPart"
+    part.write_bytes(_cone_frustum_part())
+
+    decoded = e5_planar.decode(_cone_frustum_part())
+    assert decoded is not None
+    assert len(decoded.face_ids) == 4
+    # 4 seam vertices plus 11 interior points on each of the 4 arcs.
+    assert len(decoded.vertices) == 48
+    bottom_area = 0.5 * 24 * 1.0**2 * math.sin(2.0 * math.pi / 24)
+    top_area = 9.0 * bottom_area
+    expected_volume = (
+        2.0 / 3.0 * (bottom_area + top_area + math.sqrt(bottom_area * top_area))
+    )
+    assert _signed_volume(decoded.vertices, decoded.triangles) == pytest.approx(
+        expected_volume, rel=1e-9
+    )
+
+    summary = build_export(part, tmp_path / "cone-frustum.ply")
+    validate(summary, load_schema("export-summary-v1"))
+    assert _score_export(summary)["status"] == L2_PASS
+    assert summary["warnings"][-1]["class"] == "e5-planar-body-meshed"
+
+
 def test_cylinder_body_exports_a_closed_mesh_at_the_tessellated_volume(
     tmp_path: Path,
 ) -> None:

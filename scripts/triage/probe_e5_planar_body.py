@@ -27,6 +27,9 @@ CASES = {
     "accepted-cube": "aa5f5e28eedf",
     "accepted-r13-cube": "e2aea6b9298d",
     "accepted-plate": "2aa2dc84be5d",
+    "cone-target-holes": "ca533c0439ef",
+    "arc-target-ombpart1": "50ef4e9af9a9",
+    "arc-target-pn": "c98bce652d28",
     "cylinder-target": "4360727601d9",
     "cylinder-target-nut4": "d5fe542dd694",
     "pocket-target": "b6c0ff54d155",
@@ -121,8 +124,17 @@ def run(corpus_root: Path, manifest: Path) -> list[dict]:
                     raise ValueError(
                         "pocket target unexpectedly passed in the baseline"
                     )
-            elif name in ("cylinder-target", "cylinder-target-nut4"):
+            elif name in (
+                "cone-target-holes",
+                "arc-target-ombpart1",
+                "arc-target-pn",
+                "cylinder-target",
+                "cylinder-target-nut4",
+            ):
                 expected = {
+                    "cone-target-holes": (248, 492),
+                    "arc-target-ombpart1": (48, 92),
+                    "arc-target-pn": (192, 380),
                     "cylinder-target": (60, 120),
                     "cylinder-target-nut4": (56, 112),
                 }[name]
@@ -132,9 +144,7 @@ def run(corpus_root: Path, manifest: Path) -> list[dict]:
                     or (summary["vertex_count"], summary["triangle_count"]) != expected
                     or TARGET_WARNING not in warning_classes
                 ):
-                    raise ValueError(
-                        f"{name} did not produce the measured cylinder pass"
-                    )
+                    raise ValueError(f"{name} did not produce the measured pass")
                 if baseline_row["l2"]["status"] != L2_FAIL:
                     raise ValueError(
                         "cylinder target unexpectedly passed in the baseline"

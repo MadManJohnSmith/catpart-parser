@@ -49,6 +49,7 @@ LINK = 0x01
 BODY = 0x08
 PLANE = 0xC8
 CYLINDER = 0xC9
+CONE = 0xCA
 UNBOUNDED_PARAMETER = 1e6
 MAX_FACES = 256
 MAX_EDGES = 2048
@@ -200,11 +201,15 @@ def _decode_body(
             basis = _cylinder_basis(records[surface_id][1])
             if basis is None:
                 return None
+        elif surface_class == CONE:
+            cone_basis = _cone_basis(records[surface_id][1])
+            if cone_basis is None:
+                return None
         else:
             plane_basis = _plane_basis(records[surface_id][1])
             if plane_basis is None:
                 return None
-        if surface_class == CYLINDER:
+        if surface_class in (CYLINDER, CONE):
             triangles = _triangulate_cylinder_face(loops[0], coordinates)
             if triangles is None:
                 return None
@@ -495,6 +500,91 @@ def _cylinder_point(
     return point if all(math.isfinite(value) for value in point) else None
 
 
+def _cone_basis(
+    payload: bytes,
+) -> (
+    tuple[Vec3, Vec3, Vec3, Vec3, float, float, float, float, float, float, float]
+    | None
+):
+    """Parse a class-0xca cone surface (185 B / 23 f64).
+
+    Layout measured on the frustum of the passing control
+    `Patin.CATPart` and the drill cones of `HolesWithChecksRules`:
+    origin, orthonormal U/V/W axes (W the cone axis), half-angle,
+    base radius, angle limits closing on a full turn, slant-distance
+    limits, the arc-length scale (surface u is angle times this
+    scale), then the 1.0/0.0 markers and the repeated angle limits.
+    """
+    if len(payload) != 185 or payload[0] != 0x80:
+        return None
+    values = struct.unpack_from("<23d", payload, 1)
+    if not all(math.isfinite(value) for value in values):
+        return None
+    origin, u_axis, v_axis, w_axis = (values[i : i + 3] for i in (0, 3, 6, 9))
+    half_angle, radius, theta_min, theta_max, v_min, v_max, scale = values[12:19]
+    if values[19] != 1.0 or values[20] != 0.0:
+        return None
+    if values[21] != theta_min or values[22] != theta_max:
+        return None
+    for axis in (u_axis, v_axis, w_axis):
+        if abs(sum(value * value for value in axis) - 1.0) > 1e-9:
+            return None
+    dots = (
+        sum(u_axis[i] * v_axis[i] for i in range(3)),
+        sum(u_axis[i] * w_axis[i] for i in range(3)),
+        sum(v_axis[i] * w_axis[i] for i in range(3)),
+    )
+    if any(abs(dot) > 1e-9 for dot in dots):
+        return None
+    cross = (
+        u_axis[1] * v_axis[2] - u_axis[2] * v_axis[1],
+        u_axis[2] * v_axis[0] - u_axis[0] * v_axis[2],
+        u_axis[0] * v_axis[1] - u_axis[1] * v_axis[0],
+    )
+    if any(abs(cross[i] - w_axis[i]) > 1e-9 for i in range(3)):
+        return None
+    if not 0.0 < half_angle < math.pi / 2.0:
+        return None
+    if radius <= 0.0 or scale <= 0.0 or not theta_min < theta_max or not v_min < v_max:
+        return None
+    if theta_max - theta_min > 2.0 * math.pi * (1.0 + 1e-7):
+        return None
+    return (
+        origin,
+        u_axis,
+        v_axis,
+        w_axis,
+        half_angle,
+        radius,
+        scale,
+        theta_min,
+        theta_max,
+        v_min,
+        v_max,
+    )
+
+
+def _cone_point(
+    basis: tuple[
+        Vec3, Vec3, Vec3, Vec3, float, float, float, float, float, float, float
+    ],
+    u: float,
+    v: float,
+) -> Vec3 | None:
+    origin, u_axis, v_axis, w_axis, half_angle, radius, scale, *_limits = basis
+    theta = u / scale
+    ring_radius = radius + v * math.sin(half_angle)
+    axial = v * math.cos(half_angle)
+    cos_theta, sin_theta = math.cos(theta), math.sin(theta)
+    point = tuple(
+        origin[i]
+        + ring_radius * (cos_theta * u_axis[i] + sin_theta * v_axis[i])
+        + axial * w_axis[i]
+        for i in range(3)
+    )
+    return point if all(math.isfinite(value) for value in point) else None
+
+
 def _plane_point(payload: bytes, u: float, v: float) -> Vec3 | None:
     basis = _plane_basis(payload)
     if basis is None:
@@ -520,15 +610,29 @@ def _pcurve96_points(
     are shared with the adjacent planar faces' hole loops.
     """
     refs = _references(payload)
-    if refs is None or refs[0] != [surface_id] or len(payload) != refs[1] + 64:
+    if refs is None or refs[0] != [surface_id]:
         return None
-    u0, v0, sentinel, du, dv, native_start, native_end, marker = struct.unpack_from(
-        "<8d", payload, refs[1]
-    )
-    values = (u0, v0, sentinel, du, dv, native_start, native_end, marker)
+    # Two measured writer forms: the 64-byte form carries a sentinel
+    # and a 1.0 marker around the linear coefficients; the 48-byte
+    # form (cone faces of the passing Patin control) carries only
+    # (u0, v0, du, dv, native_start, native_end).
+    remainder = len(payload) - refs[1]
+    if remainder == 64:
+        u0, v0, sentinel, du, dv, native_start, native_end, marker = struct.unpack_from(
+            "<8d", payload, refs[1]
+        )
+        values = (u0, v0, sentinel, du, dv, native_start, native_end, marker)
+        if sentinel > -1e250 or marker != 1.0:
+            return None
+    elif remainder == 48:
+        u0, v0, du, dv, native_start, native_end = struct.unpack_from(
+            "<6d", payload, refs[1]
+        )
+        values = (u0, v0, du, dv, native_start, native_end)
+    else:
+        return None
     if (
         not all(math.isfinite(value) for value in values)
-        or sentinel > -1e250
         or native_start >= native_end
         or abs(native_start) >= UNBOUNDED_PARAMETER
         or abs(native_end) >= UNBOUNDED_PARAMETER
@@ -537,7 +641,6 @@ def _pcurve96_points(
         or abs(start_parameter) >= UNBOUNDED_PARAMETER
         or abs(end_parameter) >= UNBOUNDED_PARAMETER
         or start_parameter >= end_parameter
-        or marker != 1.0
     ):
         return None
     if surface_record[0] == PLANE:
@@ -577,13 +680,37 @@ def _pcurve96_points(
             points.append(point)
             uv_points.append((u, v))
         return tuple(points), tuple(uv_points)
+    if surface_record[0] == CONE:
+        basis = _cone_basis(surface_record[1])
+        if basis is None:
+            return None
+        scale = basis[6]
+        delta_theta = abs(du * (end_parameter - start_parameter)) / scale
+        segments = (
+            max(1, math.ceil(delta_theta / _ARC_STEP_RAD - 1e-9)) if delta_theta else 1
+        )
+        if segments > MAX_FACE_VERTICES:
+            return None
+        points: list[Vec3] = []
+        uv_points: list[Vec2] = []
+        for index in range(segments + 1):
+            parameter = start_parameter + (end_parameter - start_parameter) * (
+                index / segments
+            )
+            u, v = u0 + du * parameter, v0 + dv * parameter
+            point = _cone_point(basis, u, v)
+            if point is None:
+                return None
+            points.append(point)
+            uv_points.append((u, v))
+        return tuple(points), tuple(uv_points)
     return None
 
 
 def _decode_face(
     face_id: int, records: dict[int, tuple[int, bytes]]
 ) -> tuple[int, int, tuple[_Face, ...]] | None:
-    """Decode one face's surface (plane or cylinder) and its loops."""
+    """Decode one face's surface (plane, cylinder or cone) and its loops."""
     face_record = records.get(face_id)
     if face_record is None or face_record[0] != FACE:
         return None
@@ -596,9 +723,9 @@ def _decode_face(
         return None
     surface_id, loop_ids = face_refs[0][0], face_refs[0][1:]
     surface_record = records.get(surface_id)
-    if surface_record is None or surface_record[0] not in (PLANE, CYLINDER):
+    if surface_record is None or surface_record[0] not in (PLANE, CYLINDER, CONE):
         return None
-    if surface_record[0] == CYLINDER and len(loop_ids) != 1:
+    if surface_record[0] in (CYLINDER, CONE) and len(loop_ids) != 1:
         return None
 
     loops: list[_Face] = []
@@ -689,32 +816,92 @@ def _decode_edge(
     candidate_order = [pcurve_id] + [
         candidate for candidate in curve_refs[0] if candidate != pcurve_id
     ]
+
+    def candidate_surface(candidate_id: int) -> tuple[int, int] | None:
+        record = records.get(candidate_id)
+        if record is None or record[0] != PCURVE:
+            return None
+        record_refs = _references(record[1])
+        if record_refs is None or len(record_refs[0]) != 1:
+            return None
+        surface = records.get(record_refs[0][0])
+        if surface is None:
+            return None
+        return record_refs[0][0], surface[0]
+
+    # Attempt order: parameter-keyed forms in listed order (own
+    # form first, then paired forms), then cylinder forms driven
+    # by 0x97-arc-keyed values (below), then native ranges in
+    # listed order. The pocket axial edges measure why native
+    # ranges must not jump ahead of a parameter-keyed paired form:
+    # the native range of the loop's own fillet form spans the
+    # full wall height while the trimmed paired values stop at
+    # the intermediate floor vertex.
     attempts: list[tuple[int, float, float]] = []
+    # Two-reference records carry one value per referencing form;
+    # the forms agree to writer rounding (1 ulp on the measured
+    # cone rims), so the fail-closed guard is tolerance-based, not
+    # exact: gross disagreement stays rejected.
+    for values in (start_values, end_values):
+        if len(values) == 2:
+            first, second = tuple(values.values())
+            if abs(first - second) > 1e-9 * max(1.0, abs(first), abs(second)):
+                return None
+    for candidate_id in candidate_order:
+        start_parameter = start_values.get(candidate_id)
+        end_parameter = end_values.get(candidate_id)
+        if start_parameter is None or end_parameter is None:
+            continue
+        if candidate_surface(candidate_id) is None:
+            continue
+        attempts.append((candidate_id, start_parameter, end_parameter))
+    # Measured on the Holes disc rims: parameter records are keyed
+    # by the planar 0x97 arc form (and the curve), not by the paired
+    # cylinder p-curve, while the values are the shared circle
+    # arc-length parameter the cylinder linear form consumes
+    # (u is arc length at the rim radius on both forms). Drive
+    # cylinder forms with values keyed by a 0x97 arc form only:
+    # values keyed by another 0x96 form belong to that form's own
+    # parameter scale (the pocket axial edges measure the
+    # misplacement), and cone forms consume their own scaled
+    # parameter, so cone arcs keep the direct/native attempts.
+    for candidate_id in candidate_order:
+        surface = candidate_surface(candidate_id)
+        if surface is None or surface[1] != CYLINDER:
+            continue
+        for source_id in candidate_order:
+            if source_id == candidate_id:
+                continue
+            source_record = records.get(source_id)
+            if source_record is None or source_record[0] != ARC_PCURVE:
+                continue
+            start_parameter = start_values.get(source_id)
+            end_parameter = end_values.get(source_id)
+            if start_parameter is None or end_parameter is None:
+                continue
+            attempts.append((candidate_id, start_parameter, end_parameter))
 
     def native_attempt(pcurve_record_id: int) -> None:
         record = records.get(pcurve_record_id)
         if record is None or record[0] != PCURVE:
             return
         record_refs = _references(record[1])
-        if record_refs is None or len(record[1]) != record_refs[1] + 64:
+        if record_refs is None:
             return
-        native = struct.unpack_from("<8d", record[1], record_refs[1])
-        attempts.append((pcurve_record_id, native[5], native[6]))
+        remainder = len(record[1]) - record_refs[1]
+        if remainder == 64:
+            native = struct.unpack_from("<8d", record[1], record_refs[1])
+            native_start, native_end = native[5], native[6]
+        elif remainder == 48:
+            native = struct.unpack_from("<6d", record[1], record_refs[1])
+            native_start, native_end = native[4], native[5]
+        else:
+            return
+        if candidate_surface(pcurve_record_id) is None:
+            return
+        attempts.append((pcurve_record_id, native_start, native_end))
 
-    # Endpoints are trimmed by the edge-use parameter records keyed
-    # by p-curve (own form first, then the paired form on the
-    # adjacent face); native p-curve ranges are the fallback for
-    # forms no parameter record keys.
-    for values in (start_values, end_values):
-        if len(values) == 2 and len(set(values.values())) != 1:
-            return None
     for candidate_id in candidate_order:
-        start_parameter = start_values.get(candidate_id)
-        end_parameter = end_values.get(candidate_id)
-        if start_parameter is not None and end_parameter is not None:
-            attempts.append((candidate_id, start_parameter, end_parameter))
-    native_attempt(pcurve_id)
-    for candidate_id in candidate_order[1:]:
         native_attempt(candidate_id)
     for candidate_id, start_parameter, end_parameter in attempts:
         candidate = records.get(candidate_id)
@@ -724,7 +911,7 @@ def _decode_edge(
         if candidate_refs is None or len(candidate_refs[0]) != 1:
             continue
         surface_record = records.get(candidate_refs[0][0])
-        if surface_record is None or surface_record[0] not in (PLANE, CYLINDER):
+        if surface_record is None or surface_record[0] not in (PLANE, CYLINDER, CONE):
             continue
         points_and_uv = _pcurve96_points(
             candidate[1],
