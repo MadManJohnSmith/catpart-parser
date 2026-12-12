@@ -1,0 +1,77 @@
+check_id,point,scope,check,expected,actual,verdict,evidence
+P1-1-original,1,original,NotACatiaContainerError is a direct ValueError subclass,['ValueError'],['ValueError'],MATCH,16fc679:src/catpart/header.py
+P1-2-original,1,original,runner catches the subclass before the Exception catch-all,True,True,MATCH,16fc679:src/catpart/fitness/runner.py::_classify_file
+P1-3-original,1,original,no ValueError handler shadows the subclass (all try blocks),True,True,MATCH,16fc679:src/catpart/fitness/runner.py
+P1-4-original,1,original,pre-existing except ValueError handlers still capture the subclass (count > 0),True,True,MATCH,patch.py + describe.py + runner.py handlers = 4
+P1-5-original,1,original,test pins pytest.raises(ValueError) for the refusal,True,True,MATCH,16fc679:tests/test_dyn154_l1_crash_repro.py
+P1-1-head,1,head,NotACatiaContainerError is a direct ValueError subclass,['ValueError'],['ValueError'],MATCH,2006cdc:src/catpart/header.py
+P1-2-head,1,head,runner catches the subclass before the Exception catch-all,True,True,MATCH,2006cdc:src/catpart/fitness/runner.py::_classify_file
+P1-3-head,1,head,no ValueError handler shadows the subclass (all try blocks),True,True,MATCH,2006cdc:src/catpart/fitness/runner.py
+P1-4-head,1,head,pre-existing except ValueError handlers still capture the subclass (count > 0),True,True,MATCH,patch.py + describe.py + runner.py handlers = 4
+P1-5-head,1,head,test pins pytest.raises(ValueError) for the refusal,True,True,MATCH,2006cdc:tests/test_dyn154_l1_crash_repro.py
+P2-1-original,2,original,exactly two raises of NotACatiaContainerError in src/,2,2,MATCH,16fc679
+P2-2-original,2,original,the raises live only in header.py and cli.py,"['src/catpart/cli.py', 'src/catpart/header.py']","['src/catpart/cli.py', 'src/catpart/header.py']",MATCH,16fc679
+P2-3-original,2,original,parse_header raises only under len(head) < HEADER_SIZE,['len(head) < HEADER_SIZE'],['len(head) < HEADER_SIZE'],MATCH,16fc679:src/catpart/header.py::parse_header
+P2-4-original,2,original,build_inspect_report raises only under file_size < HEADER_SIZE,['file_size < HEADER_SIZE'],['file_size < HEADER_SIZE'],MATCH,16fc679:src/catpart/cli.py::build_inspect_report
+P2-5-original,2,original,"describe.py rejects <32 bytes with DescribeError, not the subclass",True,True,MATCH,16fc679:src/catpart/describe/describe.py
+P2-1-head,2,head,exactly two raises of NotACatiaContainerError in src/,2,2,MATCH,2006cdc
+P2-2-head,2,head,the raises live only in header.py and cli.py,"['src/catpart/cli.py', 'src/catpart/header.py']","['src/catpart/cli.py', 'src/catpart/header.py']",MATCH,2006cdc
+P2-3-head,2,head,parse_header raises only under len(head) < HEADER_SIZE,['len(head) < HEADER_SIZE'],['len(head) < HEADER_SIZE'],MATCH,2006cdc:src/catpart/header.py::parse_header
+P2-4-head,2,head,build_inspect_report raises only under file_size < HEADER_SIZE,['file_size < HEADER_SIZE'],['file_size < HEADER_SIZE'],MATCH,2006cdc:src/catpart/cli.py::build_inspect_report
+P2-5-head,2,head,"describe.py rejects <32 bytes with DescribeError, not the subclass",True,True,MATCH,2006cdc:src/catpart/describe/describe.py
+P3-1-original,3,original,CLASSIFICATIONS lists all six classes with the new one,CLASSIFICATIONS includes CLASS_NOT_CATIA_CONTAINER,CLASSIFICATIONS includes CLASS_NOT_CATIA_CONTAINER,MATCH,16fc679:src/catpart/fitness/runner.py
+P3-2-original,3,original,_COUNTERS is CLASSIFICATIONS,True,True,MATCH,16fc679:src/catpart/fitness/runner.py
+P3-3-original,3,original,the split aggregate emits the new counter,True,True,MATCH,16fc679:src/catpart/fitness/runner.py
+P3-4-original,3,original,totals sum every counter in _COUNTERS,True,True,MATCH,16fc679:src/catpart/fitness/runner.py
+P3-5-original,3,original,"unavailable is decided by file absence, not by the classifier",True,True,MATCH,16fc679:src/catpart/fitness/runner.py
+P3-6-original,3,original,clean/schema-invalid are decided after a successful report,True,True,MATCH,16fc679:src/catpart/fitness/runner.py::_classify_file
+P3-1-head,3,head,CLASSIFICATIONS lists all six classes with the new one,CLASSIFICATIONS includes CLASS_NOT_CATIA_CONTAINER,CLASSIFICATIONS includes CLASS_NOT_CATIA_CONTAINER,MATCH,2006cdc:src/catpart/fitness/runner.py
+P3-2-head,3,head,_COUNTERS is CLASSIFICATIONS,True,True,MATCH,2006cdc:src/catpart/fitness/runner.py
+P3-3-head,3,head,the split aggregate emits the new counter,True,True,MATCH,2006cdc:src/catpart/fitness/runner.py
+P3-4-head,3,head,totals sum every counter in _COUNTERS,True,True,MATCH,2006cdc:src/catpart/fitness/runner.py
+P3-5-head,3,head,"unavailable is decided by file absence, not by the classifier",True,True,MATCH,2006cdc:src/catpart/fitness/runner.py
+P3-6-head,3,head,clean/schema-invalid are decided after a successful report,True,True,MATCH,2006cdc:src/catpart/fitness/runner.py::_classify_file
+P4-1-committed,4,committed,committed fitness reports,45,45,MATCH,fitness/reports/*.json
+P4-2-original,4,original,new property in the split aggregate schema,True,True,MATCH,16fc679:src/catpart/schema/fitness-report-v0.json
+P4-3-original,4,original,new property in the totals schema,True,True,MATCH,16fc679:src/catpart/schema/fitness-report-v0.json
+P4-4-original,4,original,new value in the per-file classification enum,True,True,MATCH,16fc679:src/catpart/schema/fitness-report-v0.json
+P4-5-original,4,original,new key listed in the required arrays (0 = optional/additive),2,2,MATCH,16fc679:src/catpart/schema/fitness-report-v0.json
+P4-6-original,4,original,committed reports rejected by this schema,45,45,MATCH,20261107T205256Z-f4fbe7.json: $.splits.dev: missing required property 'not-catia-container'; 20261107T205330Z-31eef6.json: $.splits.dev: missing required property 'not-catia-container'
+P4-7-original,4,original,schema still states additive evolution,True,True,MATCH,16fc679:src/catpart/schema/fitness-report-v0.json
+P4-8-original,4,original,a test revalidates the committed reports,False,False,MATCH,16fc679:tests/test_schema_v0.py
+P4-2-head,4,head,new property in the split aggregate schema,True,True,MATCH,2006cdc:src/catpart/schema/fitness-report-v0.json
+P4-3-head,4,head,new property in the totals schema,True,True,MATCH,2006cdc:src/catpart/schema/fitness-report-v0.json
+P4-4-head,4,head,new value in the per-file classification enum,True,True,MATCH,2006cdc:src/catpart/schema/fitness-report-v0.json
+P4-5-head,4,head,new key listed in the required arrays (0 = optional/additive),0,0,MATCH,2006cdc:src/catpart/schema/fitness-report-v0.json
+P4-6-head,4,head,committed reports rejected by this schema,0,0,MATCH,
+P4-7-head,4,head,schema still states additive evolution,True,True,MATCH,2006cdc:src/catpart/schema/fitness-report-v0.json
+P4-8-head,4,head,a test revalidates the committed reports,True,True,MATCH,2006cdc:tests/test_schema_v0.py
+P5-1-committed,5,committed,reports with exactly one 'header needs 32 bytes' crash,44,44,MATCH,fitness/reports/*.json
+P5-2-committed,5,committed,distinct SHA among those crash rows,1,1,MATCH,4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2
+P5-3-committed,5,committed,that SHA is the dyn-142 stub,True,True,MATCH,4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2
+P5-4-committed,5,committed,the one report outside the 44,['20261211T051024Z-d09dea.json (crash rows: 0)'],['20261211T051024Z-d09dea.json (crash rows: 0)'],MATCH,fitness/reports
+P5-5-committed,5,committed,dyn-142 CSV rows,6,6,MATCH,docs/evidence/data/dyn-142-l1-fails.csv
+P5-6-committed,5,committed,dyn-142 crash rows,1,1,MATCH,docs/evidence/data/dyn-142-l1-fails.csv
+P5-7-committed,5,committed,dyn-142 crash row is the 11-byte placeholder stub,"('4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2', '11', 'placehol')","('4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2', '11', 'placehol')",MATCH,docs/evidence/data/dyn-142-l1-fails.csv
+P5-8-head,5,head,dyn-154 CSV still carries the old crash/ValueError label (finding persists),"('crash', True)","('crash', True)",MATCH,docs/evidence/data/dyn-154-l1-crash.csv
+P5-9-original,5,original,dyn-169 note quantifies the 44 affected historical rows,False,False,MATCH,16fc679:docs/evidence/2026-12-12-dyn-169-crash-label.md
+P5-9-head,5,head,dyn-169 note quantifies the 44 affected historical rows,True,True,MATCH,2006cdc:docs/evidence/2026-12-12-dyn-169-crash-label.md
+P5-10-head,5,head,both classes stay non-clean and the rate numerator is unchanged,True,True,MATCH,2006cdc:src/catpart/fitness/runner.py
+P6-1-original,6,original,fast engine has zero divergences,True,True,MATCH,a936b78:tests/test_fitness_speed.py
+P6-2-original,6,original,rust port has exactly one divergence,True,True,MATCH,a936b78:tests/test_fitness_speed.py
+P6-3-original,6,original,the divergence is the short-file classification,True,True,MATCH,a936b78:tests/test_fitness_speed.py
+P6-4-original,6,original,summary assertion discards the port crash count (self-referential),True,True,MATCH,a936b78:tests/test_fitness_speed.py
+P6-1-head,6,head,fast engine has zero divergences,True,True,MATCH,2006cdc:tests/test_fitness_speed.py
+P6-2-head,6,head,rust port has exactly one divergence,True,True,MATCH,2006cdc:tests/test_fitness_speed.py
+P6-3-head,6,head,the divergence is the short-file classification,True,True,MATCH,2006cdc:tests/test_fitness_speed.py
+P6-4-head,6,head,summary assertion discards the port crash count (self-referential),False,False,MATCH,2006cdc:tests/test_fitness_speed.py
+P6-5-original,6,original,merge-tree main..branch conflicts add/add on the dyn-154 test,CONFLICT (add/add),CONFLICT (add/add),MATCH,2410068 vs 16fc679
+P6-6-head,6,head,the repaired branch merges cleanly with main,clean,clean,MATCH,2df50cc vs 2006cdc
+P6-7-original,6,original,the dyn-142 CSV pin from main is present,True,True,MATCH,2410068:tests/test_dyn154_l1_crash_repro.py
+P6-7-head,6,head,the dyn-142 CSV pin from main is present,True,True,MATCH,2006cdc:tests/test_dyn154_l1_crash_repro.py
+P6-8-original,6,original,port-fidelity pins the short-file row instead of a lax pair set,False,False,MATCH,16fc679:tests/test_port_fidelity.py
+P6-8-head,6,head,port-fidelity pins the short-file row instead of a lax pair set,True,True,MATCH,2006cdc:tests/test_port_fidelity.py
+P6-9-original,6,original,fixtures_gen documents short-file as the not-catia-container class,False,False,MATCH,16fc679:tests/fixtures_gen.py
+P6-9-head,6,head,fixtures_gen documents short-file as the not-catia-container class,True,True,MATCH,2006cdc:tests/fixtures_gen.py
+P6-10-original,6,original,cli docstring names the subclass,False,False,MATCH,16fc679:src/catpart/cli.py
+P6-10-head,6,head,cli docstring names the subclass,True,True,MATCH,2006cdc:src/catpart/cli.py
