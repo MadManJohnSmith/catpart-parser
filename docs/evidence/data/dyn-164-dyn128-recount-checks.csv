@@ -1,0 +1,121 @@
+check_id,category,description,expected,observed,result
+C001,file_hash,dyn-128 parts csv sha256 (note),50eeafecc4550879acb990f7318fba1cb0b1f1d73e0c46ec6cb3582e99e1930e,50eeafecc4550879acb990f7318fba1cb0b1f1d73e0c46ec6cb3582e99e1930e,MATCH
+C002,file_hash,dyn-128 edges csv sha256 (note),2402e2bf8c6aef872b153fd53c9f78b70b1010ce0be2c5caada78c55830c29ca,2402e2bf8c6aef872b153fd53c9f78b70b1010ce0be2c5caada78c55830c29ca,MATCH
+C003,population,part rows,134,134,MATCH
+C004,population,unique part sha256,134,134,MATCH
+C005,population,parts sorted by sha256,True,True,MATCH
+C006,population,edge rows,1248,1248,MATCH
+C007,population,unique parts in edges,132,132,MATCH
+C008,population,edge sha256 subset of parts,True,True,MATCH
+C009,population,"duplicate (sha256, edge_index) keys",0,0,MATCH
+C010,population,status refused parts,134,134,MATCH
+C011,population,faithful_refusal edge-spline-exceeded,134,134,MATCH
+C012,population,swallow corner-refit-exceeded parts,132,132,MATCH
+C013,population,swallow edge-spline-exceeded parts,2,2,MATCH
+C014,population,parts with empty run_error,134,134,MATCH
+C015,population,refusal edge-spline-exceeded edges,1248,1248,MATCH
+C016,pre_edge,pre-edge failure parts,2,2,MATCH
+C017,pre_edge,pre-edge parts with no edge rows,2,2,MATCH
+C018,pre_edge,pre-edge parts with n_failed_edges == 0,2,2,MATCH
+C019,pre_edge,pre-edge records at _project_to_intersection:1104 newton-stalled,2,2,MATCH
+C020,population,parts with at least one failing edge,132,132,MATCH
+C021,population,sum of part n_failed_edges,1248,1248,MATCH
+C022,cause_count,refinement-not-converged edges,887,887,MATCH
+C023,cause_count,refinement-not-converged share pct,71.07,71.07,MATCH
+C024,cause_count,newton-stalled edges,307,307,MATCH
+C025,cause_count,newton-stalled share pct,24.60,24.60,MATCH
+C026,cause_count,interpolation-singular edges,39,39,MATCH
+C027,cause_count,interpolation-singular share pct,3.13,3.13,MATCH
+C028,cause_count,spline-not-reached edges,15,15,MATCH
+C029,cause_count,spline-not-reached share pct,1.20,1.20,MATCH
+C030,cause_count,cause counts sum == edge rows,1248,1248,MATCH
+C031,cause_count,distinct failure classes,4,4,MATCH
+C032,raise_site,refinement-not-converged raise function:line,_interpolating_curve_impl:1454,_interpolating_curve_impl:1454,MATCH
+C033,raise_site,refinement-not-converged edges at raise site,887,887,MATCH
+C034,raise_site,newton-stalled raise function:line,_project_to_intersection:1104,_project_to_intersection:1104,MATCH
+C035,raise_site,newton-stalled edges at raise site,307,307,MATCH
+C036,raise_site,interpolation-singular raise function:line,_interpolate_spline:1248,_interpolate_spline:1248,MATCH
+C037,raise_site,interpolation-singular edges at raise site,39,39,MATCH
+C038,raise_site,spline-not-reached raise function:line,_interpolating_curve_impl:1424,_interpolating_curve_impl:1424,MATCH
+C039,raise_site,spline-not-reached edges at raise site,15,15,MATCH
+C040,cause_parts,refinement-not-converged parts touched,107,107,MATCH
+C041,cause_parts,refinement-not-converged parts where only class,56,56,MATCH
+C042,cause_parts,newton-stalled parts touched,73,73,MATCH
+C043,cause_parts,newton-stalled parts where only class,19,19,MATCH
+C044,cause_parts,interpolation-singular parts touched,8,8,MATCH
+C045,cause_parts,interpolation-singular parts where only class,1,1,MATCH
+C046,cause_parts,spline-not-reached parts touched,5,5,MATCH
+C047,cause_parts,spline-not-reached parts where only class,1,1,MATCH
+C048,cause_parts,parts spanning more than one class,55,55,MATCH
+C049,cohort_shape,failing edges per part min,0,0,MATCH
+C050,cohort_shape,failing edges per part median,5,5,MATCH
+C051,cohort_shape,failing edges per part mean (2dp),9.31,9.31,MATCH
+C052,cohort_shape,failing edges per part max,98,98,MATCH
+C053,cohort_shape,parts with a single failing edge,9,9,MATCH
+C054,cohort_shape,failing-edge control points min,0,0,MATCH
+C055,cohort_shape,failing-edge control points median,57,57,MATCH
+C056,cohort_shape,failing-edge control points max,390,390,MATCH
+C057,entity_pair,whole-cohort CONICAL_SURFACE|CYLINDRICAL_SURFACE,230,230,MATCH
+C058,entity_pair,refinement-not-converged CONICAL_SURFACE|CYLINDRICAL_SURFACE,220,220,MATCH
+C059,entity_pair,whole-cohort CYLINDRICAL_SURFACE|PLANE,147,147,MATCH
+C060,entity_pair,refinement-not-converged CYLINDRICAL_SURFACE|PLANE,124,124,MATCH
+C061,entity_pair,whole-cohort B_SPLINE_SURFACE_WITH_KNOTS|CYLINDRICAL_SURFACE,145,145,MATCH
+C062,entity_pair,refinement-not-converged B_SPLINE_SURFACE_WITH_KNOTS|CYLINDRICAL_SURFACE,100,100,MATCH
+C063,entity_pair,whole-cohort CYLINDRICAL_SURFACE|CYLINDRICAL_SURFACE,113,113,MATCH
+C064,entity_pair,refinement-not-converged CYLINDRICAL_SURFACE|CYLINDRICAL_SURFACE,111,111,MATCH
+C065,entity_pair,whole-cohort B_SPLINE_SURFACE_WITH_KNOTS|B_SPLINE_SURFACE_WITH_KNOTS,104,104,MATCH
+C066,entity_pair,refinement-not-converged B_SPLINE_SURFACE_WITH_KNOTS|B_SPLINE_SURFACE_WITH_KNOTS,69,69,MATCH
+C067,entity_pair,whole-cohort CYLINDRICAL_SURFACE|TOROIDAL_SURFACE,79,79,MATCH
+C068,entity_pair,refinement-not-converged CYLINDRICAL_SURFACE|TOROIDAL_SURFACE,33,33,MATCH
+C069,entity_pair,whole-cohort PLANE|TOROIDAL_SURFACE,72,72,MATCH
+C070,entity_pair,refinement-not-converged PLANE|TOROIDAL_SURFACE,49,49,MATCH
+C071,entity_pair,whole-cohort B_SPLINE_SURFACE_WITH_KNOTS|PLANE,68,68,MATCH
+C072,entity_pair,whole-cohort PLANE|SURFACE_OF_REVOLUTION,64,64,MATCH
+C073,entity_pair,whole-cohort CONICAL_SURFACE|CONICAL_SURFACE,60,60,MATCH
+C074,entity_pair,whole-cohort SPHERICAL_SURFACE|SPHERICAL_SURFACE,29,29,MATCH
+C075,entity_pair,refinement-not-converged SPHERICAL_SURFACE|SPHERICAL_SURFACE,29,29,MATCH
+C076,entity_pair,distinct entity pairs,23,23,MATCH
+C077,entity_pair,newton-stalled CYLINDRICAL_SURFACE|TOROIDAL_SURFACE,46,46,MATCH
+C078,entity_pair,newton-stalled B_SPLINE_SURFACE_WITH_KNOTS|CYLINDRICAL_SURFACE,42,42,MATCH
+C079,entity_pair,newton-stalled B_SPLINE_SURFACE_WITH_KNOTS|PLANE,35,35,MATCH
+C080,entity_pair,newton-stalled PLANE|SURFACE_OF_REVOLUTION,34,34,MATCH
+C081,entity_pair,newton-stalled B_SPLINE_SURFACE_WITH_KNOTS|B_SPLINE_SURFACE_WITH_KNOTS,32,32,MATCH
+C082,entity_pair,newton-stalled PLANE|TOROIDAL_SURFACE,23,23,MATCH
+C083,entity_pair,interpolation-singular CONICAL_SURFACE|CONICAL_SURFACE,30,30,MATCH
+C084,entity_pair,interpolation-singular B_SPLINE_SURFACE_WITH_KNOTS|PLANE,5,5,MATCH
+C085,entity_pair,interpolation-singular B_SPLINE_SURFACE_WITH_KNOTS|B_SPLINE_SURFACE_WITH_KNOTS,3,3,MATCH
+C086,entity_pair,interpolation-singular CYLINDRICAL_SURFACE|PLANE,1,1,MATCH
+C087,entity_pair,spline-not-reached PLANE|SURFACE_OF_REVOLUTION,9,9,MATCH
+C088,entity_pair,spline-not-reached B_SPLINE_SURFACE_WITH_KNOTS|CYLINDRICAL_SURFACE,3,3,MATCH
+C089,entity_pair,spline-not-reached CONICAL_SURFACE|SURFACE_OF_REVOLUTION,2,2,MATCH
+C090,entity_pair,spline-not-reached B_SPLINE_SURFACE_WITH_KNOTS|TOROIDAL_SURFACE,1,1,MATCH
+C091,analytic_branch,none,537,537,MATCH
+C092,analytic_branch,cone:none,305,305,MATCH
+C093,analytic_branch,periodic:none,237,237,MATCH
+C094,analytic_branch,conic:ELLIPSE,84,84,MATCH
+C095,analytic_branch,conic:LINE,63,63,MATCH
+C096,analytic_branch,cone:none;periodic:none,22,22,MATCH
+C097,attempts,edges with two spline attempts,988,988,MATCH
+C098,attempts,edges with one spline attempt,260,260,MATCH
+C099,attempts,one-attempt CYLINDRICAL_SURFACE|PLANE,147,147,MATCH
+C100,attempts,one-attempt CYLINDRICAL_SURFACE|CYLINDRICAL_SURFACE,113,113,MATCH
+C101,attempts,one-attempt refinement-not-converged,235,235,MATCH
+C102,attempts,one-attempt newton-stalled,24,24,MATCH
+C103,attempts,one-attempt interpolation-singular,1,1,MATCH
+C104,attempts,one-attempt spline-not-reached,0,0,MATCH
+C105,tolerance,edges sought tolerance 1e-3,988,988,MATCH
+C106,tolerance,edges sought tolerance exactly 5e-5,227,227,MATCH
+C107,tolerance,edges sought measured endpoint floor (other),33,33,MATCH
+C108,tolerance,endpoint-floor sought range (1dp exp),5.4e-05 to 5.1e-04,5.4e-05 to 5.1e-04,MATCH
+C109,projection,edges with at least one failed inner projection,385,385,MATCH
+C110,cross_consistency,part n_failed_edges == edge rows per part (all parts),True,True,MATCH
+C111,cross_consistency,part first-fail fields == min edge_index row (all parts),True,True,MATCH
+C112,cross_consistency,part max_control_points == max edge value (parts with edges),True,True,MATCH
+C113,cross_consistency,part max_spline_iterations == max edge value (parts with edges),True,True,MATCH
+C114,cross_consistency,part max_projection_calls == max edge value (parts with edges),True,True,MATCH
+C115,cross_consistency,part min_tolerance_mm == min sought (parts with edges),True,True,MATCH
+C116,cross_consistency,part max_tolerance_mm == max sought (parts with edges),True,True,MATCH
+C117,cross_consistency,part max_worst_mm == max edge worst_mm (all parts),True,True,MATCH
+C118,cross_consistency,part n_edges == analytic + spline (all parts),True,True,MATCH
+C119,note_prose_range,spline-not-reached control points range (note: 361-390),361-390,313-364,MISMATCH
+C120,note_prose_range,spline-not-reached worst_mm range (note: 898 to 6808),898-6808,898-6808,MATCH
