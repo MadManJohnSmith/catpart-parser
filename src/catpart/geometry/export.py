@@ -1131,7 +1131,7 @@ def _display_fallback(
                 "detail": (
                     f"the largest directly linked E5 face body ({len(planar_body.face_ids)} "
                     "class-0 faces) decoded through class-0xc8/0xc9/0xca surface "
-                    "records, bounded class-0x96 p-curves and class-0xff edge-use vertex IDs; "
+                    "records, bounded class-0x96/0xa0/0x9b p-curves and class-0xff edge-use vertex IDs; "
                     "the resulting shell is closed, manifold and oriented "
                     "(docs/evidence/2026-12-11-e5-planar-body.md)"
                 ),

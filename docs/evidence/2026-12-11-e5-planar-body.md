@@ -499,3 +499,77 @@ transition — `Jack_Branch_3` — zero pass-to-fail, and zero
 triangle/vertex-count changes on already-passing Dev parts. The
 report is
 [`fitness/reports/20261212T010808Z-6cd6c4.json`](../../fitness/reports/20261212T010808Z-6cd6c4.json).
+
+## Addendum (2026-12-12): spline and cosine p-curves (0xa0 / 0x9b) — Jack_Frame
+
+`Jack_Frame`'s winning body (6163, 68 faces) failed only on edges
+whose p-curves are class `0xa0` (16 records) or class `0x9b` (32
+records, plane/cylinder rim pairs); every other edge decoded. Two
+measured laws were missing:
+
+- **Class-0xa0 quintic Hermite spline p-curves.** Layout (remainder
+  after the reference list): seven-u32 header `(5, 0, 0, n, 0, 0, 0)`,
+  `n−1` interior knots, multiplicities `(6, 3, …, 3, 6, n)`, grouped
+  f64 arrays `u, v, du/dt, dv/dt` at the knots, a `u16 = 1` flag,
+  second derivatives `d2u/dt2, d2v/dt2`, and a `(0.0, T)` trailer
+  (total `42 + 60n` bytes). The curve is the quintic Hermite spline
+  matching values and first/second derivatives at every knot in
+  surface `(u, v)`; endpoint arrays are exact curve points (paired
+  records' corresponding knots coincide in 3D to ~0). Interior
+  cross-surface agreement between paired cylinder forms is
+  ~1e-6–6e-6 (cubic Hermite is 100× worse; Catmull-Rom / natural
+  spline ~1e-2), inside the solver tolerance. Header, multiplicity
+  pattern, flag and trailer are enforced fail-closed (corpus sample
+  over Dev: the pattern holds on ~94% of plane/cylinder/cone 0xa0
+  records; the rest keep failing closed as before). Sampling
+  subdivides by t-extent per segment only, so paired forms produce
+  identical point counts.
+- **Per-segment parameter entries.** Multi-segment spline endpoints
+  are recorded per segment: the parameter value is the offset inside
+  segment `marker` (1-based), so the global parameter is the
+  segment's left knot plus the value (measured: Jack_Frame e2794's
+  end record carries value 1.09905… = last segment length, marker 3;
+  e3608 carries 2.74277…, marker 2). The marker-1 `_parameter_map`
+  rejects those records outright; `_parameter_entries` recovers
+  value+marker under the same fail-closed layout selection and the
+  spline attempt converts through the candidate's own knots.
+- **Class-0x9b cosine rim p-curves.** The parameter is the paired
+  cylinder's `u`. On the cylinder, `v(t) = A·cos(k·t − φ) + offset`
+  with `k = 1/R` and `u = t` (a fixed 32-byte leading section; the
+  shared 32-byte header's last pair is the cylinder's
+  `(umin, umax)`, enforced exactly). On the paired plane both
+  coordinates are cosine groups sharing the same `k` (u-group
+  amplitude `R/|axis·n|`, v-group amplitude `R`, offsets at the
+  axis∩plane point). Paired forms reproduce each other to ~1e-14
+  on the measured Jack_Frame rims (exact plane∩cylinder law, not
+  an approximation).
+- **Generalized cylinder strips.** Jack_Frame's spline-rimmed
+  cylinder patches have unequal chain point counts (17 vs 4 on
+  face 5140) and multi-edge stepped sides (face 5420's uv boundary
+  is a staircase). When the exact two-chain strip does not apply,
+  the boundary's two halves (chain + side) are zipped at matching
+  arc-length fractions, with explicit corner triangles (a corner
+  fan would create the same vertex-pair diagonal the neighbouring
+  plane face's ear clip uses, failing the manifold check). The
+  previous equal-count strip path is unchanged and tried first.
+
+Validation: `Jack_Frame` decodes closed (494 vertices / 988
+triangles, volume 68395.66 mm³, minimum triangle area 0.009 mm²,
+bbox x[−50.8, 50.8] y[−69.85, 69.85] z[0, 39.62]). Corpus sweep
+before acceptance: 27 additional Dev files decode standalone
+(26 already pass through primary routes — they validate the
+quintic law on plane/cylinder/cone surfaces — plus Jack_Frame),
+zero lost, zero changed signatures among previously decoding
+files. The probe gains a pinned `jack-frame-target` case
+(494/988).
+
+### Full-run acceptance of the spline/cosine increment
+
+Run `20261212T014109Z-3001e0` was accepted against baseline
+`20261212T010808Z-6cd6c4` (same corpus digest, Python engine,
+`include_exact_step=False`): Dev L2 **1,279/1,381 (92.61%)**,
+held-out-v1 61/61. The per-SHA join found exactly one fail-to-pass
+transition — `Jack_Frame` — zero pass-to-fail, and zero
+triangle/vertex-count changes on already-passing Dev parts. The
+report is
+[`fitness/reports/20261212T014109Z-3001e0.json`](../../fitness/reports/20261212T014109Z-3001e0.json).

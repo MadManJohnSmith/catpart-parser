@@ -59,27 +59,32 @@ open family with a measured diagnosis — expected landing
   chains in cylinder strips, planar+simple plane loops (bent end
   faces, collinear intermediates); +1 (Jack_Branch_3),
   run `6cd6c4`, commit `6b911e2`.
+- [Spline and cosine p-curves (0xa0/0x9b)](../evidence/2026-12-11-e5-planar-body.md):
+  class-0xa0 quintic Hermite spline p-curves (values + first/second
+  derivatives at knots, fail-closed header/multiplicity/trailer),
+  per-segment parameter entries (marker = 1-based segment index,
+  value = local offset), class-0x9b cosine plane/cylinder rim law
+  (`k = 1/R`, exact to ~1e-14 across paired forms), generalized
+  cylinder-strip zippers for unequal chains and stepped sides;
+  +1 (Jack_Frame, 494v/988t), run `3001e0`.
 
 ## Frontier (next decision tickets, in order)
 
-1. **Spline p-curves (classes 0xa0/0x9b)** — `Jack_Frame` and
-   `CAAMaiUdfFor2DProfileContouringInstance` edges; question:
-   B-spline layout (degree, knots, control points in surface
-   parameter space) from payload + paired-form endpoints.
-2. **Class 0xd2 surfaces** — two faces of the ContouringInstance
-   final body (with class-0x98 companion p-curves); question:
-   surface kind from payload + seam vertices of adjacent faces.
-3. **Class 0xf1 surfaces** — four faces of
+1. **Class 0xd2 surfaces** — two faces of the ContouringInstance
+   final body (with class-0x98 companion p-curves and 0xa0 rims,
+   now decodable); question: surface kind from payload + seam
+   vertices of adjacent faces.
+2. **Class 0xf1 surfaces** — four faces of
    `SP02_ALPHA_Bague-Vissage-Propu` (and Support-Servo rejects);
    question: identify from payload + adjacent-face seams.
-4. **Remaining plane selectors** (114 B byte 2; rare 106 B bytes)
+3. **Remaining plane selectors** (114 B byte 2; rare 106 B bytes)
    — ambiguous or unsampled layouts; question: resolve from more
    solved straight edges.
-5. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
+4. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
    WT profiles, `PalmDown5motors2`: geometry lives in the compact
    A/B store the exporter does not locate; question: locate without
    inventing extent.
-6. **Missing/empty store parts without E5** (~21): question per
+5. **Missing/empty store parts without E5** (~21): question per
    family whether a nested CATSeeBodyCont/CATXDocLinkCont stream
    carries the geometry in an unlocated form, or the part is
    honestly blank (sketch/toolpath samples).
@@ -87,10 +92,10 @@ open family with a measured diagnosis — expected landing
 ## Not yet specified (fog)
 
 - Whether the remaining bounded-E5 finals with cylinder faces
-  (Bague-Vissage, Jack_Frame, Support-Servo) share one law or
-  several writer variants — answer comes after ticket 1.
-  (Jack_Branch_3 and PCB-Coiffe are settled: same cylinder/plane
-  laws, different writer dialects.)
+  (Bague-Vissage, Support-Servo) share one law or several writer
+  variants — answer comes after tickets 1–2.
+  (Jack_Branch_3, PCB-Coiffe and Jack_Frame are settled: same
+  cylinder/plane laws, different writer dialects.)
 - The exact-STEP percentage objective (separate metric, OCCT gate)
   and TR-1700 fidelity are different hills; this map only climbs L2.
 

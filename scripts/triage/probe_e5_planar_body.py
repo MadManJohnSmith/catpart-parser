@@ -38,6 +38,7 @@ CASES = {
     "pocket-target-instance": "d7e4a65dec9a",
     "stepped-target": "951e4ca2550a",
     "jack-branch-target": "3bb2303ed35f",
+    "jack-frame-target": "7defbc3a9392",
 }
 TARGET_WARNING = "e5-planar-body-meshed"
 
@@ -136,6 +137,7 @@ def run(corpus_root: Path, manifest: Path) -> list[dict]:
                 "cylinder-target",
                 "cylinder-target-nut4",
                 "jack-branch-target",
+                "jack-frame-target",
             ):
                 expected = {
                     "plane-forms-target-pcb": (252, 516),
@@ -146,6 +148,7 @@ def run(corpus_root: Path, manifest: Path) -> list[dict]:
                     "cylinder-target": (60, 120),
                     "cylinder-target-nut4": (56, 112),
                     "jack-branch-target": (340, 692),
+                    "jack-frame-target": (494, 988),
                 }[name]
                 if (
                     decoded is None

@@ -1439,17 +1439,33 @@ def test_cylinder_strip_merges_a_split_arc_chain() -> None:
     assert triangles is not None
     assert len(triangles) == 8
 
+    # Unequal chain counts (measured on Jack_Frame's spline-rimmed
+    # patches, whose sides may also be stepped polylines) zip the
+    # boundary halves together instead of failing closed.
+    def uedge(v0: int, v1: int, edge_id: int, mids: tuple = ()) -> e5_planar._Edge:
+        return e5_planar._Edge(
+            v0=v0,
+            v1=v1,
+            p0=coordinates[v0],
+            p1=coordinates[v1],
+            mid_points=mids,
+            edge_id=edge_id,
+        )
+
     short_bottom = e5_planar._Face(
         face_id=1,
         edges=(
-            edge(2, 3),
-            edge(3, 4, ((1.0, 0.9, 0.0), (0.5, 0.9, 0.0))),
-            edge(4, 0),
-            top[1],
-            top[0],
+            uedge(2, 3, 30),
+            uedge(3, 4, 31, ((1.0, 0.9, 0.0), (0.5, 0.9, 0.0))),
+            uedge(4, 0, 32),
+            uedge(1, 2, 33, ((1.5, 0.1, 0.0),)),
+            uedge(0, 1, 34, ((0.5, 0.1, 0.0),)),
         ),
     )
-    assert e5_planar._triangulate_cylinder_face(short_bottom, coordinates) is None
+    zipped = e5_planar._triangulate_cylinder_face(short_bottom, coordinates)
+    assert zipped is not None
+    assert len(zipped) == 7
+    assert all(len(set(triangle)) == 3 for triangle in zipped)
 
 
 def test_vertex_solver_allows_writer_rounding_within_relative_floor() -> None:
@@ -1505,6 +1521,177 @@ def test_nonconvex_and_collinear_plane_loops_triangulate_without_slivers() -> No
     ]
     assert sum(areas) == pytest.approx(abs(e5_planar._signed_area(rectangle)))
     assert min(areas) > 1e-6
+
+
+def _plane121_payload() -> bytes:
+    return b"\x80" + struct.pack(
+        "<15d",
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        -1_000_000.0,
+        1_000_000.0,
+        -1_000_000.0,
+        1_000_000.0,
+    )
+
+
+def _a0_payload(
+    surface_id: int,
+    knots: tuple[float, ...],
+    us: tuple[float, ...],
+    vs: tuple[float, ...],
+    dus: tuple[float, ...],
+    dvs: tuple[float, ...],
+    acc_u: tuple[float, ...],
+    acc_v: tuple[float, ...],
+) -> bytes:
+    span_count = len(us)
+    remainder = (
+        struct.pack("<7I", 5, 0, 0, span_count, 0, 0, 0)
+        + struct.pack(f"<{span_count - 1}d", *knots[1:])
+        + struct.pack(
+            f"<{span_count + 1}I",
+            *((6,) + (3,) * (span_count - 2) + (6, span_count)),
+        )
+        + struct.pack(f"<{4 * span_count}d", *(us + vs + dus + dvs))
+        + struct.pack("<H", 1)
+        + struct.pack(f"<{2 * span_count}d", *(acc_u + acc_v))
+        + struct.pack("<2d", 0.0, knots[-1])
+    )
+    return _refs((surface_id,)) + remainder
+
+
+def test_spline_a0_quintic_and_segment_parameter_entries() -> None:
+    # u(t) = t, v(t) = 0.1 t^2 on the xy-plane, knots at 0/1.5/3.
+    # The end parameter record addresses segment 2 with the local
+    # value 1.5 (the measured multi-segment encoding), which the
+    # marker-1 parameter map rejects.
+    surface_id, pcurve_id, curve_id = 10, 11, 12
+    v0_id, v1_id, start_id, end_id = 13, 14, 15, 16
+    payload = _a0_payload(
+        surface_id,
+        (0.0, 1.5, 3.0),
+        (0.0, 1.5, 3.0),
+        (0.0, 0.225, 0.9),
+        (1.0, 1.0, 1.0),
+        (0.0, 0.3, 0.6),
+        (0.0, 0.0, 0.0),
+        (0.2, 0.2, 0.2),
+    )
+
+    def parameter(entries: tuple[tuple[float, int], ...]) -> bytes:
+        body = _refs((curve_id, pcurve_id)) + struct.pack("<I", len(entries))
+        for value, marker in entries:
+            body += struct.pack("<dI", value, marker)
+        return body
+
+    records = {
+        surface_id: (e5_planar.PLANE, _plane121_payload()),
+        pcurve_id: (e5_planar.SPLINE_PCURVE, payload),
+        curve_id: (e5_planar.CURVE, _refs((pcurve_id,)) + b"\x00"),
+        start_id: (
+            e5_planar.PARAMETER,
+            parameter(((0.0, 1), (0.0, 1))),
+        ),
+        end_id: (
+            e5_planar.PARAMETER,
+            parameter(((1.5, 2), (1.5, 2))),
+        ),
+        17: (
+            e5_planar.EDGE_USE,
+            _refs((curve_id, v0_id, v1_id, start_id, end_id)) + b"\x21",
+        ),
+    }
+    edge = e5_planar._decode_edge(pcurve_id, 17, records)
+    assert edge is not None
+    assert edge.p0 == pytest.approx((0.0, 0.0, 0.0))
+    assert edge.p1 == pytest.approx((3.0, 0.9, 0.0))
+    assert any(
+        point[0] == pytest.approx(1.5) and point[1] == pytest.approx(0.225)
+        for point in edge.mid_points
+    )
+    # A corrupted trailer fails the spline form closed.
+    corrupt = payload[:-8] + struct.pack("<d", 99.0)
+    assert (
+        e5_planar._spline_a0_points(
+            corrupt,
+            surface_id,
+            records[surface_id],
+            0.0,
+            3.0,
+        )
+        is None
+    )
+
+
+def test_cosine_9b_plane_cylinder_pair_agrees_exactly() -> None:
+    # Cylinder (axis z, R=2) cut by the z=0 plane: v(t) == 0 on the
+    # cylinder, (2cos(t/2), 2sin(t/2)) on the plane, t = cylinder u.
+    cyl_id, plane_id = 10, 11
+    cyl_payload = b"\x80" + struct.pack(
+        "<16d",
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        2.0,
+        0.5,
+        3.5,
+        -5.0,
+        5.0,
+        1.0,
+        1.0,
+    )
+    header = struct.pack("<4d", 0.5, 2.8, 0.5, 3.5)
+    fixed = b"\x01\x00\x01\x00" + b"\x00" * 16 + b"\xf0\x3f" + b"\x00" * 8 + b"\x02\x00"
+    cyl_pc_payload = (
+        _refs((cyl_id,)) + header + fixed + struct.pack("<4d", 0.0, 0.0, 0.5, 0.0)
+    )
+    plane_pc_payload = (
+        _refs((plane_id,))
+        + header
+        + struct.pack("<H", 2)
+        + struct.pack("<4d", 2.0, 0.0, 0.5, 0.0)
+        + struct.pack("<H", 2)
+        + struct.pack("<4d", 2.0, math.pi / 2, 0.5, 0.0)
+    )
+    cyl_record = (e5_planar.CYLINDER, cyl_payload)
+    plane_record = (e5_planar.PLANE, _plane121_payload())
+    cyl_points = e5_planar._cosine_9b_points(
+        cyl_pc_payload, cyl_id, cyl_record, 0.5, 2.5
+    )
+    plane_points = e5_planar._cosine_9b_points(
+        plane_pc_payload, plane_id, plane_record, 0.5, 2.5
+    )
+    assert cyl_points is not None and plane_points is not None
+    assert len(cyl_points[0]) == len(plane_points[0])
+    for cyl_point, plane_point in zip(cyl_points[0], plane_points[0], strict=True):
+        assert cyl_point == pytest.approx(plane_point, abs=1e-12)
+    # The shared header's cylinder range pair is enforced on the
+    # cylinder form, and the fixed section must match exactly.
+    bad_header = (
+        _refs((cyl_id,))
+        + struct.pack("<4d", 0.5, 2.8, 0.4, 3.5)
+        + fixed
+        + struct.pack("<4d", 0.0, 0.0, 0.5, 0.0)
+    )
+    assert e5_planar._cosine_9b_points(bad_header, cyl_id, cyl_record, 0.5, 2.5) is None
+    bad_fixed = cyl_pc_payload[:20] + b"\xff" + cyl_pc_payload[21:]
+    assert e5_planar._cosine_9b_points(bad_fixed, cyl_id, cyl_record, 0.5, 2.5) is None
 
 
 def test_existing_mesh_routes_keep_priority_over_the_e5_fallback(

@@ -29,6 +29,7 @@ no point cloud, display carrier or feature-tree relation is triangulated.
 
 from __future__ import annotations
 
+import bisect
 import collections
 import dataclasses
 import math
@@ -42,6 +43,8 @@ LOOP = 0x09
 PARAMETER = 0x0E
 PCURVE = 0x96
 ARC_PCURVE = 0x97
+SPLINE_PCURVE = 0xA0
+COSINE_PCURVE = 0x9B
 EDGE_USE = 0xFF
 CURVE = 0xC0
 CIRCLE_CURVE = 0xBF
@@ -397,7 +400,10 @@ def _references(payload: bytes) -> tuple[list[int], int] | None:
     return result, offset
 
 
-def _parameter_map(payload: bytes) -> dict[int, float] | None:
+def _parameter_layouts(
+    payload: bytes,
+) -> tuple[list[int], list[tuple[list[float], list[int]]]] | None:
+    """Every length-closing (values, markers) layout of a parameter record."""
     refs = _references(payload)
     if (
         refs is None
@@ -425,26 +431,77 @@ def _parameter_map(payload: bytes) -> dict[int, float] | None:
             for trailer in (0, 3):
                 if refs[1] + 4 + 12 * word_count + trailer == len(payload):
                     layouts.append((word_count, refs[1] + 4))
-    candidates = []
+    decoded_layouts = []
     for count, offset in layouts:
         if count != len(refs[0]) or payload[offset + 12 * count :] not in (
             b"",
             b"\x00\x00\x00",
         ):
             continue
-        entries = [
+        decoded_layouts.append(
             (
-                struct.unpack_from("<d", payload, offset + 12 * index)[0],
-                struct.unpack_from("<I", payload, offset + 12 * index + 8)[0],
+                [
+                    struct.unpack_from("<d", payload, offset + 12 * index)[0]
+                    for index in range(count)
+                ],
+                [
+                    struct.unpack_from("<I", payload, offset + 12 * index + 8)[0]
+                    for index in range(count)
+                ],
             )
-            for index in range(count)
-        ]
-        if all(math.isfinite(value) and marker == 1 for value, marker in entries):
-            candidates.append((count, offset, [value for value, _ in entries]))
+        )
+    return refs[0], decoded_layouts
+
+
+def _parameter_map(payload: bytes) -> dict[int, float] | None:
+    parsed = _parameter_layouts(payload)
+    if parsed is None:
+        return None
+    ref_ids, layouts = parsed
+    candidates = [
+        values
+        for values, markers in layouts
+        if all(
+            math.isfinite(value) and marker == 1
+            for value, marker in zip(values, markers, strict=True)
+        )
+    ]
     if len(candidates) != 1:
         return None
-    count, _offset, decoded = candidates[0]
-    return dict(zip(refs[0], decoded, strict=True))
+    return dict(zip(ref_ids, candidates[0], strict=True))
+
+
+def _parameter_entries(payload: bytes) -> dict[int, tuple[float, int]] | None:
+    """Parameter values with their segment markers, for spline forms.
+
+    Multi-segment spline endpoints are recorded per segment: the
+    value is the offset inside segment ``marker`` (1-based) and the
+    global parameter is the segment's left knot plus the value
+    (measured on Jack_Frame e2794/e3608, whose end records carry
+    markers 3 and 2 with the last segment's length as the value).
+    Layouts are disambiguated fail-closed exactly as in
+    ``_parameter_map``, plus bounded values and small markers.
+    """
+    parsed = _parameter_layouts(payload)
+    if parsed is None:
+        return None
+    ref_ids, layouts = parsed
+    candidates = []
+    for values, markers in layouts:
+        if all(
+            math.isfinite(value)
+            and abs(value) < UNBOUNDED_PARAMETER
+            and 1 <= marker <= 1024
+            for value, marker in zip(values, markers, strict=True)
+        ):
+            candidates.append((values, markers))
+    if len(candidates) != 1:
+        return None
+    values, markers = candidates[0]
+    return {
+        ref_id: (value, marker)
+        for ref_id, value, marker in zip(ref_ids, values, markers, strict=True)
+    }
 
 
 _PLANE90_BYTE_AXES = {
@@ -995,6 +1052,333 @@ def _pcurve96_points(
     return None
 
 
+def _surface_uv_point(
+    surface_record: tuple[int, bytes], u: float, v: float
+) -> tuple[Vec3, Vec2 | None] | None:
+    """Evaluate one surface at (u, v); the uv rides along on curved faces."""
+    if surface_record[0] == PLANE:
+        point = _plane_point(surface_record[1], u, v)
+        return (point, None) if point is not None else None
+    if surface_record[0] == CYLINDER:
+        basis = _cylinder_basis(surface_record[1])
+        if basis is None:
+            return None
+        point = _cylinder_point(basis, u, v)
+        return (point, (u, v)) if point is not None else None
+    if surface_record[0] == CONE:
+        basis = _cone_basis(surface_record[1])
+        if basis is None:
+            return None
+        point = _cone_point(basis, u, v)
+        return (point, (u, v)) if point is not None else None
+    return None
+
+
+def _spline_a0(
+    payload: bytes,
+) -> (
+    tuple[
+        tuple[float, ...],
+        tuple[float, ...],
+        tuple[float, ...],
+        tuple[float, ...],
+        tuple[float, ...],
+        tuple[float, ...],
+        tuple[float, ...],
+    ]
+    | None
+):
+    """Parse a class-0xa0 spline p-curve (quintic Hermite in (u, v)).
+
+    Measured layout (Jack_Frame, cross-validated between paired
+    cylinder forms to ~6e-6 and corpus-wide over the Dev records):
+    a seven-u32 header (5, 0, 0, n, 0, 0, 0), n-1 interior knots,
+    the multiplicity section (6, 3, ..., 3, 6, n), then grouped f64
+    arrays u, v, du/dt, dv/dt at the knots, a u16=1 flag, the second
+    derivatives d2u/dt2, d2v/dt2, and a (0.0, T) trailer. The curve
+    is the quintic Hermite spline matching values, first and second
+    derivatives at every knot; any structural deviation fails closed.
+    """
+    refs = _references(payload)
+    if refs is None or len(refs[0]) != 1:
+        return None
+    remainder = payload[refs[1] :]
+    if len(remainder) < 42:
+        return None
+    head = struct.unpack_from("<7I", remainder, 0)
+    span_count = head[3]
+    if (
+        head != (5, 0, 0, span_count, 0, 0, 0)
+        or span_count < 2
+        or len(remainder) != 42 + 60 * span_count
+    ):
+        return None
+    knots = (0.0,) + struct.unpack_from(f"<{span_count - 1}d", remainder, 28)
+    if not all(
+        math.isfinite(value) and 0.0 < value < UNBOUNDED_PARAMETER
+        for value in knots[1:]
+    ) or any(knots[index] >= knots[index + 1] for index in range(len(knots) - 1)):
+        return None
+    multiplicities = struct.unpack_from(
+        f"<{span_count + 1}I", remainder, 28 + 8 * (span_count - 1)
+    )
+    if multiplicities != (6,) + (3,) * (span_count - 2) + (6, span_count):
+        return None
+    start = 24 + 12 * span_count
+    values = struct.unpack_from(f"<{4 * span_count}d", remainder, start)
+    tail = start + 32 * span_count
+    if struct.unpack_from("<H", remainder, tail)[0] != 1:
+        return None
+    accelerations = struct.unpack_from(f"<{2 * span_count}d", remainder, tail + 2)
+    if (
+        struct.unpack_from("<d", remainder, len(remainder) - 16)[0] != 0.0
+        or struct.unpack_from("<d", remainder, len(remainder) - 8)[0] != knots[-1]
+        or not all(math.isfinite(value) for value in (*values, *accelerations))
+    ):
+        return None
+    return (
+        knots,
+        values[:span_count],
+        values[span_count : 2 * span_count],
+        values[2 * span_count : 3 * span_count],
+        values[3 * span_count :],
+        accelerations[:span_count],
+        accelerations[span_count:],
+    )
+
+
+def _quintic_coeffs(
+    p0: float, p1: float, m0: float, m1: float, a0: float, a1: float, h: float
+) -> tuple[float, float, float, float, float, float]:
+    """Quintic in s=(t-t0)/h matching values/derivatives at both ends."""
+    c0 = p0
+    c1 = h * m0
+    c2 = h * h * a0 / 2.0
+    r0 = p1 - c0 - c1 - c2
+    r1 = h * m1 - c1 - 2.0 * c2
+    r2 = h * h * a1 - 2.0 * c2
+    s1 = r1 - 3.0 * r0
+    s2 = r2 - 6.0 * r0
+    c5 = (s2 - 6.0 * s1) / 2.0
+    c4 = s1 - 2.0 * c5
+    c3 = r0 - c4 - c5
+    return c0, c1, c2, c3, c4, c5
+
+
+def _spline_a0_points(
+    payload: bytes,
+    surface_id: int,
+    surface_record: tuple[int, bytes],
+    start_parameter: float,
+    end_parameter: float,
+) -> tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None:
+    """Evaluate a class-0xa0 spline p-curve between parameter values.
+
+    Sampling subdivides each knot segment by its t-extent only, so
+    the paired form on the adjacent face (same knots and parameter
+    range, different surface) produces the identical point count.
+    """
+    refs = _references(payload)
+    if refs is None or refs[0] != [surface_id]:
+        return None
+    parsed = _spline_a0(payload)
+    if parsed is None:
+        return None
+    knots, us, vs, dus, dvs, acc_u, acc_v = parsed
+    if (
+        not math.isfinite(start_parameter)
+        or not math.isfinite(end_parameter)
+        or abs(start_parameter) >= UNBOUNDED_PARAMETER
+        or abs(end_parameter) >= UNBOUNDED_PARAMETER
+        or start_parameter >= end_parameter
+    ):
+        return None
+    tolerance = 1e-9 * max(1.0, knots[-1])
+    if start_parameter < knots[0] - tolerance or end_parameter > knots[-1] + tolerance:
+        return None
+    start_parameter = max(start_parameter, knots[0])
+    end_parameter = min(end_parameter, knots[-1])
+    parameters: list[float] = []
+    for index in range(len(knots) - 1):
+        seg_start = max(start_parameter, knots[index])
+        seg_end = min(end_parameter, knots[index + 1])
+        if seg_end <= seg_start:
+            continue
+        subdivisions = max(1, math.ceil((seg_end - seg_start) / 0.35))
+        first = 1 if parameters else 0
+        for step in range(first, subdivisions + 1):
+            parameters.append(seg_start + (seg_end - seg_start) * (step / subdivisions))
+    if not parameters or len(parameters) > MAX_FACE_VERTICES:
+        return None
+    points: list[Vec3] = []
+    uv_points: list[Vec2] = []
+    for parameter in parameters:
+        index = min(max(bisect.bisect_right(knots, parameter) - 1, 0), len(knots) - 2)
+        h = knots[index + 1] - knots[index]
+        fraction = (parameter - knots[index]) / h
+        u_coeffs = _quintic_coeffs(
+            us[index],
+            us[index + 1],
+            dus[index],
+            dus[index + 1],
+            acc_u[index],
+            acc_u[index + 1],
+            h,
+        )
+        v_coeffs = _quintic_coeffs(
+            vs[index],
+            vs[index + 1],
+            dvs[index],
+            dvs[index + 1],
+            acc_v[index],
+            acc_v[index + 1],
+            h,
+        )
+        u = u_coeffs[5]
+        for coeff in reversed(u_coeffs[:-1]):
+            u = u * fraction + coeff
+        v = v_coeffs[5]
+        for coeff in reversed(v_coeffs[:-1]):
+            v = v * fraction + coeff
+        evaluated = _surface_uv_point(surface_record, u, v)
+        if evaluated is None:
+            return None
+        point, uv = evaluated
+        points.append(point)
+        if uv is not None:
+            uv_points.append(uv)
+    return tuple(points), tuple(uv_points)
+
+
+def _cosine_9b_points(
+    payload: bytes,
+    surface_id: int,
+    surface_record: tuple[int, bytes],
+    start_parameter: float,
+    end_parameter: float,
+) -> tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None:
+    """Evaluate a class-0x9b cosine p-curve (plane/cylinder rims).
+
+    Measured on Jack_Frame: the parameter is the cylinder's u. On
+    the cylinder the v coordinate is one cosine group
+    ``A*cos(k*t - phase) + offset`` with ``k == 1/R`` and u == t
+    (the leading fixed section), preceded by a shared header whose
+    last pair is the cylinder's (umin, umax). On the paired plane
+    both coordinates are cosine groups sharing the same k. Paired
+    forms reproduce each other to ~1e-14; the fixed cylinder header
+    section, group tags, header ordering and k are enforced
+    fail-closed.
+    """
+    refs = _references(payload)
+    if refs is None or refs[0] != [surface_id]:
+        return None
+    remainder = payload[refs[1] :]
+    if (
+        not math.isfinite(start_parameter)
+        or not math.isfinite(end_parameter)
+        or abs(start_parameter) >= UNBOUNDED_PARAMETER
+        or abs(end_parameter) >= UNBOUNDED_PARAMETER
+        or start_parameter >= end_parameter
+        or len(remainder) < 32
+    ):
+        return None
+    head_a, head_b, head_c, head_d = struct.unpack_from("<4d", remainder, 0)
+    if (
+        not all(math.isfinite(value) for value in (head_a, head_b, head_c, head_d))
+        or not head_a < head_b
+        or not head_c < head_d
+    ):
+        return None
+    if surface_record[0] == CYLINDER:
+        fixed = (
+            b"\x01\x00\x01\x00" + b"\x00" * 16 + b"\xf0\x3f" + b"\x00" * 8 + b"\x02\x00"
+        )
+        if len(remainder) != 96 or remainder[32:64] != fixed:
+            return None
+        basis = _cylinder_basis(surface_record[1])
+        if basis is None or (head_c, head_d) != (basis[4], basis[5]):
+            return None
+        amplitude, phase, wave_number, offset = struct.unpack_from("<4d", remainder, 64)
+        if (
+            not all(
+                math.isfinite(value)
+                for value in (amplitude, phase, wave_number, offset)
+            )
+            or amplitude < 0.0
+            or wave_number <= 0.0
+            or abs(wave_number - 1.0 / basis[3]) > 1e-9 * wave_number
+        ):
+            return None
+
+        def located(parameter: float) -> tuple[float, float]:
+            return parameter, amplitude * math.cos(
+                wave_number * parameter - phase
+            ) + offset
+
+    elif surface_record[0] == PLANE:
+        if (
+            len(remainder) != 100
+            or struct.unpack_from("<H", remainder, 32)[0] != 2
+            or struct.unpack_from("<H", remainder, 66)[0] != 2
+        ):
+            return None
+        u_amp, u_phase, u_wave, u_off = struct.unpack_from("<4d", remainder, 34)
+        v_amp, v_phase, v_wave, v_off = struct.unpack_from("<4d", remainder, 68)
+        if (
+            not all(
+                math.isfinite(value)
+                for value in (
+                    u_amp,
+                    u_phase,
+                    u_wave,
+                    u_off,
+                    v_amp,
+                    v_phase,
+                    v_wave,
+                    v_off,
+                )
+            )
+            or u_amp < 0.0
+            or v_amp < 0.0
+            or u_wave <= 0.0
+            or u_wave != v_wave
+        ):
+            return None
+        wave_number = u_wave
+
+        def located(parameter: float) -> tuple[float, float]:
+            return (
+                u_amp * math.cos(u_wave * parameter - u_phase) + u_off,
+                v_amp * math.cos(v_wave * parameter - v_phase) + v_off,
+            )
+
+    else:
+        return None
+    segments = max(
+        1,
+        math.ceil(
+            wave_number * (end_parameter - start_parameter) / _ARC_STEP_RAD - 1e-9
+        ),
+    )
+    if segments > MAX_FACE_VERTICES:
+        return None
+    points: list[Vec3] = []
+    uv_points: list[Vec2] = []
+    for step in range(segments + 1):
+        parameter = start_parameter + (end_parameter - start_parameter) * (
+            step / segments
+        )
+        u, v = located(parameter)
+        evaluated = _surface_uv_point(surface_record, u, v)
+        if evaluated is None:
+            return None
+        point, uv = evaluated
+        points.append(point)
+        if uv is not None:
+            uv_points.append(uv)
+    return tuple(points), tuple(uv_points)
+
+
 def _decode_face(
     face_id: int, records: dict[int, tuple[int, bytes]]
 ) -> tuple[int, int, tuple[_Face, ...]] | None:
@@ -1071,9 +1455,10 @@ def _decode_edge(
     """Decode one edge-use from any p-curve its curve record lists.
 
     The curve record names one p-curve per adjacent face (a planar
-    0x96, a cylinder 0x96, or a planar arc 0x97 paired with the
-    cylinder 0x96). Endpoints are evaluated from the first listed
-    0x96 p-curve whose parameter values the edge-use records carry;
+    0x96, a cylinder 0x96, a planar arc 0x97 paired with the cylinder
+    0x96, a class-0xa0 quintic spline, or a class-0x9b cosine rim on
+    a plane/cylinder pair). Endpoints are evaluated from the first
+    listed form whose parameter values the edge-use records carry;
     a lone 0x97 arc has no measured evaluation and fails closed.
     """
     edge_use = records.get(edge_id)
@@ -1129,17 +1514,30 @@ def _decode_edge(
         return None
     start_values = _parameter_map(start_record[1])
     end_values = _parameter_map(end_record[1])
-    if start_values is None or end_values is None:
-        return None
 
     points_and_uv: tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None = None
     candidate_order = [pcurve_id] + [
         candidate for candidate in flattened_refs if candidate != pcurve_id
     ]
+    # Spline/cosine forms may carry per-segment parameter entries
+    # (see _parameter_entries) that the marker-1 map rejects; only
+    # edges listing such a form may fall back to entry-driven values.
+    start_entries = end_entries = None
+    if any(
+        (record := records.get(candidate_id)) is not None
+        and record[0] in (SPLINE_PCURVE, COSINE_PCURVE)
+        for candidate_id in candidate_order
+    ):
+        start_entries = _parameter_entries(start_record[1])
+        end_entries = _parameter_entries(end_record[1])
+    if (start_values is None and start_entries is None) or (
+        end_values is None and end_entries is None
+    ):
+        return None
 
     def candidate_surface(candidate_id: int) -> tuple[int, int] | None:
         record = records.get(candidate_id)
-        if record is None or record[0] != PCURVE:
+        if record is None or record[0] not in (PCURVE, SPLINE_PCURVE, COSINE_PCURVE):
             return None
         record_refs = _references(record[1])
         if record_refs is None or len(record_refs[0]) != 1:
@@ -1166,7 +1564,12 @@ def _decode_edge(
     # curved candidate can be driven by the other form's values —
     # a constant origin offset between the two forms
     # (Support-Servo straight edges). Anything else stays rejected.
-    if len(start_values) == 2 and len(end_values) == 2:
+    if (
+        start_values is not None
+        and end_values is not None
+        and len(start_values) == 2
+        and len(end_values) == 2
+    ):
         start_pair = tuple(start_values.values())
         end_pair = tuple(end_values.values())
         d_start = abs(start_pair[0] - start_pair[1])
@@ -1202,13 +1605,50 @@ def _decode_edge(
         if not agrees:
             return None
     for candidate_id in candidate_order:
-        start_parameter = start_values.get(candidate_id)
-        end_parameter = end_values.get(candidate_id)
+        start_parameter = (start_values or {}).get(candidate_id)
+        end_parameter = (end_values or {}).get(candidate_id)
         if start_parameter is None or end_parameter is None:
             continue
         if candidate_surface(candidate_id) is None:
             continue
         attempts.append((candidate_id, start_parameter, end_parameter))
+    # Entry-driven spline/cosine attempts: global t is the segment's
+    # left knot plus the stored local value (marker 1 is the first
+    # segment, whose left knot is 0). Cosine forms record a single
+    # segment, so their entries must carry marker 1.
+    for candidate_id in candidate_order:
+        record = records.get(candidate_id)
+        if record is None or candidate_surface(candidate_id) is None:
+            continue
+        start_entry = (start_entries or {}).get(candidate_id)
+        end_entry = (end_entries or {}).get(candidate_id)
+        if start_entry is None or end_entry is None:
+            continue
+        if record[0] == SPLINE_PCURVE:
+            parsed = _spline_a0(record[1])
+            if parsed is None:
+                continue
+            knots = parsed[0]
+            tolerance = 1e-9 * max(1.0, knots[-1])
+            converted = []
+            for local, marker in (start_entry, end_entry):
+                if not 1 <= marker <= len(knots) - 1:
+                    converted = []
+                    break
+                segment_length = knots[marker] - knots[marker - 1]
+                if local < -tolerance or local > segment_length + tolerance:
+                    converted = []
+                    break
+                converted.append(knots[marker - 1] + local)
+            if len(converted) == 2 and converted[0] < converted[1]:
+                attempts.append((candidate_id, converted[0], converted[1]))
+        elif record[0] == COSINE_PCURVE:
+            if (
+                start_entry[1] == 1
+                and end_entry[1] == 1
+                and (start_entry[0] < end_entry[0])
+            ):
+                attempts.append((candidate_id, start_entry[0], end_entry[0]))
     # Measured on the Holes disc rims: parameter records are keyed
     # by the planar 0x97 arc form (and the curve), not by the paired
     # cylinder p-curve. The values are arc lengths on the shared rim
@@ -1225,6 +1665,9 @@ def _decode_edge(
     # forms consume their own scaled parameter, so both keep the
     # direct/native attempts.
     for candidate_id in candidate_order:
+        record = records.get(candidate_id)
+        if record is None or record[0] != PCURVE:
+            continue
         surface = candidate_surface(candidate_id)
         if surface is None or surface[1] != CYLINDER:
             continue
@@ -1234,8 +1677,8 @@ def _decode_edge(
             source_record = records.get(source_id)
             if source_record is None or source_record[0] != ARC_PCURVE:
                 continue
-            start_s = start_values.get(source_id)
-            end_s = end_values.get(source_id)
+            start_s = (start_values or {}).get(source_id)
+            end_s = (end_values or {}).get(source_id)
             if start_s is None or end_s is None:
                 continue
             converted = _arc97_cylinder_parameters(
@@ -1244,6 +1687,9 @@ def _decode_edge(
             if converted is not None:
                 attempts.append((candidate_id, converted[0], converted[1]))
     for candidate_id in candidate_order:
+        record = records.get(candidate_id)
+        if record is None or record[0] != PCURVE:
+            continue
         surface = candidate_surface(candidate_id)
         if surface is None or surface[1] != CYLINDER:
             continue
@@ -1253,28 +1699,36 @@ def _decode_edge(
             source_record = records.get(source_id)
             if source_record is None or source_record[0] != ARC_PCURVE:
                 continue
-            start_parameter = start_values.get(source_id)
-            end_parameter = end_values.get(source_id)
+            start_parameter = (start_values or {}).get(source_id)
+            end_parameter = (end_values or {}).get(source_id)
             if start_parameter is None or end_parameter is None:
                 continue
             attempts.append((candidate_id, start_parameter, end_parameter))
 
     def native_attempt(pcurve_record_id: int) -> None:
         record = records.get(pcurve_record_id)
-        if record is None or record[0] != PCURVE:
+        if record is None or candidate_surface(pcurve_record_id) is None:
             return
-        coeffs = _pcurve96_coeffs(record[1])
-        if coeffs is None:
-            return
-        if candidate_surface(pcurve_record_id) is None:
-            return
-        attempts.append((pcurve_record_id, coeffs[4], coeffs[5]))
+        if record[0] == PCURVE:
+            coeffs = _pcurve96_coeffs(record[1])
+            if coeffs is None:
+                return
+            attempts.append((pcurve_record_id, coeffs[4], coeffs[5]))
+        elif record[0] == SPLINE_PCURVE:
+            parsed = _spline_a0(record[1])
+            if parsed is None:
+                return
+            attempts.append((pcurve_record_id, parsed[0][0], parsed[0][-1]))
 
     for candidate_id in candidate_order:
         native_attempt(candidate_id)
     for candidate_id, start_parameter, end_parameter in attempts:
         candidate = records.get(candidate_id)
-        if candidate is None or candidate[0] != PCURVE:
+        if candidate is None or candidate[0] not in (
+            PCURVE,
+            SPLINE_PCURVE,
+            COSINE_PCURVE,
+        ):
             continue
         candidate_refs = _references(candidate[1])
         if candidate_refs is None or len(candidate_refs[0]) != 1:
@@ -1282,7 +1736,13 @@ def _decode_edge(
         surface_record = records.get(candidate_refs[0][0])
         if surface_record is None or surface_record[0] not in (PLANE, CYLINDER, CONE):
             continue
-        points_and_uv = _pcurve96_points(
+        if candidate[0] == PCURVE:
+            evaluator = _pcurve96_points
+        elif candidate[0] == SPLINE_PCURVE:
+            evaluator = _spline_a0_points
+        else:
+            evaluator = _cosine_9b_points
+        points_and_uv = evaluator(
             candidate[1],
             candidate_refs[0][0],
             surface_record,
@@ -1475,16 +1935,26 @@ def _triangulate_cylinder_face(
     Jack_Branch_3, whose quarter-circle rim edges meet at an
     intermediate vertex on one side only); the merged chains must
     carry the same number of points.
+
+    Jack_Frame's spline-rimmed patches generalize this: the two
+    chains may carry different point counts and a side may be a
+    stepped polyline of straight edges (measured uv boundary of
+    face 5420). Those triangulate by zipping the boundary's two
+    halves (chain + side) against each other at matching arc-length
+    fractions, which reduces to the quad strip when the halves are
+    sampled symmetrically.
     """
     order = _cycle_edge_order(loop.edges)
     if order is None or len(order) < 4:
         return None
     keys_per_edge: list[list[tuple[str, int, int]]] = []
+    points_per_edge: list[list[Vec3]] = []
     for edge, forward in order:
         entries = _edge_entries(edge, coordinates)
         if not forward:
             entries.reverse()
         keys_per_edge.append([key for key, _point, _uv in entries])
+        points_per_edge.append([point for _key, point, _uv in entries])
     is_arc = [len(keys) >= 3 for keys in keys_per_edge]
     if not any(is_arc):
         return None
@@ -1492,38 +1962,116 @@ def _triangulate_cylinder_face(
     # vertex is arbitrary.
     start = is_arc.index(True)
     keys_per_edge = keys_per_edge[start:] + keys_per_edge[:start]
+    points_per_edge = points_per_edge[start:] + points_per_edge[:start]
     is_arc = is_arc[start:] + is_arc[:start]
-    chains: list[list[tuple[str, int, int]]] = []
-    axials: list[list[tuple[str, int, int]]] = []
-    current: list[tuple[str, int, int]] = []
-    for arc_flag, keys in zip(is_arc, keys_per_edge, strict=True):
-        if arc_flag:
-            current.extend(keys if not current else keys[1:])
-        elif len(keys) == 2 and current:
+
+    def two_chain_strip() -> list[tuple[tuple[str, int, int], ...]] | None:
+        chains: list[list[tuple[str, int, int]]] = []
+        axials: list[list[tuple[str, int, int]]] = []
+        current: list[tuple[str, int, int]] = []
+        for arc_flag, keys in zip(is_arc, keys_per_edge, strict=True):
+            if arc_flag:
+                current.extend(keys if not current else keys[1:])
+            elif len(keys) == 2 and current:
+                chains.append(current)
+                current = []
+                axials.append(keys)
+            else:
+                return None
+        if current:
             chains.append(current)
-            current = []
-            axials.append(keys)
-        else:
+        if len(chains) != 2 or len(axials) != 2:
             return None
-    if current:
-        chains.append(current)
-    if len(chains) != 2 or len(axials) != 2:
+        if axials[0] != [chains[0][-1], chains[1][0]] or axials[1] != [
+            chains[1][-1],
+            chains[0][0],
+        ]:
+            return None
+        first_arc, second_arc = chains
+        if len(first_arc) != len(second_arc) or len(first_arc) < 3:
+            return None
+        second_arc.reverse()
+        triangles: list[tuple[tuple[str, int, int], ...]] = []
+        for index in range(len(first_arc) - 1):
+            triangles.append(
+                (first_arc[index], first_arc[index + 1], second_arc[index + 1])
+            )
+            triangles.append(
+                (first_arc[index], second_arc[index + 1], second_arc[index])
+            )
+        return triangles
+
+    strip = two_chain_strip()
+    if strip is not None:
+        return strip
+
+    # Generalized zipper: maximal runs must alternate arc/straight
+    # exactly twice (chain, side, chain, side).
+    runs: list[tuple[bool, list[tuple[str, int, int]], list[Vec3]]] = []
+    for arc_flag, keys, points in zip(
+        is_arc, keys_per_edge, points_per_edge, strict=True
+    ):
+        if runs and runs[-1][0] == arc_flag:
+            runs[-1][1].extend(keys[1:])
+            runs[-1][2].extend(points[1:])
+        else:
+            runs.append((arc_flag, list(keys), list(points)))
+    if len(runs) != 4 or not runs[0][0] or runs[1][0] or not runs[2][0] or runs[3][0]:
         return None
-    if axials[0] != [chains[0][-1], chains[1][0]] or axials[1] != [
-        chains[1][-1],
-        chains[0][0],
-    ]:
+    chain_a, side_a, chain_b, side_b = runs
+    half_a_keys = chain_a[1] + side_a[1][1:]
+    half_a_points = chain_a[2] + side_a[2][1:]
+    half_b_keys = side_b[1][::-1] + chain_b[1][::-1][1:]
+    half_b_points = side_b[2][::-1] + chain_b[2][::-1][1:]
+    if (
+        len(half_a_keys) < 2
+        or len(half_b_keys) < 2
+        or half_a_keys[0] != half_b_keys[0]
+        or half_a_keys[-1] != half_b_keys[-1]
+    ):
         return None
-    first_arc, second_arc = chains
-    if len(first_arc) != len(second_arc) or len(first_arc) < 3:
+
+    def fractions(points: list[Vec3]) -> list[float] | None:
+        cumulative = [0.0]
+        for first, second in zip(points, points[1:], strict=False):
+            cumulative.append(cumulative[-1] + math.dist(first, second))
+        if cumulative[-1] <= 0.0 or not math.isfinite(cumulative[-1]):
+            return None
+        return [value / cumulative[-1] for value in cumulative]
+
+    frac_a = fractions(half_a_points)
+    frac_b = fractions(half_b_points)
+    if frac_a is None or frac_b is None:
         return None
-    second_arc.reverse()
-    triangles: list[tuple[tuple[str, int, int], ...]] = []
-    for index in range(len(first_arc) - 1):
-        triangles.append(
-            (first_arc[index], first_arc[index + 1], second_arc[index + 1])
-        )
-        triangles.append((first_arc[index], second_arc[index + 1], second_arc[index]))
+    # The halves share both endpoints, so the corner wedges are
+    # emitted explicitly as (A0, a1, b1) / (a_last-1, B1, b_last-1)
+    # and the zipper proper runs between the interior points. (A
+    # fan from the corner would create a diagonal between the
+    # corner and the next chain junction -- the same vertex pair
+    # the neighbouring face's ear clip uses when it skips the
+    # boundary mid-point between them, which fails the manifold
+    # check on the combined shell.)
+    triangles: list[tuple[tuple[str, int, int], ...]] = [
+        (half_a_keys[0], half_a_keys[1], half_b_keys[1]),
+        (half_a_keys[-2], half_a_keys[-1], half_b_keys[-2]),
+    ]
+    if any(len(set(triangle)) != 3 for triangle in triangles):
+        return None
+    index_a = index_b = 1
+    while index_a < len(half_a_keys) - 2 or index_b < len(half_b_keys) - 2:
+        if index_b >= len(half_b_keys) - 2 or (
+            index_a < len(half_a_keys) - 2
+            and frac_a[index_a + 1] <= frac_b[index_b + 1]
+        ):
+            triangles.append(
+                (half_a_keys[index_a], half_a_keys[index_a + 1], half_b_keys[index_b])
+            )
+            index_a += 1
+        else:
+            triangles.append(
+                (half_a_keys[index_a], half_b_keys[index_b + 1], half_b_keys[index_b])
+            )
+            index_b += 1
     return triangles
 
 
