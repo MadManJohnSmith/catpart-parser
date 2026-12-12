@@ -222,6 +222,10 @@ echo "check: revision manifest"
 # union, H4 and graph-net evidence CSVs.
 echo "check: dyn-134 far-group CSVs"
 "$PY" scripts/triage/check_dyn134_csvs.py
+# dyn-149 manifest integrity audit family: committed rows/shards/summary
+# re-checked without corpus access (no payloads hashed at gate time).
+echo "check: dyn-149 manifest integrity CSVs"
+"$PY" scripts/triage/audit_manifest_integrity.py --check
 # dyn-41: every repo-relative link in GLOSSARY.md and docs/adr/*.md resolves.
 echo "check: glossary/ADR links"
 "$PY" -m pytest -q tests/test_glossary_links.py
