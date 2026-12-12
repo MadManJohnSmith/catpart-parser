@@ -1,0 +1,224 @@
+"""dyn-126: fail-closed planar-cap rescue for no-closed-shell parts.
+
+The rescue is a second, opt-in closure attempt in the exact emitter: the
+pre-dyn-126 no-cap pass runs first, and only when it finds zero closed
+components does the emitter ask :func:`close_shells` for planar caps.
+Caps are added only when ``close_shells`` can close *every* component of
+the part and its through-geometry gate accepts the cap polygon.  The
+independent OCCT validator (Rule 1/2/3 of the pre-registered metric) is
+still the acceptance authority; this silo only proves the emitter's
+half.
+
+Positives build real meshes and validate them with the dedicated OCCT
+interpreter (skipped only when that interpreter is absent, as in CI).
+Negatives run everywhere and prove the rescue stays fail-closed: a flat
+sheet, a non-planar boundary, and the explicit off switch.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+EMITTER_SCRIPT = REPO_ROOT / "scripts" / "triage" / "exact_step_emitter.py"
+VALIDATOR_SCRIPT = REPO_ROOT / "scripts" / "triage" / "exact_step_validate.py"
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+ese = _load("exact_step_emitter", EMITTER_SCRIPT)
+esv = _load("exact_step_validate", VALIDATOR_SCRIPT)
+
+from catpart.brep.exact_types import FaceGroup  # noqa: E402
+
+Point = tuple[float, float, float]
+
+
+def _occ_available() -> bool:
+    try:
+        esv._resolve_occ_python(None)
+    except RuntimeError:
+        return False
+    return True
+
+
+requires_occt = pytest.mark.skipif(
+    not _occ_available(), reason="independent OCCT interpreter not installed"
+)
+
+
+class _Mesh:
+    """Minimal quad mesh with one FaceGroup per planar face."""
+
+    def __init__(self) -> None:
+        self.vertices: list[Point] = []
+        self.groups: list[FaceGroup] = []
+        self._index: dict[Point, int] = {}
+
+    def vertex(self, point: Point) -> int:
+        if point not in self._index:
+            self._index[point] = len(self.vertices)
+            self.vertices.append(point)
+        return self._index[point]
+
+    def add_quad(self, quad: list[Point]) -> None:
+        indices = [self.vertex(point) for point in quad]
+        a, b, c, d = indices
+        self.groups.append(
+            FaceGroup(
+                face_id=len(self.groups),
+                component_id=0,
+                triangles=((a, b, c), (a, c, d)),
+                provenance="record",
+            )
+        )
+
+
+def _open_box(*, missing_bottom: bool = False) -> _Mesh:
+    """A 10 mm box missing its top face (and optionally its bottom)."""
+    x0 = y0 = 0.0
+    x1 = y1 = z1 = 10.0
+    z0 = 0.0
+    mesh = _Mesh()
+    if not missing_bottom:
+        mesh.add_quad([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)])
+    mesh.add_quad(
+        [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)]
+    )
+    mesh.add_quad(
+        [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)]
+    )
+    mesh.add_quad(
+        [(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)]
+    )
+    mesh.add_quad(
+        [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)]
+    )
+    return mesh
+
+
+def _closed_box() -> _Mesh:
+    x0 = y0 = z0 = 0.0
+    x1 = y1 = z1 = 10.0
+    mesh = _Mesh()
+    mesh.add_quad([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)])
+    mesh.add_quad([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)])
+    mesh.add_quad([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)])
+    mesh.add_quad([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)])
+    mesh.add_quad([(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)])
+    mesh.add_quad([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)])
+    return mesh
+
+
+def _flat_sheet() -> _Mesh:
+    mesh = _Mesh()
+    a = mesh.vertex((0.0, 0.0, 0.0))
+    b = mesh.vertex((10.0, 0.0, 0.0))
+    c = mesh.vertex((10.0, 10.0, 0.0))
+    d = mesh.vertex((0.0, 10.0, 0.0))
+    mesh.groups.append(
+        FaceGroup(
+            face_id=0,
+            component_id=0,
+            triangles=((a, b, c), (a, c, d)),
+            provenance="record",
+        )
+    )
+    return mesh
+
+
+def _emit(mesh: _Mesh, **kwargs):
+    triangles = [triangle for group in mesh.groups for triangle in group.triangles]
+    return ese._emit_from_groups(mesh.vertices, triangles, mesh.groups, **kwargs)
+
+
+def _validate(export, vertices, triangles, tmp_path: Path):
+    assert export.step_text
+    step_path = tmp_path / "rescue.stp"
+    step_path.write_text(export.step_text, encoding="utf-8")
+    validator = esv.PersistentOCCTValidator(esv._resolve_occ_python(None))
+    with validator:
+        return esv.validate_exact_step(
+            validator,
+            step_path,
+            vertices=[list(vertex) for vertex in vertices],
+            triangles=[list(triangle) for triangle in triangles],
+            chord_tol=export.chord_vol_tol_rel,
+        )
+
+
+@requires_occt
+@pytest.mark.parametrize(
+    ("name", "mesh_factory", "expected_caps"),
+    [
+        ("missing_top", _open_box, 1),
+        ("missing_top_and_bottom", lambda: _open_box(missing_bottom=True), 2),
+    ],
+)
+def test_rescue_closes_planar_shells_and_validates(
+    name: str, mesh_factory, expected_caps: int, tmp_path: Path
+) -> None:
+    mesh = mesh_factory()
+    export, triangles = _emit(mesh)
+    assert export.refusal is None, (name, export.refusal)
+    assert export.metadata["rescue_no_closed_shell"] is True
+    assert export.metadata["shell_closure_planar_caps"] == expected_caps
+    assert len(export.step_text) > 0
+
+    result = _validate(export, mesh.vertices, triangles, tmp_path)
+    assert result.ok, (name, result.refusal)
+    assert result.rule1_ok and result.rule2_ok and result.rule3_ok
+    assert result.n_solids >= 1
+    assert result.max_vertex_dist_mm <= 1e-3
+    assert result.rel_volume_err <= result.volume_tol_rel
+
+
+def test_rescue_is_off_switchable() -> None:
+    mesh = _open_box()
+    export, _ = _emit(mesh, rescue_no_closed_shell=False)
+    assert export.refusal == "no-closed-shell"
+    assert export.step_text == ""
+    assert "rescue_no_closed_shell" not in export.metadata
+
+
+def test_closed_part_never_takes_the_rescue_path() -> None:
+    mesh = _closed_box()
+    after, after_triangles = _emit(mesh)
+    before, before_triangles = _emit(mesh, rescue_no_closed_shell=False)
+    assert after.refusal is None and before.refusal is None
+    assert after.step_text == before.step_text
+    assert after_triangles == before_triangles
+    assert "rescue_no_closed_shell" not in after.metadata
+    assert after.metadata["shell_closure_planar_caps"] == 0
+
+
+def test_flat_sheet_is_not_capped_into_a_solid() -> None:
+    mesh = _flat_sheet()
+    export, _ = _emit(mesh)
+    assert export.refusal == "no-closed-shell"
+    assert export.step_text == ""
+    assert export.metadata["rescue_no_closed_shell"] is True
+    assert export.metadata["shell_closure_planar_caps"] == 0
+
+
+def test_non_planar_boundary_is_refused() -> None:
+    mesh = _open_box()
+    # Lift one top corner: the top boundary loop is no longer planar and
+    # the cap gate must refuse rather than invent a plane.
+    mesh.vertices[mesh.vertices.index((10.0, 10.0, 10.0))] = (10.0, 10.0, 11.0)
+    export, _ = _emit(mesh)
+    assert export.refusal is not None
+    assert export.step_text == ""
+    assert export.metadata["rescue_no_closed_shell"] is True
+    assert export.metadata["shell_closure_planar_caps"] == 0

@@ -1,0 +1,15 @@
+population,phase,status,primary_cause,count
+cohort_no_closed_shell,before,emitter_refused,no-closed-shell,95
+cohort_no_closed_shell,before,emitter_refused,unsupported-surface,1
+cohort_no_closed_shell,before,exact_ok,exact_ok,4
+cohort_no_closed_shell,after,emitter_refused,cone-apex-degenerate,1
+cohort_no_closed_shell,after,emitter_refused,corner-refit-residual-exceeded,1
+cohort_no_closed_shell,after,emitter_refused,edge-spline-exceeded,1
+cohort_no_closed_shell,after,emitter_refused,loop-role-undecided,1
+cohort_no_closed_shell,after,emitter_refused,no-closed-shell,80
+cohort_no_closed_shell,after,emitter_refused,unfitted-faces,4
+cohort_no_closed_shell,after,emitter_refused,unsupported-surface,1
+cohort_no_closed_shell,after,error,timeout,1
+cohort_no_closed_shell,after,exact_ok,exact_ok,10
+regression_exact_ok,before,exact_ok,exact_ok,200
+regression_exact_ok,after,exact_ok,exact_ok,200

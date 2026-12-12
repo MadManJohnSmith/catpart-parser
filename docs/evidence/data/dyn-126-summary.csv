@@ -1,0 +1,3 @@
+population,sample_size,before_exact,after_exact,gained_exact,retained_exact,lost_exact,still_failing
+cohort_no_closed_shell,100,4,10,6,4,0,90
+regression_exact_ok,200,200,200,0,200,0,0
