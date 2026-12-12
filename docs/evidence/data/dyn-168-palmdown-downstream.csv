@@ -1,0 +1,43 @@
+stage,metric,value,detail
+file,bytes,237851950,/home/alan/dev/catpart-corpus/corpus/Dictor/HaneulMyo/model/PalmDown5motors2.CATPart
+file,sha256,bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,
+locator,valid_blocks,11,CATBRepModeContainer:1;CATCGRCont:1;CATIA:1;CATMaterialCont:1;CATPart:1;CATProdCont:1;CATPrtCont:1;CATSeeBodyCont:1;CATStdCont:1;CGMGeom:1;CameraStartupContainer:1
+locator,d8_outer,237840182,
+locator,catstdcont_blocks,1,213135957
+locator,stdcont_0_span,located,block_start=213135957 origin=213136219 origin_kind=v5header body_lo=213136251 body_hi=237822102 body_bytes=24685851 catalog_len=2804 container=stdcont tail_law=shipped
+pool-decoder,wrapper_kinds,9,0102:3;0106:3;ff76:1;ffbc:1;ffc6:1
+pool-decoder,pool_groups,3,@219163446:count=64539;@231423721:count=14490;@235316307:count=14493
+pool-decoder,pool_vertices,93522,
+pool-decoder,has_composite_space,True,
+facet-scan,skipped,composite-space,clean facet scan not run; composite decode is the store-export stage
+pool-decoder,vertex_records_in_body,93530,"05 08 01 records in [body_lo, body_hi), located span only"
+store-export,error_class,undecoded-variant,"table walk exceeds the declared region at element 109 (shape 0 needs 3 f32 words, 4 left of the declared 194): walk-exact failure — the store's layout family does not decode under the stage-3b table law (U3-variant residue); the stage-4a raw-array law does not cover the store either (raw-array start not pinned: the trail-escape condition payload[start + 12*64538] == 0xFF selects 0 of the 9 candidate starts (4-aligned 32..64, the committed scan bound) — fail-closed (the law's start rule)); the stage-8 mixed-write per-rep composition does not export it either (the stage-8 mixed-write per-rep composition does not establish pool absorption: 1 of 93518 pool vertices are absent from every decoded rep region (3 law-decoded reps for 3 pool groups; vertices re-listed only by the 05 08 01 sub-node records have unpinned element indices — fail-closed for export until the sub-node element-index law p..."
+store-export,verdict,raised,
+composite-decode,error_class,undecoded-variant,"table walk exceeds the declared region at element 109 (shape 0 needs 3 f32 words, 4 left of the declared 194): walk-exact failure — the store's layout family does not decode under the stage-3b table law (U3-variant residue); the stage-4a raw-array law does not cover the store either (raw-array start not pinned: the trail-escape condition payload[start + 12*64538] == 0xFF selects 0 of the 9 candidate starts (4-aligned 32..64, the committed scan bound) — fail-closed (the law's start rule)); the stage-8 mixed-write per-rep composition does not export it either (the stage-8 mixed-write per-rep composition does not establish pool absorption: 1 of 93518 pool vertices are absent from every decoded rep region (3 law-decoded reps for 3 pool groups; vertices re-listed only by the 05 08 01 sub-node records have unpinned element indices — fail-closed for export until the sub-node element-index law p..."
+mixedwrite-absorption,token_nodes,6,
+mixedwrite-absorption,node@213136390,undecoded,table: no walk-exact zero-block extent
+mixedwrite-absorption,node@213136540,undecoded,table: no walk-exact zero-block extent
+mixedwrite-absorption,node@213136690,undecoded,table: no walk-exact zero-block extent
+mixedwrite-absorption,distinct_pool_vertices,93518,flat pool vertices 93522 (with duplicates)
+mixedwrite-absorption,rep0,law=flat elem=64538 pts=64538 distinct=64539 missing=1,group@219163446 node=213137404 region_end=213911908 write_count=193614
+mixedwrite-absorption,rep0_missing_vertex,pool_walk_indices=[64404],x=35.61405563354492 y=32.37089920043945 z=28.37727928161621 tol_best_rel=2.152953761515491e-05 (NOISE_REL=1e-05) vrec_occurrences_in_body=1 occ_offsets=[220129521] vrec_occurrences_in_file=1 in_decoded_reps=0 in_other_pool_groups=[]
+mixedwrite-absorption,rep1,law=flat elem=14490 pts=14490 distinct=14490 missing=0,group@231423721 node=230035517 region_end=230209445 write_count=43470
+mixedwrite-absorption,rep2,law=flat elem=14493 pts=14493 distinct=14493 missing=0,group@235316307 node=233927005 region_end=234100969 write_count=43479
+shadow-waiver,rep0_alignment,pts_eq_pool_minus_missing=False,walk=64539 pts=64538 missing=1
+shadow-waiver,rep0_refs,gated_refs=373479 max_ref=64537 elem=64538 distinct_refs=64538 records=120839 ext_records=146 candidates=121229,"territory=[213911908, 230035517)"
+shadow-waiver,rep0_triangulation,triangles=129208 degenerate=1 manifold=False closed=False boundary_edges=0 loops_exported=121897 loops_curve_entry=0,
+shadow-waiver,rep1_alignment,pts_eq_pool_minus_missing=False,walk=14490 pts=14490 missing=0
+shadow-waiver,rep1_refs,gated_refs=85458 max_ref=14489 elem=14490 distinct_refs=14490 records=28091 ext_records=26 candidates=28188,"territory=[230209445, 233927005)"
+shadow-waiver,rep1_triangulation,triangles=28992 degenerate=0 manifold=True closed=True boundary_edges=0 loops_exported=28201 loops_curve_entry=0,
+shadow-waiver,rep2_alignment,pts_eq_pool_minus_missing=False,walk=14493 pts=14493 missing=0
+shadow-waiver,rep2_refs,gated_refs=85485 max_ref=14492 elem=14493 distinct_refs=14493 records=28130 ext_records=15 candidates=28199,"territory=[234100969, 237822102)"
+shadow-waiver,rep2_triangulation,triangles=28997 degenerate=0 manifold=True closed=False boundary_edges=3 loops_exported=28226 loops_curve_entry=0,
+fallback,surface_scan,candidates=0 decoded=0 evaluable=0 tessellated=0 refused=0 e5_candidates=0 e5_evaluable=0 points=0 vertices=0 triangles=0,
+full-export,verdict,exported,
+mesh,vertex_count,0,
+mesh,triangle_count,0,
+mesh,len_vertices,0,
+mesh,len_triangles,0,
+mesh,warnings,no-surface-display,
+mesh,l2_status,fail,
+mesh,l2_failed_check,empty-mesh,
