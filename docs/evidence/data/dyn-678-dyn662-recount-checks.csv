@@ -1,0 +1,58 @@
+check_id,category,description,expected,observed,result
+C0001,source,dyn-142 fail rows committed,6,6,MATCH
+C0002,source,dyn-142 rows classified clean,0,0,MATCH
+C0003,source,dyn-142 rows with the V5 magic,0,0,MATCH
+C0004,source,dyn-142 rows not marked honest-limit,0,0,MATCH
+C0005,source,dyn-142 crash rows,1,1,MATCH
+C0006,source,dyn-154 published rows,1,1,MATCH
+C0007,source,crash row path,templates/AssemblyTemplate.CATProduct,templates/AssemblyTemplate.CATProduct,MATCH
+C0008,identity,stub sha256 vs source row,4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2,4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2,MATCH
+C0009,identity,stub length vs source row,11,11,MATCH
+C0010,identity,stub prefix vs source row magic,placehol,placehol,MATCH
+C0011,identity,source row magic_ok,no,no,MATCH
+C0012,identity,stub carries the V5 magic,False,False,MATCH
+C0013,identity,published repro_bytes sha256,4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2,4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2,MATCH
+C0014,head,parse_header refusal type,NotACatiaContainerError,NotACatiaContainerError,MATCH
+C0015,head,parse_header refusal is ValueError,True,True,MATCH
+C0016,head,parse_header refusal message,"not a CATIA V5 container: header needs 32 bytes, got 11","not a CATIA V5 container: header needs 32 bytes, got 11",MATCH
+C0017,head,parse_header raising frame,src/catpart/header.py:75,src/catpart/header.py:75,MATCH
+C0018,head,parse_header raise follows guard,75,75,MATCH
+C0019,head,inspect refusal type,NotACatiaContainerError,NotACatiaContainerError,MATCH
+C0020,head,inspect refusal message,"not a CATIA V5 container: header needs 32 bytes, got 11","not a CATIA V5 container: header needs 32 bytes, got 11",MATCH
+C0021,head,inspect raising frame,src/catpart/cli.py:77,src/catpart/cli.py:77,MATCH
+C0022,head,inspect raise follows guard,77,77,MATCH
+C0023,head,runner classification,not-catia-container,not-catia-container,MATCH
+C0024,head,runner error string,"NotACatiaContainerError: not a CATIA V5 container: header needs 32 bytes, got 11","NotACatiaContainerError: not a CATIA V5 container: header needs 32 bytes, got 11",MATCH
+C0025,head,runner inspect output,,,MATCH
+C0026,head,refusal branch precedes crash branch,True,True,MATCH
+C0027,head,crash branch is inside the generic catch,True,True,MATCH
+C0028,dyn-154,f253aeb parent,9c4704f8e251d61825866cf25ea6ebfc831368bf,9c4704f8e251d61825866cf25ea6ebfc831368bf,MATCH
+C0029,dyn-154,published CSV row count,1,1,MATCH
+C0030,dyn-154,published CSV columns,sha256; path; classification; error; size_bytes; magic_prefix; repro_bytes; root_cause; disposition; raising_frames,sha256; path; classification; error; size_bytes; magic_prefix; repro_bytes; root_cause; disposition; raising_frames,MATCH
+C0031,dyn-154,published sha256,4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2,4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2,MATCH
+C0032,dyn-154,published path,templates/AssemblyTemplate.CATProduct,templates/AssemblyTemplate.CATProduct,MATCH
+C0033,dyn-154,published size_bytes,11,11,MATCH
+C0034,dyn-154,published magic_prefix,placehol,placehol,MATCH
+C0035,dyn-154,published repro_bytes decode to the stub,b'placeholder',b'placeholder',MATCH
+C0036,dyn-154,published classification at its base,crash,crash,MATCH
+C0037,dyn-154,published error at its base,"ValueError: not a CATIA V5 container: header needs 32 bytes, got 11","ValueError: not a CATIA V5 container: header needs 32 bytes, got 11",MATCH
+C0038,dyn-154,published raising frames at its base,src/catpart/cli.py:76; src/catpart/header.py:70; src/catpart/fitness/runner.py:261,src/catpart/cli.py:76; src/catpart/header.py:70; src/catpart/fitness/runner.py:261,MATCH
+C0039,dyn-154,published root_cause prefix,non-catia-container,non-catia-container,MATCH
+C0040,dyn-154,published disposition,honest-limit,honest-limit,MATCH
+C0041,report,note names the stub bytes,True,True,MATCH
+C0042,report,note cites the base commit,True,True,MATCH
+C0043,report,note states the honest-limit verdict,True,True,MATCH
+C0044,report,note points at the dyn-154 CSV,True,True,MATCH
+C0045,report,note raising frames at its base,src/catpart/cli.py:76; src/catpart/header.py:70; src/catpart/fitness/runner.py:261,src/catpart/cli.py:76; src/catpart/header.py:70; src/catpart/fitness/runner.py:261,MATCH
+C0046,report,test functions vs note test count,5,5,MATCH
+C0047,base,probe imported the archive package,True,True,MATCH
+C0048,base,parse_header refusal type,ValueError,ValueError,MATCH
+C0049,base,parse_header refusal message,"not a CATIA V5 container: header needs 32 bytes, got 11","not a CATIA V5 container: header needs 32 bytes, got 11",MATCH
+C0050,base,runner classification,crash,crash,MATCH
+C0051,base,runner error string,"ValueError: not a CATIA V5 container: header needs 32 bytes, got 11","ValueError: not a CATIA V5 container: header needs 32 bytes, got 11",MATCH
+C0052,base,runner inspect output,,,MATCH
+C0053,drift,classification: dyn-154 crash vs HEAD not-catia-container,crash,not-catia-container,SUPERSEDED
+C0054,drift,error type: dyn-154 ValueError vs HEAD NotACatiaContainerError,ValueError,NotACatiaContainerError,SUPERSEDED
+C0055,drift,raising frames: dyn-154 base vs HEAD,src/catpart/cli.py:76; src/catpart/header.py:70; src/catpart/fitness/runner.py:261,src/catpart/cli.py:77; src/catpart/header.py:75; src/catpart/fitness/runner.py:263,SUPERSEDED
+C0056,provenance,commits introducing NotACatiaContainerError,1,1,MATCH
+C0057,provenance,drift commit is an ancestor of HEAD,True,True,MATCH
