@@ -1,0 +1,187 @@
+check_id,category,description,expected,observed,result
+C001,schema,dyn-144 per-step header,"['step_file', 'oracle_solids', 'solids_paired', 'solids_unpaired_missing_export', 'oracle_faces', 'faces_matched_halfcyl', 'faces_unmatched', 'unmatched_face_fraction']","['step_file', 'oracle_solids', 'solids_paired', 'solids_unpaired_missing_export', 'oracle_faces', 'faces_matched_halfcyl', 'faces_unmatched', 'unmatched_face_fraction']",MATCH
+C002,schema,dyn-144 type header,"['step_file', 'oracle_type', 'oracle_solids', 'oracle_faces', 'share_of_step_solids', 'share_of_step_faces']","['step_file', 'oracle_type', 'oracle_solids', 'oracle_faces', 'share_of_step_solids', 'share_of_step_faces']",MATCH
+C003,schema,dyn-144 cause header,"['scope', 'cause', 'oracle_solids', 'solid_count_status', 'unmatched_faces', 'share_of_oracle_faces', 'oracle_faces_represented_after_recovery']","['scope', 'cause', 'oracle_solids', 'solid_count_status', 'unmatched_faces', 'share_of_oracle_faces', 'oracle_faces_represented_after_recovery']",MATCH
+C004,schema,dyn-144 rank header,"['rank', 'lever', 'faces_addressable', 'faces_remaining', 'oracle_faces_represented_after_recovery', 'remaining_face_fraction', 'ticket_cross_reference', 'attribution_limit']","['rank', 'lever', 'faces_addressable', 'faces_remaining', 'oracle_faces_represented_after_recovery', 'remaining_face_fraction', 'ticket_cross_reference', 'attribution_limit']",MATCH
+C005,schema,wave6 per-step has required source columns,True,True,MATCH
+C006,schema,wave6 per-step has nine STEP rows,9,9,MATCH
+C007,schema,wave6 per-step unique step_file,9,9,MATCH
+C008,schema,dyn-144 per-step covers same STEPs,True,True,MATCH
+C009,schema,oracle summary has nine STEP rows plus TOTAL,10,10,MATCH
+C010,schema,paired population has nine STEP rows plus TOTAL,10,10,MATCH
+C011,schema,wave6 summary has required sections,True,True,MATCH
+C012,population,STEP rows,9,9,MATCH
+C013,population,oracle solids,20694,20694,MATCH
+C014,population,paired solids,2109,2109,MATCH
+C015,population,unpaired solids (oracle - paired),18585,18585,MATCH
+C016,population,unpaired solids row sum,18585,18585,MATCH
+C017,population,oracle faces,442668,442668,MATCH
+C018,population,matched half-cylinder-equivalent faces,14098,14098,MATCH
+C019,population,unmatched faces,428570,428570,MATCH
+C020,population,unmatched faces row sum,428570,428570,MATCH
+C021,population,"oracle solids minus paired equals 18,585",18585,18585,MATCH
+C022,population,oracle summary n_solids,20694,20694,MATCH
+C023,population,oracle summary n_faces,442668,442668,MATCH
+C024,population,paired population oracle solids,20694,20694,MATCH
+C025,population,paired population paired solids,2109,2109,MATCH
+C026,population,paired population oracle faces,442668,442668,MATCH
+C027,population,paired population matched faces,14098,14098,MATCH
+C028,wave6_totals,summary oracle_total,442668,442668,MATCH
+C029,wave6_totals,summary matched_halfcyl,14098,14098,MATCH
+C030,wave6_totals,summary unmatched_total,428570,428570,MATCH
+C031,wave6_totals,summary unmatched_total == per-step residual,True,True,MATCH
+C032,wave6_totals,summary missing_solid_export faces,420361,420361,MATCH
+C033,wave6_totals,summary mismatch faces (four reasons),8209,8209,MATCH
+C034,wave6_totals,missing + mismatch == unmatched_total,428570,428570,MATCH
+C035,wave6_totals,missing + mismatch + matched == oracle_total,442668,442668,MATCH
+C036,wave6_totals,missing share of oracle faces rounded,94.96,94.96,MATCH
+C037,wave6_totals,mismatch share of oracle faces rounded,1.85,1.85,MATCH
+C038,wave6_totals,missing recovery floor,434459,434459,MATCH
+C039,wave6_totals,mismatch recovery floor,22307,22307,MATCH
+C040,wave6_totals,missing recovery leaves mismatch faces,8209,8209,MATCH
+C041,wave6_totals,mismatch recovery leaves missing faces,420361,420361,MATCH
+C042,wave6_totals,missing surface bucket total,420361,420361,MATCH
+C043,wave6_totals,mismatch surface bucket total,8209,8209,MATCH
+C044,wave6_totals,missing planar faces,316842,316842,MATCH
+C045,wave6_totals,missing cylindrical faces,93012,93012,MATCH
+C046,wave6_totals,mismatch planar faces,6767,6767,MATCH
+C047,wave6_totals,mismatch cylindrical faces,1439,1439,MATCH
+C048,wave6_totals,mismatch B-spline faces,3,3,MATCH
+C049,phase2_cross,phase2 summary has required columns,True,True,MATCH
+C050,phase2_cross,dyn-130 phase2 summary rows,80,80,MATCH
+C051,phase2_cross,every phase2 count equals its wave6 count,True,True,MATCH
+C052,phase2_cross,every phase2 delta_vs_wave6 is zero,True,True,MATCH
+C053,phase2_cross,phase2 wave6 column equals issue83-wave6-summary,True,True,MATCH
+C054,phase2_cross,phase2 missing_solid_export faces,420361,420361,MATCH
+C055,phase2_cross,phase2 mismatch faces,8209,8209,MATCH
+C056,phase2_cross,phase2 oracle faces,442668,442668,MATCH
+C057,phase2_cross,phase2 matched half-cylinder faces,14098,14098,MATCH
+C058,phase2_cross,phase2 unmatched faces,428570,428570,MATCH
+C059,per_step_cross,every STEP surface unmatched sum == faces - matched,True,True,MATCH
+C060,per_step_cross,every STEP surface unmatched <= oracle surface count,True,True,MATCH
+C061,per_step_cross,every STEP oracle solids/faces match oracle summary,True,True,MATCH
+C062,per_step_cross,every STEP paired population matches wave-6,True,True,MATCH
+C063,surface_totals,PLANE per-step sum == summary,323609,323609,MATCH
+C064,surface_totals,PLANE matched == oracle - unmatched,True,True,MATCH
+C065,surface_totals,CYLINDRICAL_SURFACE per-step sum == summary,94451,94451,MATCH
+C066,surface_totals,CYLINDRICAL_SURFACE matched == oracle - unmatched,True,True,MATCH
+C067,surface_totals,CONICAL_SURFACE per-step sum == summary,3555,3555,MATCH
+C068,surface_totals,CONICAL_SURFACE matched == oracle - unmatched,True,True,MATCH
+C069,surface_totals,SPHERICAL_SURFACE per-step sum == summary,359,359,MATCH
+C070,surface_totals,SPHERICAL_SURFACE matched == oracle - unmatched,True,True,MATCH
+C071,surface_totals,TOROIDAL_SURFACE per-step sum == summary,4031,4031,MATCH
+C072,surface_totals,TOROIDAL_SURFACE matched == oracle - unmatched,True,True,MATCH
+C073,surface_totals,B_SPLINE_SURFACE_WITH_KNOTS per-step sum == summary,1886,1886,MATCH
+C074,surface_totals,B_SPLINE_SURFACE_WITH_KNOTS matched == oracle - unmatched,True,True,MATCH
+C075,surface_totals,UNKNOWN per-step sum == summary,679,679,MATCH
+C076,surface_totals,UNKNOWN matched == oracle - unmatched,True,True,MATCH
+C077,surface_totals,"per-surface matched faces sum to 14,098",14098,14098,MATCH
+C078,surface_totals,"oracle surface counts sum to 442,668",442668,442668,MATCH
+C079,surface_cause,PLANE missing + mismatch == surface total,323609,323609,MATCH
+C080,surface_cause,CYLINDRICAL_SURFACE missing + mismatch == surface total,94451,94451,MATCH
+C081,surface_cause,CONICAL_SURFACE missing + mismatch == surface total,3555,3555,MATCH
+C082,surface_cause,SPHERICAL_SURFACE missing + mismatch == surface total,359,359,MATCH
+C083,surface_cause,TOROIDAL_SURFACE missing + mismatch == surface total,4031,4031,MATCH
+C084,surface_cause,B_SPLINE_SURFACE_WITH_KNOTS missing + mismatch == surface total,1886,1886,MATCH
+C085,surface_cause,UNKNOWN missing + mismatch == surface total,679,679,MATCH
+C086,dyn144_step,per-step row count,10,10,MATCH
+C087,dyn144_step,per-step row 1 matches recomputation,True,True,MATCH
+C088,dyn144_step,per-step row 2 matches recomputation,True,True,MATCH
+C089,dyn144_step,per-step row 3 matches recomputation,True,True,MATCH
+C090,dyn144_step,per-step row 4 matches recomputation,True,True,MATCH
+C091,dyn144_step,per-step row 5 matches recomputation,True,True,MATCH
+C092,dyn144_step,per-step row 6 matches recomputation,True,True,MATCH
+C093,dyn144_step,per-step row 7 matches recomputation,True,True,MATCH
+C094,dyn144_step,per-step row 8 matches recomputation,True,True,MATCH
+C095,dyn144_step,per-step row 9 matches recomputation,True,True,MATCH
+C096,dyn144_step,per-step row 10 matches recomputation,True,True,MATCH
+C097,dyn144_step,TOTAL oracle solids is STEP sum,20694,20694,MATCH
+C098,dyn144_step,TOTAL paired solids is STEP sum,2109,2109,MATCH
+C099,dyn144_step,TOTAL unpaired solids is STEP sum,18585,18585,MATCH
+C100,dyn144_step,TOTAL unmatched faces is STEP sum,428570,428570,MATCH
+C101,note_figure,MD-Medio-Stern oracle solids,10995,10995,MATCH
+C102,note_figure,MD-Medio-Stern paired solids,1381,1381,MATCH
+C103,note_figure,MD-Medio-Stern oracle faces,196231,196231,MATCH
+C104,note_figure,MD-Medio-Stern unmatched faces,186967,186967,MATCH
+C105,dyn144_cause,by-cause row count,16,16,MATCH
+C106,dyn144_cause,by-cause row 1 matches recomputation,True,True,MATCH
+C107,dyn144_cause,by-cause row 2 matches recomputation,True,True,MATCH
+C108,dyn144_cause,by-cause row 3 matches recomputation,True,True,MATCH
+C109,dyn144_cause,by-cause row 4 matches recomputation,True,True,MATCH
+C110,dyn144_cause,by-cause row 5 matches recomputation,True,True,MATCH
+C111,dyn144_cause,by-cause row 6 matches recomputation,True,True,MATCH
+C112,dyn144_cause,by-cause row 7 matches recomputation,True,True,MATCH
+C113,dyn144_cause,by-cause row 8 matches recomputation,True,True,MATCH
+C114,dyn144_cause,by-cause row 9 matches recomputation,True,True,MATCH
+C115,dyn144_cause,by-cause row 10 matches recomputation,True,True,MATCH
+C116,dyn144_cause,by-cause row 11 matches recomputation,True,True,MATCH
+C117,dyn144_cause,by-cause row 12 matches recomputation,True,True,MATCH
+C118,dyn144_cause,by-cause row 13 matches recomputation,True,True,MATCH
+C119,dyn144_cause,by-cause row 14 matches recomputation,True,True,MATCH
+C120,dyn144_cause,by-cause row 15 matches recomputation,True,True,MATCH
+C121,dyn144_cause,by-cause row 16 matches recomputation,True,True,MATCH
+C122,dyn144_cause,TOTAL scopes,2,2,MATCH
+C123,dyn144_cause,scopes are TOTAL plus seven surfaces,True,True,MATCH
+C124,dyn144_rank,lever row count,2,2,MATCH
+C125,dyn144_rank,lever row 1 matches recomputation,True,True,MATCH
+C126,dyn144_rank,lever row 2 matches recomputation,True,True,MATCH
+C127,dyn144_rank,"ranks are 1,2","[1, 2]","[1, 2]",MATCH
+C128,dyn144_rank,lever order,"['missing_solid_export', 'paired_solid_mismatch']","['missing_solid_export', 'paired_solid_mismatch']",MATCH
+C129,dyn144_rank,rank 1 addressable faces,420361,420361,MATCH
+C130,dyn144_rank,rank 2 addressable faces,8209,8209,MATCH
+C131,dyn144_type,type row count,36,36,MATCH
+C132,dyn144_type,type row 1 matches recomputation,True,True,MATCH
+C133,dyn144_type,type row 2 matches recomputation,True,True,MATCH
+C134,dyn144_type,type row 3 matches recomputation,True,True,MATCH
+C135,dyn144_type,type row 4 matches recomputation,True,True,MATCH
+C136,dyn144_type,type row 5 matches recomputation,True,True,MATCH
+C137,dyn144_type,type row 6 matches recomputation,True,True,MATCH
+C138,dyn144_type,type row 7 matches recomputation,True,True,MATCH
+C139,dyn144_type,type row 8 matches recomputation,True,True,MATCH
+C140,dyn144_type,type row 9 matches recomputation,True,True,MATCH
+C141,dyn144_type,type row 10 matches recomputation,True,True,MATCH
+C142,dyn144_type,type row 11 matches recomputation,True,True,MATCH
+C143,dyn144_type,type row 12 matches recomputation,True,True,MATCH
+C144,dyn144_type,type row 13 matches recomputation,True,True,MATCH
+C145,dyn144_type,type row 14 matches recomputation,True,True,MATCH
+C146,dyn144_type,type row 15 matches recomputation,True,True,MATCH
+C147,dyn144_type,type row 16 matches recomputation,True,True,MATCH
+C148,dyn144_type,type row 17 matches recomputation,True,True,MATCH
+C149,dyn144_type,type row 18 matches recomputation,True,True,MATCH
+C150,dyn144_type,type row 19 matches recomputation,True,True,MATCH
+C151,dyn144_type,type row 20 matches recomputation,True,True,MATCH
+C152,dyn144_type,type row 21 matches recomputation,True,True,MATCH
+C153,dyn144_type,type row 22 matches recomputation,True,True,MATCH
+C154,dyn144_type,type row 23 matches recomputation,True,True,MATCH
+C155,dyn144_type,type row 24 matches recomputation,True,True,MATCH
+C156,dyn144_type,type row 25 matches recomputation,True,True,MATCH
+C157,dyn144_type,type row 26 matches recomputation,True,True,MATCH
+C158,dyn144_type,type row 27 matches recomputation,True,True,MATCH
+C159,dyn144_type,type row 28 matches recomputation,True,True,MATCH
+C160,dyn144_type,type row 29 matches recomputation,True,True,MATCH
+C161,dyn144_type,type row 30 matches recomputation,True,True,MATCH
+C162,dyn144_type,type row 31 matches recomputation,True,True,MATCH
+C163,dyn144_type,type row 32 matches recomputation,True,True,MATCH
+C164,dyn144_type,type row 33 matches recomputation,True,True,MATCH
+C165,dyn144_type,type row 34 matches recomputation,True,True,MATCH
+C166,dyn144_type,type row 35 matches recomputation,True,True,MATCH
+C167,dyn144_type,type row 36 matches recomputation,True,True,MATCH
+C168,dyn144_type,type row count,36,36,MATCH
+C169,dyn144_type,type STEPs equal wave-6 STEPs,True,True,MATCH
+C170,dyn144_type,type solids per STEP sum to oracle solids,True,True,MATCH
+C171,dyn144_type,type faces per STEP sum to oracle faces,True,True,MATCH
+C172,dyn144_type,join solids grand total == oracle solids,20694,20694,MATCH
+C173,dyn144_type,join faces grand total == oracle faces,442668,442668,MATCH
+C174,grain_limit,wave6 per-step has no face-cause column,True,True,MATCH
+C175,grain_limit,wave6 summary has no step_file column,True,True,MATCH
+C176,grain_limit,wave6 summary has no STEP-named key,True,True,MATCH
+C177,grain_limit,paired population has no cause column,True,True,MATCH
+C178,grain_limit,oracle summary has no cause column,True,True,MATCH
+C179,grain_limit,join has no solid-id column,True,True,MATCH
+C180,grain_limit,join has no cause column,True,True,MATCH
+C181,grain_limit,dyn-144 per-step has no face-cause column,True,True,MATCH
+C182,grain_limit,dyn-144 cause table has no step_file column,True,True,MATCH
+C183,grain_limit,dyn-144 cause scopes are not STEPs,True,True,MATCH
+C184,grain_limit,no committed CSV has STEP + named face-cause,[],[],MATCH
+C185,grain_limit,no committed CSV has solid id + named face-cause,[],[],MATCH
+C186,integrity,dyn-144 artifacts unchanged during audit,True,True,MATCH
