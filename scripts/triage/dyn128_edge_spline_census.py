@@ -403,12 +403,19 @@ def _instrument() -> None:
         surface_b,
         *,
         tolerance_mm=exact_solid.SPLINE_SURFACE_TOLERANCE_MM,
+        seed=None,
+        trust_radius_mm=None,
     ):
         if _CURRENT is not None:
             _CURRENT.projection_calls += 1
         try:
             return project(
-                point, surface_a, surface_b, tolerance_mm=tolerance_mm
+                point,
+                surface_a,
+                surface_b,
+                tolerance_mm=tolerance_mm,
+                seed=seed,
+                trust_radius_mm=trust_radius_mm,
             )
         except ExactSolidError as error:
             if _CURRENT is not None:
