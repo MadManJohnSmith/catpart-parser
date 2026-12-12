@@ -1,0 +1,41 @@
+claim_id,entry_id,source,citation,claim,verdict,notes
+dyn161-001,header.outer,docs/format/header.md,docs/format/header.md:8,magic 1818/1818 magic-verified files,verified,numeric token(s) found in cited source
+dyn161-002,header.outer,docs/format/header.md,docs/format/header.md:24,ff x 8 on 1672/1818 (92.0%); dual-region variant 146 files,verified,numeric token(s) found in cited source
+dyn161-003,header.outer,docs/format/header.md,docs/format/header.md:22,bytes 24-28 zero corpus-wide; bytes 28-32 not captured by any scan,verified,numeric token(s) found in cited source
+dyn161-004,version_marker,docs/format/header.md,docs/format/header.md:22,1402/1818 in the first 8 KB; 1480/1818 with the 64 KB fallback; 338 unknown,verified,numeric token(s) found in cited source
+dyn161-005,container_table,docs/format/container-table.md,docs/format/container-table.md:17,"19300 records on 1810/1818 files, zero rejected anchor positions",verified,numeric token(s) found in cited source
+dyn161-006,container_table,docs/format/container-table.md,docs/format/container-table.md:7,"table ids: 0x00030001 17488, 0x00040001 1441, 0x00050001 371",verified,numeric token(s) found in cited source
+dyn161-007,container_table,docs/format/container-table.md,docs/format/container-table.md:32,"weights 11 (9455), 12 (4930), 13 (3070), 21 (1198)",verified,numeric token(s) found in cited source
+dyn161-008,container_table,docs/format/container-table.md,docs/format/container-table.md:7,name2 vocabulary exactly 5 values,verified,numeric token(s) found in cited source
+dyn161-009,container_table.directory,docs/format/container-table.md,docs/format/container-table.md:15,directory count == name-record count 0.974 R19 / 0.989 R21,verified,numeric token(s) found in cited source
+dyn161-010,container_table.directory,docs/format/container-table.md,docs/format/container-table.md:78,d6 join: 1702/1810 bijection (94.0%),verified,numeric token(s) found in cited source
+dyn161-011,container_table.directory,docs/format/container-table.md,docs/format/container-table.md:78,d5 == 1 + cumulative weight: 1702/1810 (94.0%),verified,numeric token(s) found in cited source
+dyn161-012,container_kind_law,docs/format/container-table.md,docs/format/container-table.md:93,1436/1436 with-table parts and 374/374 with-table products agree; 8 files have no table,verified,numeric token(s) found in cited source
+dyn161-013,trailer,docs/format/trailer.md,docs/format/trailer.md:20,CB__END trailer on 1556/1818 files,verified,numeric token(s) found in cited source
+dyn161-014,trailer,docs/format/trailer.md,docs/format/trailer.md:27,A == 1 on 1556/1556; C == D on 1556/1556; G == dword12 on 1556/1556,verified,numeric token(s) found in cited source
+dyn161-015,trailer,docs/format/trailer.md,docs/format/trailer.md:9,F == 0 on every file from R19 on (1004/1004),verified,numeric token(s) found in cited source
+dyn161-016,trailer.registration,docs/format/trailer.md,docs/format/trailer.md:41,pattern matches on 1553/1556 CB__END files,verified,numeric token(s) found in cited source
+dyn161-017,trailer.registration,docs/format/trailer.md,docs/format/trailer.md:27,"identical pattern occurs 3-27 times per file, median 12",verified,numeric token(s) found in cited source
+dyn161-018,tail_catalog,docs/format/tail-catalog.md,docs/format/tail-catalog.md:17,magic byte-verifies on 1516/1516 ff x 8 files and 146/146 dual-region files,verified,numeric token(s) found in cited source
+dyn161-019,tail_catalog,docs/format/tail-catalog.md,docs/format/tail-catalog.md:1,entry-0 M = 86 + 20k; length == M + 87 on 1806/1818,verified,numeric token(s) found in cited source
+dyn161-020,tail_catalog,docs/format/tail-catalog.md,docs/format/tail-catalog.md:31,cntB == cntA + 1 in the low byte on 1070/1070 walk-complete files,verified,numeric token(s) found in cited source
+dyn161-021,tail_catalog.entry,docs/format/tail-catalog.md,docs/format/tail-catalog.md:1,Y copies agree (W2/W3) on 1818/1818 where entries parse,verified,numeric token(s) found in cited source
+dyn161-022,tail_catalog.entry,docs/format/tail-catalog.md,docs/format/tail-catalog.md:29,"regions tile [64, dword8) on 1070/1070 walk-complete files (R1/R2)",verified,numeric token(s) found in cited source
+dyn161-023,nested_store,docs/format/geometry.md,docs/format/geometry.md:79,present in 1068/1173 CATStdCont-carrying dev parts (0.910),verified,numeric token(s) found in cited source
+dyn161-024,nested_store,docs/format/geometry.md,docs/format/geometry.md:39,header variant 1056 stores; header-less variant 12 (R19),verified,numeric token(s) found in cited source
+dyn161-025,nested_store,docs/format/geometry.md,docs/format/geometry.md:79,126-byte inter-block tail exact on 1067/1068,verified,numeric token(s) found in cited source
+dyn161-026,nested_store.catalog_tail,docs/format/geometry.md,docs/format/geometry.md:79,CB__END within the tail on 1068/1068; C == D and G == length on 1050/1050,verified,numeric token(s) found in cited source
+dyn161-027,storage_block,docs/format/payload-blocks.md,docs/format/payload-blocks.md:23,prefix 34 12 on 1082/1082 sample blocks,verified,numeric token(s) found in cited source
+dyn161-028,storage_block,docs/format/payload-blocks.md,docs/format/payload-blocks.md:23,name1 tag34 framing 4438/4475 = 0.992,verified,numeric token(s) found in cited source
+dyn161-029,storage_block,docs/format/payload-blocks.md,docs/format/payload-blocks.md:37,GUID joins a name-table record on 941/968 = 0.972 non-identity blocks,verified,numeric token(s) found in cited source
+dyn161-030,identity_block,docs/format/payload-blocks.md,docs/format/payload-blocks.md:3,exactly one identity block on 114/114 files (D1),verified,numeric token(s) found in cited source
+dyn161-031,document_name,docs/format/payload-blocks.md,docs/format/payload-blocks.md:8,present on 40/108 sample files; 0/43 on R20-R24,verified,numeric token(s) found in cited source
+dyn161-032,document_name,docs/format/payload-blocks.md,docs/format/payload-blocks.md:35,always carries .CATPart/.CATProduct when present (40/40),verified,numeric token(s) found in cited source
+dyn161-033,document_name,docs/format/payload-blocks.md,docs/format/payload-blocks.md:35,equals the manifest basename on 37/40,verified,numeric token(s) found in cited source
+dyn161-034,document_name,docs/evidence/2026-12-07-assembly-identity-resolution.md,docs/evidence/2026-12-07-assembly-identity-resolution.md:1,0 of 182 identity-resolved missing-file references come from the identity-block document name (182 = 180 root product + 2 root PartNumber),verified,numeric token(s) found in cited source
+dyn161-035,string_framing,docs/format/payload-blocks.md,docs/format/payload-blocks.md:35,tag34 framing 4438/4475 = 0.992,verified,numeric token(s) found in cited source
+dyn161-036,string_framing,docs/format/payload-blocks.md,docs/format/payload-blocks.md:117,console u32le ASCII dominant at corpus scale (253k vs 1999 u16le rows),verified,numeric token(s) found in cited source
+dyn161-037,string_framing,docs/format/payload-blocks.md,docs/format/payload-blocks.md:126,framed UTF-16 runs match the two formulas 3776/6563 = 0.575,verified,numeric token(s) found in cited source
+dyn161-038,unit_system,docs/format/payload-blocks.md,docs/format/payload-blocks.md:8,0/108 sample files carry a model unit declaration (U1/U2),verified,numeric token(s) found in cited source
+dyn161-039,unit_system,docs/evidence/data/spec-tree-parameter-values.csv,docs/evidence/data/spec-tree-parameter-values.csv:84,"no unit field in the decoded parameter value record (2,269 sites); the unit is carried by the name",verified,numeric token(s) found in cited source
+dyn161-040,unit_system,docs/evidence/data/spec-tree-parameter-vocabulary.csv,docs/evidence/data/spec-tree-parameter-vocabulary.csv:3,"LineAngle values exactly {45, 90}; viewAngle range 13.4999905..32.6369705",verified,numeric token(s) found in cited source
