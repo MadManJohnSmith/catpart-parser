@@ -1,0 +1,11 @@
+part_id,arm,group_calls,lm_calls,lm_instrumentation,lm_iterations,residual_evaluations,seed_attempts,seeds,triangles,unique_points,variant
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,baseline,3684,659,matched-copy-of-production-generic-lm,15181,214052,1795,2257,1556922,957430,instrumented-production-baseline
+086a4effaab797795c9f52501173a8fd985ba251e8f66cc8696534cb5b3aeede,variant,3690,681,matched-copy-of-production-generic-lm,15674,205258,1798,2260,1561806,960322,reuse-current-residuals-v1
+13bb5c0c49616ade04195bfe65e94473ef0e28eb8d3106a58dab8ada465b0e6f,baseline,0,0,matched-copy-of-production-generic-lm,0,0,0,0,0,0,instrumented-production-baseline
+13bb5c0c49616ade04195bfe65e94473ef0e28eb8d3106a58dab8ada465b0e6f,variant,0,0,matched-copy-of-production-generic-lm,0,0,0,0,0,0,reuse-current-residuals-v1
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,baseline,15950,8252,matched-copy-of-production-generic-lm,274373,4008361,6148,23201,191559,194386,instrumented-production-baseline
+34aebc45ad63927d75a8f6e93aa39d79fbf4f7316cefba91333fb3aa59f4d0fd,variant,16643,8896,matched-copy-of-production-generic-lm,298627,4072080,6310,23849,195979,200042,reuse-current-residuals-v1
+41e4f9c9cd83780a9464b459cecd62c9e1de68f2cda0241262eb9bac8bfca838,baseline,2309,1313,matched-copy-of-production-generic-lm,33357,478105,1145,1340,1163696,714913,instrumented-production-baseline
+41e4f9c9cd83780a9464b459cecd62c9e1de68f2cda0241262eb9bac8bfca838,variant,2326,1374,matched-copy-of-production-generic-lm,34638,461190,1154,1349,1174146,721226,reuse-current-residuals-v1
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,baseline,16788,3854,matched-copy-of-production-generic-lm,133884,1987738,5743,22168,232236,229236,instrumented-production-baseline
+4d1b6c35efc860a1a9d3c3da1c3c0b9b07c7f52e5786074bbe05e0644fd39f23,variant,16840,4058,matched-copy-of-production-generic-lm,141022,1953965,5766,22248,233051,230155,reuse-current-residuals-v1
