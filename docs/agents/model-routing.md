@@ -41,6 +41,16 @@
 | DeepSeek v4.1 Flash (harness) | `acpRegistry_deepseek_harness` [opencode-go, deepseek-v4.1-flash] | `reasoning_effort` `high`/`max` | **no documentado** (sin nota de research) | **no documentado** | Vivo (Orq. 2026-12-12) |
 | Codex (GPT-6 Luna) | `gpt-6-luna` | `reasoningEffort` `high`/`xhigh` | **no documentado** (sin nota de research) | **no documentado** | Vivo (Orq. 2026-12-12) |
 | Claude Sonnet 5.5 | `claude-sonnet-5-5` | `effort` `high` | **no documentado** (sin nota de research) | **no documentado** | Vivo (Orq. 2026-12-12) |
+| Devin SWE-2 Flash Medium | `acpRegistry_devin` / `swe-2-flash-medium` | **no documentado** (sin opciones declaradas en caps) | **no documentado** (sin nota de research) | **no documentado** | Vivo, `canRunChildTask=true` (Orq. 2026-12-13, vía `orchestrator_capabilities`) |
+| Devin SWE-1.6 Slow | `acpRegistry_devin` / `swe-1-6-slow` | **no documentado** (sin opciones declaradas en caps) | **no documentado** (sin nota de research) | **no documentado** | Vivo, `canRunChildTask=true` (Orq. 2026-12-13) |
+| Antigravity (Gemini 4 Neon / Hydrogen / Pro Orchestrator Neon; Claude Opus/Sonnet 5.5) | `antigravity` / `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-pro-orchestrator-neon`, `claude-opus-5-5`, `claude-sonnet-5-5` | **no documentado** | **no documentado** (sin nota de research) | **no documentado** | Vivo, `canRunChildTask=true` (Orq. 2026-12-13) |
+| Claude Opus 5.5 | `claudeAgent` / `claude-opus-5-5` | `effort` `low`..`ultrathink`, `ultracode`, `fastMode` | **no documentado** (sin nota de research) | **no documentado** | Vivo (Orq. 2026-12-13) |
+| ZCode (cuentas GLM) | `acpRegistry_zcode` / `account:zai-…\GLM-5.4` y variantes listadas en caps | **no documentado** | **no documentado** | **no documentado** | Vivo, `canRunChildTask=true` (Orq. 2026-12-13); ids con `\` sin probar aún |
+| Inkling (local chat) | `acpRegistry_inkling` / `local-chat` | **no documentado** | **no documentado** | **no documentado** | Vivo, `canRunChildTask=true` (Orq. 2026-12-13); local, sin red |
+
+> Fuente de las filas Devin/Antigravity/Opus/ZCode/Inkling: `orchestrator_capabilities`
+> consultado por el orquestador el 2026-12-13 (nombres exactos de provider y modelo).
+> Todo lo no citado ahí es **no documentado** hasta medirlo (probes dyn-271+).
 
 ### 1.2 Detalle por modelo (fortalezas/debilidades con cita)
 
@@ -101,6 +111,7 @@ Notas de la matriz:
 
 ### 3.2 AIMD, stagger y fallback
 
+- **Piso de paralelismo (orden del owner, 2026-12-13)**: mantener **siempre ≥15 delegates activos** y tender a **50** según cuota real de cada pool. Al completarse cualquier tarea, el slot se rellena de inmediato (merge/PR → tarea nueva disjunta → launch). El techo práctico sigue siendo la cuota por pool (AIMD abajo), no un número fijo: 50 es aspiracional mientras haya pools vivos; nunca bajar de 15 si existe al menos un pool vivo con trabajo disjunto real.
 - **Stagger**: lanzar probes en olas (10 → 16 → 24) en vez de todos a la vez; medido sin 429 de concurrencia hasta ~35 (Orq. 2026-12-12).
 - **AIMD**: aumentar concurrencia aditivamente mientras no haya 429/cuota; ante 429 o «Free usage limit», reducir multiplicativamente y reintentar con backoff. El límite práctico es la cuota del pool, no la máquina (Orq. 2026-12-12).
 - **Fallback entre pools ante cuota/429**: Muse/Iceman/Savant agotados → caer a Beam (pool B) o, para tareas de alta calidad, Codex/Claude; para tareas triviales, esperar reset diario o usar Iceman ∅ si sigue vivo. **[Inferencia]** a partir de Orq. 2026-12-12.
@@ -116,8 +127,11 @@ Notas de la matriz:
 | Savant (`opencode/subq-savant-1.4-free`) | Agotado (Free usage limit) | Uso acumulado research + tareas + probes |
 | Beam (`opencode-go/beam-contributor`) | Vivo | — |
 | DeepSeek harness | Vivo | — |
-| Codex (`gpt-6-luna`) | Vivo | — |
-| Claude (`claude-sonnet-5-5`) | Vivo | — |
+| Codex (`gpt-6-luna`) | Agotado hasta 2026-12-27 | «usage limit» al reintentar dyn-184 (Orq. 2026-12-12) |
+| Claude (`claude-sonnet-5-5`, `claude-opus-5-5`) | Vivo | — |
+| Devin (`acpRegistry_devin`: `swe-2-flash-medium`, `swe-1-6-slow`) | Vivo (Orq. 2026-12-13) | Cuota sin medir; probes dyn-271/dyn-272 |
+| Antigravity (`gemini-4-*`, Claude 5.5) | Vivo (Orq. 2026-12-13) | Cuota sin medir; probes dyn-273/dyn-281 |
+| ZCode / Inkling | Vivo en caps (Orq. 2026-12-13) | Sin probar; registrar resultado del primer launch |
 | Concurrencia | Sin 429 hasta ~35 concurrentes | Límite práctico = cuota free por pool |
 
 Resets documentados: Meta gratis hasta 2026-12-15 (muse §7); OpenCode free «por tiempo limitado» sin fecha (muse §7, savant §7, iceman §7); SubQ «Free until December 13» en producto (savant §7). Para Iceman/Savant/Muse vía OpenCode, la fecha de fin **no documentada** (iceman §7; savant §7; muse §7).
