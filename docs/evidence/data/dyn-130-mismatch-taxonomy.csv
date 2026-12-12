@@ -1,0 +1,13 @@
+scope,key,faces,dyn26_faces,delta_faces,share_of_mismatch,share_of_paired_faces
+reason,angle_mismatch,638,101,537,0.07771957608,0.02860088761
+reason,offset_or_radius_mismatch,7484,7022,462,0.9116822999,0.3355000672
+reason,extra_or_missing_face_count,83,83,0,0.01011085394,0.003720805128
+reason,frame_unaligned,4,4,0,0.0004872700694,0.0001793159098
+surface_reason,PLANE|angle_mismatch,635,99,536,0.07735412352,0.02846640068
+surface_reason,PLANE|offset_or_radius_mismatch,6128,5883,245,0.7464977464,0.2747119738
+surface_reason,PLANE|frame_unaligned,4,4,0,0.0004872700694,0.0001793159098
+surface_reason,CYLINDRICAL_SURFACE|angle_mismatch,2,2,0,0.0002436350347,8.96579549e-05
+surface_reason,CYLINDRICAL_SURFACE|offset_or_radius_mismatch,1356,1139,217,0.1651845535,0.06078809342
+surface_reason,CYLINDRICAL_SURFACE|extra_or_missing_face_count,81,81,0,0.009867218906,0.003631147174
+surface_reason,B_SPLINE_SURFACE_WITH_KNOTS|angle_mismatch,1,0,1,0.0001218175174,4.482897745e-05
+surface_reason,B_SPLINE_SURFACE_WITH_KNOTS|extra_or_missing_face_count,2,2,0,0.0002436350347,8.96579549e-05

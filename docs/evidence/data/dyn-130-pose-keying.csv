@@ -1,0 +1,11 @@
+step_file,instances,identity,placed_identity,placed_rotated,undecodable,no_walk_row,pose_unresolved,moved_but_undecodable,max_rotation_error_deg,max_position_error_raw
+BW-Flooding-compartment-sup,53,39,0,0,0,14,14,0,,
+BW-section-bow,85,75,0,0,0,10,10,0,,
+MD-Compart-02A-mtu,13,13,0,0,0,0,0,0,,
+MD-Control-power-room,195,168,5,5,17,0,17,4,0,0
+MD-MTU-16V-652-MB81,214,151,0,4,58,1,59,3,0,0
+MD-Medio-Stern,277,242,5,5,22,3,25,5,0,0
+MD-swbd-panel-0A1w,43,33,5,0,5,0,5,0,,
+VM-vela-Mast,48,37,0,0,0,11,11,0,,
+submarine-Tr-1700-S42-vela-Mast,33,33,0,0,0,0,0,0,,
+TOTAL,961,791,15,14,102,39,141,12,0,0
