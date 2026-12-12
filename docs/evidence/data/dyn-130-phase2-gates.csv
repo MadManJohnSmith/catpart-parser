@@ -1,0 +1,6 @@
+gate,key,measured,target,baseline,passed,note
+gate1,frame_unaligned,4,0,4,0,"identity-pose faces farther than 1 mm; a subset of the pose problem, not a separate cause"
+gate1,steps_losing_matched_faces,0,0,0,1,STEPs whose half-cylinder matched faces fell below wave 6
+gate2,offset_plus_angle,8122,4061,7123,0,target = half of wave-6 8122 (pose dominant); baseline = dyn-26 7123 (weak floor)
+gate2,offset_plus_angle_vs_floor,8122,7123,7123,0,weak floor: at or below the dyn-26 baseline
+gate3,steps_over_50_halfcyl,0,5,0,0,Issue #83 needs >50% faces in at least 5 of 9 STEPs; the 5.04% ceiling means the paired population must grow
