@@ -106,6 +106,7 @@ PARTS_HEADER = [
     "min_tolerance_mm",
     "max_tolerance_mm",
     "max_worst_mm",
+    "pre_edge_failure",
     "run_error",
 ]
 
@@ -217,6 +218,7 @@ class _EdgeRecord:
 
 
 _RECORDS: list[_EdgeRecord] = []
+_PRE_EDGE_FAILURES: list[dict[str, str]] = []
 _CURRENT: _EdgeRecord | None = None
 _INSTRUMENTED = False
 _ORIGINALS: dict[str, Any] = {}
@@ -408,9 +410,24 @@ def _instrument() -> None:
             return project(
                 point, surface_a, surface_b, tolerance_mm=tolerance_mm
             )
-        except ExactSolidError:
+        except ExactSolidError as error:
             if _CURRENT is not None:
                 _CURRENT.projection_failures += 1
+            else:
+                # Endpoint projection before the edge-curve loop (the
+                # non-corner vertex path), so no edge record exists yet.
+                function, line = _raise_site(error)
+                _PRE_EDGE_FAILURES.append(
+                    {
+                        "entity_pair": "|".join(
+                            sorted([surface_a.entity, surface_b.entity])
+                        ),
+                        "failure_class": _classify_detail(error.detail),
+                        "detail": error.detail,
+                        "raise_function": function,
+                        "raise_line": _int(line),
+                    }
+                )
             raise
 
     def spline_surface_tolerance(surface_a, surface_b, endpoints):
@@ -527,6 +544,7 @@ def _part_row(part: dict[str, str], export, error: str) -> dict[str, str]:
         if record.outcome in {"ok:LINE", "ok:CIRCLE", "ok:ELLIPSE"}
     ]
     first = failed[0] if failed else None
+    pre_edge = _PRE_EDGE_FAILURES[0] if first is None and _PRE_EDGE_FAILURES else None
     tolerances = [
         value
         for record in failed
@@ -558,8 +576,14 @@ def _part_row(part: dict[str, str], export, error: str) -> dict[str, str]:
         "n_spline_edges": _int(len(spline)),
         "n_failed_edges": _int(len(failed)),
         "first_fail_edge_index": _int(first.edge_index) if first else "",
-        "first_fail_entity_pair": first.entity_pair if first else "",
-        "first_fail_class": first.failure_class if first else "",
+        "first_fail_entity_pair": (
+            first.entity_pair if first else (pre_edge["entity_pair"] if pre_edge else "")
+        ),
+        "first_fail_class": (
+            first.failure_class
+            if first
+            else (pre_edge["failure_class"] if pre_edge else "")
+        ),
         "max_control_points": _int(
             max((record.max_control_points for record in failed), default=0)
         ),
@@ -572,6 +596,18 @@ def _part_row(part: dict[str, str], export, error: str) -> dict[str, str]:
         "min_tolerance_mm": _num(min(tolerances)) if tolerances else "",
         "max_tolerance_mm": _num(max(tolerances)) if tolerances else "",
         "max_worst_mm": _num(max(worst)) if worst else "",
+        "pre_edge_failure": (
+            ":".join(
+                [
+                    pre_edge["raise_function"],
+                    pre_edge["raise_line"],
+                    pre_edge["failure_class"],
+                    pre_edge["entity_pair"],
+                ]
+            )
+            if pre_edge
+            else ""
+        ),
         "run_error": error,
     }
 
@@ -622,6 +658,7 @@ def run_census(
     for part in cohort:
         path = corpus_root / part["local_path"]
         _RECORDS.clear()
+        _PRE_EDGE_FAILURES.clear()
         error = ""
         export = None
         try:
@@ -745,8 +782,14 @@ def check_family(
                 problems.append(f"{sha}: first_fail_edge_index mismatch")
             if row["first_fail_entity_pair"] != failures[0]["entity_pair"]:
                 problems.append(f"{sha}: first_fail_entity_pair mismatch")
-        elif row["status"] == "refused":
+        elif row["status"] == "refused" and not row["pre_edge_failure"]:
             problems.append(f"{sha}: refused with no failing edge row")
+        if row["pre_edge_failure"]:
+            fields = row["pre_edge_failure"].split(":")
+            if len(fields) != 4 or not fields[1].isdigit():
+                problems.append(f"{sha}: bad pre_edge_failure")
+            elif failures:
+                problems.append(f"{sha}: pre-edge failure alongside edge failures")
     for sha, rows in by_sha.items():
         if sha not in seen:
             problems.append(f"{sha}: edge rows without a part row")
@@ -941,7 +984,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--limit",
         type=int,
         default=0,
-        help="census only the first N cohort parts (0 = all)",
+        help="census only the first N cohort parts of the slice (0 = all)",
+    )
+    parser.add_argument(
+        "--offset",
+        type=int,
+        default=0,
+        help="skip the first N cohort parts (chunked runs)",
+    )
+    parser.add_argument(
+        "--merge",
+        type=Path,
+        nargs="+",
+        metavar="DIR",
+        help="merge chunk directories into --out (no corpus access)",
     )
     parser.add_argument(
         "--summary", action="store_true", help="summarise --out"
@@ -956,6 +1012,26 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.selftest:
         return _selftest()
+
+    if args.merge:
+        part_rows: list[dict[str, str]] = []
+        edge_rows: list[dict[str, str]] = []
+        for directory in args.merge:
+            chunk_parts, chunk_edges = read_family(directory)
+            part_rows.extend(chunk_parts)
+            edge_rows.extend(chunk_edges)
+        part_rows.sort(key=lambda row: (row["sha256"], row["local_path"]))
+        edge_rows.sort(key=lambda row: (row["sha256"], int(row["edge_index"])))
+        duplicates = len(part_rows) - len({row["sha256"] for row in part_rows})
+        if duplicates:
+            print(
+                f"merge FAIL: {duplicates} duplicate part rows", file=sys.stderr
+            )
+            return 1
+        parts_path, edges_path = write_family(args.out, part_rows, edge_rows)
+        print(f"wrote {parts_path} ({len(part_rows)} parts)")
+        print(f"wrote {edges_path} ({len(edge_rows)} failing edges)")
+        return 0
 
     if args.summary or args.check:
         part_rows, edge_rows = read_family(args.out)
@@ -974,6 +1050,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     cohort = load_cohort(args.parts_csv, args.taxonomy, args.manifest)
+    cohort = cohort[args.offset :]
     if args.limit > 0:
         cohort = cohort[: args.limit]
     part_rows, edge_rows = run_census(cohort, args.corpus_root)

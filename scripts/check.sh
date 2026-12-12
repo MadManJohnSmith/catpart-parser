@@ -122,6 +122,10 @@ echo "check: exact-step wave-5 CSVs"
 echo "check: exact-step dyn-125 CSVs"
 "$PY" scripts/triage/check_exact_step_dyn125_csvs.py
 
+# dyn-128 edge-spline-exceeded census: per-part and per-edge CSVs.
+echo "check: dyn-128 edge-spline census CSVs"
+"$PY" scripts/triage/dyn128_edge_spline_census.py --check --out docs/evidence/data
+
 # dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
 echo "check: emitter timeout CSVs"
 "$PY" scripts/triage/check_emitter_timeouts_csvs.py
