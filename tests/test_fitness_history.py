@@ -68,7 +68,7 @@ L3_BLOCK = {
     },
 }
 
-#: The last accepted committed row (W28 face-GP extra-variant records, 2026-11-29).
+#: The last accepted committed row (E5 planar-body acceptance, 2026-12-12).
 LAST_ACCEPTED_RUN_ID = "20261212T020324Z-9a461f"
 
 
