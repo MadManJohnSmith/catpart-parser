@@ -44,24 +44,34 @@ open family with a measured diagnosis — expected landing
   form), cylinder forms driven by 0x97-arc-keyed circle parameters,
   tolerance-based two-reference guard; +3 (HolesWithChecksRules,
   CAAOmbPart1, PN-27112000-1700), run `0bfab4`, commit `0e7ead4`.
+- [Compact plane form + Jack writer forms](../evidence/2026-12-11-e5-planar-body.md):
+  90-byte axis-aligned plane records (selector byte + axis signs),
+  Jack face/loop tails, class-0xc1 composite curve references;
+  +1 (CATIA1 Part2), run `17fe99`, commit `8020fa3`.
 
 ## Frontier (next decision tickets, in order)
 
-1. **Class 0xd2 surfaces** — two faces of
-   `CAAMaiUdfFor2DProfileContouringInstance` final body; question:
-   identify the surface kind (sphere/torus/cone) from payload +
-   passing-control tessellation before any decode.
-2. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
+1. **Spline p-curves (classes 0xa0/0x9b)** — `Jack_Frame` and
+   `CAAMaiUdfFor2DProfileContouringInstance` edges; question:
+   B-spline layout (degree, knots, control points in surface
+   parameter space) from payload + paired-form endpoints.
+2. **Class 0xd2 surfaces** — two faces of the ContouringInstance
+   final body (with class-0x98 companion p-curves); question:
+   surface kind from payload + seam vertices of adjacent faces.
+3. **Class 0xf1 surfaces** — four faces of
+   `SP02_ALPHA_Bague-Vissage-Propu` (and Support-Servo rejects);
+   question: identify from payload + adjacent-face seams.
+4. **Other plane payload lengths** (98/106/114/122 B) — the
+   remaining class-0xc8 writer forms; question: axis encoding per
+   length, fitted like the 90-byte form.
+5. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
    WT profiles, `PalmDown5motors2`: geometry lives in the compact
    A/B store the exporter does not locate; question: locate without
    inventing extent.
-3. **Missing/empty store parts without E5** (~21): question per
+6. **Missing/empty store parts without E5** (~21): question per
    family whether a nested CATSeeBodyCont/CATXDocLinkCont stream
    carries the geometry in an unlocated form, or the part is
    honestly blank (sketch/toolpath samples).
-4. **Remaining bounded-E5 finals** (PCB-Coiffe, Bague-Vissage, Jack
-   frames, Support-Servo, Patin-class plane arc edges): question
-   per family which attempt law or surface form still rejects.
 
 ## Not yet specified (fog)
 
