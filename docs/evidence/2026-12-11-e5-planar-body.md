@@ -573,3 +573,57 @@ transition — `Jack_Frame` — zero pass-to-fail, and zero
 triangle/vertex-count changes on already-passing Dev parts. The
 report is
 [`fitness/reports/20261212T014109Z-3001e0.json`](../../fitness/reports/20261212T014109Z-3001e0.json).
+
+## Addendum (2026-12-12): ellipse and extruded surfaces (0x98 / 0xd2) — ContouringInstance
+
+The ContouringInstance final body (11664, 12 faces) failed on two
+faces of class `0xd2` and one plane face whose rim edges are class
+`0x98` p-curves. Measured laws:
+
+- **Class-0x98 ellipse p-curves (plane surfaces).** Layout:
+  centre `(cx, cy)` in surface parameters, the `(1, 1)` u32 pair,
+  semi-axes `a, b`, start angle `θ0`, an unused slot, the total
+  parameter `2π·scale` with `scale = hypot(a, b)` to writer
+  rounding, and the 1.0 marker, with an optional 8-byte trailer
+  (72-byte and 80-byte remainders both measured). A point at
+  parameter `t` sits at angle `θ0 + t/scale`:
+  `(cx + a·cos θ, cy + b·sin θ)`. Verified knot-exact (~1e-14)
+  against the paired spline rim points of the extruded faces.
+- **Class-0xd2 extruded surfaces.** Layout (80-byte remainder):
+  unit extrusion direction, `(vmin, vmax, 1.0)`, `(0, 0, umax)`,
+  and the `(1, 1)` tail pair, referencing one class-0xc0 curve
+  whose single p-curve is a 0x98 ellipse on a plane. The surface
+  point is `profile(u) + v·direction` (profile = the ellipse
+  curve). Only this measured profile kind ships; other 0xd2
+  profile kinds (tails `(1, 2)`, `(1, 3)`, … in other files) fail
+  closed. Corpus census: 0xd2 winner-body faces occur in 18 Dev
+  files, of which only ContouringInstance currently fails L2.
+- **Long loop tails on 0xd2 faces.** Those loops carry an
+  `82 + 6e` byte tail: the standard `9 + 6e` structured tail, the
+  loop's trimmed `(umin, vmin, umax, vmax)` bounds as f64s, and a
+  constant trailer. Accepted only on extrusion surfaces with
+  finite ordered bounds inside the surface ranges.
+- **Spline sampling step.** Long splines (measured T=138 on the
+  contouring ellipse rim) now subdivide at
+  `max(0.35, range/128)` t-units instead of a fixed 0.35, keeping
+  hole loops under the face-vertex cap; the count remains a
+  function of the shared knots/range only.
+
+Validation: ContouringInstance decodes closed (346 vertices / 688
+triangles, volume 90673.69 mm³, bbox x[−100, 100] y[−80, 80]
+z[0, 21]). Corpus sweep before acceptance: 4 additional Dev files
+decode standalone (the three CAAElecConnect Part3 copies, already
+passing through primary routes, plus ContouringInstance), zero
+lost, zero changed signatures. The probe gains a pinned
+`contouring-target` case (346/688).
+
+### Full-run acceptance of the ellipse/extrusion increment
+
+Run `20261212T020324Z-9a461f` was accepted against baseline
+`20261212T014109Z-3001e0` (same corpus digest, Python engine,
+`include_exact_step=False`): Dev L2 **1,280/1,381 (92.69%)**,
+held-out-v1 61/61. The per-SHA join found exactly one fail-to-pass
+transition — `CAAMaiUdfFor2DProfileContouringInstance` — zero
+pass-to-fail, and zero triangle/vertex-count changes on
+already-passing Dev parts. The report is
+[`fitness/reports/20261212T020324Z-9a461f.json`](../../fitness/reports/20261212T020324Z-9a461f.json).

@@ -1694,6 +1694,76 @@ def test_cosine_9b_plane_cylinder_pair_agrees_exactly() -> None:
     assert e5_planar._cosine_9b_points(bad_fixed, cyl_id, cyl_record, 0.5, 2.5) is None
 
 
+def _ellipse98_payload(
+    surface_id: int,
+    centre: tuple[float, float],
+    semi_a: float,
+    semi_b: float,
+    theta0: float,
+) -> bytes:
+    total = 2.0 * math.pi * math.hypot(semi_a, semi_b)
+    return (
+        _refs((surface_id,))
+        + struct.pack("<2d", *centre)
+        + struct.pack("<2I", 1, 1)
+        + struct.pack("<3d", semi_a, semi_b, theta0)
+        + struct.pack("<d", 0.0)
+        + struct.pack("<2d", total, 1.0)
+    )
+
+
+def test_ellipse98_and_extruded_d2_surface_evaluate_the_measured_law() -> None:
+    # Mirrors the ContouringInstance rim: ellipse centre (50, -40),
+    # semi-axes 30/20, theta0 = pi, extruded along +z by v in [0, 20].
+    plane_id, ellipse_id, curve_id, d2_id = 10, 11, 12, 13
+    total = 2.0 * math.pi * math.hypot(30.0, 20.0)
+    plane_record = (e5_planar.PLANE, _plane121_payload())
+    payload = _ellipse98_payload(plane_id, (50.0, -40.0), 30.0, 20.0, math.pi)
+    evaluated = e5_planar._ellipse98_points(
+        payload, plane_id, plane_record, 0.0, total / 2.0
+    )
+    assert evaluated is not None
+    points, _uv = evaluated
+    assert points[0] == pytest.approx((20.0, -40.0, 0.0))
+    assert points[-1] == pytest.approx((80.0, -40.0, 0.0))
+    assert points[len(points) // 2] == pytest.approx((50.0, -60.0, 0.0), abs=1e-9)
+    # A broken marker fails the ellipse form closed.
+    corrupt = payload[:-8] + struct.pack("<d", 2.0)
+    assert (
+        e5_planar._ellipse98_points(corrupt, plane_id, plane_record, 0.0, 1.0) is None
+    )
+
+    records = {
+        plane_id: plane_record,
+        ellipse_id: (e5_planar.ELLIPSE_PCURVE, payload),
+        curve_id: (e5_planar.CURVE, _refs((ellipse_id,)) + b"\x00"),
+        d2_id: (
+            e5_planar.EXTRUSION,
+            _refs((curve_id,))
+            + struct.pack("<3d", 0.0, 0.0, 1.0)
+            + struct.pack("<3d", 0.0, 20.0, 1.0)
+            + struct.pack("<3d", 0.0, 0.0, total)
+            + struct.pack("<2I", 1, 1),
+        ),
+    }
+    basis = e5_planar._d2_basis(records, d2_id)
+    assert basis is not None
+    assert e5_planar._d2_point(basis, 0.0, 10.0) == pytest.approx((20.0, -40.0, 10.0))
+    assert e5_planar._d2_point(basis, total / 2.0, 20.0) == pytest.approx(
+        (80.0, -40.0, 20.0)
+    )
+    # Other profile kinds (tail pair other than (1, 1)) fail closed.
+    records[d2_id] = (
+        e5_planar.EXTRUSION,
+        _refs((curve_id,))
+        + struct.pack("<3d", 0.0, 0.0, 1.0)
+        + struct.pack("<3d", 0.0, 20.0, 1.0)
+        + struct.pack("<3d", 0.0, 0.0, total)
+        + struct.pack("<2I", 1, 2),
+    )
+    assert e5_planar._d2_basis(records, d2_id) is None
+
+
 def test_existing_mesh_routes_keep_priority_over_the_e5_fallback(
     tmp_path: Path,
 ) -> None:

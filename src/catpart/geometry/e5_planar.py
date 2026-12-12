@@ -45,6 +45,7 @@ PCURVE = 0x96
 ARC_PCURVE = 0x97
 SPLINE_PCURVE = 0xA0
 COSINE_PCURVE = 0x9B
+ELLIPSE_PCURVE = 0x98
 EDGE_USE = 0xFF
 CURVE = 0xC0
 CIRCLE_CURVE = 0xBF
@@ -54,6 +55,7 @@ BODY = 0x08
 PLANE = 0xC8
 CYLINDER = 0xC9
 CONE = 0xCA
+EXTRUSION = 0xD2
 UNBOUNDED_PARAMETER = 1e6
 MAX_FACES = 256
 MAX_EDGES = 2048
@@ -213,11 +215,14 @@ def _decode_body(
             cone_basis = _cone_basis(records[surface_id][1])
             if cone_basis is None:
                 return None
+        elif surface_class == EXTRUSION:
+            if _d2_basis(records, surface_id) is None:
+                return None
         else:
             plane_basis = _plane_basis(records[surface_id][1])
             if plane_basis is None:
                 return None
-        if surface_class in (CYLINDER, CONE):
+        if surface_class in (CYLINDER, CONE, EXTRUSION):
             triangles = _triangulate_cylinder_face(loops[0], coordinates)
             if triangles is None:
                 return None
@@ -960,6 +965,7 @@ def _pcurve96_points(
     surface_record: tuple[int, bytes],
     start_parameter: float,
     end_parameter: float,
+    records: dict[int, tuple[int, bytes]] | None = None,
 ) -> tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None:
     """Evaluate one class-0x96 p-curve between its parameter records.
 
@@ -1049,11 +1055,222 @@ def _pcurve96_points(
             points.append(point)
             uv_points.append((u, v))
         return tuple(points), tuple(uv_points)
+    if surface_record[0] == EXTRUSION:
+        if records is None:
+            return None
+        basis = _d2_basis(records, surface_id)
+        if basis is None:
+            return None
+        scale = basis[4][5]
+        delta_theta = abs(du * (end_parameter - start_parameter)) / scale
+        segments = (
+            max(1, math.ceil(delta_theta / _ARC_STEP_RAD - 1e-9)) if delta_theta else 1
+        )
+        if segments > MAX_FACE_VERTICES:
+            return None
+        points: list[Vec3] = []
+        uv_points: list[Vec2] = []
+        for index in range(segments + 1):
+            parameter = start_parameter + (end_parameter - start_parameter) * (
+                index / segments
+            )
+            u, v = u0 + du * parameter, v0 + dv * parameter
+            point = _d2_point(basis, u, v)
+            if point is None:
+                return None
+            points.append(point)
+            uv_points.append((u, v))
+        return tuple(points), tuple(uv_points)
     return None
 
 
+def _ellipse98(
+    payload: bytes,
+) -> tuple[float, float, float, float, float, float, float] | None:
+    """Parse a class-0x98 ellipse p-curve.
+
+    Measured layout (ContouringInstance and RAIL records): centre
+    (cx, cy) in surface parameters, the (1, 1) u32 pair, semi-axes
+    a/b, start angle theta0, an unused slot, the total parameter
+    (2*pi*scale with scale == hypot(a, b) to writer rounding), and
+    the 1.0 marker; an 8-byte writer trailer may follow the marker.
+    A point at parameter t sits at angle theta0 + t/scale.
+    """
+    refs = _references(payload)
+    if refs is None or len(refs[0]) != 1:
+        return None
+    remainder = payload[refs[1] :]
+    if len(remainder) not in (72, 80):
+        return None
+    centre_u, centre_v = struct.unpack_from("<2d", remainder, 0)
+    if struct.unpack_from("<2I", remainder, 16) != (1, 1):
+        return None
+    semi_a, semi_b = struct.unpack_from("<2d", remainder, 24)
+    theta0 = struct.unpack_from("<d", remainder, 40)[0]
+    total = struct.unpack_from("<d", remainder, 56)[0]
+    marker = struct.unpack_from("<d", remainder, 64)[0]
+    if (
+        not all(
+            math.isfinite(value)
+            for value in (centre_u, centre_v, semi_a, semi_b, theta0, total)
+        )
+        or semi_a <= 0.0
+        or semi_b <= 0.0
+        or total <= 0.0
+        or marker != 1.0
+    ):
+        return None
+    scale = total / (2.0 * math.pi)
+    if abs(scale - math.hypot(semi_a, semi_b)) > 1e-6 * scale:
+        return None
+    return centre_u, centre_v, semi_a, semi_b, theta0, scale, total
+
+
+def _ellipse98_points(
+    payload: bytes,
+    surface_id: int,
+    surface_record: tuple[int, bytes],
+    start_parameter: float,
+    end_parameter: float,
+    records: dict[int, tuple[int, bytes]] | None = None,
+) -> tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None:
+    """Evaluate a class-0x98 ellipse p-curve on its plane surface."""
+    refs = _references(payload)
+    if refs is None or refs[0] != [surface_id] or surface_record[0] != PLANE:
+        return None
+    ellipse = _ellipse98(payload)
+    basis = _plane_basis(surface_record[1])
+    if ellipse is None or basis is None:
+        return None
+    if (
+        not math.isfinite(start_parameter)
+        or not math.isfinite(end_parameter)
+        or abs(start_parameter) >= UNBOUNDED_PARAMETER
+        or abs(end_parameter) >= UNBOUNDED_PARAMETER
+        or start_parameter >= end_parameter
+    ):
+        return None
+    centre_u, centre_v, semi_a, semi_b, theta0, scale, _total = ellipse
+    segments = max(
+        1,
+        math.ceil((end_parameter - start_parameter) / scale / _ARC_STEP_RAD - 1e-9),
+    )
+    if segments > MAX_FACE_VERTICES:
+        return None
+    origin, u_axis, v_axis = basis
+    points: list[Vec3] = []
+    for index in range(segments + 1):
+        parameter = start_parameter + (end_parameter - start_parameter) * (
+            index / segments
+        )
+        theta = theta0 + parameter / scale
+        u = centre_u + semi_a * math.cos(theta)
+        v = centre_v + semi_b * math.sin(theta)
+        point = tuple(origin[i] + u * u_axis[i] + v * v_axis[i] for i in range(3))
+        if not all(math.isfinite(value) for value in point):
+            return None
+        points.append(point)
+    return tuple(points), ()
+
+
+def _d2_basis(
+    records: dict[int, tuple[int, bytes]], surface_id: int
+) -> (
+    tuple[
+        Vec3,
+        float,
+        float,
+        float,
+        tuple[float, float, float, float, float, float, float],
+        tuple[Vec3, Vec3, Vec3],
+    ]
+    | None
+):
+    """Parse a class-0xd2 extruded surface with an ellipse profile.
+
+    Measured layout (ContouringInstance): an 80-byte remainder with
+    the unit extrusion direction, (vmin, vmax, 1.0), (0, 0, umax)
+    and the (1, 1) tail pair, referencing one class-0xc0 curve whose
+    single p-curve is a class-0x98 ellipse on a plane. The surface
+    point is profile(u) + v * direction; any other profile kind or
+    tail fails closed.
+    """
+    record = records.get(surface_id)
+    if record is None or record[0] != EXTRUSION:
+        return None
+    refs = _references(record[1])
+    if refs is None or len(refs[0]) != 1:
+        return None
+    remainder = record[1][refs[1] :]
+    if len(remainder) != 80:
+        return None
+    direction = struct.unpack_from("<3d", remainder, 0)
+    v_min, v_max, v_marker = struct.unpack_from("<3d", remainder, 24)
+    u_zero_a, u_zero_b, u_max = struct.unpack_from("<3d", remainder, 48)
+    if (
+        not all(math.isfinite(value) for value in (*direction, v_min, v_max, u_max))
+        or abs(sum(value * value for value in direction) - 1.0) > 1e-9
+        or v_marker != 1.0
+        or not v_min < v_max
+        or u_zero_a != 0.0
+        or u_zero_b != 0.0
+        or u_max <= 0.0
+        or struct.unpack_from("<2I", remainder, 72) != (1, 1)
+    ):
+        return None
+    curve_record = records.get(refs[0][0])
+    if curve_record is None or curve_record[0] != CURVE:
+        return None
+    curve_refs = _references(curve_record[1])
+    if curve_refs is None or len(curve_refs[0]) != 1:
+        return None
+    profile_record = records.get(curve_refs[0][0])
+    if profile_record is None or profile_record[0] != ELLIPSE_PCURVE:
+        return None
+    ellipse = _ellipse98(profile_record[1])
+    profile_refs = _references(profile_record[1])
+    if ellipse is None or profile_refs is None or len(profile_refs[0]) != 1:
+        return None
+    plane_record = records.get(profile_refs[0][0])
+    if plane_record is None or plane_record[0] != PLANE:
+        return None
+    plane_basis = _plane_basis(plane_record[1])
+    if plane_basis is None:
+        return None
+    return direction, v_min, v_max, u_max, ellipse, plane_basis
+
+
+def _d2_point(
+    basis: tuple[
+        Vec3,
+        float,
+        float,
+        float,
+        tuple[float, float, float, float, float, float, float],
+        tuple[Vec3, Vec3, Vec3],
+    ],
+    u: float,
+    v: float,
+) -> Vec3 | None:
+    direction, _v_min, _v_max, _u_max, ellipse, plane_basis = basis
+    centre_u, centre_v, semi_a, semi_b, theta0, scale, _total = ellipse
+    origin, u_axis, v_axis = plane_basis
+    theta = theta0 + u / scale
+    profile_u = centre_u + semi_a * math.cos(theta)
+    profile_v = centre_v + semi_b * math.sin(theta)
+    point = tuple(
+        origin[i] + profile_u * u_axis[i] + profile_v * v_axis[i] + v * direction[i]
+        for i in range(3)
+    )
+    return point if all(math.isfinite(value) for value in point) else None
+
+
 def _surface_uv_point(
-    surface_record: tuple[int, bytes], u: float, v: float
+    surface_record: tuple[int, bytes],
+    u: float,
+    v: float,
+    records: dict[int, tuple[int, bytes]] | None = None,
+    surface_id: int | None = None,
 ) -> tuple[Vec3, Vec2 | None] | None:
     """Evaluate one surface at (u, v); the uv rides along on curved faces."""
     if surface_record[0] == PLANE:
@@ -1070,6 +1287,14 @@ def _surface_uv_point(
         if basis is None:
             return None
         point = _cone_point(basis, u, v)
+        return (point, (u, v)) if point is not None else None
+    if surface_record[0] == EXTRUSION:
+        if records is None or surface_id is None:
+            return None
+        basis = _d2_basis(records, surface_id)
+        if basis is None:
+            return None
+        point = _d2_point(basis, u, v)
         return (point, (u, v)) if point is not None else None
     return None
 
@@ -1171,6 +1396,7 @@ def _spline_a0_points(
     surface_record: tuple[int, bytes],
     start_parameter: float,
     end_parameter: float,
+    records: dict[int, tuple[int, bytes]] | None = None,
 ) -> tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None:
     """Evaluate a class-0xa0 spline p-curve between parameter values.
 
@@ -1198,13 +1424,19 @@ def _spline_a0_points(
         return None
     start_parameter = max(start_parameter, knots[0])
     end_parameter = min(end_parameter, knots[-1])
+    # The t step adapts to the parameter range so long splines
+    # (measured T=138 on the contouring ellipse rim) stay near 128
+    # segments instead of one point per 0.35 t-units; the count is a
+    # function of the shared knots/range only, keeping paired forms
+    # point-identical.
+    t_step = max(0.35, (end_parameter - start_parameter) / 128.0)
     parameters: list[float] = []
     for index in range(len(knots) - 1):
         seg_start = max(start_parameter, knots[index])
         seg_end = min(end_parameter, knots[index + 1])
         if seg_end <= seg_start:
             continue
-        subdivisions = max(1, math.ceil((seg_end - seg_start) / 0.35))
+        subdivisions = max(1, math.ceil((seg_end - seg_start) / t_step))
         first = 1 if parameters else 0
         for step in range(first, subdivisions + 1):
             parameters.append(seg_start + (seg_end - seg_start) * (step / subdivisions))
@@ -1240,7 +1472,7 @@ def _spline_a0_points(
         v = v_coeffs[5]
         for coeff in reversed(v_coeffs[:-1]):
             v = v * fraction + coeff
-        evaluated = _surface_uv_point(surface_record, u, v)
+        evaluated = _surface_uv_point(surface_record, u, v, records, surface_id)
         if evaluated is None:
             return None
         point, uv = evaluated
@@ -1256,6 +1488,7 @@ def _cosine_9b_points(
     surface_record: tuple[int, bytes],
     start_parameter: float,
     end_parameter: float,
+    records: dict[int, tuple[int, bytes]] | None = None,
 ) -> tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None:
     """Evaluate a class-0x9b cosine p-curve (plane/cylinder rims).
 
@@ -1369,7 +1602,7 @@ def _cosine_9b_points(
             step / segments
         )
         u, v = located(parameter)
-        evaluated = _surface_uv_point(surface_record, u, v)
+        evaluated = _surface_uv_point(surface_record, u, v, records, surface_id)
         if evaluated is None:
             return None
         point, uv = evaluated
@@ -1395,9 +1628,14 @@ def _decode_face(
         return None
     surface_id, loop_ids = face_refs[0][0], face_refs[0][1:]
     surface_record = records.get(surface_id)
-    if surface_record is None or surface_record[0] not in (PLANE, CYLINDER, CONE):
+    if surface_record is None or surface_record[0] not in (
+        PLANE,
+        CYLINDER,
+        CONE,
+        EXTRUSION,
+    ):
         return None
-    if surface_record[0] in (CYLINDER, CONE) and len(loop_ids) != 1:
+    if surface_record[0] in (CYLINDER, CONE, EXTRUSION) and len(loop_ids) != 1:
         return None
 
     loops: list[_Face] = []
@@ -1432,11 +1670,41 @@ def _decode_loop(
     else:
         return None
     edge_count = len(edge_refs) // 2
-    if (
-        edge_count < 2
-        or len(loop_record[1]) - loop_refs[1] != tail_bytes + 6 * edge_count
-    ):
+    tail_length = len(loop_record[1]) - loop_refs[1]
+    if edge_count < 2:
         return None
+    if tail_length != tail_bytes + 6 * edge_count:
+        # Measured long loop form on class-0xd2 faces: the standard
+        # 9+6e structured tail followed by the loop's trimmed
+        # (u, v) bounds and a constant trailer (82+6e total).
+        # Accepted only on extrusion surfaces whose bounds are
+        # finite, ordered, and inside the surface ranges.
+        surface_record = records.get(surface_id)
+        if (
+            tail_bytes != 9
+            or tail_length != 82 + 6 * edge_count
+            or surface_record is None
+            or surface_record[0] != EXTRUSION
+        ):
+            return None
+        tail = loop_record[1][loop_refs[1] :]
+        bounds = struct.unpack_from("<4d", tail, 9 + 6 * edge_count)
+        if not all(math.isfinite(value) for value in bounds):
+            return None
+        u_min, v_min, u_max, v_max = bounds
+        if not (0.0 <= u_min < u_max and v_min < v_max):
+            return None
+        basis = _d2_basis(records, surface_id)
+        if basis is not None:
+            _direction, surf_v_min, surf_v_max, surf_u_max, _ellipse, _plane = basis
+            scale = max(1.0, surf_u_max, abs(surf_v_min), abs(surf_v_max))
+            tolerance = 1e-9 * scale
+            if (
+                u_max > surf_u_max + tolerance
+                or v_min < surf_v_min - tolerance
+                or v_max > surf_v_max + tolerance
+            ):
+                return None
 
     edges: list[_Edge] = []
     for pcurve_id, edge_id in zip(edge_refs[::2], edge_refs[1::2], strict=True):
@@ -1537,7 +1805,12 @@ def _decode_edge(
 
     def candidate_surface(candidate_id: int) -> tuple[int, int] | None:
         record = records.get(candidate_id)
-        if record is None or record[0] not in (PCURVE, SPLINE_PCURVE, COSINE_PCURVE):
+        if record is None or record[0] not in (
+            PCURVE,
+            SPLINE_PCURVE,
+            COSINE_PCURVE,
+            ELLIPSE_PCURVE,
+        ):
             return None
         record_refs = _references(record[1])
         if record_refs is None or len(record_refs[0]) != 1:
@@ -1728,18 +2001,26 @@ def _decode_edge(
             PCURVE,
             SPLINE_PCURVE,
             COSINE_PCURVE,
+            ELLIPSE_PCURVE,
         ):
             continue
         candidate_refs = _references(candidate[1])
         if candidate_refs is None or len(candidate_refs[0]) != 1:
             continue
         surface_record = records.get(candidate_refs[0][0])
-        if surface_record is None or surface_record[0] not in (PLANE, CYLINDER, CONE):
+        if surface_record is None or surface_record[0] not in (
+            PLANE,
+            CYLINDER,
+            CONE,
+            EXTRUSION,
+        ):
             continue
         if candidate[0] == PCURVE:
             evaluator = _pcurve96_points
         elif candidate[0] == SPLINE_PCURVE:
             evaluator = _spline_a0_points
+        elif candidate[0] == ELLIPSE_PCURVE:
+            evaluator = _ellipse98_points
         else:
             evaluator = _cosine_9b_points
         points_and_uv = evaluator(
@@ -1748,6 +2029,7 @@ def _decode_edge(
             surface_record,
             start_parameter,
             end_parameter,
+            records,
         )
         if points_and_uv is not None:
             break

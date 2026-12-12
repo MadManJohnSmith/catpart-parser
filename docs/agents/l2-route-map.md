@@ -67,24 +67,27 @@ open family with a measured diagnosis — expected landing
   (`k = 1/R`, exact to ~1e-14 across paired forms), generalized
   cylinder-strip zippers for unequal chains and stepped sides;
   +1 (Jack_Frame, 494v/988t), run `3001e0`, commit `781f5fe`.
+- [Ellipse + extruded surfaces (0x98/0xd2)](../evidence/2026-12-11-e5-planar-body.md):
+  class-0x98 ellipse p-curves (`θ = θ0 + t/scale`, `scale =
+  hypot(a, b)`), class-0xd2 extrusion of an ellipse profile
+  along a unit direction (only the measured `(1, 1)` profile kind
+  ships), long `82+6e` loop tails carrying trimmed bounds,
+  adaptive spline sampling step; +1 (ContouringInstance,
+  346v/688t), run `9a461f`.
 
 ## Frontier (next decision tickets, in order)
 
-1. **Class 0xd2 surfaces** — two faces of the ContouringInstance
-   final body (with class-0x98 companion p-curves and 0xa0 rims,
-   now decodable); question: surface kind from payload + seam
-   vertices of adjacent faces.
-2. **Class 0xf1 surfaces** — four faces of
+1. **Class 0xf1 surfaces** — four faces of
    `SP02_ALPHA_Bague-Vissage-Propu` (and Support-Servo rejects);
    question: identify from payload + adjacent-face seams.
-3. **Remaining plane selectors** (114 B byte 2; rare 106 B bytes)
+2. **Remaining plane selectors** (114 B byte 2; rare 106 B bytes)
    — ambiguous or unsampled layouts; question: resolve from more
    solved straight edges.
-4. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
+3. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
    WT profiles, `PalmDown5motors2`: geometry lives in the compact
    A/B store the exporter does not locate; question: locate without
    inventing extent.
-5. **Missing/empty store parts without E5** (~21): question per
+4. **Missing/empty store parts without E5** (~21): question per
    family whether a nested CATSeeBodyCont/CATXDocLinkCont stream
    carries the geometry in an unlocated form, or the part is
    honestly blank (sketch/toolpath samples).
