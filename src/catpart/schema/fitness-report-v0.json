@@ -92,7 +92,6 @@
           "unavailable",
           "clean",
           "schema-invalid",
-          "not-catia-container",
           "crash",
           "missing-invariant",
           "rate"
@@ -118,7 +117,6 @@
         "unavailable",
         "clean",
         "schema-invalid",
-        "not-catia-container",
         "crash",
         "missing-invariant"
       ],

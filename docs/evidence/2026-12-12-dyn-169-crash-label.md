@@ -15,9 +15,11 @@ exception type as `parse_header`.
 
 ## Historical comparability
 
-The pinned dyn-142 CSV has one `crash` row for the dyn-154 SHA-256. Under the
-new code, that same file is `not-catia-container`; the old report's class
-histogram and the new histogram are therefore not directly comparable. The
+The pinned dyn-142 CSV has one `crash` row for the dyn-154 SHA-256. That SHA
+(`4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2`) occurs
+as one `crash` row in 44 of the 45 committed fitness reports. Under the new
+code, those rows are `not-catia-container`; reverting the label in historical
+reports requires re-emitting those reports and is outside this change. The
 file remains non-clean, so the L1 clean numerator and denominator are
 unchanged. Other classifications and all fitness scores retain their existing
 definitions. Recount old and new CSV/report artifacts with the same code

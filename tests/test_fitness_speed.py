@@ -2,14 +2,15 @@
 
 Two pinned contracts, both measured against the real seams:
 
-1. **Engine parity** — the native engines (``rust``/``fast``) classify
-   and gate-score every A2 fixture variant exactly as the ``python``
-   engine does: same classification vocabulary, same detected_version,
-   same kind, same full L2 record. Error ``detail`` prose is excluded
-   (the never-compared-bite-wise rule, spec §3.2). The parity pins run
-   through :func:`catpart.fitness.speed.compare_sweep_csvs` — the same
-   comparator the sweep CLI ships — and through :func:`run_fitness`
-   on the same mini manifest, both engines, scalar-for-scalar.
+1. **Engine parity** — ``fast`` matches the Python classification
+   vocabulary, and the native ``rust`` engine differs only on the
+   documented short-file refusal label. Both gate-score every A2 fixture
+   variant with the same detected_version, kind and full L2 record. Error
+   ``detail`` prose is excluded (the never-compared-bite-wise rule, spec
+   §3.2). The parity pins run through
+   :func:`catpart.fitness.speed.compare_sweep_csvs` — the same comparator
+   the sweep CLI ships — and through :func:`run_fitness` on the same mini
+   manifest, both engines, scalar-for-scalar.
 
 2. **The cache and the streaming sweep** — a cache hit skips both
    seams but not the digest (it is the key); a changed code digest
@@ -258,12 +259,10 @@ def test_engine_parity_over_every_fixture_variant(tmp_path: Path) -> None:
     assert base_summary["files"] == rust_summary["files"] == fast_summary["files"]
     # The Python L1 runner has a more specific documented-refusal label;
     # the port vocabulary remains unchanged until its own parity change.
-    port_classifications = dict(rust_summary["classifications"])
-    port_classifications.pop("crash", None)
-    port_classifications["not-catia-container"] = base_summary["classifications"].get(
-        "not-catia-container", 0
-    )
-    assert port_classifications == base_summary["classifications"]
+    expected_port_classifications = dict(base_summary["classifications"])
+    expected_port_classifications["crash"] = expected_port_classifications.get("crash", 0) + 1
+    expected_port_classifications.pop("not-catia-container")
+    assert rust_summary["classifications"] == expected_port_classifications
     assert rust_summary["l2_statuses"] == base_summary["l2_statuses"]
     # The fast Python engine shares the runner classification, so it
     # diverges nowhere; only the Rust port (unchanged vocabulary) differs,

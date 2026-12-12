@@ -68,7 +68,8 @@ def build_inspect_report(path: Path) -> dict:
     The file is memory-mapped so the whole-file scans (the container-name
     table over the evidence-validated first 2 MB window; corpus maximum:
     a 375 MB part) never load the payload into RAM. Raises
-    :class:`OSError` for unreadable paths and :class:`ValueError` for
+    :class:`OSError` for unreadable paths and
+    :class:`NotACatiaContainerError` (a :class:`ValueError` subtype) for
     files smaller than the 32-byte header.
     """
     file_size = path.stat().st_size

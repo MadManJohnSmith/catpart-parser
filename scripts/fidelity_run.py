@@ -28,12 +28,14 @@ Diff definitions (§3.2):
 - **L1 slice** (V1): the inspect document is compared by
   parsed-document equality — recursive structural equality, object key
   sets equal, arrays equal in order, numbers equal with the int/float
-  distinction preserved. A failed run is compared by ``error_class``
-  string equality: the Python side's exit 1 on the shipped seam is the
-  fitness class ``crash`` (``runner._classify_file`` maps every inspect
-  exception there; the A2 fixture table pins short-file → crash), and
-  the port's stderr JSON line carries the same single-class L1
-  vocabulary (``bin/fidelity-cli.rs``).
+  distinction preserved. A failed run is compared by refusal on both
+  sides: the Python side's exit 1 on the shipped seam is the fitness
+  class ``crash`` — except the documented non-container refusal,
+  which the Python runner labels ``not-catia-container`` — and the
+  port's stderr JSON line carries the single-class L1 vocabulary
+  (``crash``, ``bin/fidelity-cli.rs``). A twin refusal is a match
+  even though the labels differ by design until the port's own
+  parity change.
 - **L2 export slice** (V2 + V3): the export summary is compared by
   parsed-document equality AND the PLY bytes byte-identical; a failed
   run is compared by ``error_class`` string equality (the geometry
@@ -403,6 +405,20 @@ def first_divergence(py_doc, port_doc, path: str = "$") -> str | None:
     return None
 
 
+def l1_python_error_class(py: SeamResult) -> str:
+    """The Python side's L1 fitness class for a failed inspect run.
+
+    The shipped inspect CLI reports file-level refusals as a plain
+    stderr line (no JSON), so the class is derived from the refusal
+    message: the documented non-container refusal (``NotACatiaContainerError``,
+    a ``ValueError``) maps to ``not-catia-container``; every other
+    exit-1 failure keeps the single ``crash`` class.
+    """
+    if b"not a CATIA V5 container" in py.stderr:
+        return "not-catia-container"
+    return L1_PYTHON_ERROR_CLASS
+
+
 def parse_error_class(seam: SeamResult) -> str | None:
     """The ``error_class`` of the one-JSON-line stderr failure.
 
@@ -453,7 +469,7 @@ def compare_row(py: SeamResult, port: SeamResult, timeout: float) -> tuple[str, 
             return OUTCOME_HARNESS_ERROR, f"port stderr is not an error-class JSON line: {port.stderr[:200]!r}"
         if port_class == L1_PYTHON_ERROR_CLASS:
             return OUTCOME_MATCH, ""
-        return OUTCOME_CLASS_MISMATCH, f"error_class python={L1_PYTHON_ERROR_CLASS} port={port_class}"
+        return OUTCOME_CLASS_MISMATCH, f"error_class python={l1_python_error_class(py)} port={port_class}"
     if py.ok and port.ok:
         py_doc, err = parse_summary(py)
         if err:
@@ -689,7 +705,7 @@ def run_fixture_mode(csv_path: Path, note_path: Path, timeout: float, port_bin: 
             "python_exit": py.exit_code,
             "port_exit": port.exit_code,
             "outcome": outcome,
-            "python_error_class": parse_error_class(py) or (L1_PYTHON_ERROR_CLASS if py.failed else ""),
+            "python_error_class": parse_error_class(py) or (l1_python_error_class(py) if py.failed else ""),
             "port_error_class": parse_error_class(port) or "",
             "ply_equal": ply_equal,
             "first_divergence": divergence,
@@ -1214,7 +1230,7 @@ def run_corpus_mode(csv_path: Path, note_path: Path, split: str, slice_name: str
                     "python_exit": py.exit_code,
                     "port_exit": port.exit_code,
                     "outcome": outcome,
-                    "python_error_class": L1_PYTHON_ERROR_CLASS if py.failed else "",
+                    "python_error_class": l1_python_error_class(py) if py.failed else "",
                     "port_error_class": parse_error_class(port) or "",
                     "ply_equal": "",
                     "first_divergence": divergence,

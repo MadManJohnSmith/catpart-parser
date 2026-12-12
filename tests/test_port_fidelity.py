@@ -120,10 +120,16 @@ def test_port_fidelity_fixture_mode(tmp_path: Path) -> None:
     l1_refusals = [row for row in l1_rows if row["python_exit"] == "1"]
     assert l1_refusals, "the fixture run never exercised the L1 fail-closed path"
     assert all(
-        (row["python_error_class"], row["port_error_class"])
-        in {("crash", "crash"), ("not-catia-container", "crash")}
+        (
+            (row["python_error_class"], row["port_error_class"])
+            == (
+                ("not-catia-container", "crash")
+                if row["row_id"].startswith("short-file|")
+                else ("crash", "crash")
+            )
+        )
         for row in l1_refusals
-    ), "unexpected L1 refusal classification"
+    ), "unexpected L1 refusal classification or short-file label"
     l2_refusals = [row for row in l2_rows if row["python_exit"] == "1"]
     assert l2_refusals, "the fixture run never exercised the L2 fail-closed path"
     known_classes = {
