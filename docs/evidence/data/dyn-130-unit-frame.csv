@@ -1,0 +1,11 @@
+step_file,declared_unit_before,declared_unit_after,unit_scale_before,unit_scale_after,unit_changed,join_scale,unit_clause
+BW-Flooding-compartment-sup,milli,milli,1,1,0,,"SI_UNIT(.MILLI.,.METRE.)"
+BW-section-bow,milli_mixed,milli_mixed,1,1,0,,"SI_UNIT(.CENTI.,.METRE.);SI_UNIT(.MILLI.,.METRE.)"
+MD-Compart-02A-mtu,milli,milli,1,1,0,1.0,"SI_UNIT(.MILLI.,.METRE.)"
+MD-Control-power-room,milli,milli,1,1,0,1.0,"SI_UNIT(.MILLI.,.METRE.)"
+MD-MTU-16V-652-MB81,metre,metre,1000,1000,0,1000.0,"SI_UNIT($,.METRE.)"
+MD-Medio-Stern,milli_mixed,milli_mixed,1,1,0,1.0,"SI_UNIT(.CENTI.,.METRE.);SI_UNIT(.MILLI.,.METRE.)"
+MD-swbd-panel-0A1w,metre,metre,1000,1000,0,1000.0,"SI_UNIT($,.METRE.)"
+VM-vela-Mast,metre,metre,1000,1000,0,1.0,"SI_UNIT($,.METRE.)"
+submarine-Tr-1700-S42-vela-Mast,metre,metre,1000,1000,0,,"SI_UNIT($,.METRE.)"
+TOTAL,,,,,0,mixed,mixed

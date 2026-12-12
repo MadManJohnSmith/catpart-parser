@@ -1,0 +1,13 @@
+metric,value,denominator,fraction
+paired_faces,22307,442668,0.05039216749
+matched_faces,14098,442668,0.03184779564
+matched_strict_faces,14019,442668,0.03166933232
+halfcyl_equivalence_credit,79,442668,0.0001784633179
+mismatch_faces,8209,22307,0.3680010759
+max_matched_if_all_mismatch_fixed,22307,442668,0.05039216749
+paired_solids,2109,20694,0.1019135981
+exported_parts,203,710,0.285915493
+extra_or_missing_faces,83,8209,0.01011085394
+frame_unaligned_faces,4,8209,0.0004872700694
+steps_over_50_halfcyl,0,9,0
+steps_required_for_issue83,5,9,0.5555555556

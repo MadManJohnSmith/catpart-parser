@@ -1,0 +1,4 @@
+catpart_stem,step_files,join_faces,oracle_solids,oracle_matched,components_exported,distinct_assigned_solids,match_min_mm,match_median_mm,match_p90_mm,lattice_full
+Nut-Z04,MD-Control-power-room:352;MD-Medio-Stern:320,672,32,32,32,32,0.2593,0.2593,0.2593,1
+Nut-Z04B,MD-Control-power-room:352;MD-Medio-Stern:320,672,32,32,32,32,0.4201,0.4201,0.4201,1
+MD-Div-nut-Midd,MD-Control-power-room:308;MD-Medio-Stern:280,588,28,28,28,28,0.0000,0.0000,0.0000,0
