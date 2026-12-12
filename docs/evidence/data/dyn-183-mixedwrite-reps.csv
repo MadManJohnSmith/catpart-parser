@@ -1,0 +1,4 @@
+sha256,path,span_index,rep,group_offset,node_pos,law,elem,pts,pts_distinct,pool_walk,distinct,missing_exact,missing,surplus_distinct_minus_elem,rep_class
+bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,model/PalmDown5motors2.CATPart,0,0,219163446,213137404,flat,64538,64538,64538,64539,64539,1,1,1,patron-forzado
+bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,model/PalmDown5motors2.CATPart,0,1,231423721,230035517,flat,14490,14490,14490,14490,14490,0,0,0,absorbed
+bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,model/PalmDown5motors2.CATPart,0,2,235316307,233927005,flat,14493,14493,14493,14493,14493,0,0,0,absorbed
