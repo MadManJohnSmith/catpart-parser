@@ -1,0 +1,17 @@
+scope,cause,oracle_solids,solid_count_status,unmatched_faces,share_of_oracle_faces,oracle_faces_represented_after_recovery
+TOTAL,missing_solid_export,18585,exact_unpaired_oracle_solids,420361,0.9496078325,434459
+TOTAL,mismatch,,not_identifiable_from_committed_csvs,8209,0.01854437185,22307
+PLANE,missing_solid_export,,not_available_by_surface,316842,0.7157553742,330940
+CYLINDRICAL_SURFACE,missing_solid_export,,not_available_by_surface,93012,0.210116837,107110
+CONICAL_SURFACE,missing_solid_export,,not_available_by_surface,3555,0.008030849305,17653
+SPHERICAL_SURFACE,missing_solid_export,,not_available_by_surface,359,0.0008109915332,14457
+TOROIDAL_SURFACE,missing_solid_export,,not_available_by_surface,4031,0.009106147271,18129
+B_SPLINE_SURFACE_WITH_KNOTS,missing_solid_export,,not_available_by_surface,1883,0.004253752248,15981
+UNKNOWN,missing_solid_export,,not_available_by_surface,679,0.001533880922,14777
+PLANE,mismatch,,not_available_by_surface,6767,0.01528685155,20865
+CYLINDRICAL_SURFACE,mismatch,,not_available_by_surface,1439,0.003250743221,15537
+CONICAL_SURFACE,mismatch,,not_available_by_surface,0,0,14098
+SPHERICAL_SURFACE,mismatch,,not_available_by_surface,0,0,14098
+TOROIDAL_SURFACE,mismatch,,not_available_by_surface,0,0,14098
+B_SPLINE_SURFACE_WITH_KNOTS,mismatch,,not_available_by_surface,3,6.777088021e-06,14101
+UNKNOWN,mismatch,,not_available_by_surface,0,0,14098
