@@ -465,6 +465,99 @@ def _plane_basis(payload: bytes) -> tuple[Vec3, Vec3, Vec3] | None:
         u_axis = tuple(sign_u * part for part in u_parts)
         v_axis = tuple(sign_v * part for part in v_parts)
         return origin, u_axis, v_axis  # type: ignore[return-value]
+    if len(payload) == 98 and payload[0] == 0x80:
+        # Partial-axes variant: origin, selector byte, three stored
+        # components, then markers/bounds. The byte selects which
+        # components are stored and which are implicit zeros or a
+        # signed unit axis (fitted on decoded straight edges).
+        origin = struct.unpack_from("<3d", payload, 1)
+        a, b, c, marker = struct.unpack_from("<4d", payload, 26)
+        if not all(math.isfinite(value) for value in (a, b, c)) or marker != 1.0:
+            return None
+        if payload[25] == 14:
+            u_axis, v_axis = (a, 0.0, 0.0), (0.0, b, c)
+        elif payload[25] == 21:
+            u_axis, v_axis = (0.0, a, 0.0), (b, 0.0, c)
+        elif payload[25] == 28:
+            u_axis, v_axis = (a, b, 0.0), (0.0, 0.0, c)
+        elif payload[25] == 35:
+            u_axis, v_axis = (0.0, 0.0, a), (b, c, 0.0)
+        elif payload[25] == 42:
+            u_axis, v_axis = (a, 0.0, b), (0.0, c, 0.0)
+        elif payload[25] == 49:
+            u_axis, v_axis = (0.0, a, b), (c, 0.0, 0.0)
+        else:
+            return None
+        if (
+            not all(math.isfinite(value) for value in origin)
+            or abs(sum(value * value for value in u_axis) - 1.0) > 1e-9
+            or abs(sum(value * value for value in v_axis) - 1.0) > 1e-9
+            or abs(sum(u_axis[i] * v_axis[i] for i in range(3))) > 1e-9
+        ):
+            return None
+        return origin, u_axis, v_axis
+    if len(payload) == 106 and payload[0] == 0x80:
+        # Four stored components with the remaining U/V components
+        # implicit zeros (selector bytes 36/9/18 measured on decoded
+        # straight edges; other selectors fail closed).
+        origin = struct.unpack_from("<3d", payload, 1)
+        a, b, c, d, marker_a, marker_b = struct.unpack_from("<6d", payload, 26)
+        if marker_a != 1.0 or marker_b != 1.0:
+            return None
+        if payload[25] == 36:
+            u_axis, v_axis = (a, b, 0.0), (c, d, 0.0)
+        elif payload[25] == 9:
+            if b != 0.0 or c != 0.0 or abs(a) != 1.0 or d != 1.0:
+                return None
+            u_axis, v_axis = (0.0, a, 0.0), (0.0, 0.0, d)
+        elif payload[25] == 18:
+            if b != 0.0 or c != 0.0 or abs(a) != 1.0 or d != -1.0:
+                return None
+            u_axis, v_axis = (a, 0.0, 0.0), (0.0, 0.0, d)
+        else:
+            return None
+        if (
+            not all(math.isfinite(value) for value in origin)
+            or abs(sum(value * value for value in u_axis) - 1.0) > 1e-9
+            or abs(sum(value * value for value in v_axis) - 1.0) > 1e-9
+            or abs(sum(u_axis[i] * v_axis[i] for i in range(3))) > 1e-9
+        ):
+            return None
+        return origin, u_axis, v_axis
+    if len(payload) == 114 and payload[0] == 0x80 and payload[25] == 32:
+        # Partial-axes variant: U stored in full, V stored in the
+        # xy-plane (z implicit 0), then the two 1.0 markers.
+        origin = struct.unpack_from("<3d", payload, 1)
+        u_axis = struct.unpack_from("<3d", payload, 26)
+        v_axis = (*struct.unpack_from("<2d", payload, 50), 0.0)
+        markers = struct.unpack_from("<2d", payload, 66)
+        if (
+            not all(math.isfinite(value) for value in origin)
+            or markers != (1.0, 1.0)
+            or abs(sum(value * value for value in u_axis) - 1.0) > 1e-9
+            or abs(sum(value * value for value in v_axis) - 1.0) > 1e-9
+            or abs(sum(u_axis[i] * v_axis[i] for i in range(3))) > 1e-9
+        ):
+            return None
+        return origin, u_axis, v_axis
+    if len(payload) == 122 and payload[0] == 0x80 and payload[25] == 0:
+        # Explicit-axes variant: origin, zero byte, U, V, the two
+        # 1.0 markers, then trailing writer fields the basis does
+        # not consume. Orthonormality is enforced fail-closed.
+        origin = struct.unpack_from("<3d", payload, 1)
+        axes = struct.unpack_from("<6d", payload, 26)
+        u_axis, v_axis = axes[:3], axes[3:]
+        markers = struct.unpack_from("<2d", payload, 74)
+        values = (*origin, *u_axis, *v_axis)
+        if (
+            not all(math.isfinite(value) for value in values)
+            or markers != (1.0, 1.0)
+            or abs(sum(value * value for value in u_axis) - 1.0) > 1e-9
+            or abs(sum(value * value for value in v_axis) - 1.0) > 1e-9
+            or abs(sum(u_axis[i] * v_axis[i] for i in range(3))) > 1e-9
+        ):
+            return None
+        return origin, u_axis, v_axis
     if len(payload) != 121 or payload[0] != 0x80:
         return None
     values = struct.unpack_from("<15d", payload, 1)
@@ -905,15 +998,49 @@ def _decode_edge(
     # full wall height while the trimmed paired values stop at
     # the intermediate floor vertex.
     attempts: list[tuple[int, float, float]] = []
-    # Two-reference records carry one value per referencing form;
-    # the forms agree to writer rounding (1 ulp on the measured
-    # cone rims), so the fail-closed guard is tolerance-based, not
-    # exact: gross disagreement stays rejected.
-    for values in (start_values, end_values):
-        if len(values) == 2:
-            first, second = tuple(values.values())
-            if abs(first - second) > 1e-9 * max(1.0, abs(first), abs(second)):
-                return None
+    # Two-reference records carry one value per referencing form.
+    # The forms agree only up to measurable equivalences: exact
+    # agreement (to writer rounding, 1 ulp on cone rims), a whole
+    # number of surface turns (PCB-Coiffe rims: the arc form's
+    # parameter sits one full turn from the curve's), or — when no
+    # curved candidate can be driven by the other form's values —
+    # a constant origin offset between the two forms
+    # (Support-Servo straight edges). Anything else stays rejected.
+    if len(start_values) == 2 and len(end_values) == 2:
+        start_pair = tuple(start_values.values())
+        end_pair = tuple(end_values.values())
+        d_start = abs(start_pair[0] - start_pair[1])
+        d_end = abs(end_pair[0] - end_pair[1])
+        scale = max(1.0, *(abs(v) for v in (*start_pair, *end_pair)))
+        tolerance = 1e-9 * scale
+        periods: list[float] = []
+        has_curved = False
+        for candidate_id in flattened_refs:
+            surface = candidate_surface(candidate_id)
+            if surface is None:
+                continue
+            surface_id, surface_class = surface
+            if surface_class == CYLINDER:
+                has_curved = True
+                basis = _cylinder_basis(records[surface_id][1])
+                if basis is not None:
+                    periods.append(2.0 * math.pi * basis[3])
+            elif surface_class == CONE:
+                has_curved = True
+                cone_basis = _cone_basis(records[surface_id][1])
+                if cone_basis is not None:
+                    periods.append(2.0 * math.pi * cone_basis[6])
+        agrees = d_start <= tolerance and d_end <= tolerance
+        if not agrees:
+            agrees = any(
+                abs(d_start - round(d_start / period) * period) <= tolerance
+                and abs(d_end - round(d_end / period) * period) <= tolerance
+                for period in periods
+            )
+        if not agrees and not has_curved:
+            agrees = abs(d_start - d_end) <= tolerance
+        if not agrees:
+            return None
     for candidate_id in candidate_order:
         start_parameter = start_values.get(candidate_id)
         end_parameter = end_values.get(candidate_id)

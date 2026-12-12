@@ -382,3 +382,49 @@ transition — `CATIA1/Part2` (96 vertices / 192 triangles) — zero
 pass-to-fail, and zero triangle/vertex-count changes on
 already-passing Dev parts. The report is
 [`fitness/reports/20261212T002047Z-17fe99.json`](../../fitness/reports/20261212T002047Z-17fe99.json).
+
+## Addendum (2026-12-12): remaining plane forms and dual-parameter offsets
+
+The other class-0xc8 payload lengths share the same skeleton —
+origin, selector byte, stored axis components, markers, bounds —
+with per-length layouts fitted on decoded straight edges whose
+endpoints come from paired forms (the same solver used for the
+90-byte form):
+
+- 122 B: U and V stored in full after a zero byte (3,598 of 3,602
+  census records orthonormal; the rest fail closed).
+- 98 B: three stored components with the remaining components
+  implicit per selector byte (14/21/28/35/42/49); orthonormality
+  enforced after reconstruction.
+- 106 B: four stored components (selector 36: U/V in the xy-plane;
+  9/18: single-axis U with V on z). Other selectors fail closed.
+- 114 B: selector 32 only (U in full, V in the xy-plane); the
+  selector-2 layout is ambiguous in the fitted cases and stays
+  undecoded.
+
+The two-reference parameter guard learned the remaining
+equivalences: dual values may differ by a whole number of surface
+turns (PCB-Coiffe's arc form sits exactly one full turn, 2πR, from
+the curve form) or, when no curved candidate can be driven by the
+other form's values, by a constant origin offset
+(Support-Servo's plane-to-plane straight edges). Gross or
+non-constant disagreement on curved candidates stays rejected —
+the pocket axial edges measure why (a paired form's values fed
+into the loop's own form shift endpoints by the form offset).
+
+Validation: `SP02_BETA_PCB-Coiffe` decodes closed (252 vertices /
+516 triangles; 1.6 × 48.47 × 70 mm plate, volume 4288.58 mm³).
+Corpus sweep before acceptance: exactly that one additional Dev
+failure decodes; already-passing files are unaffected (the E5
+route remains the last fallback).
+
+### Full-run acceptance of the remaining plane forms
+
+Run `20261212T003327Z-00bbf7` was accepted against baseline
+`20261212T002047Z-17fe99` (same corpus digest, Python engine,
+`include_exact_step=False`): Dev L2 **1,277/1,381 (92.47%)**,
+held-out-v1 61/61. The per-SHA join found exactly one fail-to-pass
+transition — `SP02_BETA_PCB-Coiffe` — zero pass-to-fail, and zero
+triangle/vertex-count changes on already-passing Dev parts. The
+report is
+[`fitness/reports/20261212T003327Z-00bbf7.json`](../../fitness/reports/20261212T003327Z-00bbf7.json).
