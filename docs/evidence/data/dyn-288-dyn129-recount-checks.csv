@@ -1,0 +1,77 @@
+check_id,category,description,expected,observed,result
+D288-001,population,census columns,sha256;split;path;kind;l1_status;l2_status;failed_check;error_class;disposition;e5_records;e5_linked_bodies;e5_winner_faces;e5_winner_surface_classes;e5_f1_kinds;f1_kind1_seam_identity;e5_first_blocker;detector_does_not_discriminate,sha256;split;path;kind;l1_status;l2_status;failed_check;error_class;disposition;e5_records;e5_linked_bodies;e5_winner_faces;e5_winner_surface_classes;e5_f1_kinds;f1_kind1_seam_identity;e5_first_blocker;detector_does_not_discriminate,MATCH
+D288-002,population,census rows,103,103,MATCH
+D288-003,population,distinct sha256,103,103,MATCH
+D288-004,population,rows sorted by sha256,True,True,MATCH
+D288-005,population,all rows dev split,103,103,MATCH
+D288-006,population,L2 failure rows,101,101,MATCH
+D288-007,population,L1 non-clean rows,6,6,MATCH
+D288-008,population,L1/L2 overlap rows,4,4,MATCH
+D288-009,population,L1 union L2 = census rows,103,103,MATCH
+D288-010,disposition,reference-plane-only rows,39,39,MATCH
+D288-011,disposition,store-ausente rows,25,25,MATCH
+D288-012,disposition,no-e5-geometry rows,21,21,MATCH
+D288-013,disposition,e5-candidate-no-link rows,10,10,MATCH
+D288-014,disposition,e5-candidate-0xf1 rows,2,2,MATCH
+D288-015,disposition,stub rows,6,6,MATCH
+D288-016,disposition,dispositions partition the census,103,103,MATCH
+D288-017,disposition,distinct disposition classes,6,6,MATCH
+D288-018,disposition,every row carries a detector-limit line,103,103,MATCH
+D288-019,disposition,one detector-limit line per class,6,6,MATCH
+D288-020,l1,missing-invariant failures,5,5,MATCH
+D288-021,l1,crash failures,1,1,MATCH
+D288-022,l1,L1 failures with stub disposition,6,6,MATCH
+D288-023,l1,L1 failures with magic_ok=no,6,6,MATCH
+D288-024,l1,census magic_ok=no set equals stub set,True,True,MATCH
+D288-025,l1,manifest dev rows,1751,1751,MATCH
+D288-026,l1,manifest dev magic_ok=yes,1745,1745,MATCH
+D288-027,l1,manifest dev magic_ok=no,6,6,MATCH
+D288-028,l1,L1 clean/total derived from manifest,1745/1751,1745/1751,MATCH
+D288-029,l1,L1 total if the 6 stubs are excluded,1745/1745,1745/1745,MATCH
+D288-030,l2_cause,empty-mesh failures,72,72,MATCH
+D288-031,l2_cause,missing-geometry-store failures,19,19,MATCH
+D288-032,l2_cause,empty-geometry-store failures,10,10,MATCH
+D288-033,l2_cause,store errors (missing + empty),29,29,MATCH
+D288-034,l2_cause,causes partition the failures,101,101,MATCH
+D288-035,l2_cause,rows with both failed_check and error_class,0,0,MATCH
+D288-036,l2_cause,rows with neither failed_check nor error_class,0,0,MATCH
+D288-037,l2_denominator,manifest dev kind=part (L2 denominator),1381,1381,MATCH
+D288-038,l2_denominator,L2 pass derived as denominator - failures,1280,1280,MATCH
+D288-039,l2_denominator,L2 Dev rate derived from the CSVs,1280/1381,1280/1381,MATCH
+D288-040,reference_join,reference-plane-only verdict rows,44,44,MATCH
+D288-041,reference_join,those rows are all L2 failures in the census,44,44,MATCH
+D288-042,reference_join,reference-plane-only rows present in the census,44,44,MATCH
+D288-043,reference_join,joined rows with reference-plane-only disposition,39,39,MATCH
+D288-044,reference_join,joined rows with store-ausente disposition,5,5,MATCH
+D288-045,reference_join,joined store-ausente rows are empty-geometry-store,5,5,MATCH
+D288-046,reference_join,census reference-plane-only rows all carry the verdict,39,39,MATCH
+D288-047,ceiling,documented negatives: reference-plane-only,44,44,MATCH
+D288-048,ceiling,documented negatives: stub,4,4,MATCH
+D288-049,ceiling,documented-negative stubs are kind=not-a-catpart,4,4,MATCH
+D288-050,ceiling,reference/stub overlap,0,0,MATCH
+D288-051,ceiling,documented negatives total,48,48,MATCH
+D288-052,ceiling,honest L2 ceiling numerator,1333,1333,MATCH
+D288-053,ceiling,honest L2 ceiling,1333/1381,1333/1381,MATCH
+D288-054,ceiling,honest L2 ceiling percent (1dp),96.5,96.5,MATCH
+D288-055,ceiling,remaining open failures,53,53,MATCH
+D288-056,ceiling,remaining e5-candidate-0xf1,2,2,MATCH
+D288-057,ceiling,remaining e5-candidate-no-link,10,10,MATCH
+D288-058,ceiling,remaining no-e5-geometry,21,21,MATCH
+D288-059,ceiling,remaining non-reference store-ausente,20,20,MATCH
+D288-060,ceiling,remaining breakdown sums to 53,53,53,MATCH
+D288-061,ceiling,pass + remaining equals ceiling,1333,1333,MATCH
+D288-062,f1,Support-Servo winner faces,45,45,MATCH
+D288-063,f1,Support-Servo surface classes,0xc8:16;0xc9:18;0xf1:11,0xc8:16;0xc9:18;0xf1:11,MATCH
+D288-064,f1,Support-Servo 0xf1 kinds,1:6;2:3;3:2,1:6;2:3;3:2,MATCH
+D288-065,f1,Support-Servo kind-1 seam identity,pairs=1;match=1;worst=0,pairs=1;match=1;worst=0,MATCH
+D288-066,f1,Support-Servo edge blockers,edge-pc-0x96:11;edge-pc-0x97:4;edge-pc-0xa0:2,edge-pc-0x96:11;edge-pc-0x97:4;edge-pc-0xa0:2,MATCH
+D288-067,f1,Bague winner faces,17,17,MATCH
+D288-068,f1,Bague surface classes,0xc8:3;0xc9:10;0xf1:4,0xc8:3;0xc9:10;0xf1:4,MATCH
+D288-069,f1,Bague 0xf1 kinds,2:4,2:4,MATCH
+D288-070,f1,Bague edge blockers,edge-pc-0x96:2;edge-pc-0x97:2,edge-pc-0x96:2;edge-pc-0x97:2,MATCH
+D288-071,f1,both 0xf1 rows have a linked winner body,2,2,MATCH
+D288-072,internal,no-e5-geometry rows have e5_records=0,21,21,MATCH
+D288-073,internal,"e5-candidate-no-link rows: no linked body, records>0",10,10,MATCH
+D288-074,internal,reference-plane-only rows have no linked body,39,39,MATCH
+D288-075,internal,stub rows have e5_records=0,6,6,MATCH
+D288-076,internal,store-ausente rows carry a store error_class,25,25,MATCH
