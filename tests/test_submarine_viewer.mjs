@@ -52,6 +52,6 @@ test("rejects duplicate part names that would alias catalog geometry", () => {
 test("viewer links directly to the hosted S42 mesh preview without requiring a local folder", () => {
   const html = readFileSync(new URL("../site/viewer/viewer.html", import.meta.url), "utf8");
   assert.match(html, /href="\?flatAssembly=assets\/s42\/assembly\.json"/);
-  assert.match(html, /Open full S42 mesh preview/);
+  assert.match(html, /Open S42 submarine mesh preview/);
   assert.match(html, /Open a local S42 folder/);
 });
