@@ -1,7 +1,8 @@
 # Build VM (`cloud-build`)
 
-Heavy builds and test suites can run on a GCP spot VM (`c2d-highcpu-32`:
-32 vCPU, 62 GiB, Ubuntu 26.04) instead of the local hosts. On gallifrey, the
+Heavy builds and test suites run by default on a GCP spot VM (`c2d-highcpu-32`:
+32 vCPU, 62 GiB, Ubuntu 26.04) instead of the local hosts (`AGENTS.md`,
+"Build VM", lists the exceptions). On gallifrey, the
 exact-STEP plan of 2026-12-06 had to cap the gate at `MemoryMax=8G` and
 `CARGO_BUILD_JOBS=2`. The VM does not need those caps.
 
