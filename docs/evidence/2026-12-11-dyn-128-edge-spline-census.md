@@ -174,7 +174,7 @@ Reached deviation (from the raise detail):
   `max_mm` envelopes are 1e-7 to 5e-4 mm. The step can leave the local
   patch entirely; the huge residuals are divergence, not a tight
   tolerance.
-* `spline-not-reached`: worst 898 to 6808 mm with 361-390 control points.
+* `spline-not-reached`: worst 898 to 6808 mm with 313-364 control points. (Range corrected 2026-12-12 per dyn-164 recount audit.)
   The interpolated spline overshoots far from the surfaces; this is an
   interpolation-stability failure near the data-point cap, not a
   shortfall of the tolerance.
