@@ -1,0 +1,168 @@
+check_id,category,description,expected,observed,result
+C001,file_hash,dyn-128-phase2-cohort.csv sha256,386b3bd5084b37a1ea4bc2d127317b82c348147d6face1169d9b007d0c445a04,386b3bd5084b37a1ea4bc2d127317b82c348147d6face1169d9b007d0c445a04,MATCH
+C002,file_hash,dyn-128-phase2-regression.csv sha256,e0b521cbbefa2ca02e592e727e3c84a396e83afe78ea3c5c642c591e467f64b6,e0b521cbbefa2ca02e592e727e3c84a396e83afe78ea3c5c642c591e467f64b6,MATCH
+C003,file_hash,dyn-128-phase2-classes.csv sha256,4cce6485c7be321045c354504d20178abdcacce6b2538aaa99e4fad92f786bc1,4cce6485c7be321045c354504d20178abdcacce6b2538aaa99e4fad92f786bc1,MATCH
+C004,file_hash,dyn-128-phase2-summary.csv sha256,2c25568d3eea77d0e9dc08373a050f61cbbad7beb2d8d70f083ccda5b704b32c,2c25568d3eea77d0e9dc08373a050f61cbbad7beb2d8d70f083ccda5b704b32c,MATCH
+C005,schema,cohort has the required columns,True,True,MATCH
+C006,schema,regression has the required columns,True,True,MATCH
+C007,schema,classes has the required columns,True,True,MATCH
+C008,schema,summary has the required columns,True,True,MATCH
+C009,population,cohort rows,134,134,MATCH
+C010,population,cohort unique sha256,134,134,MATCH
+C011,population,cohort rows sorted by sha256,True,True,MATCH
+C012,population,cohort sha256 set == dyn-125 emitter_refused/edge-spline-exceeded,True,True,MATCH
+C013,population,dyn-125 cohort selection size,134,134,MATCH
+C014,population,regression rows,150,150,MATCH
+C015,population,regression unique sha256,150,150,MATCH
+C016,population,regression rows sorted by sha256,True,True,MATCH
+C017,population,regression sha256 list == first 150 dyn-125 exact_ok,True,True,MATCH
+C018,population,classes rows,6,6,MATCH
+C019,population,classes cover the six named failure classes,True,True,MATCH
+C020,population,summary rows,32,32,MATCH
+C021,population,summary metric names unique,32,32,MATCH
+C022,population,cohort dyn125_status all emitter_refused,134,134,MATCH
+C023,population,cohort dyn125_cause all edge-spline-exceeded,134,134,MATCH
+C024,arms,dyn-125 before exact_ok,0,0,MATCH
+C025,arms,same-base before exact_ok,11,11,MATCH
+C026,arms,D1-only exact_ok,30,30,MATCH
+C027,arms,D1+D2 after exact_ok,34,34,MATCH
+C028,arms,gained vs same-base,23,23,MATCH
+C029,arms,lost vs same-base,0,0,MATCH
+C030,arms,gained vs dyn-125,34,34,MATCH
+C031,arms,gained by D1,19,19,MATCH
+C032,arms,gained by D2 over D1,4,4,MATCH
+C033,arms,lost by D1,0,0,MATCH
+C034,arms,lost by D2 over D1,0,0,MATCH
+C035,arms,after = before + gained - lost,34,34,MATCH
+C036,arms,D1 = before + gained by D1,30,30,MATCH
+C037,arms,after = D1 + gained by D2,34,34,MATCH
+C038,status,same-base before emitter_refused,123,123,MATCH
+C039,status,same-base before status cells sum to cohort,134,134,MATCH
+C040,status,D1-only emitter_refused,98,98,MATCH
+C041,status,D1-only validation_failed,6,6,MATCH
+C042,status,D1-only status cells sum to cohort,134,134,MATCH
+C043,status,after emitter_refused,87,87,MATCH
+C044,status,after validation_failed,13,13,MATCH
+C045,status,after error,0,0,MATCH
+C046,status,after status cells sum to cohort,134,134,MATCH
+C047,residual,after edge-spline-exceeded,86,86,MATCH
+C048,residual,after corner-refit-shift-exceeded,1,1,MATCH
+C049,residual,after timeout,0,0,MATCH
+C050,residual,after rule1 failed,10,10,MATCH
+C051,residual,after rule2 failed,1,1,MATCH
+C052,residual,after rule3 failed,1,1,MATCH
+C053,residual,after worker restart,1,1,MATCH
+C054,residual,after empty refusal,34,34,MATCH
+C055,residual,after refusal buckets sum to cohort,134,134,MATCH
+C056,residual,emitter_refused = edge-spline + corner-refit,87,87,MATCH
+C057,residual,validation_failed = rule1 + rule2 + rule3 + worker,13,13,MATCH
+C058,classes,interpolation-singular before edges,37,37,MATCH
+C059,classes,interpolation-singular after edges,20,20,MATCH
+C060,classes,interpolation-singular delta edges,-17,-17,MATCH
+C061,classes,interpolation-singular before parts,7,7,MATCH
+C062,classes,interpolation-singular after parts,12,12,MATCH
+C063,classes,interpolation-singular delta parts,5,5,MATCH
+C064,classes,newton-diverged before edges,0,0,MATCH
+C065,classes,newton-diverged after edges,0,0,MATCH
+C066,classes,newton-diverged delta edges,0,0,MATCH
+C067,classes,newton-diverged before parts,0,0,MATCH
+C068,classes,newton-diverged after parts,0,0,MATCH
+C069,classes,newton-diverged delta parts,0,0,MATCH
+C070,classes,newton-stalled before edges,314,314,MATCH
+C071,classes,newton-stalled after edges,78,78,MATCH
+C072,classes,newton-stalled delta edges,-236,-236,MATCH
+C073,classes,newton-stalled before parts,75,75,MATCH
+C074,classes,newton-stalled after parts,23,23,MATCH
+C075,classes,newton-stalled delta parts,-52,-52,MATCH
+C076,classes,refinement-not-converged before edges,823,823,MATCH
+C077,classes,refinement-not-converged after edges,901,901,MATCH
+C078,classes,refinement-not-converged delta edges,78,78,MATCH
+C079,classes,refinement-not-converged before parts,88,88,MATCH
+C080,classes,refinement-not-converged after parts,77,77,MATCH
+C081,classes,refinement-not-converged delta parts,-11,-11,MATCH
+C082,classes,refinement-stagnated before edges,0,0,MATCH
+C083,classes,refinement-stagnated after edges,1,1,MATCH
+C084,classes,refinement-stagnated delta edges,1,1,MATCH
+C085,classes,refinement-stagnated before parts,0,0,MATCH
+C086,classes,refinement-stagnated after parts,1,1,MATCH
+C087,classes,refinement-stagnated delta parts,1,1,MATCH
+C088,classes,spline-not-reached before edges,15,15,MATCH
+C089,classes,spline-not-reached after edges,20,20,MATCH
+C090,classes,spline-not-reached delta edges,5,5,MATCH
+C091,classes,spline-not-reached before parts,5,5,MATCH
+C092,classes,spline-not-reached after parts,7,7,MATCH
+C093,classes,spline-not-reached delta parts,2,2,MATCH
+C094,classes,interpolation-singular gained parts,0,0,MATCH
+C095,classes,newton-diverged gained parts,0,0,MATCH
+C096,classes,newton-stalled gained parts,22,22,MATCH
+C097,classes,refinement-not-converged gained parts,8,8,MATCH
+C098,classes,refinement-stagnated gained parts,0,0,MATCH
+C099,classes,spline-not-reached gained parts,0,0,MATCH
+C100,classes,gained_parts column sums past the 23 gains,30,30,MATCH
+C101,census,before edges (classes sum),1189,1189,MATCH
+C102,census,after edges (classes sum),1020,1020,MATCH
+C103,census,before edges == cohort per-part sum,1189,1189,MATCH
+C104,census,after edges == cohort per-part sum,1020,1020,MATCH
+C105,census,edge delta,169,169,MATCH
+C106,census,before parts with failures,120,120,MATCH
+C107,census,after parts with failures,86,86,MATCH
+C108,census,part delta,34,34,MATCH
+C109,census,before parts union over classes,120,120,MATCH
+C110,census,after parts union over classes,86,86,MATCH
+C111,census,before class names are all known,True,True,MATCH
+C112,census,after class names are all known,True,True,MATCH
+C113,census,before edges > 0 iff class names present,True,True,MATCH
+C114,census,after edges > 0 iff class names present,True,True,MATCH
+C115,regression,dyn-125 status all exact_ok,150,150,MATCH
+C116,regression,after status all exact_ok,150,150,MATCH
+C117,regression,retained,150,150,MATCH
+C118,regression,lost,0,0,MATCH
+C119,regression,after refusal empty,150,150,MATCH
+C120,regression,after_rule1_ok on all rows,150,150,MATCH
+C121,regression,after_rule2_ok on all rows,150,150,MATCH
+C122,regression,after_rule3_ok on all rows,150,150,MATCH
+C123,regression,after max_vertex_dist_mm within the 1e-3 bound,True,True,MATCH
+C124,row_flags,gained_vs_same_base flag matches the statuses,True,True,MATCH
+C125,row_flags,lost_vs_same_base flag matches the statuses,True,True,MATCH
+C126,row_flags,gained_vs_dyn125 flag matches the statuses,True,True,MATCH
+C127,row_flags,every gained part has zero after failing edges,True,True,MATCH
+C128,row_flags,every after exact_ok part passes rules 1/2/3,34,34,MATCH
+C129,row_flags,every after exact_ok part has n_solids,34,34,MATCH
+C130,row_flags,every after exact_ok part has empty refusal,34,34,MATCH
+C131,row_flags,every non-exact after part has a refusal,100,100,MATCH
+C132,row_flags,rule cells present exactly on validated parts,True,True,MATCH
+C133,row_flags,exact_ok max_vertex_dist_mm within the 1e-3 bound,True,True,MATCH
+C134,row_flags,exact_ok rel_volume_err within its volume tolerance,True,True,MATCH
+C135,d2,D2-only gains carry both newton-stalled and refinement-not-converged,4,4,MATCH
+C136,summary_cell,cohort_parts equals the independent recount,134,134,MATCH
+C137,summary_cell,dyn125_before_exact_ok equals the independent recount,0,0,MATCH
+C138,summary_cell,same_base_before_exact_ok equals the independent recount,11,11,MATCH
+C139,summary_cell,after_exact_ok equals the independent recount,34,34,MATCH
+C140,summary_cell,gained_vs_same_base equals the independent recount,23,23,MATCH
+C141,summary_cell,lost_vs_same_base equals the independent recount,0,0,MATCH
+C142,summary_cell,gained_vs_dyn125 equals the independent recount,34,34,MATCH
+C143,summary_cell,d1_only_exact_ok equals the independent recount,30,30,MATCH
+C144,summary_cell,gained_d1_vs_same_base equals the independent recount,19,19,MATCH
+C145,summary_cell,gained_d2_over_d1 equals the independent recount,4,4,MATCH
+C146,summary_cell,lost_d1_vs_same_base equals the independent recount,0,0,MATCH
+C147,summary_cell,lost_d2_over_d1 equals the independent recount,0,0,MATCH
+C148,summary_cell,after_emitter_refused equals the independent recount,87,87,MATCH
+C149,summary_cell,after_validation_failed equals the independent recount,13,13,MATCH
+C150,summary_cell,after_error equals the independent recount,0,0,MATCH
+C151,summary_cell,same_base_before_emitter_refused equals the independent recount,123,123,MATCH
+C152,summary_cell,d1_only_emitter_refused equals the independent recount,98,98,MATCH
+C153,summary_cell,d1_only_validation_failed equals the independent recount,6,6,MATCH
+C154,summary_cell,after_edge_spline_exceeded equals the independent recount,86,86,MATCH
+C155,summary_cell,after_corner_refit_shift_exceeded equals the independent recount,1,1,MATCH
+C156,summary_cell,after_timeout equals the independent recount,0,0,MATCH
+C157,summary_cell,after_rule1_failed equals the independent recount,10,10,MATCH
+C158,summary_cell,after_rule2_failed equals the independent recount,1,1,MATCH
+C159,summary_cell,after_rule3_failed equals the independent recount,1,1,MATCH
+C160,summary_cell,after_worker_failed equals the independent recount,1,1,MATCH
+C161,summary_cell,census_before_edges equals the independent recount,1189,1189,MATCH
+C162,summary_cell,census_after_edges equals the independent recount,1020,1020,MATCH
+C163,summary_cell,census_before_parts_with_failures equals the independent recount,120,120,MATCH
+C164,summary_cell,census_after_parts_with_failures equals the independent recount,86,86,MATCH
+C165,summary_cell,regression_sample_parts equals the independent recount,150,150,MATCH
+C166,summary_cell,regression_retained equals the independent recount,150,150,MATCH
+C167,summary_cell,regression_lost equals the independent recount,0,0,MATCH
