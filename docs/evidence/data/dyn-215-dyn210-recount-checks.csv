@@ -1,0 +1,137 @@
+check_id,category,description,expected,observed,result
+C001,population,dyn-168 rows,42,42,MATCH
+C002,population,"unique (stage,metric) pairs",42,42,MATCH
+C003,population,rows in stage composite-decode,1,1,MATCH
+C004,population,rows in stage facet-scan,1,1,MATCH
+C005,population,rows in stage fallback,1,1,MATCH
+C006,population,rows in stage file,2,2,MATCH
+C007,population,rows in stage full-export,1,1,MATCH
+C008,population,rows in stage locator,4,4,MATCH
+C009,population,rows in stage mesh,7,7,MATCH
+C010,population,rows in stage mixedwrite-absorption,9,9,MATCH
+C011,population,rows in stage pool-decoder,5,5,MATCH
+C012,population,rows in stage shadow-waiver,9,9,MATCH
+C013,population,rows in stage store-export,2,2,MATCH
+C014,population,per-stage counts sum to total,42,42,MATCH
+C015,file,sha256,bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,MATCH
+C016,file,path basename,PalmDown5motors2.CATPart,PalmDown5motors2.CATPart,MATCH
+C017,file,manifest rows with dyn-168 sha256,1,1,MATCH
+C018,file,manifest size_bytes == CSV bytes,237851950,237851950,MATCH
+C019,file,manifest path,model/PalmDown5motors2.CATPart,model/PalmDown5motors2.CATPart,MATCH
+C020,file,CSV path ends with manifest local_path,True,True,MATCH
+C021,file,manifest split,dev,dev,MATCH
+C022,locator,valid_blocks detail sums to value,11,11,MATCH
+C023,locator,valid block kinds,11,11,MATCH
+C024,locator,CATStdCont blocks,1,1,MATCH
+C025,locator,catstdcont_blocks value,1,1,MATCH
+C026,locator,body_bytes == body_hi-body_lo,24685851,24685851,MATCH
+C027,locator,body_bytes (ticket figure),24685851,24685851,MATCH
+C028,locator,block_start == catstdcont detail offset,213135957,213135957,MATCH
+C029,locator,block_start < origin < body_lo < body_hi <= file bytes,True,True,MATCH
+C030,locator,d8_outer < file bytes,True,True,MATCH
+C031,locator,span located under shipped law,located/shipped,located/shipped,MATCH
+C032,pool,pool_groups value == parsed groups,3,3,MATCH
+C033,pool,sum of group counts == pool_vertices,93522,93522,MATCH
+C034,pool,pool_vertices (ticket figure),93522,93522,MATCH
+C035,pool,group offsets strictly increasing,True,True,MATCH
+C036,pool,group offsets inside located body,True,True,MATCH
+C037,pool,wrapper kinds sum to value,9,9,MATCH
+C038,pool,0106 wrappers == pool groups,3,3,MATCH
+C039,pool,has_composite_space,True,True,MATCH
+C040,pool,vertex_records_in_body - pool_vertices (records outside groups),8,8,MATCH
+C041,facet,clean facet scan skipped,composite-space,composite-space,MATCH
+C042,absorption,flat pool vertices == pool_vertices walked,93522,93522,MATCH
+C043,absorption,distinct_pool_vertices (ticket figure),93518,93518,MATCH
+C044,absorption,walked - distinct gap,4,4,MATCH
+C045,absorption,rep0 distinct == group walk count (no within-group dups),64539,64539,MATCH
+C046,absorption,rep0 group offset matches pool group,219163446,219163446,MATCH
+C047,absorption,rep0 pts == elem,64538,64538,MATCH
+C048,absorption,rep0 distinct-elem == missing,1,1,MATCH
+C049,absorption,rep0 write_count == 3*elem,193614,193614,MATCH
+C050,absorption,rep1 distinct == group walk count (no within-group dups),14490,14490,MATCH
+C051,absorption,rep1 group offset matches pool group,231423721,231423721,MATCH
+C052,absorption,rep1 pts == elem,14490,14490,MATCH
+C053,absorption,rep1 distinct-elem == missing,0,0,MATCH
+C054,absorption,rep1 write_count == 3*elem,43470,43470,MATCH
+C055,absorption,rep2 distinct == group walk count (no within-group dups),14493,14493,MATCH
+C056,absorption,rep2 group offset matches pool group,235316307,235316307,MATCH
+C057,absorption,rep2 pts == elem,14493,14493,MATCH
+C058,absorption,rep2 distinct-elem == missing,0,0,MATCH
+C059,absorption,rep2 write_count == 3*elem,43479,43479,MATCH
+C060,absorption,sum(per-rep distinct) == flat walked,93522,93522,MATCH
+C061,absorption,sum(per-rep distinct) - global distinct (cross-group dups),4,4,MATCH
+C062,absorption,total missing across reps,1,1,MATCH
+C063,absorption,rep0 elem/distinct/missing (ticket figures),64538/64539/1,64538/64539/1,MATCH
+C064,absorption,token_nodes,6,6,MATCH
+C065,absorption,undecoded token-node rows,3,3,MATCH
+C066,absorption,undecoded rows all table-law failures,3,3,MATCH
+C067,absorption,error text names 1 of 93518 absent,True,True,MATCH
+C068,errors,store-export and composite-decode error_class agree,undecoded-variant,undecoded-variant,MATCH
+C069,errors,store-export and composite-decode details identical,True,True,MATCH
+C070,errors,store-export verdict raised / full-export exported,raised/exported,raised/exported,MATCH
+C071,missing_vertex,walk index inside rep0 group,True,True,MATCH
+C072,missing_vertex,CSV NOISE_REL == composite.py NOISE_REL,1e-05,1e-05,MATCH
+C073,missing_vertex,best tol > NOISE_REL,True,True,MATCH
+C074,missing_vertex,tol_best_rel rounds to dyn-168 headline 2.15e-05,2.15e-05,2.15e-05,MATCH
+C075,missing_vertex,vrec occurrences body/file,1/1,1/1,MATCH
+C076,missing_vertex,occ_offsets lists the single occurrence inside body,True,True,MATCH
+C077,missing_vertex,absent from decoded reps / other groups,0/[],0/[],MATCH
+C078,shadow,rep0 alignment walk/pts/missing == absorption row,64539/64538/1,64539/64538/1,MATCH
+C079,shadow,rep0 walk == pts+missing (count equality),True,True,MATCH
+C080,shadow,rep0 order-preserving alignment recorded False,False,False,MATCH
+C081,shadow,"rep0 territory == [region_end, next node/body_hi)",213911908/230035517,213911908/230035517,MATCH
+C082,shadow,rep0 max_ref == elem-1,64537,64537,MATCH
+C083,shadow,rep0 distinct_refs == elem (every slot referenced),64538,64538,MATCH
+C084,shadow,rep0 triangulation (ticket figures),129208/1/False,129208/1/False,MATCH
+C085,shadow,rep1 alignment walk/pts/missing == absorption row,14490/14490/0,14490/14490/0,MATCH
+C086,shadow,rep1 walk == pts+missing (count equality),True,True,MATCH
+C087,shadow,rep1 order-preserving alignment recorded False,False,False,MATCH
+C088,shadow,"rep1 territory == [region_end, next node/body_hi)",230209445/233927005,230209445/233927005,MATCH
+C089,shadow,rep1 max_ref == elem-1,14489,14489,MATCH
+C090,shadow,rep1 distinct_refs == elem (every slot referenced),14490,14490,MATCH
+C091,shadow,rep1 triangulation degenerate/manifold,0/True,0/True,MATCH
+C092,shadow,rep2 alignment walk/pts/missing == absorption row,14493/14493/0,14493/14493/0,MATCH
+C093,shadow,rep2 walk == pts+missing (count equality),True,True,MATCH
+C094,shadow,rep2 order-preserving alignment recorded False,False,False,MATCH
+C095,shadow,"rep2 territory == [region_end, next node/body_hi)",234100969/237822102,234100969/237822102,MATCH
+C096,shadow,rep2 max_ref == elem-1,14492,14492,MATCH
+C097,shadow,rep2 distinct_refs == elem (every slot referenced),14493,14493,MATCH
+C098,shadow,rep2 triangulation degenerate/manifold,0/True,0/True,MATCH
+C099,shadow,rep triangles sum,187197,187197,MATCH
+C100,fallback,surface_scan all-zero counters,0,0,MATCH
+C101,mesh,mesh counts all zero,0/0/0/0,0/0/0/0,MATCH
+C102,mesh,warnings / l2_status / failed_check,no-surface-display/fail/empty-mesh,no-surface-display/fail/empty-mesh,MATCH
+C103,note,note states 42 stage rows,True,True,MATCH
+C104,note,note states body bytes,True,True,MATCH
+C105,note,note states pool vertices walked,True,True,MATCH
+C106,note,note states distinct pool vertices,True,True,MATCH
+C107,note,note states vertex records in body,True,True,MATCH
+C108,note,note states rep0 shadow triangles,True,True,MATCH
+C109,note,note states tol headline,True,True,MATCH
+C110,dyn199_file,dyn199 checks rows,109,109,MATCH
+C111,dyn199_file,dyn199 check_ids sequential C001..C109,True,True,MATCH
+C112,dyn199_file,dyn199 results all MATCH,109,109,MATCH
+C113,dyn199_file,dyn199 expected == observed on every row,109,109,MATCH
+C114,dyn199_file,dyn199 checks header fields,"check_id,category,description,expected,observed,result","check_id,category,description,expected,observed,result",MATCH
+C115,dyn199_note,dyn199 note states 109 of 109 verdict,True,True,MATCH
+C116,dyn199_note,dyn199 note states body bytes,True,True,MATCH
+C117,dyn199_note,dyn199 note states pool vertices walked,True,True,MATCH
+C118,dyn199_note,dyn199 note states distinct pool vertices,True,True,MATCH
+C119,dyn199_note,dyn199 note states shadow rep0 triangles,True,True,MATCH
+C120,dyn199_note,dyn199 note states full-precision tol,True,True,MATCH
+C121,dyn199_note,dyn199 note states cross-group gap explanation,True,True,MATCH
+C122,dyn199_script,dyn199 script regenerates its checks byte-for-byte,True,True,MATCH
+C123,dyn210_file,dyn210 checks rows,122,122,MATCH
+C124,dyn210_file,dyn210 check_ids sequential C001..C122,True,True,MATCH
+C125,dyn210_file,dyn210 results all MATCH,122,122,MATCH
+C126,dyn210_file,dyn210 expected == observed on every row,122,122,MATCH
+C127,dyn210_file,dyn210 checks header fields,"check_id,category,description,expected,observed,result","check_id,category,description,expected,observed,result",MATCH
+C128,dyn210_file,dyn210 first 109 rows byte-identical to dyn199 checks,True,True,MATCH
+C129,dyn210_note,dyn210 note states 122 of 122 verdict,True,True,MATCH
+C130,dyn210_note,dyn210 note states body bytes,True,True,MATCH
+C131,dyn210_note,dyn210 note states pool vertices walked,True,True,MATCH
+C132,dyn210_note,dyn210 note states distinct pool vertices,True,True,MATCH
+C133,dyn210_note,dyn210 note states shadow rep0 triangles,True,True,MATCH
+C134,dyn210_note,dyn210 note states full-precision tol,True,True,MATCH
+C135,dyn210_note,dyn210 note states cross-group gap explanation,True,True,MATCH
+C136,dyn210_script,dyn210 script regenerates its checks byte-for-byte,True,True,MATCH
