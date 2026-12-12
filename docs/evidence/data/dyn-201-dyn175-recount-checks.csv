@@ -1,0 +1,100 @@
+check_id,category,description,expected,observed,result
+P-01,provenance,dyn-175 checks rows,189,189,MATCH
+P-02,provenance,dyn-175 checks CSV sha256,18aeff7be736c26992f9d3d3fc746fca5a9d22863b7d7875c6416b742b4f1aaf,18aeff7be736c26992f9d3d3fc746fca5a9d22863b7d7875c6416b742b4f1aaf,MATCH
+P-03,provenance,dyn-175 note sha256,64be640b3630d6118d27330a24ad8b13d811013927e6496aeaabb4625eb80d31,64be640b3630d6118d27330a24ad8b13d811013927e6496aeaabb4625eb80d31,MATCH
+P-04,provenance,site/index.html sha256 at the audit commit,e8774b6abfb4e698d31bd338533575b30d3c11040f3870867d11a5fc37548b10,e8774b6abfb4e698d31bd338533575b30d3c11040f3870867d11a5fc37548b10,MATCH
+P-05,provenance,fitness/reports/9a461f sha256,2969f6e2798a3ec12313d3ea3bfcd71c9bbb2d8f04cdcb1f03690164ff6c7b41,2969f6e2798a3ec12313d3ea3bfcd71c9bbb2d8f04cdcb1f03690164ff6c7b41,MATCH
+P-06,provenance,dyn-175 artifacts present on origin/main,present on origin/main,present,MATCH
+V-01,verdicts,status PASS,130,130,MATCH
+V-02,verdicts,status PASS_DOC,38,38,MATCH
+V-03,verdicts,status FAIL,15,15,MATCH
+V-04,verdicts,status UNSUBSTANTIATED,4,4,MATCH
+V-05,verdicts,status NOT_DERIVABLE,1,1,MATCH
+V-06,verdicts,status SKIPPED_HELD_OUT_V2,1,1,MATCH
+V-07,verdicts,status counts sum to 189,189,189,MATCH
+V-08,verdicts,area table: site/index.html,"(94, 64, 15, 13, 1, 1)","(94, 64, 15, 13, 1, 1)",MATCH
+V-09,verdicts,area table: site/grind.html + grind-data.js,"(61, 32, 23, 2, 3, 1)","(61, 32, 23, 2, 3, 1)",MATCH
+V-10,verdicts,area table: site/evidence-data.js,"(23, 23, 0, 0, 0, 0)","(23, 23, 0, 0, 0, 0)",MATCH
+V-11,verdicts,area table: site/gallery-data.js + gallery.html,"(6, 6, 0, 0, 0, 0)","(6, 6, 0, 0, 0, 0)",MATCH
+V-12,verdicts,area table: site/exact-step.html,"(5, 5, 0, 0, 0, 0)","(5, 5, 0, 0, 0, 0)",MATCH
+V-13,verdicts,FAIL row ids are the six Hallazgos,"('GRD-FC-heading', 'GRD-TL3b-big-form', 'IDX-GRIND-3days', 'IDX-NOMARKER-rate', 'IDX-V-PROVENANCE', 'IDX-V-R19-R21-complete', 'IDX-V-R19-R21-nomesh', 'IDX-V-R19-R21-pass', 'IDX-V-R19-R21-passpct', 'IDX-V-nomarker-complete', 'IDX-V-nomarker-nomesh', 'IDX-V-nomarker-pass', 'IDX-V-nomarker-passpct', 'IDX-V-passtotal', 'IDX-WHEN-declined')","('GRD-FC-heading', 'GRD-TL3b-big-form', 'IDX-GRIND-3days', 'IDX-NOMARKER-rate', 'IDX-V-PROVENANCE', 'IDX-V-R19-R21-complete', 'IDX-V-R19-R21-nomesh', 'IDX-V-R19-R21-pass', 'IDX-V-R19-R21-passpct', 'IDX-V-nomarker-complete', 'IDX-V-nomarker-nomesh', 'IDX-V-nomarker-pass', 'IDX-V-nomarker-passpct', 'IDX-V-passtotal', 'IDX-WHEN-declined')",MATCH
+V-14,verdicts,FAIL checks per Hallazgo (H1..H6),"(10, 1, 1, 1, 1, 1)","(10, 1, 1, 1, 1, 1)",MATCH
+H1-01,H1,by-version table data rows,5,5,MATCH
+H1-02,H1,35 table cells vs 20261211T083831Z-5ec009,0,0,MATCH
+H1-03,H1,5 pass rates vs 20261211T083831Z-5ec009,0,0,MATCH
+H1-04,H1,35 table cells vs 20261212T020324Z-9a461f,6,6,MATCH
+H1-05,H1,5 pass rates vs 20261212T020324Z-9a461f,2,2,MATCH
+H1-06,H1,site Pass column total,1266,1266,MATCH
+H1-07,H1,recount Pass total at 20261212T020324Z-9a461f,1280,1280,MATCH
+H1-08,H1,run id printed inside the by-version table,0,0,MATCH
+H1-09,H1,dyn-175 says the run is named N lines before the table,17,12,MISMATCH
+H1-11,H1,README carries the current by-version rows,"(True, True)","(True, True)",MATCH
+H1-10,H1,H1: table Pass total vs current L2 numerator,site differs from recount,1266 != 1280,MATCH
+H2-01,H2,20261129T192008Z-6b280b no-marker pass rate,164/240 = 68.3,164/240 = 68.3,MATCH
+H2-02,H2,20261212T020324Z-9a461f no-marker pass rate,188/240 = 78.3,188/240 = 78.3,MATCH
+H2-03,H2,20261211T083831Z-5ec009 no-marker pass rate,176/240 = 73.3,176/240 = 73.3,MATCH
+H2-04,H2,site prints both 68.3% and 73.3%,"(True, True)","(True, True)",MATCH
+H2-05,H2,H2: site rate vs current recount,site differs from recount,68.3 != 78.3,MATCH
+H3-01,H3,passing Dev parts with declined_total > 0,85,85,MATCH
+H3-02,H3,25 declined-only + 60 declined+dup-pin,85,85,MATCH
+H3-03,H3,phase4-f-int Dev rows with declined units,57,57,MATCH
+H3-04,H3,phase4-f-int Dev rows with declined area > 0,53,53,MATCH
+H3-05,H3,all 53/57 F_int rows are among the 85,True,True,MATCH
+H3-06,H3,site prints 84 and 53,"(True, True)","(True, True)",MATCH
+H3-08,H3,README.md:122 still prints 84 declined passes,122,122,MATCH
+H3-09,H3,README.md:113 prints the current 85-part count,113,113,MATCH
+H3-07,H3,H3: site declined count vs recount,site differs from recount,84 != 85,MATCH
+H4-01,H4,accepted history rows,38,38,MATCH
+H4-02,H4,distinct accepted run dates,14,14,MATCH
+H4-03,H4,elapsed days across accepted history,35,35,MATCH
+H4-04,H4,Phase 4 baseline/close dates,"('2026-11-10', '2026-11-13')","('2026-11-10', '2026-11-13')",MATCH
+H4-05,H4,site says 3 days; grind.html says four days,"(True, True)","(True, True)",MATCH
+H4-06,H4,H4: heading days vs accepted-history span,site differs from recount,3 days != 35 days,MATCH
+H5-01,H5,fail_closed_stores rows sum,386,386,MATCH
+H5-02,H5,269 fail-closed + 117 exported-but-failing,"(269, 117)","(269, 117)",MATCH
+H5-03,H5,source line states the two populations,True,True,MATCH
+H5-04,H5,mixedwrite CSV scope is the 93-store stage-6 census,True,True,MATCH
+H5-05,H5,site heading prints 93,True,True,MATCH
+H5-06,H5,H5: heading count vs card rows,site differs from recount,93 != 386,MATCH
+H6-01,H6,site stage-3b timeline text has 0/654 -> 464/650,True,True,MATCH
+H6-02,H6,node-streams corrected end-to-end figure,True,True,MATCH
+H6-03,H6,node-streams export-seam figure,True,True,MATCH
+H6-04,H6,dyn-175 says no committed note contains 464/650,not found in any committed note,found in docs/agents/handoff-2026-11-11.md:67,MISMATCH
+H6-05,H6,stage-3b commit message contains 464/650,True,True,MATCH
+H6-06,H6,H6: site figure vs corrected note,site differs from recount,464/650 != 465/661,MATCH
+NEG-GRD-TL21-259nodes,negative verdicts,independent status for GRD-TL21-259nodes,UNSUBSTANTIATED,PASS_DOC (docs/evidence/marathon/2026-11-22-round-v3-close.md:26),MISMATCH
+NEG-GRD-TL20-275to40,negative verdicts,independent status for GRD-TL20-275to40,UNSUBSTANTIATED,PASS_DOC (docs/evidence/marathon/w1b-progress.md:77),MISMATCH
+NEG-TL6-wording,negative verdicts,dyn-175 says no committed note states 'cracks 35',not found in any committed document,"docs/agents/handoff-2026-11-11.md:1015, docs/BRANCH-ARCHIVE.md:39",MISMATCH
+NEG-ASM-100,negative verdicts,"Phase 6 100% tile: framed 253-part agreement, no corpus rate",True,True,MATCH
+NEG-SUMMARY,negative verdicts,dyn-175 tally vs corrected recount,130/38/15/4/1/1,130/40/15/2/1/1,MISMATCH
+M-Q-1,declared matches,L2 quality row clean: parts,515,515,MATCH
+M-Q-1-share,declared matches,L2 quality row clean: share,37.3,37.3,MATCH
+M-Q-2,declared matches,L2 quality row declined: parts,25,25,MATCH
+M-Q-2-share,declared matches,L2 quality row declined: share,1.8,1.8,MATCH
+M-Q-3,declared matches,L2 quality row dup: parts,680,680,MATCH
+M-Q-3-share,declared matches,L2 quality row dup: share,49.2,49.2,MATCH
+M-Q-4,declared matches,L2 quality row declined+dup: parts,60,60,MATCH
+M-Q-4-share,declared matches,L2 quality row declined+dup: share,4.3,4.3,MATCH
+M-Q-5,declared matches,L2 quality row fail: parts,101,101,MATCH
+M-Q-5-share,declared matches,L2 quality row fail: share,7.3,7.3,MATCH
+M-Q-06,declared matches,L2 quality classes sum to the Dev population,1381,1381,MATCH
+M-Q-07,declared matches,accepted run named by the quality table,20261212T020324Z-9a461f,20261212T020324Z-9a461f,MATCH
+M-Q-08,declared matches,passing Dev parts that depend on dup-pin,740,740,MATCH
+M-S42-01,declared matches,S42 hosted instances,756,756,MATCH
+M-S42-02,declared matches,S42 distinct meshes,756,756,MATCH
+M-S42-03,declared matches,S42 source inventory / excluded,757/1,757/1,MATCH
+M-S42-04,declared matches,S42 mesh packs hashing to the manifest,4,4,MATCH
+M-S42-05,declared matches,S42 uncompressed/compressed bytes,55466004/19676841,55466004/19676841,MATCH
+M-EVD-00,declared matches,evidence-data tables,12,12,MATCH
+M-EVD-01,declared matches,Composite-space claims mirrors docs/evidence/data/composite-space-claims.csv,identical,"125 rows, 5 cols, 0 differing cells",MATCH
+M-EVD-02,declared matches,Container payload claims mirrors docs/evidence/data/container-payloads-claims.csv,identical,"143 rows, 7 cols, 0 differing cells",MATCH
+M-EVD-03,declared matches,Facet semantics claims mirrors docs/evidence/data/facet-semantics-claims.csv,identical,"196 rows, 5 cols, 0 differing cells",MATCH
+M-EVD-04,declared matches,Curve-entry claims mirrors docs/evidence/data/curve-entries-claims.csv,identical,"25 rows, 5 cols, 0 differing cells",MATCH
+M-EVD-05,declared matches,Curve-entry validation mirrors docs/evidence/data/curve-entries-validation.csv,identical,"78 rows, 9 cols, 0 differing cells",MATCH
+M-EVD-06,declared matches,R19 vs R21 differential mirrors docs/evidence/data/differential-r19-r21.csv,identical,"78 rows, 16 cols, 0 differing cells",MATCH
+M-EVD-07,declared matches,Geometry payload blocks mirrors docs/evidence/data/geometry-payloads-blocks.csv,identical,"94 rows, 18 cols, 0 differing cells",MATCH
+M-EVD-08,declared matches,Mixed-write claims (stages 8-13) mirrors docs/evidence/data/mixedwrite-reps-claims.csv,identical,"16 rows, 5 cols, 0 differing cells",MATCH
+M-EVD-09,declared matches,Stage-11 subnode population mirrors docs/evidence/data/stage11-subnode-population.csv,identical,"322 rows, 47 cols, 0 differing cells",MATCH
+M-EVD-10,declared matches,Stage-12 non-composite claims mirrors docs/evidence/data/stage12-noncomposite-claims.csv,identical,"9 rows, 5 cols, 0 differing cells",MATCH
+M-EVD-11,declared matches,Stage-13 element-space claims mirrors docs/evidence/data/stage13-elementspace-claims.csv,identical,"13 rows, 4 cols, 0 differing cells",MATCH
+M-EVD-12,declared matches,W26 compact see-body census mirrors docs/evidence/data/w26-seebody-census-claims.csv,identical,"189 rows, 9 cols, 0 differing cells",MATCH
