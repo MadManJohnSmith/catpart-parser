@@ -1607,58 +1607,62 @@ def fit_cylinder_group(
             selected.append(seed)
 
     candidates: list[_CylinderFit] = []
-    for seed in selected:
-        candidate = _cylinder_candidate(
-            centered, triangles, seed, centroid, lm_points=lm_points
-        )
-        if candidate is None:
-            continue
-        if candidate.radius > CYL_MAX_RADIUS_FACTOR * diagonal:
-            continue
-        if candidate.max_mm > tol_mm:
-            continue
-        if (
-            _azimuth_direction_count(centered, candidate.axis, candidate.origin)
-            < CYL_MIN_AZIMUTH_DIRECTIONS
-        ):
-            continue
-        if plane_fits:
-            if candidate.rms_mm >= CYL_PLANE_RMS_RATIO * plane_rms:
-                continue
-            if candidate.span_rad <= CYL_MIN_SPAN_RAD:
-                continue
-        confirmed, decoded, exact = _circle_confirmation(
-            circles,
-            centroid,
-            candidate.axis,
-            candidate.origin,
-            candidate.radius,
-            centered,
-            tol_mm,
-        )
-        if exact is not None:
-            exact_origin, exact_axis, exact_radius = exact
-            if _dot(exact_axis, candidate.axis) < 0.0:
-                exact_axis = _scale(exact_axis, -1.0)
-            exact_residuals: list[float] = []
-            for point in centered:
-                delta = _sub(point, exact_origin)
-                axial = _dot(delta, exact_axis)
-                radial = _sub(delta, _scale(exact_axis, axial))
-                exact_residuals.append(_norm(radial) - exact_radius)
-            candidate = dataclasses.replace(
-                candidate,
-                axis=exact_axis,
-                origin=exact_origin,
-                radius=exact_radius,
-                rms_mm=_rms(exact_residuals),
-                max_mm=_max_abs(exact_residuals),
+    attempts = _seed_search_attempts(selected, scored)
+    for seeds_attempt in attempts:
+        for seed in seeds_attempt:
+            candidate = _cylinder_candidate(
+                centered, triangles, seed, centroid, lm_points=lm_points
             )
-        candidate = dataclasses.replace(
-            candidate, confirmed=confirmed, decoded=decoded
-        )
-        candidates.append(candidate)
-        if candidate.max_mm <= EARLY_EXIT_MM or decoded:
+            if candidate is None:
+                continue
+            if candidate.radius > CYL_MAX_RADIUS_FACTOR * diagonal:
+                continue
+            if candidate.max_mm > tol_mm:
+                continue
+            if (
+                _azimuth_direction_count(centered, candidate.axis, candidate.origin)
+                < CYL_MIN_AZIMUTH_DIRECTIONS
+            ):
+                continue
+            if plane_fits:
+                if candidate.rms_mm >= CYL_PLANE_RMS_RATIO * plane_rms:
+                    continue
+                if candidate.span_rad <= CYL_MIN_SPAN_RAD:
+                    continue
+            confirmed, decoded, exact = _circle_confirmation(
+                circles,
+                centroid,
+                candidate.axis,
+                candidate.origin,
+                candidate.radius,
+                centered,
+                tol_mm,
+            )
+            if exact is not None:
+                exact_origin, exact_axis, exact_radius = exact
+                if _dot(exact_axis, candidate.axis) < 0.0:
+                    exact_axis = _scale(exact_axis, -1.0)
+                exact_residuals: list[float] = []
+                for point in centered:
+                    delta = _sub(point, exact_origin)
+                    axial = _dot(delta, exact_axis)
+                    radial = _sub(delta, _scale(exact_axis, axial))
+                    exact_residuals.append(_norm(radial) - exact_radius)
+                candidate = dataclasses.replace(
+                    candidate,
+                    axis=exact_axis,
+                    origin=exact_origin,
+                    radius=exact_radius,
+                    rms_mm=_rms(exact_residuals),
+                    max_mm=_max_abs(exact_residuals),
+                )
+            candidate = dataclasses.replace(
+                candidate, confirmed=confirmed, decoded=decoded
+            )
+            candidates.append(candidate)
+            if candidate.max_mm <= EARLY_EXIT_MM or decoded:
+                break
+        if candidates:
             break
 
     if not candidates:
@@ -1804,6 +1808,26 @@ def _expand_axis_pool(entries: object, expand_crosses: bool) -> list[Point3]:
         if len(pool) >= MAX_SEEDS:
             break
     return pool
+
+
+def _seed_search_attempts(
+    selected: list[Point3], scored: list[tuple[float, Point3]]
+) -> list[list[Point3]]:
+    """The strict seed shortlist, then (only if needed) every scored seed.
+
+    The first attempt is the cp-04/cp-05 production shortlist.  The
+    second widens the *search* to the :data:`MAX_SEEDS` best scored seeds
+    and runs only when the strict pass accepted no candidate; every
+    candidate still has to satisfy the same ``tol_mm`` gate and the same
+    geometric guards, so this fallback cannot change an already-accepted
+    surface.
+    """
+
+    attempts = [list(selected)]
+    deep = [seed for _score, seed in scored[:MAX_SEEDS]]
+    if deep != attempts[0]:
+        attempts.append(deep)
+    return attempts
 
 
 def _cone_geometry(
@@ -2225,16 +2249,19 @@ def fit_cone_group(
             continue
         scored.append((_max_abs(residuals), seed))
     scored.sort(key=lambda item: item[0])
-    if not scored or scored[0][0] > max(
-        KASA_PREFILTER_TOL_FACTOR * tol_mm, 1e-3 * diagonal
-    ):
-        # Even the best seed's fast residual is far outside the tolerance:
-        # no amount of LM refinement turns this group into a cone.
+    if not scored:
         return None
-    selected = [seed for _score, seed in scored[:KASA_PREFILTER_TOP]]
-    for score, seed in scored[KASA_PREFILTER_TOP:]:
-        if score <= KASA_PREFILTER_TOL_FACTOR * tol_mm:
-            selected.append(seed)
+    selected: list[Point3] = []
+    if scored[0][0] <= max(KASA_PREFILTER_TOL_FACTOR * tol_mm, 1e-3 * diagonal):
+        # The fast cone residual is a poor LM predictor (a seed whose fast
+        # residual is millimetres away can converge to a micrometre cone),
+        # so this is only the cheap shortlist.  The widened attempt below
+        # still runs the LM on every scored seed when this pass accepts
+        # nothing, and the acceptance gate itself never moved.
+        selected = [seed for _score, seed in scored[:KASA_PREFILTER_TOP]]
+        for score, seed in scored[KASA_PREFILTER_TOP:]:
+            if score <= KASA_PREFILTER_TOL_FACTOR * tol_mm:
+                selected.append(seed)
 
     plane_geometry = _plane_geometry(points, triangles)
     plane_fits = plane_geometry is not None and plane_geometry[3] <= tol_mm
@@ -2251,45 +2278,48 @@ def fit_cone_group(
         cylinder = _cylinder  # type: ignore[assignment]
 
     candidates: list[_ConeFit] = []
-    for seed in selected:
-        candidate = _cone_candidate(
-            centered, triangles, seed, centroid, lm_points=lm_points
-        )
-        if candidate is None:
-            continue
-        if not CONE_MIN_SEMI_ANGLE < candidate.semi_angle < math.pi / 2.0 - CONE_MIN_SEMI_ANGLE:
-            continue
-        if not math.isfinite(candidate.radius) or candidate.radius < 0.0:
-            continue
-        if candidate.radius > CONE_MAX_RADIUS_FACTOR * diagonal:
-            continue
-        if candidate.max_mm > tol_mm:
-            continue
-        if candidate.span_rad <= CONE_MIN_SPAN_RAD:
-            continue
-        apex = _sub(
-            _add(centroid, candidate.origin),
-            _scale(
-                candidate.axis,
-                candidate.radius / math.tan(candidate.semi_angle),
-            ),
-        )
-        if any(
-            _dot(_sub(point, apex), candidate.axis) < -tol_mm
-            for point in points
-        ):
-            # Every vertex must lie on the same (positive) cone nappe.
-            continue
-        if plane_fits and candidate.rms_mm >= QUADRIC_RMS_RATIO * plane_rms:
-            continue
-        if (
-            cylinder is not None
-            and cylinder.max_mm <= tol_mm
-            and candidate.rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm
-        ):
-            continue
-        candidates.append(candidate)
-        if candidate.max_mm <= EARLY_EXIT_MM:
+    for seeds_attempt in _seed_search_attempts(selected, scored):
+        for seed in seeds_attempt:
+            candidate = _cone_candidate(
+                centered, triangles, seed, centroid, lm_points=lm_points
+            )
+            if candidate is None:
+                continue
+            if not CONE_MIN_SEMI_ANGLE < candidate.semi_angle < math.pi / 2.0 - CONE_MIN_SEMI_ANGLE:
+                continue
+            if not math.isfinite(candidate.radius) or candidate.radius < 0.0:
+                continue
+            if candidate.radius > CONE_MAX_RADIUS_FACTOR * diagonal:
+                continue
+            if candidate.max_mm > tol_mm:
+                continue
+            if candidate.span_rad <= CONE_MIN_SPAN_RAD:
+                continue
+            apex = _sub(
+                _add(centroid, candidate.origin),
+                _scale(
+                    candidate.axis,
+                    candidate.radius / math.tan(candidate.semi_angle),
+                ),
+            )
+            if any(
+                _dot(_sub(point, apex), candidate.axis) < -tol_mm
+                for point in points
+            ):
+                # Every vertex must lie on the same (positive) cone nappe.
+                continue
+            if plane_fits and candidate.rms_mm >= QUADRIC_RMS_RATIO * plane_rms:
+                continue
+            if (
+                cylinder is not None
+                and cylinder.max_mm <= tol_mm
+                and candidate.rms_mm >= QUADRIC_RMS_RATIO * cylinder.rms_mm
+            ):
+                continue
+            candidates.append(candidate)
+            if candidate.max_mm <= EARLY_EXIT_MM:
+                break
+        if candidates:
             break
     if not candidates:
         return None
@@ -4096,8 +4126,10 @@ def fit_revolution_group(
 
 #: Enough over-determined data for a 4x4 bicubic net.
 BSPLINE_SURFACE_MIN_POINTS = 24
-#: Hard cap on the fitted control net (10x10 = 100 poles).
-BSPLINE_SURFACE_MAX_CONTROLS = 14
+#: Hard cap on the fitted control net (20x20 = 400 poles).  The ladder
+#: only grows while the group has more unique vertices than poles, and a
+#: denser net is a strictly more accurate graph of the same patch.
+BSPLINE_SURFACE_MAX_CONTROLS = 20
 #: Deterministic fit sample; every unique vertex still grades the result.
 BSPLINE_SURFACE_FIT_SAMPLE = 1200
 #: Target half the acceptance tolerance, leaving room for edges/corners.
@@ -4235,7 +4267,7 @@ def _bspline_graph_fit(
         sample = parameters[::stride]
     target = tol_mm * BSPLINE_SURFACE_TARGET_RATIO
     fallback: tuple[dict[str, object], float, float, bool] | None = None
-    control_counts = [4, 6, 8, 10, 12, 14]
+    control_counts = [4, 6, 8, 10, 12, 14, 16, 18, 20]
     for control_count in control_counts:
         if control_count > BSPLINE_SURFACE_MAX_CONTROLS:
             break
