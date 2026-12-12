@@ -1161,7 +1161,7 @@ def _display_fallback(
                     "face_ids": list(planar_body.face_ids),
                     "connectivity": "decoded-edge-use-vertex-ids",
                     "body_selection": "unique-largest-linked-body",
-                    "planar_faces_convex": True,
+                    "planar_faces_convex": planar_body.planar_faces_convex,
                 },
             }
         )

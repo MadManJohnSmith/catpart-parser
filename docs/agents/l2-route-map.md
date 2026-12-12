@@ -52,6 +52,13 @@ open family with a measured diagnosis — expected landing
   98/106/114/122-byte plane layouts, whole-turn and constant-offset
   dual-parameter equivalences; +1 (PCB-Coiffe), run `00bbf7`,
   commit `efaabcf`.
+- [Jack_Branch_3: arc phase + solver rounding](../evidence/2026-12-11-e5-planar-body.md):
+  0x97 arc lengths converted to cylinder `u` through the arc
+  plane's phase (centre-on-axis fail-closed), solver tolerance
+  floor `1e-7·scale` for cross-record writer rounding, split arc
+  chains in cylinder strips, planar+simple plane loops (bent end
+  faces, collinear intermediates); +1 (Jack_Branch_3),
+  run `6cd6c4`.
 
 ## Frontier (next decision tickets, in order)
 
@@ -80,8 +87,10 @@ open family with a measured diagnosis — expected landing
 ## Not yet specified (fog)
 
 - Whether the remaining bounded-E5 finals with cylinder faces
-  (PCB-Coiffe, Bague-Vissage, Jack frames, Support-Servo) share one
-  law or several writer variants — answer comes after ticket 1.
+  (Bague-Vissage, Jack_Frame, Support-Servo) share one law or
+  several writer variants — answer comes after ticket 1.
+  (Jack_Branch_3 and PCB-Coiffe are settled: same cylinder/plane
+  laws, different writer dialects.)
 - The exact-STEP percentage objective (separate metric, OCCT gate)
   and TR-1700 fidelity are different hills; this map only climbs L2.
 

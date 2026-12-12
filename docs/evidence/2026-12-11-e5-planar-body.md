@@ -428,3 +428,74 @@ transition — `SP02_BETA_PCB-Coiffe` — zero pass-to-fail, and zero
 triangle/vertex-count changes on already-passing Dev parts. The
 report is
 [`fitness/reports/20261212T003327Z-00bbf7.json`](../../fitness/reports/20261212T003327Z-00bbf7.json).
+
+## Addendum (2026-12-12): Jack_Branch_3 — arc phase law, solver rounding, split strips, simple plane loops
+
+`Jack_Branch_3`'s 22 faces all decoded after the Jack writer forms,
+but the body still failed closed. Four measured laws were missing:
+
+- **Arc-length phase conversion (0x97 → cylinder).** The earlier
+  arc-driven attempt fed 0x97 values straight into the paired
+  cylinder form as its parameter `t`, which coincides only when the
+  form has `u0 = 0, du = 1` and aligned axes (the Holes/pocket
+  rims). The values are arc lengths `s` on the rim circle from the
+  arc plane's own U axis (centre in plane coordinates, radius;
+  verified against direct-keyed cylinder rims corpus-wide:
+  `α(s) = s/R`, centre on the cylinder axis, radii equal). The
+  surface coordinate is `u = R·(φ0 + sign·s/R_arc)` with `φ0` the
+  plane U axis in the cylinder frame and `sign` from the plane
+  normal against the cylinder axis, normalised into `[u_min,
+  u_min + 2πR)` by whole turns; `t = (u − u0)/du`. Fail-closed on
+  off-axis centres, radius mismatch, or non-perpendicular planes;
+  the raw attempt remains as fallback. Jack's mid-range `u0`
+  forms (e.g. `u0 = 138.749`, native t `±44.263` over
+  `u ∈ [94.486, 183.013]`) and its quarter-turn phase offsets
+  (arc planes at `φ0 = −π/2`) decode exactly under the conversion
+  (endpoint error 0.0 against straight-edge neighbours, versus
+  12–35 mm for the raw values).
+- **Solver writer-rounding floor.** The same vertex computed from
+  independently stored cylinder and plane records agrees only to
+  ~1.8e-5 mm on Jack_Branch_3 (7.9e-8 relative to the 223 mm model
+  scale; axis components stored to ~3e-8), far above the previous
+  64-ulp tolerance. The assignment tolerance is now
+  `max(64 ulp(scale), 1e-7 · scale)`. A Dev census of per-vertex
+  disagreement over every body whose faces decode puts this file
+  alone between the ulp group and the next inconsistency group
+  (>1e-3), which stays rejected.
+- **Split arc chains in cylinder strips.** Three cylinder faces
+  carry a five-edge loop: one rim side split into two quarter arcs
+  meeting at an intermediate vertex, the other side a single half
+  arc. The strip triangulation now merges consecutive arc edges
+  into chains and requires equal merged lengths (13 points per
+  side on the measured faces).
+- **Simple (not necessarily convex) plane loops.** The bent
+  branch end faces are genuinely non-convex outer loops with two
+  circular holes, and one side face is a rectangle with collinear
+  intermediate vertices on its long edges. Plane loops are now
+  accepted when planar and simple in projection (proper-crossing
+  free); convexity keeps the strict path and is reported honestly
+  via `planar_faces_convex`. The fan shortcut tries every corner
+  as centre (a corner on a collinear edge fans a sliver), and ear
+  clipping requires ears above the collinearity threshold and
+  retries rotations when the greedy scan leaves a collinear triple
+  as the final sliver (measured area 8e-9 mm² before the retry).
+
+Validation: `Jack_Branch_3` decodes closed (340 vertices / 692
+triangles, volume 22382.92 mm³ at the 15° arc step; 22416.20 mm³ at
+a 1° step, the expected chord-tessellation convergence; minimum
+triangle area 0.94 mm²). Corpus sweep before acceptance: 23
+additional Dev files decode standalone (22 already pass through
+primary routes; the solver floor also closes their cross-record
+rounding), zero lost, zero changed signatures among the 121
+previously decoding files.
+
+### Full-run acceptance of the Jack_Branch_3 increment
+
+Run `20261212T010808Z-6cd6c4` was accepted against baseline
+`20261212T003327Z-00bbf7` (same corpus digest, Python engine,
+`include_exact_step=False`): Dev L2 **1,278/1,381 (92.54%)**,
+held-out-v1 61/61. The per-SHA join found exactly one fail-to-pass
+transition — `Jack_Branch_3` — zero pass-to-fail, and zero
+triangle/vertex-count changes on already-passing Dev parts. The
+report is
+[`fitness/reports/20261212T010808Z-6cd6c4.json`](../../fitness/reports/20261212T010808Z-6cd6c4.json).

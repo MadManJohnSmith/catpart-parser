@@ -85,6 +85,9 @@ class PlanarBodyMesh:
     vertices: tuple[Vec3, ...]
     triangles: tuple[Triangle, ...]
     triangle_face_ids: tuple[int, ...]
+    # False when a plane loop needed the simple-polygon path
+    # (non-convex or collinear intermediate vertices).
+    planar_faces_convex: bool = True
 
 
 @dataclasses.dataclass(frozen=True)
@@ -196,6 +199,7 @@ def _decode_body(
                     if len(mid_points) > MAX_MID_POINTS:
                         return None
 
+    planar_faces_convex = True
     per_face_triangles: list[list[tuple[tuple[str, int, int], ...]]] = []
     for face_id, surface_id, surface_class, loops in decoded_faces:
         if surface_class == CYLINDER:
@@ -223,9 +227,21 @@ def _decode_body(
                 return None
             keys, points3 = sequence
             origin, u_axis, v_axis = plane_basis  # type: ignore[misc]
-            if not _is_convex_polygon(points3, tolerance):
-                return None
             points2 = [_project(point, origin, u_axis, v_axis) for point in points3]
+            # Convex loops keep the strict path. Measured
+            # Jack_Branch_3 plane faces also carry non-convex outer
+            # loops (the bent branch end faces, with holes) and
+            # convex loops with collinear intermediate vertices on
+            # straight edges; those are accepted only when planar
+            # and simple in projection, leaving the ear-clip area
+            # equality and the closed-shell checks to validate the
+            # triangulation.
+            if not _is_planar_polygon(points3, tolerance):
+                return None
+            convex = _is_convex_polygon(points3, tolerance)
+            if not convex and not _is_simple_polygon2d(points2):
+                return None
+            planar_faces_convex = planar_faces_convex and convex
             polygons.append((keys, points2, abs(_signed_area(points2))))
         triangles = _triangulate_loops(polygons)
         if triangles is None:
@@ -288,6 +304,7 @@ def _decode_body(
         vertices=vertices,
         triangles=tuple(triangles),
         triangle_face_ids=triangle_face_ids,
+        planar_faces_convex=planar_faces_convex,
     )
 
 
@@ -722,6 +739,164 @@ def _plane_point(payload: bytes, u: float, v: float) -> Vec3 | None:
     return point if all(math.isfinite(value) for value in point) else None
 
 
+def _pcurve96_coeffs(
+    payload: bytes,
+) -> tuple[float, float, float, float, float, float, tuple[float, ...]] | None:
+    """Linear coefficients of a class-0x96 form, or None if unmeasured.
+
+    Two writer forms: the 64-byte remainder carries a sentinel and a
+    1.0 marker around the coefficients; the 48-byte form carries only
+    (u0, v0, du, dv, native_start, native_end).
+    """
+    refs = _references(payload)
+    if refs is None:
+        return None
+    remainder = len(payload) - refs[1]
+    if remainder == 64:
+        u0, v0, sentinel, du, dv, native_start, native_end, marker = struct.unpack_from(
+            "<8d", payload, refs[1]
+        )
+        values = (u0, v0, sentinel, du, dv, native_start, native_end, marker)
+        if sentinel > -1e250 or marker != 1.0:
+            return None
+    elif remainder == 48:
+        u0, v0, du, dv, native_start, native_end = struct.unpack_from(
+            "<6d", payload, refs[1]
+        )
+        values = (u0, v0, du, dv, native_start, native_end)
+    else:
+        return None
+    return u0, v0, du, dv, native_start, native_end, values
+
+
+def _arc97_cylinder_parameters(
+    records: dict[int, tuple[int, bytes]],
+    arc_id: int,
+    candidate_id: int,
+    candidate_surface_id: int,
+    start_s: float,
+    end_s: float,
+) -> tuple[float, float] | None:
+    """Convert 0x97 arc-length values to a paired cylinder p-curve's t.
+
+    Measured law (direct-keyed cylinder rims across the corpus): a
+    0x97 record carries the circle centre in its plane's (U, V)
+    coordinates, the radius, and native arc-length limits; a point at
+    arc length s sits at angle s/R from the plane U axis, rotating
+    toward V. The same point on the paired cylinder sits at surface
+    u = R*(phi0 + sign*s/R_arc), where phi0 is the plane U axis
+    expressed in the cylinder frame and sign is +1 when the plane
+    normal agrees with the cylinder axis. u is normalised into the
+    surface range by whole turns, then t = (u - u0)/du for the
+    candidate form. The centre must lie on the cylinder axis and the
+    radii must agree (writer rounding only); anything else fails
+    closed and the legacy raw attempt remains as fallback.
+    """
+    arc_record = records.get(arc_id)
+    candidate_record = records.get(candidate_id)
+    surface_record = records.get(candidate_surface_id)
+    if arc_record is None or candidate_record is None or surface_record is None:
+        return None
+    if arc_record[0] != ARC_PCURVE or candidate_record[0] != PCURVE:
+        return None
+    if (
+        not math.isfinite(start_s)
+        or not math.isfinite(end_s)
+        or start_s == end_s
+        or abs(start_s) >= UNBOUNDED_PARAMETER
+        or abs(end_s) >= UNBOUNDED_PARAMETER
+    ):
+        return None
+    arc_refs = _references(arc_record[1])
+    if arc_refs is None or len(arc_refs[0]) != 1:
+        return None
+    plane_record = records.get(arc_refs[0][0])
+    if plane_record is None or plane_record[0] != PLANE:
+        return None
+    plane_basis = _plane_basis(plane_record[1])
+    cylinder_basis = _cylinder_basis(surface_record[1])
+    coeffs = _pcurve96_coeffs(candidate_record[1])
+    if plane_basis is None or cylinder_basis is None or coeffs is None:
+        return None
+    remainder = len(arc_record[1]) - arc_refs[1]
+    if remainder == 56:
+        values = struct.unpack_from("<7d", arc_record[1], arc_refs[1])
+    elif remainder == 64:
+        values = struct.unpack_from("<8d", arc_record[1], arc_refs[1])
+    else:
+        return None
+    centre_u, centre_v, _unused, arc_radius, s_min, s_max, marker = values[:7]
+    if (
+        not all(math.isfinite(value) for value in values)
+        or arc_radius <= 0.0
+        or s_min >= s_max
+        or abs(s_min) >= UNBOUNDED_PARAMETER
+        or abs(s_max) >= UNBOUNDED_PARAMETER
+        or abs(marker - 1.0) > 1e-9
+    ):
+        return None
+    plane_origin, plane_u, plane_v = plane_basis
+    cyl_origin, cyl_u, cyl_v, radius, u_min, _u_max, _v_min, _v_max = cylinder_basis
+    if abs(arc_radius - radius) > 1e-6 * max(1.0, radius):
+        return None
+    centre = tuple(
+        plane_origin[i] + centre_u * plane_u[i] + centre_v * plane_v[i]
+        for i in range(3)
+    )
+    relative = tuple(centre[i] - cyl_origin[i] for i in range(3))
+    radial = math.hypot(
+        sum(relative[i] * cyl_u[i] for i in range(3)),
+        sum(relative[i] * cyl_v[i] for i in range(3)),
+    )
+    if radial > 1e-6 * max(1.0, radius, math.hypot(centre_u, centre_v)):
+        return None
+    axial = (
+        cyl_u[1] * cyl_v[2] - cyl_u[2] * cyl_v[1],
+        cyl_u[2] * cyl_v[0] - cyl_u[0] * cyl_v[2],
+        cyl_u[0] * cyl_v[1] - cyl_u[1] * cyl_v[0],
+    )
+    plane_normal = (
+        plane_u[1] * plane_v[2] - plane_u[2] * plane_v[1],
+        plane_u[2] * plane_v[0] - plane_u[0] * plane_v[2],
+        plane_u[0] * plane_v[1] - plane_u[1] * plane_v[0],
+    )
+    if (
+        abs(sum(plane_u[i] * axial[i] for i in range(3))) > 1e-6
+        or abs(sum(plane_v[i] * axial[i] for i in range(3))) > 1e-6
+    ):
+        return None
+    sign_dot = sum(plane_normal[i] * axial[i] for i in range(3))
+    if abs(abs(sign_dot) - 1.0) > 1e-6:
+        return None
+    direction = 1.0 if sign_dot > 0.0 else -1.0
+    phi0 = math.atan2(
+        sum(plane_u[i] * cyl_v[i] for i in range(3)),
+        sum(plane_u[i] * cyl_u[i] for i in range(3)),
+    )
+    u_start = radius * (phi0 + direction * start_s / arc_radius)
+    u_end = radius * (phi0 + direction * end_s / arc_radius)
+    period = 2.0 * math.pi * radius
+    # The 1e-9 nudge keeps a segment starting a rounding-error below
+    # a whole-turn boundary from being shifted by an extra turn.
+    shift = -math.floor((min(u_start, u_end) - u_min) / period + 1e-9) * period
+    u_start += shift
+    u_end += shift
+    u0, _v0, du, _dv, _native_start, _native_end, _values = coeffs
+    if du == 0.0 or not math.isfinite(du):
+        return None
+    t_start = (u_start - u0) / du
+    t_end = (u_end - u0) / du
+    if (
+        t_start == t_end
+        or not math.isfinite(t_start)
+        or not math.isfinite(t_end)
+        or abs(t_start) >= UNBOUNDED_PARAMETER
+        or abs(t_end) >= UNBOUNDED_PARAMETER
+    ):
+        return None
+    return (t_start, t_end) if t_start < t_end else (t_end, t_start)
+
+
 def _pcurve96_points(
     payload: bytes,
     surface_id: int,
@@ -740,25 +915,10 @@ def _pcurve96_points(
     refs = _references(payload)
     if refs is None or refs[0] != [surface_id]:
         return None
-    # Two measured writer forms: the 64-byte form carries a sentinel
-    # and a 1.0 marker around the linear coefficients; the 48-byte
-    # form (cone faces of the passing Patin control) carries only
-    # (u0, v0, du, dv, native_start, native_end).
-    remainder = len(payload) - refs[1]
-    if remainder == 64:
-        u0, v0, sentinel, du, dv, native_start, native_end, marker = struct.unpack_from(
-            "<8d", payload, refs[1]
-        )
-        values = (u0, v0, sentinel, du, dv, native_start, native_end, marker)
-        if sentinel > -1e250 or marker != 1.0:
-            return None
-    elif remainder == 48:
-        u0, v0, du, dv, native_start, native_end = struct.unpack_from(
-            "<6d", payload, refs[1]
-        )
-        values = (u0, v0, du, dv, native_start, native_end)
-    else:
+    coeffs = _pcurve96_coeffs(payload)
+    if coeffs is None:
         return None
+    u0, v0, du, dv, native_start, native_end, values = coeffs
     if (
         not all(math.isfinite(value) for value in values)
         or native_start >= native_end
@@ -1051,14 +1211,38 @@ def _decode_edge(
         attempts.append((candidate_id, start_parameter, end_parameter))
     # Measured on the Holes disc rims: parameter records are keyed
     # by the planar 0x97 arc form (and the curve), not by the paired
-    # cylinder p-curve, while the values are the shared circle
-    # arc-length parameter the cylinder linear form consumes
-    # (u is arc length at the rim radius on both forms). Drive
-    # cylinder forms with values keyed by a 0x97 arc form only:
-    # values keyed by another 0x96 form belong to that form's own
-    # parameter scale (the pocket axial edges measure the
-    # misplacement), and cone forms consume their own scaled
-    # parameter, so cone arcs keep the direct/native attempts.
+    # cylinder p-curve. The values are arc lengths on the shared rim
+    # circle, measured from the arc plane's own U axis, so they are
+    # converted to the cylinder surface's u (and then to the paired
+    # form's t) by _arc97_cylinder_parameters before driving it:
+    # passing the raw values as t coincides only when the paired
+    # form has u0 == 0 and du == 1 with aligned axes (the Holes and
+    # pocket rims), and misplaces Jack_Branch_3, whose forms carry
+    # a mid-range u0. The raw attempt below stays as a fallback for
+    # arc forms whose plane basis is unavailable. Values keyed by
+    # another 0x96 form belong to that form's own parameter scale
+    # (the pocket axial edges measure the misplacement), and cone
+    # forms consume their own scaled parameter, so both keep the
+    # direct/native attempts.
+    for candidate_id in candidate_order:
+        surface = candidate_surface(candidate_id)
+        if surface is None or surface[1] != CYLINDER:
+            continue
+        for source_id in candidate_order:
+            if source_id == candidate_id:
+                continue
+            source_record = records.get(source_id)
+            if source_record is None or source_record[0] != ARC_PCURVE:
+                continue
+            start_s = start_values.get(source_id)
+            end_s = end_values.get(source_id)
+            if start_s is None or end_s is None:
+                continue
+            converted = _arc97_cylinder_parameters(
+                records, source_id, candidate_id, surface[0], start_s, end_s
+            )
+            if converted is not None:
+                attempts.append((candidate_id, converted[0], converted[1]))
     for candidate_id in candidate_order:
         surface = candidate_surface(candidate_id)
         if surface is None or surface[1] != CYLINDER:
@@ -1079,21 +1263,12 @@ def _decode_edge(
         record = records.get(pcurve_record_id)
         if record is None or record[0] != PCURVE:
             return
-        record_refs = _references(record[1])
-        if record_refs is None:
-            return
-        remainder = len(record[1]) - record_refs[1]
-        if remainder == 64:
-            native = struct.unpack_from("<8d", record[1], record_refs[1])
-            native_start, native_end = native[5], native[6]
-        elif remainder == 48:
-            native = struct.unpack_from("<6d", record[1], record_refs[1])
-            native_start, native_end = native[4], native[5]
-        else:
+        coeffs = _pcurve96_coeffs(record[1])
+        if coeffs is None:
             return
         if candidate_surface(pcurve_record_id) is None:
             return
-        attempts.append((pcurve_record_id, native_start, native_end))
+        attempts.append((pcurve_record_id, coeffs[4], coeffs[5]))
 
     for candidate_id in candidate_order:
         native_attempt(candidate_id)
@@ -1293,36 +1468,54 @@ def _triangulate_cylinder_face(
     """Triangulate a cylinder face as an arc-by-axial strip.
 
     The measured hole-wall faces are rectangles in parameter space:
-    two arc edges (subdivided) joined by two axial edges. Quads
+    two arc chains (subdivided) joined by two axial edges. Quads
     between corresponding arc points keep the tessellation on the
-    cylinder surface instead of fanning chords across it.
+    cylinder surface instead of fanning chords across it. An arc
+    chain may be split into consecutive edges (measured on
+    Jack_Branch_3, whose quarter-circle rim edges meet at an
+    intermediate vertex on one side only); the merged chains must
+    carry the same number of points.
     """
     order = _cycle_edge_order(loop.edges)
-    if order is None or len(order) != 4:
+    if order is None or len(order) < 4:
         return None
-    # Rotate the cycle so an arc edge (one carrying interior points)
-    # comes first; the walk start vertex is arbitrary.
-    for rotation in range(4):
-        rotated = order[rotation:] + order[:rotation]
-        if len(rotated[0][0].mid_points) >= 1 and len(rotated[2][0].mid_points) >= 1:
-            order = rotated
-            break
-    else:
-        return None
-    arcs: list[list[tuple[str, int, int]]] = []
-    for position, (edge, forward) in enumerate(order):
+    keys_per_edge: list[list[tuple[str, int, int]]] = []
+    for edge, forward in order:
         entries = _edge_entries(edge, coordinates)
         if not forward:
             entries.reverse()
-        keys = [key for key, _point, _uv in entries]
-        if position % 2 == 0:
-            if len(keys) < 3:
-                return None
-            arcs.append(keys)
-        elif len(keys) != 2:
+        keys_per_edge.append([key for key, _point, _uv in entries])
+    is_arc = [len(keys) >= 3 for keys in keys_per_edge]
+    if not any(is_arc):
+        return None
+    # Rotate the cycle so an arc edge comes first; the walk start
+    # vertex is arbitrary.
+    start = is_arc.index(True)
+    keys_per_edge = keys_per_edge[start:] + keys_per_edge[:start]
+    is_arc = is_arc[start:] + is_arc[:start]
+    chains: list[list[tuple[str, int, int]]] = []
+    axials: list[list[tuple[str, int, int]]] = []
+    current: list[tuple[str, int, int]] = []
+    for arc_flag, keys in zip(is_arc, keys_per_edge, strict=True):
+        if arc_flag:
+            current.extend(keys if not current else keys[1:])
+        elif len(keys) == 2 and current:
+            chains.append(current)
+            current = []
+            axials.append(keys)
+        else:
             return None
-    first_arc, second_arc = arcs
-    if len(first_arc) != len(second_arc):
+    if current:
+        chains.append(current)
+    if len(chains) != 2 or len(axials) != 2:
+        return None
+    if axials[0] != [chains[0][-1], chains[1][0]] or axials[1] != [
+        chains[1][-1],
+        chains[0][0],
+    ]:
+        return None
+    first_arc, second_arc = chains
+    if len(first_arc) != len(second_arc) or len(first_arc) < 3:
         return None
     second_arc.reverse()
     triangles: list[tuple[tuple[str, int, int], ...]] = []
@@ -1347,7 +1540,14 @@ def _solve_vertex_coordinates(
             for value in point
         ),
     )
-    tolerance = 64.0 * math.ulp(scale)
+    # Writer rounding across independently stored surface records
+    # (measured on Jack_Branch_3: the same vertex computed from a
+    # cylinder record and a plane record agree only to ~8e-8 relative
+    # to the model scale) dwarfs the ulp-level agreement of records
+    # from a single feature, so the assignment tolerance carries a
+    # relative floor well below the next measured inconsistency
+    # group (per-vertex disagreement above 1e-3 in the Dev census).
+    tolerance = max(64.0 * math.ulp(scale), 1e-7 * scale)
     solutions: list[dict[int, Vec3]] = []
     pending = [(0, {})]
     nodes = 0
@@ -1426,6 +1626,38 @@ def _newell_normal(points: list[Vec3]) -> Vec3 | None:
     if sum(value * value for value in normal) == 0.0:
         return None
     return tuple(normal)  # type: ignore[return-value]
+
+
+def _is_planar_polygon(points: list[Vec3], tolerance: float) -> bool:
+    normal = _newell_normal(points)
+    if normal is None:
+        return False
+    origin = points[0]
+    norm = math.sqrt(sum(value * value for value in normal))
+    return all(
+        abs(sum(normal[i] * (point[i] - origin[i]) for i in range(3)))
+        <= tolerance * norm
+        for point in points
+    )
+
+
+def _is_simple_polygon2d(points: list[Vec2]) -> bool:
+    """No proper crossing between nonadjacent segments."""
+    count = len(points)
+    for first in range(count):
+        first_start = points[first]
+        first_end = points[(first + 1) % count]
+        for second in range(first + 1, count):
+            if second == first + 1 or (first == 0 and second == count - 1):
+                continue
+            if _segments_cross(
+                first_start,
+                first_end,
+                points[second],
+                points[(second + 1) % count],
+            ):
+                return False
+    return True
 
 
 def _is_convex_polygon(points: list[Vec3], tolerance: float) -> bool:
@@ -1591,16 +1823,35 @@ def _triangulate_loops(
             return None
         merged_ids, merged_points = merged
 
+    # Fan when the loop is convex and some corner fans without a
+    # degenerate triangle: collinear parameter-space points on a
+    # straight UV edge (arc subdivisions of a cylinder face) stall
+    # ear clipping, while their 3D triangles are valid and carry the
+    # shared rim edges the adjacent faces need. The first corner is
+    # tried first; a corner collinear with a straight edge's
+    # intermediate vertices (measured on Jack_Branch_3 face 1758)
+    # fans a sliver, so later corners are tried before falling back
+    # to ear clipping.
+    fan_scale = max(1.0, *(abs(value) for point in merged_points for value in point))
+    fan_epsilon = 1e-9 * fan_scale * fan_scale
+    triangles = None
     if not holes and _is_convex_polygon2d(outer_points):
-        # Fan from the first corner: collinear parameter-space points
-        # on a straight UV edge (arc subdivisions of a cylinder face)
-        # stall ear clipping, while their 3D triangles are valid and
-        # carry the shared rim edges the adjacent faces need.
-        triangles = [
-            (merged_ids[0], merged_ids[index], merged_ids[index + 1])
-            for index in range(1, len(merged_ids) - 1)
-        ]
-    else:
+        for centre in range(len(merged_ids)):
+            rotated_points = merged_points[centre:] + merged_points[:centre]
+            if all(
+                _orientation(
+                    rotated_points[0], rotated_points[index], rotated_points[index + 1]
+                )
+                > fan_epsilon
+                for index in range(1, len(rotated_points) - 1)
+            ):
+                rotated_ids = merged_ids[centre:] + merged_ids[:centre]
+                triangles = [
+                    (rotated_ids[0], rotated_ids[index], rotated_ids[index + 1])
+                    for index in range(1, len(rotated_ids) - 1)
+                ]
+                break
+    if triangles is None:
         triangles = _ear_clip(merged_points, merged_ids)
     if triangles is None:
         return None
@@ -1691,8 +1942,52 @@ def _segment_blocked(
 def _ear_clip(
     points: list[Vec2], vertex_ids: list[int]
 ) -> list[tuple[int, int, int]] | None:
+    """Ear-clip, retrying rotations when the result has a sliver.
+
+    The greedy scan can leave three collinear points as the final
+    triangle (a near-degenerate sliver whose neighbours would have
+    clipped cleanly in another order; measured on Jack_Branch_3
+    face 1758). Rotating the polygon start changes the scan order;
+    the first clean result wins, and the original result is kept
+    when no rotation cleans up.
+    """
+    result = _ear_clip_once(points, vertex_ids)
+    if result is None:
+        return None
+    scale = max(1.0, *(abs(value) for point in points for value in point))
+    epsilon = 1e-9 * scale * scale
+    point_by_id = dict(zip(vertex_ids, points, strict=True))
+
+    def clean(triangles: list[tuple[int, int, int]]) -> bool:
+        return all(
+            _orientation(point_by_id[a], point_by_id[b], point_by_id[c]) > epsilon
+            for a, b, c in triangles
+        )
+
+    if clean(result):
+        return result
+    for rotation in range(1, len(points)):
+        rotated = _ear_clip_once(
+            points[rotation:] + points[:rotation],
+            vertex_ids[rotation:] + vertex_ids[:rotation],
+        )
+        if rotated is not None and clean(rotated):
+            return rotated
+    return result
+
+
+def _ear_clip_once(
+    points: list[Vec2], vertex_ids: list[int]
+) -> list[tuple[int, int, int]] | None:
     remaining = list(range(len(points)))
     triangles: list[tuple[int, int, int]] = []
+    # Ears must clear the same collinearity threshold as the convex
+    # test: writer noise can make a collinear intermediate vertex
+    # look like a sliver ear (measured on Jack_Branch_3 face 1758),
+    # which then emits a near-degenerate triangle instead of
+    # clipping the neighbouring corner first.
+    scale = max(1.0, *(abs(value) for point in points for value in point))
+    epsilon = 1e-9 * scale * scale
     guard = 0
     while len(remaining) > 3:
         guard += 1
@@ -1705,7 +2000,7 @@ def _ear_clip(
             following = remaining[(position + 1) % len(remaining)]
             if (
                 _orientation(points[previous], points[current], points[following])
-                <= 0.0
+                <= epsilon
             ):
                 continue
             if any(

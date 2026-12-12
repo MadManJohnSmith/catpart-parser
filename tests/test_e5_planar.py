@@ -1335,6 +1335,178 @@ def test_cylinder_body_exports_a_closed_mesh_at_the_tessellated_volume(
     assert summary["warnings"][-1]["class"] == "e5-planar-body-meshed"
 
 
+def test_arc97_conversion_offsets_by_plane_phase_and_fails_closed_off_axis() -> None:
+    # Mirrors a measured Jack quarter rim: the arc plane's U axis is
+    # -V of the cylinder frame, so s=16.49..32.99 on the arc is
+    # u=0..16.49 on the cylinder, normalised into the surface range
+    # [65.97, 131.95) and expressed in the paired form's t.
+    cyl_u = (0.0, -0.5603948401265484, 0.8282255871195602)
+    cyl_v = (0.0, 0.8282255871195602, 0.5603948401265484)
+    plane_id, cyl_id, arc_id, cand_id = 10, 11, 12, 13
+    plane_payload = b"\x80" + struct.pack(
+        "<15d",
+        0.0,
+        0.0,
+        0.0,
+        *tuple(-value for value in cyl_v),
+        *cyl_u,
+        1.0,
+        1.0,
+        -1e6,
+        1e6,
+        -1e6,
+        1e6,
+    )
+    cyl_payload = b"\x80" + struct.pack(
+        "<16d",
+        0.0,
+        0.0,
+        0.0,
+        *cyl_u,
+        *cyl_v,
+        10.5,
+        65.97344572538567,
+        131.94689145077135,
+        -37.16773306879855,
+        0.0,
+        1.0,
+        1.0,
+    )
+    arc_payload = _refs((plane_id,)) + struct.pack(
+        "<7d", 0.0, 0.0, 0.0, 10.5, 0.0, 65.97344572538567, 1.0
+    )
+    cand_payload = _refs((cyl_id,)) + struct.pack(
+        "<8d",
+        82.4668071567321,
+        0.0,
+        -1e301,
+        1.0,
+        0.0,
+        -16.493361431346422,
+        16.493361431346422,
+        1.0,
+    )
+    records = {
+        plane_id: (e5_planar.PLANE, plane_payload),
+        cyl_id: (e5_planar.CYLINDER, cyl_payload),
+        arc_id: (e5_planar.ARC_PCURVE, arc_payload),
+        cand_id: (e5_planar.PCURVE, cand_payload),
+    }
+    converted = e5_planar._arc97_cylinder_parameters(
+        records, arc_id, cand_id, cyl_id, 16.493361431346415, 32.98672286269283
+    )
+    assert converted is not None
+    assert converted[0] == pytest.approx(-16.493361431346422, abs=1e-9)
+    assert converted[1] == pytest.approx(0.0, abs=1e-9)
+
+    off_axis = _refs((plane_id,)) + struct.pack(
+        "<7d", 1.0, 0.0, 0.0, 10.5, 0.0, 65.97344572538567, 1.0
+    )
+    records[arc_id] = (e5_planar.ARC_PCURVE, off_axis)
+    assert (
+        e5_planar._arc97_cylinder_parameters(
+            records, arc_id, cand_id, cyl_id, 16.493361431346415, 32.98672286269283
+        )
+        is None
+    )
+
+
+def test_cylinder_strip_merges_a_split_arc_chain() -> None:
+    coordinates = {
+        0: (0.0, 0.0, 0.0),
+        1: (1.0, 0.0, 0.0),
+        2: (2.0, 0.0, 0.0),
+        3: (2.0, 1.0, 0.0),
+        4: (0.0, 1.0, 0.0),
+    }
+
+    def edge(v0: int, v1: int, mids: tuple = ()) -> e5_planar._Edge:
+        return e5_planar._Edge(
+            v0=v0,
+            v1=v1,
+            p0=coordinates[v0],
+            p1=coordinates[v1],
+            mid_points=mids,
+        )
+
+    top = (edge(0, 1, ((0.5, 0.1, 0.0),)), edge(1, 2, ((1.5, 0.1, 0.0),)))
+    bottom = edge(3, 4, ((1.5, 0.9, 0.0), (1.0, 0.9, 0.0), (0.5, 0.9, 0.0)))
+    loop = e5_planar._Face(
+        face_id=1,
+        edges=(edge(2, 3), bottom, edge(4, 0), top[1], top[0]),
+    )
+    triangles = e5_planar._triangulate_cylinder_face(loop, coordinates)
+    assert triangles is not None
+    assert len(triangles) == 8
+
+    short_bottom = e5_planar._Face(
+        face_id=1,
+        edges=(
+            edge(2, 3),
+            edge(3, 4, ((1.0, 0.9, 0.0), (0.5, 0.9, 0.0))),
+            edge(4, 0),
+            top[1],
+            top[0],
+        ),
+    )
+    assert e5_planar._triangulate_cylinder_face(short_bottom, coordinates) is None
+
+
+def test_vertex_solver_allows_writer_rounding_within_relative_floor() -> None:
+    def solve(offset: float):
+        first = e5_planar._Edge(v0=1, v1=2, p0=(0.0, 0.0, 0.0), p1=(100.0, 0.0, 0.0))
+        second = e5_planar._Edge(
+            v0=2, v1=3, p0=(100.0 + offset, 0.0, 0.0), p1=(100.0, 10.0, 0.0)
+        )
+        return e5_planar._solve_vertex_coordinates(
+            [e5_planar._Face(face_id=1, edges=(first, second))]
+        )
+
+    solved = solve(5e-6)
+    assert solved is not None
+    assert solved[0][2] == (100.0, 0.0, 0.0)
+    assert solve(1e-3) is None
+
+
+def test_nonconvex_and_collinear_plane_loops_triangulate_without_slivers() -> None:
+    bowtie = [(0.0, 0.0), (2.0, 2.0), (2.0, 0.0), (0.0, 2.0)]
+    assert not e5_planar._is_simple_polygon2d(bowtie)
+
+    ell = [(0.0, 0.0), (4.0, 0.0), (4.0, 1.0), (1.0, 1.0), (1.0, 4.0), (0.0, 4.0)]
+    assert e5_planar._is_simple_polygon2d(ell)
+    triangles = e5_planar._triangulate_loops(
+        [(list(range(6)), ell, abs(e5_planar._signed_area(ell)))]
+    )
+    assert triangles is not None
+    assert sum(
+        abs(e5_planar._signed_area([ell[a], ell[b], ell[c]])) for a, b, c in triangles
+    ) == pytest.approx(7.0)
+
+    # Measured Jack_Branch_3 face 1758 loop in plane coordinates:
+    # intermediate vertices on both long edges, collinear to within
+    # writer noise. The greedy scan alone leaves that collinear
+    # triple as a sliver final triangle; the rotation retry in
+    # _ear_clip must clean it up.
+    rectangle = [
+        (173.11080246907645, 35.85530750268275),
+        (-1.432704842134588e-08, 35.8553075464618),
+        (8.812021090582324e-15, 34.54288306879825),
+        (-5.059415792361339e-10, -1.770145885515717e-05),
+        (-5.0287707947270696e-14, -1.312442701458444),
+        (173.1108024833949, -1.312442634730298),
+        (173.11080248383456, -1.7634730712681326e-05),
+        (173.11080248339493, 34.54288306879825),
+    ]
+    clipped = e5_planar._ear_clip(rectangle, list(range(8)))
+    assert clipped is not None
+    areas = [
+        abs(e5_planar._signed_area([rectangle[a], rectangle[b], rectangle[c]]))
+        for a, b, c in clipped
+    ]
+    assert sum(areas) == pytest.approx(abs(e5_planar._signed_area(rectangle)))
+    assert min(areas) > 1e-6
+
+
 def test_existing_mesh_routes_keep_priority_over_the_e5_fallback(
     tmp_path: Path,
 ) -> None:
