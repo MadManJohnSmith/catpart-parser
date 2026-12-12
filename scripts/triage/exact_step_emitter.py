@@ -59,7 +59,7 @@ from catpart.brep.sliver_absorb import absorb_slivers, sliver_reasons
 from catpart.brep.surface_fit import refine_face_groups
 from catpart.geometry.export import export_mesh_with_faces
 
-__all__ = ["emit_exact_step", "main"]
+__all__ = ["emit_exact_step", "emit_exact_step_no_rescue", "main"]
 
 Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]
@@ -301,6 +301,7 @@ def _emit_from_groups(
     absorb_slivers_enabled: bool = False,
     fit_budget_triangles: int | None = None,
     require_identity_face_ids: bool = False,
+    rescue_no_closed_shell: bool = True,
 ) -> tuple[ExactStepExport, list[Triangle]]:
     """Fit, re-index and render already-exported mesh geometry.
 
@@ -317,6 +318,14 @@ def _emit_from_groups(
     closure or any fit is attempted.
     ``require_identity_face_ids`` refuses if refinement assigns any output
     face a new id instead of preserving its input id.
+
+    ``rescue_no_closed_shell`` (dyn-126) retries one no-solids part with
+    the opt-in planar-cap closure step.  The retry only runs after a
+    no-cap attempt found zero closed components, and it is accepted only
+    when ``close_shells`` itself added at least one cap and every
+    component of the part ended closed (its own fail-closed gates).  A
+    part that already has a closed component never takes this path, so
+    the pre-dyn-126 output for exact parts is unchanged.
     """
     budget = (
         FIT_BUDGET_TRIANGLES
@@ -339,108 +348,147 @@ def _emit_from_groups(
             ),
             [tuple(int(index) for index in triangle) for triangle in triangles],
         )
-    vertices, triangles, groups, closure = _apply_shell_closure(
-        vertices,
-        triangles,
-        groups,
-        enabled=shell_closure,
-        planar_caps=planar_caps,
-    )
-    base: dict[str, Any] = {
-        "vertex_count": len(vertices),
-        "triangle_count": len(triangles),
-        "group_count": len(groups),
-        "merge_cosurface": merge_cosurface,
-        "tol_mm": tol_mm,
-        **closure,
-    }
-    final_triangles = [tuple(int(index) for index in triangle) for triangle in triangles]
-    try:
-        refined, fitted = refine_face_groups(
+    # Attempt 1 keeps the pre-dyn-126 pipeline (no caps).  Only when it
+    # finds zero closed components do we retry with the opt-in planar-cap
+    # step; that step is accepted by close_shells only when every
+    # component of the part becomes closed, manifold, consistently wound
+    # and non-zero in volume.  The metric validator remains the final
+    # gate, so a rescue that does not validate is not a pass.
+    cap_attempts: list[bool] = [bool(planar_caps)]
+    if shell_closure and not planar_caps and rescue_no_closed_shell:
+        cap_attempts.append(True)
+
+    first_detail = ""
+    first_triangles: list[Triangle] | None = None
+    for attempt_index, attempt_planar_caps in enumerate(cap_attempts):
+        vertices, triangles, groups, closure = _apply_shell_closure(
             vertices,
+            triangles,
             groups,
-            tol_mm=tol_mm,
-            merge_cosurface=merge_cosurface,
+            enabled=shell_closure,
+            planar_caps=attempt_planar_caps,
         )
-    except TimeoutError:
-        # The runner's per-part cap (cp-07c) must stay a timeout row, not
-        # be folded into the structured refusal taxonomy by this catch.
-        raise
-    except Exception as exc:  # noqa: BLE001 - a fit defect is a refusal, not a crash
-        return _refusal(f"fit-failed:{type(exc).__name__}: {exc}", base), final_triangles
-    base["refined_group_count"] = len(refined)
-
-    sliver_refusal = False
-    if absorb_slivers_enabled:
+        base: dict[str, Any] = {
+            "vertex_count": len(vertices),
+            "triangle_count": len(triangles),
+            "group_count": len(groups),
+            "merge_cosurface": merge_cosurface,
+            "tol_mm": tol_mm,
+            **closure,
+        }
+        if attempt_index:
+            base["rescue_no_closed_shell"] = True
+            base["rescue_initial_refusal"] = "no-closed-shell"
+            base["rescue_initial_detail"] = first_detail
+            base["rescue_initial_triangle_count"] = len(first_triangles or ())
+            caps_added = int(closure.get("shell_closure_planar_caps", 0) or 0)
+            if caps_added == 0:
+                # With no accepted cap the retry pool is bit-identical to
+                # the first attempt (same closure fixpoint); refuse
+                # without paying for a second fit.
+                return (
+                    _refusal(
+                        "no-closed-shell",
+                        {**base, "detail": first_detail or "no closed manifold component"},
+                    ),
+                    first_triangles or [],
+                )
+        final_triangles = [
+            tuple(int(index) for index in triangle) for triangle in triangles
+        ]
         try:
-            absorption = absorb_slivers(vertices, refined, fitted, tol_mm=tol_mm)
-        except Exception as exc:  # noqa: BLE001 - absorption is fail-closed
-            return _refusal(
-                f"sliver-absorb-failed:{type(exc).__name__}: {exc}", base
-            ), final_triangles
-        refined = absorption.groups
-        fitted = absorption.fitted
-        base["sliver_absorb"] = absorption.stats
-        base["sliver_absorbed_group_count"] = len(refined)
+            refined, fitted = refine_face_groups(
+                vertices,
+                groups,
+                tol_mm=tol_mm,
+                merge_cosurface=merge_cosurface,
+            )
+        except TimeoutError:
+            # The runner's per-part cap (cp-07c) must stay a timeout row, not
+            # be folded into the structured refusal taxonomy by this catch.
+            raise
+        except Exception as exc:  # noqa: BLE001 - a fit defect is a refusal, not a crash
+            return _refusal(f"fit-failed:{type(exc).__name__}: {exc}", base), final_triangles
+        base["refined_group_count"] = len(refined)
 
-    rewritten, surfaces, stats = _reindex_face_keys(refined, fitted)
-    base.update(stats)
-    if require_identity_face_ids and stats["reindexed_faces"]:
-        return (
-            _refusal(
-                "face-id-renumbered",
-                {**base, "identity_required": True},
-            ),
-            final_triangles,
-        )
+        if absorb_slivers_enabled:
+            try:
+                absorption = absorb_slivers(vertices, refined, fitted, tol_mm=tol_mm)
+            except Exception as exc:  # noqa: BLE001 - absorption is fail-closed
+                return _refusal(
+                    f"sliver-absorb-failed:{type(exc).__name__}: {exc}", base
+                ), final_triangles
+            refined = absorption.groups
+            fitted = absorption.fitted
+            base["sliver_absorb"] = absorption.stats
+            base["sliver_absorbed_group_count"] = len(refined)
 
-    try:
-        extraction = exact_solid.extract_closed_components(vertices, rewritten)
-    except ExactSolidError as exc:
-        return _refusal(exc.refusal, {**base, "detail": exc.detail}), final_triangles
-    except TimeoutError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - topology defects are refusals
-        return _refusal(f"topology-failed:{type(exc).__name__}: {exc}", base), final_triangles
-    if not extraction.solids:
-        details = "; ".join(
-            f"component {item.component_id}: {item.reason} ({item.detail})"
-            for item in extraction.excluded
-        )
-        return _refusal(
-            "no-closed-shell",
-            {**base, "detail": details or "no closed manifold component"},
-        ), final_triangles
+        rewritten, surfaces, stats = _reindex_face_keys(refined, fitted)
+        base.update(stats)
+        if require_identity_face_ids and stats["reindexed_faces"]:
+            return (
+                _refusal(
+                    "face-id-renumbered",
+                    {**base, "identity_required": True},
+                ),
+                final_triangles,
+            )
 
-    for solid in extraction.solids:
-        for shell in (solid.outer, *solid.voids):
-            for face in shell.faces:
-                reason = _surface_refusal(surfaces.get(int(face.face_id)))
-                if reason is not None:
-                    if (
-                        absorb_slivers_enabled
-                        and reason == "unfitted-faces"
-                        and _is_sliver_face(vertices, rewritten, int(face.face_id))
-                    ):
-                        reason = "sliver-unabsorbable"
-                    return _refusal(
-                        reason, {**base, "face_id": int(face.face_id)}
-                    ), final_triangles
+        try:
+            extraction = exact_solid.extract_closed_components(vertices, rewritten)
+        except ExactSolidError as exc:
+            return _refusal(exc.refusal, {**base, "detail": exc.detail}), final_triangles
+        except TimeoutError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - topology defects are refusals
+            return _refusal(f"topology-failed:{type(exc).__name__}: {exc}", base), final_triangles
+        if not extraction.solids:
+            details = "; ".join(
+                f"component {item.component_id}: {item.reason} ({item.detail})"
+                for item in extraction.excluded
+            )
+            if attempt_index + 1 < len(cap_attempts):
+                first_detail = details or "no closed manifold component"
+                first_triangles = final_triangles
+                continue
+            return (
+                _refusal(
+                    "no-closed-shell",
+                    {**base, "detail": details or "no closed manifold component"},
+                ),
+                final_triangles,
+            )
 
-    try:
-        export = exact_solid.render_exact_solid_step(
-            vertices,
-            rewritten,
-            surfaces,
-            part_name=header_name or DEFAULT_HEADER_NAME,
-        )
-    except TimeoutError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - render defects are refusals
-        return _refusal(f"render-failed:{type(exc).__name__}: {exc}", base), final_triangles
-    if export.refusal is None and not export.step_text:
-        return _refusal("render-failed:empty-step-text", base), final_triangles
-    return _with_metadata(export, base), final_triangles
+        for solid in extraction.solids:
+            for shell in (solid.outer, *solid.voids):
+                for face in shell.faces:
+                    reason = _surface_refusal(surfaces.get(int(face.face_id)))
+                    if reason is not None:
+                        if (
+                            absorb_slivers_enabled
+                            and reason == "unfitted-faces"
+                            and _is_sliver_face(vertices, rewritten, int(face.face_id))
+                        ):
+                            reason = "sliver-unabsorbable"
+                        return _refusal(
+                            reason, {**base, "face_id": int(face.face_id)}
+                        ), final_triangles
+
+        try:
+            export = exact_solid.render_exact_solid_step(
+                vertices,
+                rewritten,
+                surfaces,
+                part_name=header_name or DEFAULT_HEADER_NAME,
+            )
+        except TimeoutError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - render defects are refusals
+            return _refusal(f"render-failed:{type(exc).__name__}: {exc}", base), final_triangles
+        if export.refusal is None and not export.step_text:
+            return _refusal("render-failed:empty-step-text", base), final_triangles
+        return _with_metadata(export, base), final_triangles
+    raise AssertionError("unreachable: every cap attempt returns")
 
 
 def emit_exact_step(
@@ -453,6 +501,7 @@ def emit_exact_step(
     planar_caps: bool = False,
     absorb_slivers: bool | None = None,
     fit_budget_triangles: int | None = None,
+    rescue_no_closed_shell: bool = True,
 ) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
     """Emit one CATPart as an exact STEP solid (corpus-runner contract).
 
@@ -462,6 +511,8 @@ def emit_exact_step(
     ``absorb_slivers`` defaults to ``CATPART_ABSORB_SLIVERS=1``.
     ``fit_budget_triangles`` is forwarded to :func:`_emit_from_groups`
     (``None`` uses :data:`FIT_BUDGET_TRIANGLES`, ``<= 0`` disables it).
+    ``rescue_no_closed_shell`` enables the dyn-126 planar-cap retry for
+    parts whose no-cap closure found no closed component.
     """
     if absorb_slivers is None:
         absorb_slivers = _env_absorb_slivers()
@@ -490,9 +541,19 @@ def emit_exact_step(
         planar_caps=planar_caps,
         absorb_slivers_enabled=absorb_slivers,
         fit_budget_triangles=fit_budget_triangles,
+        rescue_no_closed_shell=rescue_no_closed_shell,
     )
     vertex_list = [tuple(float(component) for component in vertex) for vertex in vertices]
     return export, vertex_list, triangle_list
+
+
+def emit_exact_step_no_rescue(
+    path: Path,
+    **kwargs: Any,
+) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
+    """A/B 'before' arm for dyn-126: the pre-rescue no-cap pipeline."""
+    kwargs["rescue_no_closed_shell"] = False
+    return emit_exact_step(path, **kwargs)
 
 
 def emit_exact_step_before(
