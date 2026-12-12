@@ -1,0 +1,689 @@
+check_id,category,source,description,expected,observed,result
+C001,input_integrity,issue83-wave6-per-step.csv,committed input sha256,e5540d96ec535afdebfe50b799e0637e55b049f16392146d15372ac1aa6ab15e,e5540d96ec535afdebfe50b799e0637e55b049f16392146d15372ac1aa6ab15e,MATCH
+C002,input_integrity,issue83-wave6-summary.csv,committed input sha256,5d4d997f622e3a4798b6a1866d0d021042292a890498382ce95bf8bc4f0d6be5,5d4d997f622e3a4798b6a1866d0d021042292a890498382ce95bf8bc4f0d6be5,MATCH
+C003,input_integrity,dyn-130-phase2-per-step.csv,committed input sha256,716f5563579cccf94447ae0f87a2c529319efb3ea43e1019f7838e6a4beae2d6,716f5563579cccf94447ae0f87a2c529319efb3ea43e1019f7838e6a4beae2d6,MATCH
+C004,input_integrity,dyn-130-phase2-summary.csv,committed input sha256,81ba89afe41e5ab7b2f975325f4387855ffdfc2193330ebc0eb8ee3f656cf95e,81ba89afe41e5ab7b2f975325f4387855ffdfc2193330ebc0eb8ee3f656cf95e,MATCH
+C005,input_integrity,dyn-130-phase2-gates.csv,committed input sha256,dd8a682be7c57e2b68c164ddaf38182d6ccfce8001b4b4c238141ccb6fbfb733,dd8a682be7c57e2b68c164ddaf38182d6ccfce8001b4b4c238141ccb6fbfb733,MATCH
+C006,input_integrity,dyn-130-ceiling.csv,committed input sha256,308cbbfd2450011c4f5da58721e0ebc2c88a078fb3a7dc9a04152c34a4c2eb93,308cbbfd2450011c4f5da58721e0ebc2c88a078fb3a7dc9a04152c34a4c2eb93,MATCH
+C007,input_integrity,dyn-130-paired-population.csv,committed input sha256,f72cc1d0e75fc083e180b9dbac79ff1d357ec5618d91dfd0b79e9176239ff3d2,f72cc1d0e75fc083e180b9dbac79ff1d357ec5618d91dfd0b79e9176239ff3d2,MATCH
+C008,input_integrity,dyn-130-mismatch-taxonomy.csv,committed input sha256,a05899ebf4c92d6b05496a0a842e63154c36e9c0966406ea3408699b81bdbd6f,a05899ebf4c92d6b05496a0a842e63154c36e9c0966406ea3408699b81bdbd6f,MATCH
+C009,input_integrity,dyn-130-pose-keying.csv,committed input sha256,ecc9eedb139be7c073770830138507fbfb50886a692901551360adb7d2a9dd32,ecc9eedb139be7c073770830138507fbfb50886a692901551360adb7d2a9dd32,MATCH
+C010,input_integrity,dyn-130-placement-evidence.csv,committed input sha256,99904e1c24b3149e3dd4867812bca5a00c9daf6e192f19926a6fcac5e066adb9,99904e1c24b3149e3dd4867812bca5a00c9daf6e192f19926a6fcac5e066adb9,MATCH
+C011,population,wave6 + phase2 per-step CSVs,same nine STEP keys,9,9,MATCH
+C012,population,dyn-130-phase2-per-step.csv,unique phase-2 STEP rows,9,9,MATCH
+C013,population,issue83-wave6-per-step.csv,unique wave-6 STEP rows,9,9,MATCH
+C014,population,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,"same (section,key) set",True,True,MATCH
+C015,population,dyn-130-phase2-summary.csv,"unique (section,key) rows",80,80,MATCH
+C016,population,issue83-wave6-summary.csv,"unique (section,key) rows",80,80,MATCH
+C017,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) oracle_solids equals wave-6 oracle_solids",276,276,MATCH
+C018,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) oracle_faces_total equals wave-6 oracle_faces_total",8547,8547,MATCH
+C019,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) faces_matched_strict equals wave-6 faces_matched_strict",0,0,MATCH
+C020,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",0,0,MATCH
+C021,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",0,0,MATCH
+C022,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C023,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) solids_paired equals wave-6 solids_paired",0,0,MATCH
+C024,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) parts_total equals wave-6 parts_total",5,5,MATCH
+C025,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) parts_exported equals wave-6 parts_exported",0,0,MATCH
+C026,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) parts_failed equals wave-6 parts_failed",5,5,MATCH
+C027,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-Flooding-compartment-sup',) stored wave6_faces_matched_halfcyl",0,0,MATCH
+C028,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('BW-Flooding-compartment-sup',) delta_vs_wave6",0,0,MATCH
+C029,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('BW-Flooding-compartment-sup',) movement_vs_wave6",unchanged,unchanged,MATCH
+C030,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) oracle_solids equals wave-6 oracle_solids",580,580,MATCH
+C031,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) oracle_faces_total equals wave-6 oracle_faces_total",10018,10018,MATCH
+C032,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) faces_matched_strict equals wave-6 faces_matched_strict",187,187,MATCH
+C033,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",187,187,MATCH
+C034,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",1.86664005,1.86664005,MATCH
+C035,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C036,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) solids_paired equals wave-6 solids_paired",8,8,MATCH
+C037,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) parts_total equals wave-6 parts_total",66,66,MATCH
+C038,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) parts_exported equals wave-6 parts_exported",7,7,MATCH
+C039,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) parts_failed equals wave-6 parts_failed",59,59,MATCH
+C040,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('BW-section-bow',) stored wave6_faces_matched_halfcyl",187,187,MATCH
+C041,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('BW-section-bow',) delta_vs_wave6",0,0,MATCH
+C042,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('BW-section-bow',) movement_vs_wave6",unchanged,unchanged,MATCH
+C043,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) oracle_solids equals wave-6 oracle_solids",3828,3828,MATCH
+C044,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) oracle_faces_total equals wave-6 oracle_faces_total",58206,58206,MATCH
+C045,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) faces_matched_strict equals wave-6 faces_matched_strict",546,546,MATCH
+C046,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",546,546,MATCH
+C047,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",0.938047624,0.938047624,MATCH
+C048,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C049,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) solids_paired equals wave-6 solids_paired",196,196,MATCH
+C050,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) parts_total equals wave-6 parts_total",10,10,MATCH
+C051,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) parts_exported equals wave-6 parts_exported",4,4,MATCH
+C052,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) parts_failed equals wave-6 parts_failed",6,6,MATCH
+C053,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Compart-02A-mtu',) stored wave6_faces_matched_halfcyl",546,546,MATCH
+C054,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-Compart-02A-mtu',) delta_vs_wave6",0,0,MATCH
+C055,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-Compart-02A-mtu',) movement_vs_wave6",unchanged,unchanged,MATCH
+C056,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) oracle_solids equals wave-6 oracle_solids",2857,2857,MATCH
+C057,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) oracle_faces_total equals wave-6 oracle_faces_total",73468,73468,MATCH
+C058,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) faces_matched_strict equals wave-6 faces_matched_strict",3290,3290,MATCH
+C059,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",3358,3358,MATCH
+C060,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",4.57069745,4.57069745,MATCH
+C061,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C062,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) solids_paired equals wave-6 solids_paired",393,393,MATCH
+C063,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) parts_total equals wave-6 parts_total",151,151,MATCH
+C064,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) parts_exported equals wave-6 parts_exported",51,51,MATCH
+C065,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) parts_failed equals wave-6 parts_failed",100,100,MATCH
+C066,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Control-power-room',) stored wave6_faces_matched_halfcyl",3358,3358,MATCH
+C067,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-Control-power-room',) delta_vs_wave6",0,0,MATCH
+C068,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-Control-power-room',) movement_vs_wave6",unchanged,unchanged,MATCH
+C069,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) oracle_solids equals wave-6 oracle_solids",1093,1093,MATCH
+C070,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) oracle_faces_total equals wave-6 oracle_faces_total",68319,68319,MATCH
+C071,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) faces_matched_strict equals wave-6 faces_matched_strict",643,643,MATCH
+C072,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",653,653,MATCH
+C073,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",0.955810243,0.955810243,MATCH
+C074,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C075,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) solids_paired equals wave-6 solids_paired",100,100,MATCH
+C076,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) parts_total equals wave-6 parts_total",179,179,MATCH
+C077,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) parts_exported equals wave-6 parts_exported",46,46,MATCH
+C078,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) parts_failed equals wave-6 parts_failed",133,133,MATCH
+C079,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-MTU-16V-652-MB81',) stored wave6_faces_matched_halfcyl",653,653,MATCH
+C080,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-MTU-16V-652-MB81',) delta_vs_wave6",0,0,MATCH
+C081,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-MTU-16V-652-MB81',) movement_vs_wave6",unchanged,unchanged,MATCH
+C082,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) oracle_solids equals wave-6 oracle_solids",10995,10995,MATCH
+C083,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) oracle_faces_total equals wave-6 oracle_faces_total",196231,196231,MATCH
+C084,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) faces_matched_strict equals wave-6 faces_matched_strict",9264,9264,MATCH
+C085,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",9264,9264,MATCH
+C086,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",4.72096662,4.72096662,MATCH
+C087,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C088,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) solids_paired equals wave-6 solids_paired",1381,1381,MATCH
+C089,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) parts_total equals wave-6 parts_total",209,209,MATCH
+C090,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) parts_exported equals wave-6 parts_exported",79,79,MATCH
+C091,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) parts_failed equals wave-6 parts_failed",130,130,MATCH
+C092,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-Medio-Stern',) stored wave6_faces_matched_halfcyl",9264,9264,MATCH
+C093,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-Medio-Stern',) delta_vs_wave6",0,0,MATCH
+C094,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-Medio-Stern',) movement_vs_wave6",unchanged,unchanged,MATCH
+C095,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) oracle_solids equals wave-6 oracle_solids",647,647,MATCH
+C096,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) oracle_faces_total equals wave-6 oracle_faces_total",16510,16510,MATCH
+C097,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) faces_matched_strict equals wave-6 faces_matched_strict",83,83,MATCH
+C098,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",84,84,MATCH
+C099,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",0.508782556,0.508782556,MATCH
+C100,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C101,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) solids_paired equals wave-6 solids_paired",27,27,MATCH
+C102,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) parts_total equals wave-6 parts_total",33,33,MATCH
+C103,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) parts_exported equals wave-6 parts_exported",6,6,MATCH
+C104,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) parts_failed equals wave-6 parts_failed",27,27,MATCH
+C105,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('MD-swbd-panel-0A1w',) stored wave6_faces_matched_halfcyl",84,84,MATCH
+C106,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-swbd-panel-0A1w',) delta_vs_wave6",0,0,MATCH
+C107,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('MD-swbd-panel-0A1w',) movement_vs_wave6",unchanged,unchanged,MATCH
+C108,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) oracle_solids equals wave-6 oracle_solids",263,263,MATCH
+C109,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) oracle_faces_total equals wave-6 oracle_faces_total",8222,8222,MATCH
+C110,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) faces_matched_strict equals wave-6 faces_matched_strict",2,2,MATCH
+C111,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",2,2,MATCH
+C112,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",0.0243249818,0.0243249818,MATCH
+C113,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C114,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) solids_paired equals wave-6 solids_paired",2,2,MATCH
+C115,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) parts_total equals wave-6 parts_total",30,30,MATCH
+C116,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) parts_exported equals wave-6 parts_exported",5,5,MATCH
+C117,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) parts_failed equals wave-6 parts_failed",25,25,MATCH
+C118,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('VM-vela-Mast',) stored wave6_faces_matched_halfcyl",2,2,MATCH
+C119,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('VM-vela-Mast',) delta_vs_wave6",0,0,MATCH
+C120,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('VM-vela-Mast',) movement_vs_wave6",unchanged,unchanged,MATCH
+C121,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) oracle_solids equals wave-6 oracle_solids",155,155,MATCH
+C122,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) oracle_faces_total equals wave-6 oracle_faces_total",3147,3147,MATCH
+C123,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) faces_matched_strict equals wave-6 faces_matched_strict",4,4,MATCH
+C124,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) faces_matched_halfcyl equals wave-6 faces_matched_halfcyl",4,4,MATCH
+C125,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) pct_faces_halfcyl equals wave-6 pct_faces_halfcyl",0.12710518,0.12710518,MATCH
+C126,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) issue83_step_halfcyl equals wave-6 issue83_step_halfcyl",0,0,MATCH
+C127,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) solids_paired equals wave-6 solids_paired",2,2,MATCH
+C128,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) parts_total equals wave-6 parts_total",27,27,MATCH
+C129,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) parts_exported equals wave-6 parts_exported",5,5,MATCH
+C130,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) parts_failed equals wave-6 parts_failed",22,22,MATCH
+C131,per_step_parity,dyn-130-phase2-per-step.csv; issue83-wave6-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) stored wave6_faces_matched_halfcyl",4,4,MATCH
+C132,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) delta_vs_wave6",0,0,MATCH
+C133,per_step_arithmetic,dyn-130-phase2-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) movement_vs_wave6",unchanged,unchanged,MATCH
+C134,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/matched_halfcyl phase2_count equals wave6_count,14098,14098,MATCH
+C135,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/matched_halfcyl phase2_fraction equals wave6_fraction,0.0318477956,0.0318477956,MATCH
+C136,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/matched_halfcyl stored wave6_count matches source,14098,14098,MATCH
+C137,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/matched_halfcyl stored wave6_fraction matches source,0.0318477956,0.0318477956,MATCH
+C138,summary_arithmetic,dyn-130-phase2-summary.csv,faces/matched_halfcyl delta_vs_wave6,0,0,MATCH
+C139,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/matched_strict phase2_count equals wave6_count,14019,14019,MATCH
+C140,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/matched_strict phase2_fraction equals wave6_fraction,0.0316693323,0.0316693323,MATCH
+C141,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/matched_strict stored wave6_count matches source,14019,14019,MATCH
+C142,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/matched_strict stored wave6_fraction matches source,0.0316693323,0.0316693323,MATCH
+C143,summary_arithmetic,dyn-130-phase2-summary.csv,faces/matched_strict delta_vs_wave6,0,0,MATCH
+C144,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/oracle_total phase2_count equals wave6_count,442668,442668,MATCH
+C145,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/oracle_total phase2_fraction equals wave6_fraction,,,MATCH
+C146,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/oracle_total stored wave6_count matches source,442668,442668,MATCH
+C147,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/oracle_total stored wave6_fraction matches source,,,MATCH
+C148,summary_arithmetic,dyn-130-phase2-summary.csv,faces/oracle_total delta_vs_wave6,0,0,MATCH
+C149,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/unmatched_total phase2_count equals wave6_count,428570,428570,MATCH
+C150,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/unmatched_total phase2_fraction equals wave6_fraction,0.968152204,0.968152204,MATCH
+C151,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/unmatched_total stored wave6_count matches source,428570,428570,MATCH
+C152,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,faces/unmatched_total stored wave6_fraction matches source,0.968152204,0.968152204,MATCH
+C153,summary_arithmetic,dyn-130-phase2-summary.csv,faces/unmatched_total delta_vs_wave6,0,0,MATCH
+C154,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_exported phase2_count equals wave6_count,203,203,MATCH
+C155,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_exported phase2_fraction equals wave6_fraction,0.285915493,0.285915493,MATCH
+C156,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_exported stored wave6_count matches source,203,203,MATCH
+C157,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_exported stored wave6_fraction matches source,0.285915493,0.285915493,MATCH
+C158,summary_arithmetic,dyn-130-phase2-summary.csv,part/parts_exported delta_vs_wave6,0,0,MATCH
+C159,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_failed phase2_count equals wave6_count,507,507,MATCH
+C160,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_failed phase2_fraction equals wave6_fraction,0.714084507,0.714084507,MATCH
+C161,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_failed stored wave6_count matches source,507,507,MATCH
+C162,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_failed stored wave6_fraction matches source,0.714084507,0.714084507,MATCH
+C163,summary_arithmetic,dyn-130-phase2-summary.csv,part/parts_failed delta_vs_wave6,0,0,MATCH
+C164,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_total phase2_count equals wave6_count,710,710,MATCH
+C165,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_total phase2_fraction equals wave6_fraction,,,MATCH
+C166,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_total stored wave6_count matches source,710,710,MATCH
+C167,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part/parts_total stored wave6_fraction matches source,,,MATCH
+C168,summary_arithmetic,dyn-130-phase2-summary.csv,part/parts_total delta_vs_wave6,0,0,MATCH
+C169,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/corner-refit-degenerate phase2_count equals wave6_count,2,2,MATCH
+C170,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/corner-refit-degenerate phase2_fraction equals wave6_fraction,0.00394477318,0.00394477318,MATCH
+C171,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/corner-refit-degenerate stored wave6_count matches source,2,2,MATCH
+C172,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/corner-refit-degenerate stored wave6_fraction matches source,0.00394477318,0.00394477318,MATCH
+C173,summary_arithmetic,dyn-130-phase2-summary.csv,part_failure/corner-refit-degenerate delta_vs_wave6,0,0,MATCH
+C174,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/corner-refit-shift-exceeded phase2_count equals wave6_count,1,1,MATCH
+C175,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/corner-refit-shift-exceeded phase2_fraction equals wave6_fraction,0.00197238659,0.00197238659,MATCH
+C176,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/corner-refit-shift-exceeded stored wave6_count matches source,1,1,MATCH
+C177,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/corner-refit-shift-exceeded stored wave6_fraction matches source,0.00197238659,0.00197238659,MATCH
+C178,summary_arithmetic,dyn-130-phase2-summary.csv,part_failure/corner-refit-shift-exceeded delta_vs_wave6,0,0,MATCH
+C179,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/edge-spline-exceeded phase2_count equals wave6_count,88,88,MATCH
+C180,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/edge-spline-exceeded phase2_fraction equals wave6_fraction,0.17357002,0.17357002,MATCH
+C181,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/edge-spline-exceeded stored wave6_count matches source,88,88,MATCH
+C182,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/edge-spline-exceeded stored wave6_fraction matches source,0.17357002,0.17357002,MATCH
+C183,summary_arithmetic,dyn-130-phase2-summary.csv,part_failure/edge-spline-exceeded delta_vs_wave6,0,0,MATCH
+C184,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/loop-role-undecided phase2_count equals wave6_count,4,4,MATCH
+C185,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/loop-role-undecided phase2_fraction equals wave6_fraction,0.00788954635,0.00788954635,MATCH
+C186,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/loop-role-undecided stored wave6_count matches source,4,4,MATCH
+C187,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/loop-role-undecided stored wave6_fraction matches source,0.00788954635,0.00788954635,MATCH
+C188,summary_arithmetic,dyn-130-phase2-summary.csv,part_failure/loop-role-undecided delta_vs_wave6,0,0,MATCH
+C189,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/no-closed-shell phase2_count equals wave6_count,279,279,MATCH
+C190,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/no-closed-shell phase2_fraction equals wave6_fraction,0.550295858,0.550295858,MATCH
+C191,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/no-closed-shell stored wave6_count matches source,279,279,MATCH
+C192,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/no-closed-shell stored wave6_fraction matches source,0.550295858,0.550295858,MATCH
+C193,summary_arithmetic,dyn-130-phase2-summary.csv,part_failure/no-closed-shell delta_vs_wave6,0,0,MATCH
+C194,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/timeout phase2_count equals wave6_count,2,2,MATCH
+C195,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/timeout phase2_fraction equals wave6_fraction,0.00394477318,0.00394477318,MATCH
+C196,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/timeout stored wave6_count matches source,2,2,MATCH
+C197,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/timeout stored wave6_fraction matches source,0.00394477318,0.00394477318,MATCH
+C198,summary_arithmetic,dyn-130-phase2-summary.csv,part_failure/timeout delta_vs_wave6,0,0,MATCH
+C199,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/unfitted-faces phase2_count equals wave6_count,130,130,MATCH
+C200,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/unfitted-faces phase2_fraction equals wave6_fraction,0.256410256,0.256410256,MATCH
+C201,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/unfitted-faces stored wave6_count matches source,130,130,MATCH
+C202,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/unfitted-faces stored wave6_fraction matches source,0.256410256,0.256410256,MATCH
+C203,summary_arithmetic,dyn-130-phase2-summary.csv,part_failure/unfitted-faces delta_vs_wave6,0,0,MATCH
+C204,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/unsupported-surface phase2_count equals wave6_count,1,1,MATCH
+C205,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/unsupported-surface phase2_fraction equals wave6_fraction,0.00197238659,0.00197238659,MATCH
+C206,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/unsupported-surface stored wave6_count matches source,1,1,MATCH
+C207,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,part_failure/unsupported-surface stored wave6_fraction matches source,0.00197238659,0.00197238659,MATCH
+C208,summary_arithmetic,dyn-130-phase2-summary.csv,part_failure/unsupported-surface delta_vs_wave6,0,0,MATCH
+C209,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/angle_mismatch phase2_count equals wave6_count,638,638,MATCH
+C210,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/angle_mismatch phase2_fraction equals wave6_fraction,0.00148867163,0.00148867163,MATCH
+C211,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/angle_mismatch stored wave6_count matches source,638,638,MATCH
+C212,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/angle_mismatch stored wave6_fraction matches source,0.00148867163,0.00148867163,MATCH
+C213,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_reason/angle_mismatch delta_vs_wave6,0,0,MATCH
+C214,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/extra_or_missing_face_count phase2_count equals wave6_count,83,83,MATCH
+C215,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/extra_or_missing_face_count phase2_fraction equals wave6_fraction,0.000193667312,0.000193667312,MATCH
+C216,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/extra_or_missing_face_count stored wave6_count matches source,83,83,MATCH
+C217,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/extra_or_missing_face_count stored wave6_fraction matches source,0.000193667312,0.000193667312,MATCH
+C218,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_reason/extra_or_missing_face_count delta_vs_wave6,0,0,MATCH
+C219,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/frame_unaligned phase2_count equals wave6_count,4,4,MATCH
+C220,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/frame_unaligned phase2_fraction equals wave6_fraction,9.33336444e-06,9.33336444e-06,MATCH
+C221,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/frame_unaligned stored wave6_count matches source,4,4,MATCH
+C222,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/frame_unaligned stored wave6_fraction matches source,9.33336444e-06,9.33336444e-06,MATCH
+C223,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_reason/frame_unaligned delta_vs_wave6,0,0,MATCH
+C224,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/missing_solid_export phase2_count equals wave6_count,420361,420361,MATCH
+C225,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/missing_solid_export phase2_fraction equals wave6_fraction,0.980845603,0.980845603,MATCH
+C226,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/missing_solid_export stored wave6_count matches source,420361,420361,MATCH
+C227,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/missing_solid_export stored wave6_fraction matches source,0.980845603,0.980845603,MATCH
+C228,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_reason/missing_solid_export delta_vs_wave6,0,0,MATCH
+C229,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/offset_or_radius_mismatch phase2_count equals wave6_count,7484,7484,MATCH
+C230,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/offset_or_radius_mismatch phase2_fraction equals wave6_fraction,0.0174627249,0.0174627249,MATCH
+C231,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/offset_or_radius_mismatch stored wave6_count matches source,7484,7484,MATCH
+C232,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/offset_or_radius_mismatch stored wave6_fraction matches source,0.0174627249,0.0174627249,MATCH
+C233,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_reason/offset_or_radius_mismatch delta_vs_wave6,0,0,MATCH
+C234,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/unsupported_surface_type phase2_count equals wave6_count,0,0,MATCH
+C235,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/unsupported_surface_type phase2_fraction equals wave6_fraction,0,0,MATCH
+C236,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/unsupported_surface_type stored wave6_count matches source,0,0,MATCH
+C237,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_reason/unsupported_surface_type stored wave6_fraction matches source,0,0,MATCH
+C238,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_reason/unsupported_surface_type delta_vs_wave6,0,0,MATCH
+C239,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/B_SPLINE_SURFACE_WITH_KNOTS phase2_count equals wave6_count,1886,1886,MATCH
+C240,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/B_SPLINE_SURFACE_WITH_KNOTS phase2_fraction equals wave6_fraction,0.00426052934,0.00426052934,MATCH
+C241,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/B_SPLINE_SURFACE_WITH_KNOTS stored wave6_count matches source,1886,1886,MATCH
+C242,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/B_SPLINE_SURFACE_WITH_KNOTS stored wave6_fraction matches source,0.00426052934,0.00426052934,MATCH
+C243,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface/B_SPLINE_SURFACE_WITH_KNOTS delta_vs_wave6,0,0,MATCH
+C244,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/CONICAL_SURFACE phase2_count equals wave6_count,3555,3555,MATCH
+C245,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/CONICAL_SURFACE phase2_fraction equals wave6_fraction,0.0080308493,0.0080308493,MATCH
+C246,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/CONICAL_SURFACE stored wave6_count matches source,3555,3555,MATCH
+C247,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/CONICAL_SURFACE stored wave6_fraction matches source,0.0080308493,0.0080308493,MATCH
+C248,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface/CONICAL_SURFACE delta_vs_wave6,0,0,MATCH
+C249,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/CYLINDRICAL_SURFACE phase2_count equals wave6_count,94451,94451,MATCH
+C250,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/CYLINDRICAL_SURFACE phase2_fraction equals wave6_fraction,0.21336758,0.21336758,MATCH
+C251,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/CYLINDRICAL_SURFACE stored wave6_count matches source,94451,94451,MATCH
+C252,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/CYLINDRICAL_SURFACE stored wave6_fraction matches source,0.21336758,0.21336758,MATCH
+C253,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface/CYLINDRICAL_SURFACE delta_vs_wave6,0,0,MATCH
+C254,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/PLANE phase2_count equals wave6_count,323609,323609,MATCH
+C255,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/PLANE phase2_fraction equals wave6_fraction,0.731042226,0.731042226,MATCH
+C256,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/PLANE stored wave6_count matches source,323609,323609,MATCH
+C257,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/PLANE stored wave6_fraction matches source,0.731042226,0.731042226,MATCH
+C258,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface/PLANE delta_vs_wave6,0,0,MATCH
+C259,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/SPHERICAL_SURFACE phase2_count equals wave6_count,359,359,MATCH
+C260,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/SPHERICAL_SURFACE phase2_fraction equals wave6_fraction,0.000810991533,0.000810991533,MATCH
+C261,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/SPHERICAL_SURFACE stored wave6_count matches source,359,359,MATCH
+C262,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/SPHERICAL_SURFACE stored wave6_fraction matches source,0.000810991533,0.000810991533,MATCH
+C263,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface/SPHERICAL_SURFACE delta_vs_wave6,0,0,MATCH
+C264,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/TOROIDAL_SURFACE phase2_count equals wave6_count,4031,4031,MATCH
+C265,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/TOROIDAL_SURFACE phase2_fraction equals wave6_fraction,0.00910614727,0.00910614727,MATCH
+C266,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/TOROIDAL_SURFACE stored wave6_count matches source,4031,4031,MATCH
+C267,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/TOROIDAL_SURFACE stored wave6_fraction matches source,0.00910614727,0.00910614727,MATCH
+C268,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface/TOROIDAL_SURFACE delta_vs_wave6,0,0,MATCH
+C269,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/UNKNOWN phase2_count equals wave6_count,679,679,MATCH
+C270,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/UNKNOWN phase2_fraction equals wave6_fraction,0.00153388092,0.00153388092,MATCH
+C271,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/UNKNOWN stored wave6_count matches source,679,679,MATCH
+C272,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface/UNKNOWN stored wave6_fraction matches source,0.00153388092,0.00153388092,MATCH
+C273,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface/UNKNOWN delta_vs_wave6,0,0,MATCH
+C274,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|angle_mismatch phase2_count equals wave6_count,1,1,MATCH
+C275,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|angle_mismatch phase2_fraction equals wave6_fraction,2.33334111e-06,2.33334111e-06,MATCH
+C276,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|angle_mismatch stored wave6_count matches source,1,1,MATCH
+C277,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|angle_mismatch stored wave6_fraction matches source,2.33334111e-06,2.33334111e-06,MATCH
+C278,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|angle_mismatch delta_vs_wave6,0,0,MATCH
+C279,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|extra_or_missing_face_count phase2_count equals wave6_count,2,2,MATCH
+C280,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|extra_or_missing_face_count phase2_fraction equals wave6_fraction,4.66668222e-06,4.66668222e-06,MATCH
+C281,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|extra_or_missing_face_count stored wave6_count matches source,2,2,MATCH
+C282,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|extra_or_missing_face_count stored wave6_fraction matches source,4.66668222e-06,4.66668222e-06,MATCH
+C283,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|extra_or_missing_face_count delta_vs_wave6,0,0,MATCH
+C284,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|frame_unaligned phase2_count equals wave6_count,0,0,MATCH
+C285,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|frame_unaligned phase2_fraction equals wave6_fraction,0,0,MATCH
+C286,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|frame_unaligned stored wave6_count matches source,0,0,MATCH
+C287,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|frame_unaligned stored wave6_fraction matches source,0,0,MATCH
+C288,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|frame_unaligned delta_vs_wave6,0,0,MATCH
+C289,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|missing_solid_export phase2_count equals wave6_count,1883,1883,MATCH
+C290,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|missing_solid_export phase2_fraction equals wave6_fraction,0.00439368131,0.00439368131,MATCH
+C291,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|missing_solid_export stored wave6_count matches source,1883,1883,MATCH
+C292,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|missing_solid_export stored wave6_fraction matches source,0.00439368131,0.00439368131,MATCH
+C293,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|missing_solid_export delta_vs_wave6,0,0,MATCH
+C294,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|offset_or_radius_mismatch phase2_count equals wave6_count,0,0,MATCH
+C295,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|offset_or_radius_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C296,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|offset_or_radius_mismatch stored wave6_count matches source,0,0,MATCH
+C297,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|offset_or_radius_mismatch stored wave6_fraction matches source,0,0,MATCH
+C298,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|offset_or_radius_mismatch delta_vs_wave6,0,0,MATCH
+C299,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|unsupported_surface_type phase2_count equals wave6_count,0,0,MATCH
+C300,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|unsupported_surface_type phase2_fraction equals wave6_fraction,0,0,MATCH
+C301,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|unsupported_surface_type stored wave6_count matches source,0,0,MATCH
+C302,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|unsupported_surface_type stored wave6_fraction matches source,0,0,MATCH
+C303,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|unsupported_surface_type delta_vs_wave6,0,0,MATCH
+C304,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|angle_mismatch phase2_count equals wave6_count,0,0,MATCH
+C305,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|angle_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C306,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|angle_mismatch stored wave6_count matches source,0,0,MATCH
+C307,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|angle_mismatch stored wave6_fraction matches source,0,0,MATCH
+C308,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|angle_mismatch delta_vs_wave6,0,0,MATCH
+C309,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|extra_or_missing_face_count phase2_count equals wave6_count,0,0,MATCH
+C310,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|extra_or_missing_face_count phase2_fraction equals wave6_fraction,0,0,MATCH
+C311,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|extra_or_missing_face_count stored wave6_count matches source,0,0,MATCH
+C312,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|extra_or_missing_face_count stored wave6_fraction matches source,0,0,MATCH
+C313,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|extra_or_missing_face_count delta_vs_wave6,0,0,MATCH
+C314,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|frame_unaligned phase2_count equals wave6_count,0,0,MATCH
+C315,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|frame_unaligned phase2_fraction equals wave6_fraction,0,0,MATCH
+C316,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|frame_unaligned stored wave6_count matches source,0,0,MATCH
+C317,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|frame_unaligned stored wave6_fraction matches source,0,0,MATCH
+C318,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|frame_unaligned delta_vs_wave6,0,0,MATCH
+C319,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|missing_solid_export phase2_count equals wave6_count,3555,3555,MATCH
+C320,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|missing_solid_export phase2_fraction equals wave6_fraction,0.00829502765,0.00829502765,MATCH
+C321,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|missing_solid_export stored wave6_count matches source,3555,3555,MATCH
+C322,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|missing_solid_export stored wave6_fraction matches source,0.00829502765,0.00829502765,MATCH
+C323,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|missing_solid_export delta_vs_wave6,0,0,MATCH
+C324,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|offset_or_radius_mismatch phase2_count equals wave6_count,0,0,MATCH
+C325,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|offset_or_radius_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C326,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|offset_or_radius_mismatch stored wave6_count matches source,0,0,MATCH
+C327,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|offset_or_radius_mismatch stored wave6_fraction matches source,0,0,MATCH
+C328,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|offset_or_radius_mismatch delta_vs_wave6,0,0,MATCH
+C329,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|unsupported_surface_type phase2_count equals wave6_count,0,0,MATCH
+C330,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|unsupported_surface_type phase2_fraction equals wave6_fraction,0,0,MATCH
+C331,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|unsupported_surface_type stored wave6_count matches source,0,0,MATCH
+C332,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|unsupported_surface_type stored wave6_fraction matches source,0,0,MATCH
+C333,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CONICAL_SURFACE|unsupported_surface_type delta_vs_wave6,0,0,MATCH
+C334,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|angle_mismatch phase2_count equals wave6_count,2,2,MATCH
+C335,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|angle_mismatch phase2_fraction equals wave6_fraction,4.66668222e-06,4.66668222e-06,MATCH
+C336,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|angle_mismatch stored wave6_count matches source,2,2,MATCH
+C337,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|angle_mismatch stored wave6_fraction matches source,4.66668222e-06,4.66668222e-06,MATCH
+C338,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|angle_mismatch delta_vs_wave6,0,0,MATCH
+C339,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|extra_or_missing_face_count phase2_count equals wave6_count,81,81,MATCH
+C340,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|extra_or_missing_face_count phase2_fraction equals wave6_fraction,0.00018900063,0.00018900063,MATCH
+C341,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|extra_or_missing_face_count stored wave6_count matches source,81,81,MATCH
+C342,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|extra_or_missing_face_count stored wave6_fraction matches source,0.00018900063,0.00018900063,MATCH
+C343,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|extra_or_missing_face_count delta_vs_wave6,0,0,MATCH
+C344,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|frame_unaligned phase2_count equals wave6_count,0,0,MATCH
+C345,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|frame_unaligned phase2_fraction equals wave6_fraction,0,0,MATCH
+C346,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|frame_unaligned stored wave6_count matches source,0,0,MATCH
+C347,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|frame_unaligned stored wave6_fraction matches source,0,0,MATCH
+C348,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|frame_unaligned delta_vs_wave6,0,0,MATCH
+C349,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|missing_solid_export phase2_count equals wave6_count,93012,93012,MATCH
+C350,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|missing_solid_export phase2_fraction equals wave6_fraction,0.217028723,0.217028723,MATCH
+C351,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|missing_solid_export stored wave6_count matches source,93012,93012,MATCH
+C352,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|missing_solid_export stored wave6_fraction matches source,0.217028723,0.217028723,MATCH
+C353,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|missing_solid_export delta_vs_wave6,0,0,MATCH
+C354,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|offset_or_radius_mismatch phase2_count equals wave6_count,1356,1356,MATCH
+C355,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|offset_or_radius_mismatch phase2_fraction equals wave6_fraction,0.00316401055,0.00316401055,MATCH
+C356,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|offset_or_radius_mismatch stored wave6_count matches source,1356,1356,MATCH
+C357,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|offset_or_radius_mismatch stored wave6_fraction matches source,0.00316401055,0.00316401055,MATCH
+C358,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|offset_or_radius_mismatch delta_vs_wave6,0,0,MATCH
+C359,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|unsupported_surface_type phase2_count equals wave6_count,0,0,MATCH
+C360,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|unsupported_surface_type phase2_fraction equals wave6_fraction,0,0,MATCH
+C361,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|unsupported_surface_type stored wave6_count matches source,0,0,MATCH
+C362,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|unsupported_surface_type stored wave6_fraction matches source,0,0,MATCH
+C363,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/CYLINDRICAL_SURFACE|unsupported_surface_type delta_vs_wave6,0,0,MATCH
+C364,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|angle_mismatch phase2_count equals wave6_count,635,635,MATCH
+C365,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|angle_mismatch phase2_fraction equals wave6_fraction,0.00148167161,0.00148167161,MATCH
+C366,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|angle_mismatch stored wave6_count matches source,635,635,MATCH
+C367,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|angle_mismatch stored wave6_fraction matches source,0.00148167161,0.00148167161,MATCH
+C368,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/PLANE|angle_mismatch delta_vs_wave6,0,0,MATCH
+C369,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|extra_or_missing_face_count phase2_count equals wave6_count,0,0,MATCH
+C370,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|extra_or_missing_face_count phase2_fraction equals wave6_fraction,0,0,MATCH
+C371,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|extra_or_missing_face_count stored wave6_count matches source,0,0,MATCH
+C372,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|extra_or_missing_face_count stored wave6_fraction matches source,0,0,MATCH
+C373,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/PLANE|extra_or_missing_face_count delta_vs_wave6,0,0,MATCH
+C374,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|frame_unaligned phase2_count equals wave6_count,4,4,MATCH
+C375,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|frame_unaligned phase2_fraction equals wave6_fraction,9.33336444e-06,9.33336444e-06,MATCH
+C376,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|frame_unaligned stored wave6_count matches source,4,4,MATCH
+C377,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|frame_unaligned stored wave6_fraction matches source,9.33336444e-06,9.33336444e-06,MATCH
+C378,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/PLANE|frame_unaligned delta_vs_wave6,0,0,MATCH
+C379,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|missing_solid_export phase2_count equals wave6_count,316842,316842,MATCH
+C380,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|missing_solid_export phase2_fraction equals wave6_fraction,0.739300464,0.739300464,MATCH
+C381,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|missing_solid_export stored wave6_count matches source,316842,316842,MATCH
+C382,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|missing_solid_export stored wave6_fraction matches source,0.739300464,0.739300464,MATCH
+C383,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/PLANE|missing_solid_export delta_vs_wave6,0,0,MATCH
+C384,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|offset_or_radius_mismatch phase2_count equals wave6_count,6128,6128,MATCH
+C385,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|offset_or_radius_mismatch phase2_fraction equals wave6_fraction,0.0142987143,0.0142987143,MATCH
+C386,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|offset_or_radius_mismatch stored wave6_count matches source,6128,6128,MATCH
+C387,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|offset_or_radius_mismatch stored wave6_fraction matches source,0.0142987143,0.0142987143,MATCH
+C388,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/PLANE|offset_or_radius_mismatch delta_vs_wave6,0,0,MATCH
+C389,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|unsupported_surface_type phase2_count equals wave6_count,0,0,MATCH
+C390,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|unsupported_surface_type phase2_fraction equals wave6_fraction,0,0,MATCH
+C391,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|unsupported_surface_type stored wave6_count matches source,0,0,MATCH
+C392,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/PLANE|unsupported_surface_type stored wave6_fraction matches source,0,0,MATCH
+C393,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/PLANE|unsupported_surface_type delta_vs_wave6,0,0,MATCH
+C394,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|angle_mismatch phase2_count equals wave6_count,0,0,MATCH
+C395,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|angle_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C396,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|angle_mismatch stored wave6_count matches source,0,0,MATCH
+C397,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|angle_mismatch stored wave6_fraction matches source,0,0,MATCH
+C398,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|angle_mismatch delta_vs_wave6,0,0,MATCH
+C399,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|extra_or_missing_face_count phase2_count equals wave6_count,0,0,MATCH
+C400,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|extra_or_missing_face_count phase2_fraction equals wave6_fraction,0,0,MATCH
+C401,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|extra_or_missing_face_count stored wave6_count matches source,0,0,MATCH
+C402,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|extra_or_missing_face_count stored wave6_fraction matches source,0,0,MATCH
+C403,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|extra_or_missing_face_count delta_vs_wave6,0,0,MATCH
+C404,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|frame_unaligned phase2_count equals wave6_count,0,0,MATCH
+C405,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|frame_unaligned phase2_fraction equals wave6_fraction,0,0,MATCH
+C406,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|frame_unaligned stored wave6_count matches source,0,0,MATCH
+C407,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|frame_unaligned stored wave6_fraction matches source,0,0,MATCH
+C408,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|frame_unaligned delta_vs_wave6,0,0,MATCH
+C409,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|missing_solid_export phase2_count equals wave6_count,359,359,MATCH
+C410,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|missing_solid_export phase2_fraction equals wave6_fraction,0.000837669459,0.000837669459,MATCH
+C411,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|missing_solid_export stored wave6_count matches source,359,359,MATCH
+C412,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|missing_solid_export stored wave6_fraction matches source,0.000837669459,0.000837669459,MATCH
+C413,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|missing_solid_export delta_vs_wave6,0,0,MATCH
+C414,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|offset_or_radius_mismatch phase2_count equals wave6_count,0,0,MATCH
+C415,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|offset_or_radius_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C416,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|offset_or_radius_mismatch stored wave6_count matches source,0,0,MATCH
+C417,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|offset_or_radius_mismatch stored wave6_fraction matches source,0,0,MATCH
+C418,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|offset_or_radius_mismatch delta_vs_wave6,0,0,MATCH
+C419,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|unsupported_surface_type phase2_count equals wave6_count,0,0,MATCH
+C420,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|unsupported_surface_type phase2_fraction equals wave6_fraction,0,0,MATCH
+C421,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|unsupported_surface_type stored wave6_count matches source,0,0,MATCH
+C422,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|unsupported_surface_type stored wave6_fraction matches source,0,0,MATCH
+C423,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/SPHERICAL_SURFACE|unsupported_surface_type delta_vs_wave6,0,0,MATCH
+C424,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|angle_mismatch phase2_count equals wave6_count,0,0,MATCH
+C425,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|angle_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C426,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|angle_mismatch stored wave6_count matches source,0,0,MATCH
+C427,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|angle_mismatch stored wave6_fraction matches source,0,0,MATCH
+C428,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|angle_mismatch delta_vs_wave6,0,0,MATCH
+C429,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|extra_or_missing_face_count phase2_count equals wave6_count,0,0,MATCH
+C430,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|extra_or_missing_face_count phase2_fraction equals wave6_fraction,0,0,MATCH
+C431,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|extra_or_missing_face_count stored wave6_count matches source,0,0,MATCH
+C432,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|extra_or_missing_face_count stored wave6_fraction matches source,0,0,MATCH
+C433,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|extra_or_missing_face_count delta_vs_wave6,0,0,MATCH
+C434,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|frame_unaligned phase2_count equals wave6_count,0,0,MATCH
+C435,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|frame_unaligned phase2_fraction equals wave6_fraction,0,0,MATCH
+C436,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|frame_unaligned stored wave6_count matches source,0,0,MATCH
+C437,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|frame_unaligned stored wave6_fraction matches source,0,0,MATCH
+C438,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|frame_unaligned delta_vs_wave6,0,0,MATCH
+C439,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|missing_solid_export phase2_count equals wave6_count,4031,4031,MATCH
+C440,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|missing_solid_export phase2_fraction equals wave6_fraction,0.00940569802,0.00940569802,MATCH
+C441,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|missing_solid_export stored wave6_count matches source,4031,4031,MATCH
+C442,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|missing_solid_export stored wave6_fraction matches source,0.00940569802,0.00940569802,MATCH
+C443,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|missing_solid_export delta_vs_wave6,0,0,MATCH
+C444,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|offset_or_radius_mismatch phase2_count equals wave6_count,0,0,MATCH
+C445,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|offset_or_radius_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C446,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|offset_or_radius_mismatch stored wave6_count matches source,0,0,MATCH
+C447,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|offset_or_radius_mismatch stored wave6_fraction matches source,0,0,MATCH
+C448,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|offset_or_radius_mismatch delta_vs_wave6,0,0,MATCH
+C449,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|unsupported_surface_type phase2_count equals wave6_count,0,0,MATCH
+C450,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|unsupported_surface_type phase2_fraction equals wave6_fraction,0,0,MATCH
+C451,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|unsupported_surface_type stored wave6_count matches source,0,0,MATCH
+C452,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|unsupported_surface_type stored wave6_fraction matches source,0,0,MATCH
+C453,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/TOROIDAL_SURFACE|unsupported_surface_type delta_vs_wave6,0,0,MATCH
+C454,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|angle_mismatch phase2_count equals wave6_count,0,0,MATCH
+C455,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|angle_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C456,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|angle_mismatch stored wave6_count matches source,0,0,MATCH
+C457,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|angle_mismatch stored wave6_fraction matches source,0,0,MATCH
+C458,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/UNKNOWN|angle_mismatch delta_vs_wave6,0,0,MATCH
+C459,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|extra_or_missing_face_count phase2_count equals wave6_count,0,0,MATCH
+C460,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|extra_or_missing_face_count phase2_fraction equals wave6_fraction,0,0,MATCH
+C461,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|extra_or_missing_face_count stored wave6_count matches source,0,0,MATCH
+C462,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|extra_or_missing_face_count stored wave6_fraction matches source,0,0,MATCH
+C463,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/UNKNOWN|extra_or_missing_face_count delta_vs_wave6,0,0,MATCH
+C464,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|frame_unaligned phase2_count equals wave6_count,0,0,MATCH
+C465,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|frame_unaligned phase2_fraction equals wave6_fraction,0,0,MATCH
+C466,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|frame_unaligned stored wave6_count matches source,0,0,MATCH
+C467,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|frame_unaligned stored wave6_fraction matches source,0,0,MATCH
+C468,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/UNKNOWN|frame_unaligned delta_vs_wave6,0,0,MATCH
+C469,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|missing_solid_export phase2_count equals wave6_count,679,679,MATCH
+C470,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|missing_solid_export phase2_fraction equals wave6_fraction,0.00158433861,0.00158433861,MATCH
+C471,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|missing_solid_export stored wave6_count matches source,679,679,MATCH
+C472,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|missing_solid_export stored wave6_fraction matches source,0.00158433861,0.00158433861,MATCH
+C473,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/UNKNOWN|missing_solid_export delta_vs_wave6,0,0,MATCH
+C474,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|offset_or_radius_mismatch phase2_count equals wave6_count,0,0,MATCH
+C475,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|offset_or_radius_mismatch phase2_fraction equals wave6_fraction,0,0,MATCH
+C476,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|offset_or_radius_mismatch stored wave6_count matches source,0,0,MATCH
+C477,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|offset_or_radius_mismatch stored wave6_fraction matches source,0,0,MATCH
+C478,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/UNKNOWN|offset_or_radius_mismatch delta_vs_wave6,0,0,MATCH
+C479,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|unsupported_surface_type phase2_count equals wave6_count,0,0,MATCH
+C480,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|unsupported_surface_type phase2_fraction equals wave6_fraction,0,0,MATCH
+C481,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|unsupported_surface_type stored wave6_count matches source,0,0,MATCH
+C482,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,unmatched_surface_reason/UNKNOWN|unsupported_surface_type stored wave6_fraction matches source,0,0,MATCH
+C483,summary_arithmetic,dyn-130-phase2-summary.csv,unmatched_surface_reason/UNKNOWN|unsupported_surface_type delta_vs_wave6,0,0,MATCH
+C484,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_bspline_and_conic_supported phase2_count equals wave6_count,0,0,MATCH
+C485,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_bspline_and_conic_supported phase2_fraction equals wave6_fraction,,,MATCH
+C486,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_bspline_and_conic_supported stored wave6_count matches source,0,0,MATCH
+C487,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_bspline_and_conic_supported stored wave6_fraction matches source,,,MATCH
+C488,summary_arithmetic,dyn-130-phase2-summary.csv,upper_bound/steps_over_50_if_bspline_and_conic_supported delta_vs_wave6,0,0,MATCH
+C489,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_bspline_supported phase2_count equals wave6_count,0,0,MATCH
+C490,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_bspline_supported phase2_fraction equals wave6_fraction,,,MATCH
+C491,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_bspline_supported stored wave6_count matches source,0,0,MATCH
+C492,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_bspline_supported stored wave6_fraction matches source,,,MATCH
+C493,summary_arithmetic,dyn-130-phase2-summary.csv,upper_bound/steps_over_50_if_bspline_supported delta_vs_wave6,0,0,MATCH
+C494,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_conic_supported phase2_count equals wave6_count,0,0,MATCH
+C495,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_conic_supported phase2_fraction equals wave6_fraction,,,MATCH
+C496,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_conic_supported stored wave6_count matches source,0,0,MATCH
+C497,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/steps_over_50_if_conic_supported stored wave6_fraction matches source,,,MATCH
+C498,summary_arithmetic,dyn-130-phase2-summary.csv,upper_bound/steps_over_50_if_conic_supported delta_vs_wave6,0,0,MATCH
+C499,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/unmatched_bspline_faces phase2_count equals wave6_count,1886,1886,MATCH
+C500,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/unmatched_bspline_faces phase2_fraction equals wave6_fraction,,,MATCH
+C501,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/unmatched_bspline_faces stored wave6_count matches source,1886,1886,MATCH
+C502,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/unmatched_bspline_faces stored wave6_fraction matches source,,,MATCH
+C503,summary_arithmetic,dyn-130-phase2-summary.csv,upper_bound/unmatched_bspline_faces delta_vs_wave6,0,0,MATCH
+C504,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/unmatched_conic_faces phase2_count equals wave6_count,7945,7945,MATCH
+C505,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/unmatched_conic_faces phase2_fraction equals wave6_fraction,,,MATCH
+C506,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/unmatched_conic_faces stored wave6_count matches source,7945,7945,MATCH
+C507,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,upper_bound/unmatched_conic_faces stored wave6_fraction matches source,,,MATCH
+C508,summary_arithmetic,dyn-130-phase2-summary.csv,upper_bound/unmatched_conic_faces delta_vs_wave6,0,0,MATCH
+C509,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/issue83_halfcyl phase2_count equals wave6_count,0,0,MATCH
+C510,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/issue83_halfcyl phase2_fraction equals wave6_fraction,0,0,MATCH
+C511,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/issue83_halfcyl stored wave6_count matches source,0,0,MATCH
+C512,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/issue83_halfcyl stored wave6_fraction matches source,0,0,MATCH
+C513,summary_arithmetic,dyn-130-phase2-summary.csv,verdict/issue83_halfcyl delta_vs_wave6,0,0,MATCH
+C514,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/issue83_strict phase2_count equals wave6_count,0,0,MATCH
+C515,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/issue83_strict phase2_fraction equals wave6_fraction,0,0,MATCH
+C516,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/issue83_strict stored wave6_count matches source,0,0,MATCH
+C517,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/issue83_strict stored wave6_fraction matches source,0,0,MATCH
+C518,summary_arithmetic,dyn-130-phase2-summary.csv,verdict/issue83_strict delta_vs_wave6,0,0,MATCH
+C519,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_evaluated phase2_count equals wave6_count,9,9,MATCH
+C520,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_evaluated phase2_fraction equals wave6_fraction,,,MATCH
+C521,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_evaluated stored wave6_count matches source,9,9,MATCH
+C522,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_evaluated stored wave6_fraction matches source,,,MATCH
+C523,summary_arithmetic,dyn-130-phase2-summary.csv,verdict/steps_evaluated delta_vs_wave6,0,0,MATCH
+C524,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_over_50_halfcyl phase2_count equals wave6_count,0,0,MATCH
+C525,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_over_50_halfcyl phase2_fraction equals wave6_fraction,,,MATCH
+C526,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_over_50_halfcyl stored wave6_count matches source,0,0,MATCH
+C527,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_over_50_halfcyl stored wave6_fraction matches source,,,MATCH
+C528,summary_arithmetic,dyn-130-phase2-summary.csv,verdict/steps_over_50_halfcyl delta_vs_wave6,0,0,MATCH
+C529,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_over_50_strict phase2_count equals wave6_count,0,0,MATCH
+C530,summary_parity,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_over_50_strict phase2_fraction equals wave6_fraction,,,MATCH
+C531,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_over_50_strict stored wave6_count matches source,0,0,MATCH
+C532,summary_source,dyn-130-phase2-summary.csv; issue83-wave6-summary.csv,verdict/steps_over_50_strict stored wave6_fraction matches source,,,MATCH
+C533,summary_arithmetic,dyn-130-phase2-summary.csv,verdict/steps_over_50_strict delta_vs_wave6,0,0,MATCH
+C534,threshold_recount,dyn-130-phase2-per-step.csv,BW-Flooding-compartment-sup issue83_step_halfcyl computed from faces,0,0,MATCH
+C535,threshold_recount,dyn-130-phase2-per-step.csv,BW-section-bow issue83_step_halfcyl computed from faces,0,0,MATCH
+C536,threshold_recount,dyn-130-phase2-per-step.csv,MD-Compart-02A-mtu issue83_step_halfcyl computed from faces,0,0,MATCH
+C537,threshold_recount,dyn-130-phase2-per-step.csv,MD-Control-power-room issue83_step_halfcyl computed from faces,0,0,MATCH
+C538,threshold_recount,dyn-130-phase2-per-step.csv,MD-MTU-16V-652-MB81 issue83_step_halfcyl computed from faces,0,0,MATCH
+C539,threshold_recount,dyn-130-phase2-per-step.csv,MD-Medio-Stern issue83_step_halfcyl computed from faces,0,0,MATCH
+C540,threshold_recount,dyn-130-phase2-per-step.csv,MD-swbd-panel-0A1w issue83_step_halfcyl computed from faces,0,0,MATCH
+C541,threshold_recount,dyn-130-phase2-per-step.csv,VM-vela-Mast issue83_step_halfcyl computed from faces,0,0,MATCH
+C542,threshold_recount,dyn-130-phase2-per-step.csv,submarine-Tr-1700-S42-vela-Mast issue83_step_halfcyl computed from faces,0,0,MATCH
+C543,threshold_recount,issue83-wave6-per-step.csv,BW-Flooding-compartment-sup issue83_step_halfcyl computed from faces,0,0,MATCH
+C544,threshold_recount,issue83-wave6-per-step.csv,BW-section-bow issue83_step_halfcyl computed from faces,0,0,MATCH
+C545,threshold_recount,issue83-wave6-per-step.csv,MD-Compart-02A-mtu issue83_step_halfcyl computed from faces,0,0,MATCH
+C546,threshold_recount,issue83-wave6-per-step.csv,MD-Control-power-room issue83_step_halfcyl computed from faces,0,0,MATCH
+C547,threshold_recount,issue83-wave6-per-step.csv,MD-MTU-16V-652-MB81 issue83_step_halfcyl computed from faces,0,0,MATCH
+C548,threshold_recount,issue83-wave6-per-step.csv,MD-Medio-Stern issue83_step_halfcyl computed from faces,0,0,MATCH
+C549,threshold_recount,issue83-wave6-per-step.csv,MD-swbd-panel-0A1w issue83_step_halfcyl computed from faces,0,0,MATCH
+C550,threshold_recount,issue83-wave6-per-step.csv,VM-vela-Mast issue83_step_halfcyl computed from faces,0,0,MATCH
+C551,threshold_recount,issue83-wave6-per-step.csv,submarine-Tr-1700-S42-vela-Mast issue83_step_halfcyl computed from faces,0,0,MATCH
+C552,per_step_recount,dyn-130-phase2-summary.csv,sum(per-step) steps_evaluated equals summary,9,9,MATCH
+C553,per_step_recount,dyn-130-phase2-summary.csv,sum(per-step) steps_over_50_halfcyl equals summary,0,0,MATCH
+C554,per_step_recount,dyn-130-phase2-summary.csv,sum(per-step) issue83_halfcyl equals summary,0,0,MATCH
+C555,per_step_recount,dyn-130-phase2-summary.csv,sum(per-step) oracle_total equals summary,442668,442668,MATCH
+C556,per_step_recount,dyn-130-phase2-summary.csv,sum(per-step) matched_strict equals summary,14019,14019,MATCH
+C557,per_step_recount,dyn-130-phase2-summary.csv,sum(per-step) matched_halfcyl equals summary,14098,14098,MATCH
+C558,per_step_recount,issue83-wave6-summary.csv,sum(per-step) steps_evaluated equals summary,9,9,MATCH
+C559,per_step_recount,issue83-wave6-summary.csv,sum(per-step) steps_over_50_halfcyl equals summary,0,0,MATCH
+C560,per_step_recount,issue83-wave6-summary.csv,sum(per-step) issue83_halfcyl equals summary,0,0,MATCH
+C561,per_step_recount,issue83-wave6-summary.csv,sum(per-step) oracle_total equals summary,442668,442668,MATCH
+C562,per_step_recount,issue83-wave6-summary.csv,sum(per-step) matched_strict equals summary,14019,14019,MATCH
+C563,per_step_recount,issue83-wave6-summary.csv,sum(per-step) matched_halfcyl equals summary,14098,14098,MATCH
+C564,headline,per-step CSVs,dyn-130 phase 2: evaluated STEP count,9,9,MATCH
+C565,headline,per-step CSVs,dyn-130 phase 2: STEPs >50% halfcyl,0,0,MATCH
+C566,headline,per-step CSVs,dyn-130 phase 2: halfcyl matched / oracle faces,14098 / 442668,14098 / 442668,MATCH
+C567,headline,per-step CSVs,wave 6: evaluated STEP count,9,9,MATCH
+C568,headline,per-step CSVs,wave 6: STEPs >50% halfcyl,0,0,MATCH
+C569,headline,per-step CSVs,wave 6: halfcyl matched / oracle faces,14098 / 442668,14098 / 442668,MATCH
+C570,gate_population,dyn-130-phase2-gates.csv,gate row count,5,5,MATCH
+C571,gate_population,dyn-130-phase2-gates.csv,gate1 row count,2,2,MATCH
+C572,gate_population,dyn-130-phase2-gates.csv,gate2 row count,2,2,MATCH
+C573,gate_population,dyn-130-phase2-gates.csv,gate3 row count,1,1,MATCH
+C574,gate_population,dyn-130-phase2-gates.csv,passing gate rows,1,1,MATCH
+C575,gate_recount,dyn-130-phase2-gates.csv,gate1/frame_unaligned measured independently derived,4,4,MATCH
+C576,gate_recount,dyn-130-phase2-gates.csv,gate1/frame_unaligned target independently derived,0,0,MATCH
+C577,gate_recount,dyn-130-phase2-gates.csv,gate1/frame_unaligned baseline independently derived,4,4,MATCH
+C578,gate_recount,dyn-130-phase2-gates.csv,gate1/frame_unaligned passed independently derived,0,0,MATCH
+C579,gate_recount,dyn-130-phase2-gates.csv,gate1/steps_losing_matched_faces measured independently derived,0,0,MATCH
+C580,gate_recount,dyn-130-phase2-gates.csv,gate1/steps_losing_matched_faces target independently derived,0,0,MATCH
+C581,gate_recount,dyn-130-phase2-gates.csv,gate1/steps_losing_matched_faces baseline independently derived,0,0,MATCH
+C582,gate_recount,dyn-130-phase2-gates.csv,gate1/steps_losing_matched_faces passed independently derived,1,1,MATCH
+C583,gate_recount,dyn-130-phase2-gates.csv,gate2/offset_plus_angle measured independently derived,8122,8122,MATCH
+C584,gate_recount,dyn-130-phase2-gates.csv,gate2/offset_plus_angle target independently derived,4061,4061,MATCH
+C585,gate_recount,dyn-130-phase2-gates.csv,gate2/offset_plus_angle baseline independently derived,7123,7123,MATCH
+C586,gate_recount,dyn-130-phase2-gates.csv,gate2/offset_plus_angle passed independently derived,0,0,MATCH
+C587,gate_recount,dyn-130-phase2-gates.csv,gate2/offset_plus_angle_vs_floor measured independently derived,8122,8122,MATCH
+C588,gate_recount,dyn-130-phase2-gates.csv,gate2/offset_plus_angle_vs_floor target independently derived,7123,7123,MATCH
+C589,gate_recount,dyn-130-phase2-gates.csv,gate2/offset_plus_angle_vs_floor baseline independently derived,7123,7123,MATCH
+C590,gate_recount,dyn-130-phase2-gates.csv,gate2/offset_plus_angle_vs_floor passed independently derived,0,0,MATCH
+C591,gate_recount,dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl measured independently derived,0,0,MATCH
+C592,gate_recount,dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl target independently derived,5,5,MATCH
+C593,gate_recount,dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl baseline independently derived,0,0,MATCH
+C594,gate_recount,dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl passed independently derived,0,0,MATCH
+C595,gate_headline,dyn-130-phase2-summary.csv; dyn-130-phase2-gates.csv,frame_unaligned count,4,4,MATCH
+C596,gate_headline,dyn-130-phase2-summary.csv; dyn-130-phase2-gates.csv,offset + angle count,8122,8122,MATCH
+C597,gate_headline,dyn-130-phase2-summary.csv; dyn-130-phase2-gates.csv,steps over 50% count,0,0,MATCH
+C598,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,reason/angle_mismatch faces,638,638,MATCH
+C599,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,reason/offset_or_radius_mismatch faces,7484,7484,MATCH
+C600,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,reason/extra_or_missing_face_count faces,83,83,MATCH
+C601,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,reason/frame_unaligned faces,4,4,MATCH
+C602,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,surface_reason/PLANE|angle_mismatch faces,635,635,MATCH
+C603,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,surface_reason/PLANE|offset_or_radius_mismatch faces,6128,6128,MATCH
+C604,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,surface_reason/PLANE|frame_unaligned faces,4,4,MATCH
+C605,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,surface_reason/CYLINDRICAL_SURFACE|angle_mismatch faces,2,2,MATCH
+C606,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,surface_reason/CYLINDRICAL_SURFACE|offset_or_radius_mismatch faces,1356,1356,MATCH
+C607,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,surface_reason/CYLINDRICAL_SURFACE|extra_or_missing_face_count faces,81,81,MATCH
+C608,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|angle_mismatch faces,1,1,MATCH
+C609,taxonomy_recount,dyn-130-mismatch-taxonomy.csv; dyn-130-phase2-summary.csv,surface_reason/B_SPLINE_SURFACE_WITH_KNOTS|extra_or_missing_face_count faces,2,2,MATCH
+C610,taxonomy_arithmetic,dyn-130-mismatch-taxonomy.csv,four reason counts total,8209,8209,MATCH
+C611,taxonomy_arithmetic,dyn-130-mismatch-taxonomy.csv,offset + angle,8122,8122,MATCH
+C612,ceiling_recount,dyn-130-ceiling.csv,paired_faces value,22307,22307,MATCH
+C613,ceiling_recount,dyn-130-ceiling.csv,matched_faces value,14098,14098,MATCH
+C614,ceiling_recount,dyn-130-ceiling.csv,matched_strict_faces value,14019,14019,MATCH
+C615,ceiling_recount,dyn-130-ceiling.csv,halfcyl_equivalence_credit value,79,79,MATCH
+C616,ceiling_recount,dyn-130-ceiling.csv,mismatch_faces value,8209,8209,MATCH
+C617,ceiling_recount,dyn-130-ceiling.csv,max_matched_if_all_mismatch_fixed value,22307,22307,MATCH
+C618,ceiling_recount,dyn-130-ceiling.csv,steps_over_50_halfcyl value,0,0,MATCH
+C619,ceiling_recount,dyn-130-ceiling.csv,steps_required_for_issue83 value,5,5,MATCH
+C620,ceiling_arithmetic,dyn-130-ceiling.csv,max matched share = paired_faces / oracle_total,0.05039216749,0.05039216749,MATCH
+C621,ceiling_arithmetic,dyn-130-ceiling.csv,matched plus mismatches = ceiling,22307,22307,MATCH
+C622,ceiling_arithmetic,dyn-130-ceiling.csv; dyn-130-phase2-summary.csv,5.04% ceiling rounds from 22307 / 442668,5.04%,5.04%,MATCH
+C623,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-Flooding-compartment-sup',) oracle_solids",276,276,MATCH
+C624,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-Flooding-compartment-sup',) oracle_faces",8547,8547,MATCH
+C625,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-Flooding-compartment-sup',) matched_halfcyl",0,0,MATCH
+C626,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-Flooding-compartment-sup',) solids_paired",0,0,MATCH
+C627,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-Flooding-compartment-sup',) issue83_step_halfcyl",0,0,MATCH
+C628,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-section-bow',) oracle_solids",580,580,MATCH
+C629,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-section-bow',) oracle_faces",10018,10018,MATCH
+C630,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-section-bow',) matched_halfcyl",187,187,MATCH
+C631,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-section-bow',) solids_paired",8,8,MATCH
+C632,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('BW-section-bow',) issue83_step_halfcyl",0,0,MATCH
+C633,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Compart-02A-mtu',) oracle_solids",3828,3828,MATCH
+C634,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Compart-02A-mtu',) oracle_faces",58206,58206,MATCH
+C635,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Compart-02A-mtu',) matched_halfcyl",546,546,MATCH
+C636,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Compart-02A-mtu',) solids_paired",196,196,MATCH
+C637,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Compart-02A-mtu',) issue83_step_halfcyl",0,0,MATCH
+C638,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Control-power-room',) oracle_solids",2857,2857,MATCH
+C639,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Control-power-room',) oracle_faces",73468,73468,MATCH
+C640,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Control-power-room',) matched_halfcyl",3358,3358,MATCH
+C641,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Control-power-room',) solids_paired",393,393,MATCH
+C642,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Control-power-room',) issue83_step_halfcyl",0,0,MATCH
+C643,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-MTU-16V-652-MB81',) oracle_solids",1093,1093,MATCH
+C644,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-MTU-16V-652-MB81',) oracle_faces",68319,68319,MATCH
+C645,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-MTU-16V-652-MB81',) matched_halfcyl",653,653,MATCH
+C646,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-MTU-16V-652-MB81',) solids_paired",100,100,MATCH
+C647,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-MTU-16V-652-MB81',) issue83_step_halfcyl",0,0,MATCH
+C648,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Medio-Stern',) oracle_solids",10995,10995,MATCH
+C649,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Medio-Stern',) oracle_faces",196231,196231,MATCH
+C650,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Medio-Stern',) matched_halfcyl",9264,9264,MATCH
+C651,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Medio-Stern',) solids_paired",1381,1381,MATCH
+C652,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-Medio-Stern',) issue83_step_halfcyl",0,0,MATCH
+C653,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-swbd-panel-0A1w',) oracle_solids",647,647,MATCH
+C654,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-swbd-panel-0A1w',) oracle_faces",16510,16510,MATCH
+C655,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-swbd-panel-0A1w',) matched_halfcyl",84,84,MATCH
+C656,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-swbd-panel-0A1w',) solids_paired",27,27,MATCH
+C657,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('MD-swbd-panel-0A1w',) issue83_step_halfcyl",0,0,MATCH
+C658,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('VM-vela-Mast',) oracle_solids",263,263,MATCH
+C659,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('VM-vela-Mast',) oracle_faces",8222,8222,MATCH
+C660,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('VM-vela-Mast',) matched_halfcyl",2,2,MATCH
+C661,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('VM-vela-Mast',) solids_paired",2,2,MATCH
+C662,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('VM-vela-Mast',) issue83_step_halfcyl",0,0,MATCH
+C663,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) oracle_solids",155,155,MATCH
+C664,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) oracle_faces",3147,3147,MATCH
+C665,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) matched_halfcyl",4,4,MATCH
+C666,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) solids_paired",2,2,MATCH
+C667,paired_population,dyn-130-paired-population.csv; dyn-130-phase2-per-step.csv,"('submarine-Tr-1700-S42-vela-Mast',) issue83_step_halfcyl",0,0,MATCH
+C668,paired_population,dyn-130-paired-population.csv,TOTAL oracle_faces,442668,442668,MATCH
+C669,paired_population,dyn-130-paired-population.csv,TOTAL matched_halfcyl,14098,14098,MATCH
+C670,paired_population,dyn-130-paired-population.csv,TOTAL issue83_step_halfcyl,0,0,MATCH
+C671,paired_population,dyn-130-paired-population.csv,TOTAL solids_paired,2109,2109,MATCH
+C672,pose_keying,dyn-130-pose-keying.csv,sum per-STEP instances,961,961,MATCH
+C673,pose_keying,dyn-130-pose-keying.csv,reported total instances,961,961,MATCH
+C674,placement_evidence,dyn-130-placement-evidence.csv,Nut-Z04 oracle_solids,32,32,MATCH
+C675,placement_evidence,dyn-130-placement-evidence.csv,Nut-Z04 MD-Control-power-room join faces,352,352,MATCH
+C676,byte_parity,dyn-130-phase2-rerun.md §1-2,literal byte-identical runtime verdict CSVs vs wave 6,byte-identical,raw phase-2 runtime CSVs are not in committed artifacts,NOT_VERIFIABLE
+C677,provenance,dyn-130-phase2-rerun.md §Short answer,identical dyn-26 oracle and matcher tolerance bands,same oracle and same bands,committed aggregate CSVs do not fingerprint the runtime oracle or matcher configuration,NOT_VERIFIABLE
+C678,test_claim,dyn-130-phase2-rerun.md §1-2,Fix A / Fix B targeted tests and builder selftest passed,tests passed,these aggregate CSVs do not record test execution,NOT_VERIFIABLE
+C679,runtime_measurement,dyn-130-phase2-rerun.md §1,unique instance_name values; zero list transforms / zero Fix-B assignments,"961 instances, all names unique; zero list transforms and assignments",committed pose-keying CSV has counts but no instance_name keys or branch counts,NOT_VERIFIABLE
+C680,runtime_measurement,dyn-130-phase2-rerun.md §Method,"runtime duration, 83 MB oracle size, 490 runtime CATParts",~16 s; 83 MB; 490 CATParts,runtime logs and exports are not committed CSV inputs,NOT_VERIFIABLE
+C681,runtime_measurement,dyn-130-phase2-rerun.md §3,all per-face angle/distance p10/p50/p90 values and in-band classification,percentile values and 81 in-band faces stated in the note,mismatch-detail.csv is runtime-only; committed taxonomy contains counts only,NOT_VERIFIABLE
+C682,runtime_measurement,dyn-130-phase2-rerun.md §3,ratios of median residuals to matcher bands,"2e5 x offset band; 4,500 x angle band",ratios depend on uncommitted per-face percentiles and runtime band configuration,NOT_VERIFIABLE
+C683,runtime_measurement,dyn-130-phase2-rerun.md §3,cylindrical offset rows with numeric parameter distance,307 numeric rows out of the mismatch-detail population,"the committed taxonomy has 1,356 cylindrical offset mismatches but no numeric-value subset",NOT_VERIFIABLE
+C684,runtime_measurement,dyn-130-phase2-rerun.md §3,Varrilla-Cobre-PsiT-Ngt-02B product-level solid/face counts,"224 oracle solids / 1,792 faces; export 1 solid / 8 faces",product-level mismatch dump is not a committed CSV,NOT_VERIFIABLE
+C685,runtime_measurement,dyn-130-phase2-rerun.md §3,Nut-Z04 exported CATPart solid/face counts and per-STEP solid count,MD-Control: 1 solid / 10 faces; 32 oracle solids / 352 faces,"placement CSV verifies 32 oracle solids and 352 join faces, but not exported solid/face counts",NOT_VERIFIABLE
+C686,runtime_measurement,dyn-130-phase2-rerun.md §Limits,MD-Medio-Stern occt_volume_status,skipped_size,volume status is not present in the committed dyn-130 aggregate CSVs,NOT_VERIFIABLE
+C687,runtime_measurement,dyn-130-phase2-rerun.md §4,statement that no sub-cause failed twice,zero repeated failures,sub-cause attempt history is not present in the committed aggregate CSVs,NOT_VERIFIABLE
+C688,configuration,dyn-130-phase2-rerun.md §2-3,matcher tolerance bands and claim that all 81 faces lie inside the band,1e-4 rad / 1e-3 mm; 81 inside the band,band configuration and per-face residuals are not represented in these CSVs,NOT_VERIFIABLE
