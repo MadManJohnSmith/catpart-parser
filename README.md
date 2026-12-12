@@ -192,7 +192,7 @@ Notes:
 - The L2 population is parts-only: sampled products carry no geometry
   stores (0/37 — documented negative,
   [docs/evidence/2026-11-08-geometry-payloads.md](docs/evidence/2026-11-08-geometry-payloads.md)).
-- Of the 132 failing Dev parts, 48 are documented negatives: 44 hold only
+- Of the 101 failing Dev parts, 48 are documented negatives: 44 hold only
   unbounded reference planes (no surface to mesh) and 4 are non-CATPart
   stubs. The honest Dev ceiling under the current definition is therefore
   1,333/1,381 = 96.52% — a measured ceiling, not a result, and the
