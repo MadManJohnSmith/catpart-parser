@@ -1,0 +1,45 @@
+check_id,category,description,claim_id,entry_id,source,citation,claim,expected,observed,result
+C001,file_hash,re-run audit_dyn161_recount.py matches committed dyn-189 checks CSV,,,scripts/triage/audit_dyn161_recount.py,docs/evidence/data/dyn-189-dyn161-recount-checks.csv,,6e239305dcbb207da98f3348621f1686313c682bceaa0a2eced44ffa86b3bf57,6e239305dcbb207da98f3348621f1686313c682bceaa0a2eced44ffa86b3bf57,MATCH
+C002,population,dyn-189 checks total,,,,,,171,171,MATCH
+C003,population,dyn-189 checks MATCH,,,,,,143,143,MATCH
+C004,population,dyn-189 checks MISMATCH,,,,,,28,28,MATCH
+C005,category_count,dyn-189 category aggregation,,,,,,19,19,MATCH
+C006,category_count,dyn-189 category coverage,,,,,,5,5,MATCH
+C007,category_count,dyn-189 category decoder,,,,,,3,3,MATCH
+C008,category_count,dyn-189 category file_hash,,,,,,2,2,MATCH
+C009,category_count,dyn-189 category note_prose,,,,,,8,8,MATCH
+C010,category_count,dyn-189 category population,,,,,,10,10,MATCH
+C011,category_count,dyn-189 category probe,,,,,,21,21,MATCH
+C012,category_count,dyn-189 category sample_citation,,,,,,40,40,MATCH
+C013,category_count,dyn-189 category sample_claim,,,,,,40,40,MATCH
+C014,category_count,dyn-189 category sample_group,,,,,,22,22,MATCH
+C015,category_count,dyn-189 category unsupported_claim,,,,,,1,1,MATCH
+C016,coverage,verbatim-token claims,,,,,,160,160,MATCH
+C017,coverage,claims needing aggregation/ratio,,,,,,19,19,MATCH
+C018,coverage,aggregation claims reproduced,,,,,,18,18,MATCH
+C019,coverage,aggregation claims unsupported,,,,,,1,1,MATCH
+C020,sample_citation,sample citations line-exact,,,,,,19,19,MATCH
+C021,sample_citation,sample citations off-line,,,,,,21,21,MATCH
+C022,population,dictionary entries,,,,,,100,100,MATCH
+C023,population,confidence confirmed,,,,,,51,51,MATCH
+C024,population,confidence candidate,,,,,,36,36,MATCH
+C025,population,confidence negative,,,,,,7,7,MATCH
+C026,population,confidence unknown,,,,,,6,6,MATCH
+C027,population,coverage claims,,,,,,179,179,MATCH
+C028,curve_entries,cited note contains 669,,,,docs/evidence/2026-11-12-curve-entry-analysis.md,,absent,absent,MATCH
+C029,curve_entries,"cited note contains 8,992/8992",,,,docs/evidence/2026-11-12-curve-entry-analysis.md,,absent,absent,MATCH
+C030,curve_entries,curves.py:18 contains 669,,,,src/catpart/geometry/curves.py:18,,present,present,MATCH
+C031,curve_entries,"curves.py:18 contains 8,992",,,,src/catpart/geometry/curves.py:18,,present,present,MATCH
+C032,curve_entries,runner measure_u4_skip_law.py exists,,,,,,exists,exists,MATCH
+C033,curve_entries,runner output u4-skip-law-files.csv committed,,,,,,not committed,not committed,MATCH
+C034,curve_entries,runner output u4-skip-law-claims.csv committed,,,,,,not committed,not committed,MATCH
+C035,note_prose,note mentions 171 checks,,,,,,171,171,MATCH
+C036,note_prose,note mentions 143 MATCH,,,,,,143,143,MATCH
+C037,note_prose,note mentions 28 MISMATCH,,,,,,28,28,MATCH
+C038,note_prose,note mentions 100 entries,,,,,,100,100,MATCH
+C039,note_prose,note mentions 51/36/7/6 split,,,,,,51/36/7/6,51/36/7/6,MATCH
+C040,note_prose,note mentions 179 claims,,,,,,179,179,MATCH
+C041,note_prose,note mentions 178/179 supported,,,,,,178/179,178/179,MATCH
+C042,note_prose,note mentions 160/19 split,,,,,,160/19,160/19,MATCH
+C043,note_prose,note mentions 156/23 split,,,,,,156/23,156/23,MATCH
+C044,note_prose,note mentions 19/40 line-exact,,,,,,19/40,19/40,MATCH
