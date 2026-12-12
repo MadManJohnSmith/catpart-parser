@@ -68,7 +68,7 @@ L3_BLOCK = {
     },
 }
 
-#: The last accepted committed row (E5 planar-body acceptance, 2026-12-12).
+#: The last accepted committed row (ellipse/extrusion increment, 2026-12-12).
 LAST_ACCEPTED_RUN_ID = "20261212T020324Z-9a461f"
 
 

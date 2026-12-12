@@ -627,3 +627,31 @@ transition — `CAAMaiUdfFor2DProfileContouringInstance` — zero
 pass-to-fail, and zero triangle/vertex-count changes on
 already-passing Dev parts. The report is
 [`fitness/reports/20261212T020324Z-9a461f.json`](../../fitness/reports/20261212T020324Z-9a461f.json).
+
+## Correction addendum (2026-12-11, independent review A2)
+
+Two early sections above describe the selection/loop laws as shipped
+by their own increments; later increments superseded them, and the
+text now records the supersession explicitly:
+
+- **Tied largest bodies** (early text: "A tie at the maximum still
+  returns no mesh" and the "tied-largest-body negative" test): the
+  current decoder accepts tied largest bodies only when every tied
+  body decodes to the same mesh signature
+  (`src/catpart/geometry/e5_planar.py` `_mesh_signature`): quantized
+  vertices (9 decimals) plus volume/area rounded to 4 decimals.
+  "Identical" therefore means identical at that quantization, not
+  bit-exact geometry. The pinning test is the positive
+  `test_tied_largest_bodies_decoding_identically_produce_one_mesh`.
+- **Non-convex loops** (early text: "non-convex loops ... fail
+  closed"): the plane-forms increment accepts simple (non-self-
+  intersecting) planar loops including non-convex ones; the early
+  text referred to the convex-holes-only stage it described.
+
+No metric, pin or acceptance table in this note changes; both
+independent reviews (A: Savant, A2: Codex) verified the committed
+fitness reports, pins and tests (57 passed) and found no fabricated
+geometry. Figures in this note that come from uncommitted corpus
+sweeps (signed volumes, fit residuals, sweep counts) remain
+unverifiable from committed artifacts alone, as flagged by both
+reviews; new evidence notes in this repo must carry committed CSVs.
