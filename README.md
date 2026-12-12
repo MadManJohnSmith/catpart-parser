@@ -49,25 +49,25 @@ for everyone who receives CATIA files without owning a CATIA seat.
 | **L3 — B-rep constructs** | Phase 7 closed 2026-11-18 with 23/23 construct classes resolved (14 decoded · 3 negative · 6 open). Its **0/1,442 exact STEP** figure is a dated close-out baseline, not a current corpus result. | [close-out](docs/evidence/2026-11-18-phase7-close.md), [current exact STEP progress](docs/exact-step-progress.md) |
 | **STEP export** | `catpart-export` writes a binary PLY mesh and prints a JSON summary; faceted STEP is produced by a separate workflow. Exact B-rep STEP generation is under opt-in research; the dyn-125 run measured **530/1,381 (38.38%)** (2026-12-09) under the corrected Rule 1 contract. | [exact STEP progress](docs/exact-step-progress.md) |
 
-### Exact STEP work — current status (2026-12-09)
+### Exact STEP work — current status (Dev run 2026-12-09 · TR-1700 re-eval 2026-12-07)
 
 The project is measuring whether decoded CATIA geometry can produce exact,
 OCCT-valid STEP solids. This work is separate from the shipped faceted mesh
-export. Keep the three scoreboards distinct:
+export. Keep the three scoreboards distinct and never combine them:
 
 | Measure | Latest measured result | What it means |
 |---|---|---|
-| Whole Dev corpus (1,381 parts) | **530 exact of 1,381 (38.38%)**, measured 2026-12-09 (dyn-125) under the current Rule 1 contract. Historical wave 5 was 502 (36.35%) under the earlier contract. | Current exact-solid score with the applied Rule 3 volume tolerance persisted per row. That tolerance is per-part (max 8.617412), so 335 exact rows have a relative volume error above 1e-4: a pass is not tight volume agreement. The wave-5 comparison is observational, not causal. CATIA face fidelity is a separate, unrerun track. |
-| Opt-in record-set probe | The dyn-81 run recorded **92/92 candidates + 2 controls** passing Rules 1–3; 984 emitted faces across 94 rows. | A bounded pre-fix run, not 94 corpus parts or proof that record sets are CATIA bodies. Its surfaces and names remain eligible under the corrected Rule 1; a rerun has not been made. |
-| TR-1700 / Issue #83 | **Historical verdict: 0/9 STEP files** exceeded 50% matched oracle faces (strict and half-cylinder metrics). Target: at least 5/9. | The verdict predates the Rule 1 correction and needs a current-contract rerun. Separate CATIA-fidelity goal; exact-solid validity does not imply oracle-face matching. |
+| Whole Dev corpus (1,381 parts) | **530 exact of 1,381 (38.38%)**, measured 2026-12-09 (dyn-125) under the current Rule 1 contract. Historical wave 5 was 502 (36.35%) under the earlier contract. | Current exact-solid score with the applied Rule 3 volume tolerance persisted per row. That tolerance is per-part (max 8.617412), so 335 exact rows have a relative volume error above 1e-4 and 39 exact rows carry an applied tolerance above 0.1: a pass is not tight volume agreement ([dyn-125 note](docs/evidence/2026-12-09-dyn-125-current-rule1-dev.md), [parts CSV](docs/evidence/data/dyn-125-dev-parts.csv)). The wave-5 comparison is observational, not causal. CATIA face fidelity is a separate track. |
+| Opt-in record-set probe | Historical bounded probe: the dyn-81 run recorded **92/92 candidates + 2 controls** passing Rules 1–3; 984 emitted faces across 94 rows ([note](docs/evidence/2026-12-08-dyn-81-record-set-exact.md), [summary CSV](docs/evidence/data/dyn81-record-set-exact-summary.csv)). | Not a corpus figure: these are 94 record-set rows, not 94 corpus parts or proof that record sets are CATIA bodies. It predates the corrected Rule 1; its surfaces and names remain eligible, and a rerun has not been made. |
+| TR-1700 / Issue #83 | **Latest committed verdict (wave-6 re-eval, dyn-51, 2026-12-07): 0/9 STEP files** exceeded 50% matched oracle faces (strict and half-cylinder metrics). Half-cylinder matched **14,098/442,668 faces (3.18%)**. Target: at least 5/9 ([wave-6 note](docs/evidence/2026-12-07-issue83-wave6-reeval.md), [summary CSV](docs/evidence/data/issue83-wave6-summary.csv)). | The verdict predates the Rule 1 correction; a rerun under the current contract is still pending. Separate CATIA-fidelity goal; exact-solid validity does not imply oracle-face matching. |
 
 Recent changes merged to `main`: mixed compact see-body decoder recovery (#185),
 the opt-in record-set exact-STEP probe (#187), restoration of the preregistered
-Rule 1 contract (#189), and signed mesh-volume handling (#188). The full Dev
-completed run under the current rules is recorded as provisional dyn-125; the
-instrumented rerun has now completed and passed the preflight and artifact
-checks. The next scorekeeping step is the separate TR-1700 face-fidelity
-re-evaluation. The evidence, definitions, and next steps live in the
+Rule 1 contract (#189), and signed mesh-volume handling (#188). The dyn-125
+whole-Dev run is the current Rule 1 result (530/1,381), and its preflight and
+artifact checks passed. The TR-1700 face-fidelity track was re-evaluated in
+wave-6 (dyn-51, 0/9 STEP files over 50%), so a rerun under the current contract
+remains pending. The evidence, definitions, and next steps live in the
 [exact STEP progress page](docs/exact-step-progress.md).
 
 > **L3 quadrics are recognized from the tessellation, not read as exact
@@ -192,10 +192,13 @@ Notes:
 - The L2 population is parts-only: sampled products carry no geometry
   stores (0/37 — documented negative,
   [docs/evidence/2026-11-08-geometry-payloads.md](docs/evidence/2026-11-08-geometry-payloads.md)).
-- 44 of the 132 failing Dev parts hold only unbounded reference planes
-  (no surface to mesh) and 4 are not CATIA V5 files; the honest Dev
-  ceiling under the current definition is 1,333/1,381 = 96.52%
-  ([reference-plane negative](docs/evidence/2026-11-29-reference-plane-only.md)).
+- Of the 132 failing Dev parts, 48 are documented negatives: 44 hold only
+  unbounded reference planes (no surface to mesh) and 4 are non-CATPart
+  stubs. The honest Dev ceiling under the current definition is therefore
+  1,333/1,381 = 96.52% — a measured ceiling, not a result, and the
+  denominator is not redefined
+  ([dyn-129 census](docs/evidence/2026-12-11-dyn-129-l2-l1-ceiling-census.md),
+  [reference-plane negative](docs/evidence/2026-11-29-reference-plane-only.md)).
 - Undecodable transforms are classified as such and unresolved parts are
   preserved in the instance tree; against the submarine STEP oracle no
   rotated instance is shown as `identity` (fixed 2026-11-29: refuted
@@ -216,9 +219,9 @@ artifact, cited as path:line. The terminal-scope statement is
 
 - **Exact geometry / manufacturing (B-rep, STEP AP203/AP214 solids):** the
   default output is triangles. The Phase 7 close-out measured 0/1,442 exact
-  STEP solids; the later dyn-125 run completed with a provisional result, and
-  its instrumented rerun has now completed and passed the preflight and
-  artifact checks. At that close,
+  STEP solids; the later dyn-125 run measured 530/1,381 (38.38%) under the
+  current Rule 1 contract ([progress](docs/exact-step-progress.md)). At the
+  Phase 7 close,
   0/76 closed shells satisfied the loop-segment B-rep pairing law and the
   exporter refused rather than inventing topology
   ([docs/ROADMAP.md:288-294](docs/ROADMAP.md), [exact STEP status](docs/exact-step-progress.md)). The shipped STEP surface

@@ -50,26 +50,26 @@ tooling para quien recibe archivos CATIA sin tener un puesto de CATIA.
 | **L3 — constructos B-rep** | La Fase 7 cerró el 2026-11-18 con 23/23 clases resueltas (14 decodificadas · 3 negativas · 6 abiertas). Su cifra de **0/1,442 STEP exactos** es una línea base histórica, no un resultado actual del corpus. | [cierre](docs/evidence/2026-11-18-phase7-close.md), [progreso actual de STEP exacto](docs/exact-step-progress.md) |
 | **Exportación STEP** | `catpart-export` escribe una malla PLY binaria y muestra un resumen JSON; el STEP facetado se genera mediante otro flujo. La generación B-rep STEP exacta está en investigación optativa; la corrida dyn-125 midió **530/1,381 (38.38%)** (2026-12-09) con el contrato Rule 1 corregido. | [progreso de STEP exacto](docs/exact-step-progress.md) |
 
-### STEP exacto — estado actual (2026-12-09)
+### STEP exacto — estado actual (corrida Dev 2026-12-09 · reevaluación TR-1700 2026-12-07)
 
 Estamos midiendo si la geometría decodificada de CATIA puede producir sólidos
 STEP exactos y válidos en OCCT. Este trabajo es independiente de la exportación
 de mallas facetadas que ya se entrega. Hay que mantener separados estos tres
-marcadores:
+marcadores y nunca combinarlos:
 
 | Medida | Último resultado medido | Qué significa |
 |---|---|---|
-| Corpus Dev completo (1,381 piezas) | **530 exactas de 1,381 (38.38%)**, medidas el 2026-12-09 (dyn-125) con el contrato Rule 1 actual. Wave 5 histórica fue 502 (36.35%) con el contrato anterior. | Cifra actual de STEP exacto con la tolerancia de volumen aplicada por Rule 3 persistida por fila. Esa tolerancia es por pieza (máx. 8.617412), así que 335 filas exactas superan 1e-4 de error relativo de volumen: pasar no implica una concordancia de volumen ajustada. La comparación con wave 5 es observacional, no causal. La fidelidad de caras CATIA es una vía aparte, sin repetir. |
-| Prueba optativa de record sets | La corrida dyn-81 registró **92/92 candidatos + 2 controles** pasando las reglas 1–3; 984 caras emitidas en 94 filas. | Prueba acotada, anterior a las correcciones; no son 94 piezas del corpus ni prueba de que cada record set sea un cuerpo CATIA. Sus superficies y nombres siguen siendo elegibles con Rule 1 corregida; no se ha repetido la corrida. |
-| TR-1700 / Issue #83 | **Veredicto histórico: 0/9 archivos STEP** superó el 50% de caras del oráculo emparejadas (métricas estricta y half-cylinder). La meta es al menos 5/9. | El veredicto es anterior a la corrección de Rule 1 y requiere repetirse con el contrato actual. Objetivo distinto de fidelidad frente a CATIA; validar un sólido no implica emparejar sus caras con el oráculo. |
+| Corpus Dev completo (1,381 piezas) | **530 exactas de 1,381 (38.38%)**, medidas el 2026-12-09 (dyn-125) con el contrato Rule 1 actual. Wave 5 histórica fue 502 (36.35%) con el contrato anterior. | Cifra actual de STEP exacto con la tolerancia de volumen aplicada por Rule 3 persistida por fila. Esa tolerancia es por pieza (máx. 8.617412), así que 335 filas exactas superan 1e-4 de error relativo de volumen y 39 filas exactas llevan una tolerancia aplicada mayor que 0.1: pasar no implica una concordancia de volumen ajustada ([nota dyn-125](docs/evidence/2026-12-09-dyn-125-current-rule1-dev.md), [CSV de piezas](docs/evidence/data/dyn-125-dev-parts.csv)). La comparación con wave 5 es observacional, no causal. La fidelidad de caras CATIA es una vía aparte. |
+| Prueba optativa de record sets | Prueba histórica y acotada: la corrida dyn-81 registró **92/92 candidatos + 2 controles** pasando las reglas 1–3; 984 caras emitidas en 94 filas ([nota](docs/evidence/2026-12-08-dyn-81-record-set-exact.md), [CSV resumen](docs/evidence/data/dyn81-record-set-exact-summary.csv)). | No es una cifra de corpus: son 94 filas de record sets, no 94 piezas del corpus ni prueba de que cada record set sea un cuerpo CATIA. Es anterior a la corrección de Rule 1; sus superficies y nombres siguen siendo elegibles y no se ha repetido la corrida. |
+| TR-1700 / Issue #83 | **Último veredicto comprometido (reevaluación wave-6, dyn-51, 2026-12-07): 0/9 archivos STEP** superaron el 50% de caras del oráculo emparejadas (métricas estricta y half-cylinder). Half-cylinder emparejó **14.098/442.668 caras (3.18%)**. La meta es al menos 5/9 ([nota wave-6](docs/evidence/2026-12-07-issue83-wave6-reeval.md), [CSV resumen](docs/evidence/data/issue83-wave6-summary.csv)). | El veredicto es anterior a la corrección de Rule 1; repetirlo con el contrato actual sigue pendiente. Objetivo distinto de fidelidad frente a CATIA; validar un sólido no implica emparejar sus caras con el oráculo. |
 
 Cambios recientes ya integrados en `main`: recuperación del decoder compact see-body
 (#185), prueba optativa de exact STEP por record set (#187), restauración del
 contrato preregistrado de Rule 1 (#189) y conservación del signo del volumen de
-malla (#188). La repetición completa de Dev con las reglas actuales quedó
-registrada como provisional dyn-125; la repetición instrumentada ya terminó y
-pasó las verificaciones de preflight y artefactos. El siguiente paso de
-medición es reevaluar por separado la fidelidad de caras en TR-1700.
+malla (#188). La corrida dyn-125 de Dev completo es el resultado actual de
+Rule 1 (530/1,381), y sus verificaciones de preflight y artefactos pasaron. La
+fidelidad de caras en TR-1700 se reevaluó en wave-6 (dyn-51, 0/9 archivos STEP
+sobre el 50%), así que repetirla con el contrato actual sigue pendiente.
 Definiciones, evidencia y próximos pasos están en la [página de progreso de
 STEP exacto](docs/exact-step-progress.md).
 
@@ -201,10 +201,13 @@ Notas:
 - La población L2 es solo de piezas: los products muestreados no llevan
   stores de geometría (0/37 — negativo documentado,
   [docs/evidence/2026-11-08-geometry-payloads.md](docs/evidence/2026-11-08-geometry-payloads.md)).
-- 44 de las 132 piezas Dev que fallan solo contienen planos de referencia
-  no acotados (no hay superficie que mallar) y 4 no son archivos CATIA V5;
-  el techo honesto de Dev con la definición actual es 1,333/1,381 = 96.52%
-  ([negativo de planos de referencia](docs/evidence/2026-11-29-reference-plane-only.md)).
+- De las 132 piezas Dev que fallan, 48 son negativos documentados: 44 solo
+  contienen planos de referencia no acotados (no hay superficie que mallar)
+  y 4 son stubs que no son CATPart. El techo honesto de Dev con la definición
+  actual es por tanto 1,333/1,381 = 96.52% — un techo medido, no un resultado,
+  y el denominador no se redefine
+  ([censo dyn-129](docs/evidence/2026-12-11-dyn-129-l2-l1-ceiling-census.md),
+  [negativo de planos de referencia](docs/evidence/2026-11-29-reference-plane-only.md)).
 - Las transformaciones no decodificables se clasifican como tales y las
   piezas no resueltas se preservan en el árbol de instancias; contra el
   oráculo STEP del submarino ninguna instancia rotada se muestra como
@@ -227,8 +230,9 @@ alcance terminal está en
 
 - **Geometría exacta / manufactura (B-rep, sólidos STEP AP203/AP214):** la
   salida predeterminada son triángulos. El cierre de Fase 7 midió 0/1,442
-  sólidos STEP exactos; la medición instrumentada posterior de Dev ya terminó
-  y pasó las verificaciones de preflight y artefactos. En ese cierre, 0/76
+  sólidos STEP exactos; la corrida posterior dyn-125 midió 530/1,381 (38.38%)
+  con el contrato Rule 1 actual
+  ([progreso](docs/exact-step-progress.md)). En el cierre de Fase 7, 0/76
   shells cerradas satisfacían la ley de emparejamiento B-rep de segmentos de
   loop y el exportador se negaba a
   inventar topología ([docs/ROADMAP.md:288-294](docs/ROADMAP.md),
