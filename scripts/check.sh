@@ -248,6 +248,9 @@ echo "check: dyn-149 full dev frame synthesis (S1-S6)"
 # dyn-140 0xf1 shadow census family.
 echo "check: dyn-140 0xf1 shadow census CSVs"
 "$PY" scripts/triage/check_dyn140_csvs.py
+# dyn-276 0xf1 kind-2/kind-3 evidence inventory (torus-path and corner-patch laws).
+echo "check: dyn-276 0xf1 kind23 evidence CSVs"
+"$PY" scripts/triage/dyn276_f1_kind23_evidence.py --check
 # dyn-41: every repo-relative link in GLOSSARY.md and docs/adr/*.md resolves.
 echo "check: glossary/ADR links"
 "$PY" -m pytest -q tests/test_glossary_links.py

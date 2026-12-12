@@ -1,0 +1,3 @@
+kind,seams,files,faces,surfaces,edges,evaluable,exact,rows_with_residual,max_n_candidates,blocker,files_with_kind1,seams_sharing_edge_with_kind1,files_with_evaluable_kind1,seams_sharing_edge_with_evaluable_kind1,evidence_state
+2,652,33,149,141,546,0,0,0,0,torus-path-kind2,20,115,8,0,none
+3,321,23,67,67,271,0,0,0,0,corner-patch-kind3,10,166,7,0,none
