@@ -61,7 +61,7 @@ def test_subset_covers_canonical_and_the_classified_classes() -> None:
         "geometry-truncated-pool",  # malformed-pool-group
         "geometry-nan-coords",  # malformed-pool-vertex
         "geometry-out-of-range-refs",  # undecoded-variant
-        "short-file",  # the inspect crash-class refusal
+        "short-file",  # the inspect non-container refusal
     ):
         assert expected in variants, f"the subset must include {expected!r}"
     assert COMMITTED.read_text(encoding="utf-8").count("pub const") == len(gen.SUBSET)

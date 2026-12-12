@@ -10,8 +10,8 @@ generated in-process via ``tests/fixtures_gen.py``, both
 implementations run as subprocesses (the shipped seams — no in-process
 imports), and the diff is the harness's own §3.2 comparison:
 inspect-document parsed equality on every fixture that parses, error
-class equality on the ones that refuse (``short-file`` → the ``crash``
-class on both sides). The corrupted variants are all in the compared
+class equality on the ones that refuse (``short-file`` → the refusal
+class on each implementation). The corrupted variants are all in the compared
 population and each one is pinned to have been exercised.
 
 V2 (ticket #41): the pin grows the export slice — the harness's fixture
@@ -114,15 +114,22 @@ def test_port_fidelity_fixture_mode(tmp_path: Path) -> None:
                     f"not-yet-landed composite variant {variant!r} must not be in "
                     f"the export matrix (port stage {fidelity.COMPOSITE_EXPORT_STAGE})"
                 )
-    # The fail-closed arms were exercised on both slices: the L1
-    # refusal classes are the crash class; the L2 refusal classes are
-    # the geometry vocabulary (never invented, never finer).
+    # The fail-closed arms were exercised on both slices. The Python
+    # runner separates documented non-container refusals; the port keeps
+    # its existing crash label. Other L1 failures remain parity-pinned.
     l1_refusals = [row for row in l1_rows if row["python_exit"] == "1"]
     assert l1_refusals, "the fixture run never exercised the L1 fail-closed path"
     assert all(
-        row["python_error_class"] == "crash" and row["port_error_class"] == "crash"
+        (
+            (row["python_error_class"], row["port_error_class"])
+            == (
+                ("not-catia-container", "crash")
+                if row["row_id"].startswith("short-file|")
+                else ("crash", "crash")
+            )
+        )
         for row in l1_refusals
-    ), "the port's L1 refusal classes diverge from the Python side's crash class"
+    ), "unexpected L1 refusal classification or short-file label"
     l2_refusals = [row for row in l2_rows if row["python_exit"] == "1"]
     assert l2_refusals, "the fixture run never exercised the L2 fail-closed path"
     known_classes = {

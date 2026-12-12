@@ -48,7 +48,8 @@ by ``tests/test_fixturegen.py``):
 - ``oversized-dword``  -> header dword8 > file size; missing-invariant
   (``header-dword-below-file-size`` fires).
 - ``short-file``       -> fewer than 32 bytes; the parser refuses with
-  ValueError, i.e. the ``crash`` class (corpus junk behavior, #26).
+  ``NotACatiaContainerError`` (a ``ValueError`` subtype), i.e. the
+  ``not-catia-container`` class (corpus junk behavior, #26).
 
 Valid variants: ``None`` (ff x 8 header) and ``dual-region`` (the
 146-file header generation) — both clean.
@@ -2956,7 +2957,7 @@ def build_fixture(
     )
 
     if variant == "short-file":
-        return data[:16]  # below the 32-byte header: parser refuses (crash class)
+        return data[:16]  # below the 32-byte header: documented container refusal
     if variant == "truncated-table":
         # Cut into the first record, after the 40-byte prefix but before
         # the names area ends, so the record model cannot complete. The

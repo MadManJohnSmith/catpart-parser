@@ -36,6 +36,10 @@ MAGIC_SIZE = 8
 FF8 = b"\xff" * 8
 
 
+class NotACatiaContainerError(ValueError):
+    """Raised when the available bytes cannot contain a CATIA V5 header."""
+
+
 @dataclasses.dataclass(frozen=True)
 class HeaderInfo:
     """The documented fields of the outer header (bytes 0-32).
@@ -61,13 +65,14 @@ def parse_header(head: bytes) -> HeaderInfo:
     bytes 8-12, dword12 at 12-16, and — dual-region variant only —
     dword16 at 16-20 and dword20 at 20-24).
 
-    Raises :class:`ValueError` when fewer than 32 bytes are available:
+    Raises :class:`NotACatiaContainerError` (a :class:`ValueError`) when
+    fewer than 32 bytes are available:
     the 32-byte header is the smallest documented structure, and a
-    shorter buffer is not a CATIA V5 container (the fitness runner
-    classifies such truncations as crashes).
+    shorter buffer cannot contain a CATIA V5 header and is classified
+    separately from unexpected parser exceptions by the fitness runner.
     """
     if len(head) < HEADER_SIZE:
-        raise ValueError(
+        raise NotACatiaContainerError(
             f"not a CATIA V5 container: header needs {HEADER_SIZE} bytes, got {len(head)}"
         )
     magic = head[:MAGIC_SIZE].rstrip(b"\x00").decode("latin-1")

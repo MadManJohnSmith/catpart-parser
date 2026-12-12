@@ -1,13 +1,4 @@
-"""dyn-154: pinned lightweight repro of the sole dyn-142 L1 ``crash``.
-
-The dyn-142 row (docs/evidence/data/dyn-142-l1-fails.csv) is the 11-byte
-``templates/AssemblyTemplate.CATProduct`` stub. Its bytes are exactly
-``b"placeholder"`` -- proven here by sha256 against the committed row, so
-no corpus file is needed. These tests pin the current behaviour through
-all three seams (direct header parse, inspect report, fitness runner);
-a future reclassification of the documented <32-byte refusal must update
-them deliberately, together with the dyn-154 evidence note.
-"""
+"""dyn-154 repro: the 11-byte placeholder is a documented refusal."""
 
 from __future__ import annotations
 
@@ -19,16 +10,13 @@ import pytest
 
 from catpart.cli import build_inspect_report
 from catpart.fitness.runner import _classify_file
-from catpart.header import parse_header
+from catpart.header import NotACatiaContainerError, parse_header
 
 ROOT = Path(__file__).resolve().parents[1]
 DYN142_CSV = ROOT / "docs" / "evidence" / "data" / "dyn-142-l1-fails.csv"
 DYN154_CSV = ROOT / "docs" / "evidence" / "data" / "dyn-154-l1-crash.csv"
-
 STUB = b"placeholder"
-EXPECTED_SHA256 = (
-    "4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2"
-)
+EXPECTED_SHA256 = "4097889236a2af26c293033feb964c4cf118c0224e0d063fec0a89e9d0569ef2"
 EXPECTED_ERROR = "not a CATIA V5 container: header needs 32 bytes, got 11"
 
 
@@ -39,7 +27,7 @@ def _dyn142_crash_row() -> dict[str, str]:
     return rows[0]
 
 
-def test_stub_bytes_match_dyn142_row() -> None:
+def test_stub_matches_dyn142_source_row() -> None:
     row = _dyn142_crash_row()
     assert row["sha256"] == EXPECTED_SHA256
     assert hashlib.sha256(STUB).hexdigest() == row["sha256"]
@@ -49,25 +37,25 @@ def test_stub_bytes_match_dyn142_row() -> None:
     assert row["magic_ok"] == "no"
 
 
-def test_parse_header_refuses_stub() -> None:
-    with pytest.raises(ValueError, match="header needs 32 bytes, got 11"):
+def test_parse_header_refusal_remains_value_error_compatible() -> None:
+    with pytest.raises(ValueError, match="header needs 32 bytes, got 11") as excinfo:
         parse_header(STUB)
+    assert isinstance(excinfo.value, NotACatiaContainerError)
 
 
-def test_build_inspect_report_refuses_stub(tmp_path: Path) -> None:
+def test_inspect_guard_uses_same_refusal_type(tmp_path: Path) -> None:
     path = tmp_path / "AssemblyTemplate.CATProduct"
     path.write_bytes(STUB)
-    with pytest.raises(ValueError) as excinfo:
+    with pytest.raises(NotACatiaContainerError, match="header needs 32 bytes, got 11"):
         build_inspect_report(path)
-    assert str(excinfo.value) == EXPECTED_ERROR
 
 
-def test_runner_classifies_stub_as_crash(tmp_path: Path) -> None:
+def test_runner_labels_stub_as_non_container(tmp_path: Path) -> None:
     path = tmp_path / "AssemblyTemplate.CATProduct"
     path.write_bytes(STUB)
     classification, error, output = _classify_file(path)
-    assert classification == "crash"
-    assert error == f"ValueError: {EXPECTED_ERROR}"
+    assert classification == "not-catia-container"
+    assert error == f"NotACatiaContainerError: {EXPECTED_ERROR}"
     assert output is None
 
 

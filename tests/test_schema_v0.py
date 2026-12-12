@@ -8,6 +8,9 @@ version) without a schema bump.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from catpart.schema import available_versions, load_schema
@@ -35,6 +38,15 @@ def test_unknown_version_is_keyerror() -> None:
 
 def test_valid_report_accepts() -> None:
     validate(REPORT, load_schema("v0"))
+
+
+def test_committed_fitness_reports_validate_additively() -> None:
+    root = Path(__file__).resolve().parents[1]
+    reports = sorted((root / "fitness" / "reports").glob("*.json"))
+    assert len(reports) == 45
+    schema = load_schema("fitness-report-v0")
+    for report_path in reports:
+        validate(json.loads(report_path.read_text(encoding="utf-8")), schema)
 
 
 def test_empty_container_names_allowed() -> None:
