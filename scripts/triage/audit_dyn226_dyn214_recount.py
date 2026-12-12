@@ -194,8 +194,10 @@ def actual_for(row: dict[str, str], reports: list[tuple[str, dict]]) -> object:
         if ordinal in {"5", "6", "7"}:
             rows = list(csv.DictReader(blob("HEAD", "docs/evidence/data/dyn-142-l1-fails.csv").splitlines()))
             crashes = [r for r in rows if r["classification"] == "crash"]
-            if ordinal == "5": return len(rows)
-            if ordinal == "6": return len(crashes)
+            if ordinal == "5":
+                return len(rows)
+            if ordinal == "6":
+                return len(crashes)
             return (crashes[0]["sha256"], crashes[0]["size_bytes"], crashes[0]["magic"])
         if ordinal == "8":
             rows = list(csv.DictReader(blob("HEAD", "docs/evidence/data/dyn-154-l1-crash.csv").splitlines()))
@@ -210,9 +212,12 @@ def actual_for(row: dict[str, str], reports: list[tuple[str, dict]]) -> object:
         if ordinal in {"1", "2", "3", "4"}:
             test_ref = tip if scope in {"original", "head"} else ""
             speed = blob(test_ref, "tests/test_fitness_speed.py")
-            if ordinal == "1": return 'assert count == 0, "fast engine should share the new label' in speed
-            if ordinal == "2": return "assert count == 1" in speed
-            if ordinal == "3": return '"short-file.CATPart: classification:" in divergences[0]' in speed
+            if ordinal == "1":
+                return 'assert count == 0, "fast engine should share the new label' in speed
+            if ordinal == "2":
+                return "assert count == 1" in speed
+            if ordinal == "3":
+                return '"short-file.CATPart: classification:" in divergences[0]' in speed
             return 'port_classifications.pop("crash", None)' in speed
         if key == "P6-5-original":
             return merge_outcome(base, tip, "tests/test_dyn154_l1_crash_repro.py")
