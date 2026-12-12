@@ -9,4 +9,5 @@
 
 ## Build VM
 
-- Heavy gates (`scripts/check.sh`, `port/` cargo + wasm steps) and sharded corpus triage runs can run on the GCP build VM with `cloud-build run -- <command>`. Builds, tests and corpus runs only, no agents there: `docs/agents/cloud-build.md`.
+- **The GCP build VM is the default for heavy work.** Run `scripts/check.sh`, the `port/` cargo + wasm steps and corpus triage runs (sharded) with `cloud-build run -- '<command>'`, as in the recipes of `docs/agents/cloud-build.md`. This applies even where an older plan or handoff says to run them locally under `MemoryMax`/`CARGO_BUILD_JOBS` caps or the corpus `flock`. Builds, tests and corpus runs only, no agents there.
+- Run locally only: a single test file or a quick `ruff`/`pytest -k`, the Playwright assembly viewer acceptance (the VM has no Playwright, so `check.sh` skips it there), or a fallback after `cloud-build` fails twice in a row. Say in the report which gate ran where.
