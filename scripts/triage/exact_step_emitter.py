@@ -2,7 +2,8 @@
 
 Connects the decoded mesh pipeline to the exact STEP writer::
 
-    export_mesh_with_faces -> refine_face_groups -> render_exact_solid_step
+    export_mesh_with_faces -> refine_face_groups (decoded pass)
+    -> render_exact_solid_step
 
 and exposes it under the cp-07b corpus-runner contract
 (``--emitter MODULE:FUNC``)::
@@ -30,6 +31,17 @@ Two design points this module owns:
   (identity when there is no collision), rewrites the groups with
   ``dataclasses.replace`` and reports how many faces were re-indexed in
   the export metadata.
+
+* **Decoded exact B-splines (dyn-134 phase 2).**  While the part bytes
+  are still mapped, ``decode_exact_surfaces`` reads the part's exact
+  B-spline records once; a non-empty tuple is threaded as
+  ``decoded_surfaces`` into ``surface_fit.refine_face_groups``, whose
+  final pass asks the shipped matcher only about groups the historical
+  ladder left unfitted.  The historical plane/cylinder/split/co-surface
+  decisions therefore stay byte-identical and an accepted surface is
+  never replaced.  An empty tuple skips the pass (the pre-dyn-134
+  pipeline), and any decoder defect is a logged fail-closed empty tuple,
+  never an exception.
 """
 
 from __future__ import annotations
@@ -58,8 +70,14 @@ from catpart.brep.shell_closure import close_shells
 from catpart.brep.sliver_absorb import absorb_slivers, sliver_reasons
 from catpart.brep.surface_fit import refine_face_groups
 from catpart.geometry.export import export_mesh_with_faces
+from catpart.geometry.surface import decode_exact_surfaces
 
-__all__ = ["emit_exact_step", "emit_exact_step_no_rescue", "main"]
+__all__ = [
+    "emit_exact_step",
+    "emit_exact_step_no_decoded",
+    "emit_exact_step_no_rescue",
+    "main",
+]
 
 Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]
@@ -302,6 +320,8 @@ def _emit_from_groups(
     fit_budget_triangles: int | None = None,
     require_identity_face_ids: bool = False,
     rescue_no_closed_shell: bool = True,
+    decoded_surfaces: Sequence[object] = (),
+    decoded_error: str | None = None,
 ) -> tuple[ExactStepExport, list[Triangle]]:
     """Fit, re-index and render already-exported mesh geometry.
 
@@ -326,7 +346,15 @@ def _emit_from_groups(
     component of the part ended closed (its own fail-closed gates).  A
     part that already has a closed component never takes this path, so
     the pre-dyn-126 output for exact parts is unchanged.
+
+    ``decoded_surfaces`` is the exact B-spline tuple decoded from the
+    part bytes (dyn-134 phase 2).  When it is non-empty it is forwarded
+    to :func:`catpart.brep.surface_fit.refine_face_groups`, which tries
+    the records only on groups the historical ladder left unfitted; when
+    it is empty the call is the historical one, so a part without
+    decodable bytes behaves exactly as before.
     """
+    decoded = tuple(decoded_surfaces)
     budget = (
         FIT_BUDGET_TRIANGLES
         if fit_budget_triangles is None
@@ -374,8 +402,14 @@ def _emit_from_groups(
             "group_count": len(groups),
             "merge_cosurface": merge_cosurface,
             "tol_mm": tol_mm,
+            "decoded_surface_count": len(decoded),
+            "surface_fit_path": (
+                "refine_face_groups+decoded" if decoded else "refine_face_groups"
+            ),
             **closure,
         }
+        if decoded_error is not None:
+            base["decoded_surfaces_error"] = decoded_error
         if attempt_index:
             base["rescue_no_closed_shell"] = True
             base["rescue_initial_refusal"] = "no-closed-shell"
@@ -400,6 +434,7 @@ def _emit_from_groups(
             refined, fitted = refine_face_groups(
                 vertices,
                 groups,
+                decoded_surfaces=decoded,
                 tol_mm=tol_mm,
                 merge_cosurface=merge_cosurface,
             )
@@ -502,6 +537,7 @@ def emit_exact_step(
     absorb_slivers: bool | None = None,
     fit_budget_triangles: int | None = None,
     rescue_no_closed_shell: bool = True,
+    use_decoded_surfaces: bool = True,
 ) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
     """Emit one CATPart as an exact STEP solid (corpus-runner contract).
 
@@ -513,14 +549,28 @@ def emit_exact_step(
     (``None`` uses :data:`FIT_BUDGET_TRIANGLES`, ``<= 0`` disables it).
     ``rescue_no_closed_shell`` enables the dyn-126 planar-cap retry for
     parts whose no-cap closure found no closed component.
+    ``use_decoded_surfaces`` (default on) reads the part's exact B-spline
+    records while the bytes are mapped and routes them into the decoded
+    ladder; the A/B arm ``emit_exact_step_no_decoded`` turns it off, which
+    is the historical ``refine_face_groups`` pipeline.
     """
     if absorb_slivers is None:
         absorb_slivers = _env_absorb_slivers()
     data = None
+    decoded: tuple[object, ...] = ()
+    decoded_error: str | None = None
     try:
         with open(path, "rb") as handle:
             data = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
         _summary, vertices, triangles, groups = export_mesh_with_faces(data)
+        if use_decoded_surfaces:
+            try:
+                decoded = decode_exact_surfaces(data)
+            except TimeoutError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - decoder is fail-closed
+                decoded = ()
+                decoded_error = f"{type(exc).__name__}: {exc}"
     except TimeoutError:
         # SIGALRM raised by the runner's per-part cap: let it through.
         raise
@@ -542,9 +592,20 @@ def emit_exact_step(
         absorb_slivers_enabled=absorb_slivers,
         fit_budget_triangles=fit_budget_triangles,
         rescue_no_closed_shell=rescue_no_closed_shell,
+        decoded_surfaces=decoded,
+        decoded_error=decoded_error,
     )
     vertex_list = [tuple(float(component) for component in vertex) for vertex in vertices]
     return export, vertex_list, triangle_list
+
+
+def emit_exact_step_no_decoded(
+    path: Path,
+    **kwargs: Any,
+) -> tuple[ExactStepExport, list[Point], list[Triangle]]:
+    """A/B 'before' arm for dyn-134: the pre-wiring pipeline (no decoded)."""
+    kwargs["use_decoded_surfaces"] = False
+    return emit_exact_step(path, **kwargs)
 
 
 def emit_exact_step_no_rescue(

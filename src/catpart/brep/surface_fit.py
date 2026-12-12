@@ -11,7 +11,8 @@ ladder with the cone, sphere, torus and decoded B-spline matchers and adds
 planes first, then ``CYLINDRICAL_SURFACE`` -> ``CONICAL_SURFACE`` ->
 ``SPHERICAL_SURFACE`` -> ``TOROIDAL_SURFACE`` -> the decoded
 ``B_SPLINE_SURFACE_WITH_KNOTS``.  ``refine_face_groups`` keeps its cp-04
-contract (planes + cylinders) unchanged.
+contract (planes + cylinders) unchanged; dyn-134 phase 2 adds an opt-in
+final decoded pass for the groups its historical ladder leaves unfitted.
 
 Numerical design (the corpus reaches ``|X| ~ 5000 mm`` where a naive
 ``x**2`` normal-equation cancellation destroys the last five digits):
@@ -428,6 +429,29 @@ BSPLINE_COARSE_GRID = 8
 BSPLINE_MAX_ITERATIONS = 12
 BSPLINE_DAMPING = 1e-8
 BSPLINE_GRADIENT_STEP = 1e-6
+
+#: Dense seed retry for decoded B-splines (dyn-134 phase 2, H1b).  The
+#: coarse 8x8 scan misses a group when a projection has several parameter
+#: basins (a spiral-like pole net, measured at 17.95 mm on the shipped
+#: scan); the retry re-runs the same point-to-surface projection with a
+#: 24x24 seed grid and 48 Gauss-Newton steps.  It runs only after the
+#: coarse pass rejected *every* bbox-hit surface, so a surface the coarse
+#: pass already accepted is never replaced.  Acceptance is the unchanged
+#: ``tol_mm`` gate and every dense match is re-verified with the shipped
+#: evaluator before it is returned.
+BSPLINE_DENSE_GRID = 24
+BSPLINE_DENSE_MAX_ITERATIONS = 48
+#: Cost bound of the retry: at most two rejected candidates and 512
+#: unique vertices per group (the H1b witnesses have 239..473 points and
+#: one bbox hit), a 64-point deterministic pre-check before every full
+#: re-projection, and at most eight retried surfaces per fit entry-point
+#: call.  Above the vertex cap, or once the budget is spent, the matcher
+#: falls back to the coarse result (a refusal), so its work is bounded
+#: per group and per part.
+BSPLINE_DENSE_RETRY_SURFACES = 2
+BSPLINE_DENSE_RETRY_MAX_POINTS = 512
+BSPLINE_DENSE_SUBSET_POINTS = 64
+BSPLINE_DENSE_RETRY_BUDGET = 8
 
 
 # --------------------------------------------------------------------------
@@ -4665,6 +4689,53 @@ def fit_bspline_surface_group(
 # --------------------------------------------------------------------------
 
 
+class _DecodedView:
+    """A decoded surface with its knot vectors and domains materialized once.
+
+    ``DecodedBSplineSurface.u_knot_vector`` rebuilds the tuple from the
+    distinct knots and multiplicities on every access, and
+    ``_decoded_evaluate`` reads it on every evaluation.  The view exposes
+    the same read-only fields with those tuples computed once, so the
+    shipped evaluator receives byte-identical knot vectors (its arithmetic
+    is untouched) without paying the rebuild in every projection step.
+    """
+
+    __slots__ = (
+        "u_degree",
+        "v_degree",
+        "control_points",
+        "u_knots",
+        "v_knots",
+        "u_multiplicities",
+        "v_multiplicities",
+        "u_knot_vector",
+        "v_knot_vector",
+        "u_domain",
+        "v_domain",
+        "weights",
+        "bbox",
+        "source_family",
+        "source_offset",
+    )
+
+    def __init__(self, decoded) -> None:
+        self.u_degree = int(decoded.u_degree)
+        self.v_degree = int(decoded.v_degree)
+        self.control_points = decoded.control_points
+        self.u_knots = decoded.u_knots
+        self.v_knots = decoded.v_knots
+        self.u_multiplicities = decoded.u_multiplicities
+        self.v_multiplicities = decoded.v_multiplicities
+        self.u_knot_vector = decoded.u_knot_vector
+        self.v_knot_vector = decoded.v_knot_vector
+        self.u_domain = decoded.u_domain
+        self.v_domain = decoded.v_domain
+        self.weights = decoded.weights
+        self.bbox = decoded.bbox
+        self.source_family = decoded.source_family
+        self.source_offset = int(decoded.source_offset)
+
+
 def _decoded_evaluate(decoded, u: float, v: float) -> Point3:
     return _evaluate_surface(
         decoded.control_points,
@@ -4676,6 +4747,110 @@ def _decoded_evaluate(decoded, u: float, v: float) -> Point3:
         decoded.v_degree,
         decoded.weights,
     )
+
+
+def _local_basis(
+    t: float, knots: tuple[float, ...], degree: int, count: int
+) -> list[tuple[int, float]]:
+    """The ``degree + 1`` nonzero Cox-de Boor basis values at ``t``.
+
+    This is the search-only evaluation backend of the decoded matcher: the
+    shipped ``geometry.surface.basis_values`` builds the full ``count``
+    length row, while the local span form touches only the surviving
+    support.  It is the same recurrence; every accepted candidate is
+    re-verified with the shipped evaluator, so this function only decides
+    where to look, never whether a group passes.
+    """
+
+    if not knots or count <= 0:
+        return []
+    last = count - 1
+    if t >= knots[min(last + 1, len(knots) - 1)]:
+        span = last
+    elif t <= knots[min(degree, len(knots) - 1)]:
+        span = min(degree, last)
+    else:
+        low = degree
+        high = last + 1
+        span = (low + high) // 2
+        while span > low and span < high and (
+            t < knots[span] or t >= knots[span + 1]
+        ):
+            if t < knots[span]:
+                high = span
+            else:
+                low = span
+            span = (low + high) // 2
+    basis = [0.0] * (degree + 1)
+    basis[0] = 1.0
+    left = [0.0] * (degree + 1)
+    right = [0.0] * (degree + 1)
+    for j in range(1, degree + 1):
+        left[j] = t - knots[span + 1 - j]
+        right[j] = knots[span + j] - t
+        saved = 0.0
+        for r in range(j):
+            denominator = right[r + 1] + left[j - r]
+            temp = 0.0 if denominator == 0.0 else basis[r] / denominator
+            basis[r] = saved + right[r + 1] * temp
+            saved = left[j - r] * temp
+        basis[j] = saved
+    start = span - degree
+    return [
+        (start + index, value)
+        for index, value in enumerate(basis)
+        if value != 0.0 and 0 <= start + index < count
+    ]
+
+
+def _dense_evaluate(decoded, u: float, v: float) -> Point3:
+    """Local-support evaluator used only to find dense-retry seed basins.
+
+    The accumulation order matches the shipped ``evaluate`` (u index outer,
+    v index inner, zero basis skipped), so the returned point is the same
+    value up to the last bits; acceptance is re-checked with
+    :func:`_decoded_evaluate`.
+    """
+
+    nonzero_u = _local_basis(
+        u, decoded.u_knot_vector, decoded.u_degree, len(decoded.control_points)
+    )
+    nonzero_v = _local_basis(
+        v, decoded.v_knot_vector, decoded.v_degree, len(decoded.control_points[0])
+    )
+    poles = decoded.control_points
+    weights = decoded.weights
+    if weights is None:
+        out = [0.0, 0.0, 0.0]
+        for i, wi in nonzero_u:
+            row = poles[i]
+            for j, wj in nonzero_v:
+                weight = wi * wj
+                if weight == 0.0:
+                    continue
+                point = row[j]
+                out[0] += weight * point[0]
+                out[1] += weight * point[1]
+                out[2] += weight * point[2]
+        return (out[0], out[1], out[2])
+    out = [0.0, 0.0, 0.0]
+    total = 0.0
+    for i, wi in nonzero_u:
+        row = poles[i]
+        weight_row = weights[i]
+        for j, wj in nonzero_v:
+            weight = wi * wj
+            if weight == 0.0:
+                continue
+            value = weight * weight_row[j]
+            point = row[j]
+            out[0] += value * point[0]
+            out[1] += value * point[1]
+            out[2] += value * point[2]
+            total += value
+    if total == 0.0:
+        raise ZeroDivisionError("rational surface weight sum vanished")
+    return (out[0] / total, out[1] / total, out[2] / total)
 
 
 def _bspline_bbox_hit(points: list[Point3], bbox, tol_mm: float) -> bool:
@@ -4690,14 +4865,23 @@ def _bspline_bbox_hit(points: list[Point3], bbox, tol_mm: float) -> bool:
 
 
 def _bspline_project(
-    decoded, point: Point3, u_domain: tuple[float, float], v_domain: tuple[float, float]
+    decoded,
+    point: Point3,
+    u_domain: tuple[float, float],
+    v_domain: tuple[float, float],
+    *,
+    coarse_grid: int = BSPLINE_COARSE_GRID,
+    max_iterations: int = BSPLINE_MAX_ITERATIONS,
+    evaluate=_decoded_evaluate,
 ) -> tuple[float, float, float]:
     """Nearest ``(u, v)`` on one decoded surface for one vertex.
 
-    An 8x8 coarse domain scan seeds twelve damped Gauss-Newton steps on
-    the Euclidean point-to-surface distance; partials are central finite
-    differences in parameter space and every update is clamped to the
-    knot domain.
+    A ``coarse_grid`` x ``coarse_grid`` domain scan (8x8 in production)
+    seeds damped Gauss-Newton steps on the Euclidean point-to-surface
+    distance; partials are central finite differences in parameter space
+    and every update is clamped to the knot domain.  The dense retry
+    passes 24/48 with the local-support evaluator; every other caller
+    keeps the shipped defaults.
     """
 
     u0, u1 = u_domain
@@ -4708,11 +4892,11 @@ def _bspline_project(
     best_u = u0
     best_v = v0
     best = math.inf
-    for i in range(BSPLINE_COARSE_GRID):
-        u = u0 + span_u * i / (BSPLINE_COARSE_GRID - 1)
-        for j in range(BSPLINE_COARSE_GRID):
-            v = v0 + span_v * j / (BSPLINE_COARSE_GRID - 1)
-            distance = _norm(_sub(_decoded_evaluate(decoded, u, v), point))
+    for i in range(coarse_grid):
+        u = u0 + span_u * i / (coarse_grid - 1)
+        for j in range(coarse_grid):
+            v = v0 + span_v * j / (coarse_grid - 1)
+            distance = _norm(_sub(evaluate(decoded, u, v), point))
             if distance < best:
                 best = distance
                 best_u = u
@@ -4721,8 +4905,8 @@ def _bspline_project(
     step_u = BSPLINE_GRADIENT_STEP * span_u
     step_v = BSPLINE_GRADIENT_STEP * span_v
     damping = BSPLINE_DAMPING
-    for _ in range(BSPLINE_MAX_ITERATIONS):
-        surface = _decoded_evaluate(decoded, best_u, best_v)
+    for _ in range(max_iterations):
+        surface = evaluate(decoded, best_u, best_v)
         residual = _sub(surface, point)
         distance = _norm(residual)
         if distance <= 1e-13:
@@ -4737,15 +4921,15 @@ def _bspline_project(
             break
         derivative_u = _scale(
             _sub(
-                _decoded_evaluate(decoded, u_high, best_v),
-                _decoded_evaluate(decoded, u_low, best_v),
+                evaluate(decoded, u_high, best_v),
+                evaluate(decoded, u_low, best_v),
             ),
             1.0 / du,
         )
         derivative_v = _scale(
             _sub(
-                _decoded_evaluate(decoded, best_u, v_high),
-                _decoded_evaluate(decoded, best_u, v_low),
+                evaluate(decoded, best_u, v_high),
+                evaluate(decoded, best_u, v_low),
             ),
             1.0 / dv,
         )
@@ -4767,7 +4951,7 @@ def _bspline_project(
             trial_u = min(u1, max(u0, best_u + delta[0]))
             trial_v = min(v1, max(v0, best_v + delta[1]))
             trial_distance = _norm(
-                _sub(_decoded_evaluate(decoded, trial_u, trial_v), point)
+                _sub(evaluate(decoded, trial_u, trial_v), point)
             )
             if trial_distance < distance:
                 best_u, best_v, best = trial_u, trial_v, trial_distance
@@ -4778,6 +4962,128 @@ def _bspline_project(
         if not accepted:
             break
     return best, best_u, best_v
+
+
+def _project_decoded_points(
+    decoded,
+    points: list[Point3],
+    *,
+    coarse_grid: int,
+    max_iterations: int,
+    evaluate,
+) -> tuple[list[float], dict[Point3, tuple[float, float]]] | None:
+    """Project every point on one decoded surface; ``None`` on non-finite."""
+
+    u_domain = decoded.u_domain
+    v_domain = decoded.v_domain
+    distances: list[float] = []
+    positions: dict[Point3, tuple[float, float]] = {}
+    for point in points:
+        distance, u, v = _bspline_project(
+            decoded,
+            point,
+            u_domain,
+            v_domain,
+            coarse_grid=coarse_grid,
+            max_iterations=max_iterations,
+            evaluate=evaluate,
+        )
+        if not math.isfinite(distance):
+            return None
+        distances.append(distance)
+        positions[point] = (u, v)
+    return distances, positions
+
+
+def _dense_decoded_match(
+    decoded,
+    points: list[Point3],
+    tol_mm: float,
+) -> tuple[float, float, dict[Point3, tuple[float, float]]] | None:
+    """One 24x24/48 dense retry, re-verified with the shipped evaluator.
+
+    A deterministic representative subset is projected first; a rejected
+    subset is a lower bound and ends the attempt, so only a plausible
+    surface pays for the full re-projection.  The returned residuals are
+    computed with :func:`_decoded_evaluate` at the found parameters: the
+    local-support evaluator is only a search backend.
+    """
+
+    subset = (
+        points
+        if len(points) <= BSPLINE_DENSE_SUBSET_POINTS
+        else _representative_subset(points, BSPLINE_DENSE_SUBSET_POINTS)
+    )
+    probe = _project_decoded_points(
+        decoded,
+        subset,
+        coarse_grid=BSPLINE_DENSE_GRID,
+        max_iterations=BSPLINE_DENSE_MAX_ITERATIONS,
+        evaluate=_dense_evaluate,
+    )
+    if probe is None:
+        return None
+    subset_distances, _ = probe
+    if _max_abs(subset_distances) > tol_mm:
+        return None
+    if len(subset) == len(points):
+        search = probe
+    else:
+        search = _project_decoded_points(
+            decoded,
+            points,
+            coarse_grid=BSPLINE_DENSE_GRID,
+            max_iterations=BSPLINE_DENSE_MAX_ITERATIONS,
+            evaluate=_dense_evaluate,
+        )
+        if search is None:
+            return None
+        distances, _ = search
+        if _max_abs(distances) > tol_mm:
+            return None
+    _, positions = search
+    verified = _verify_decoded_positions(decoded, points, positions, tol_mm)
+    if verified is None:
+        return None
+    max_mm, rms_mm = verified
+    return max_mm, rms_mm, positions
+
+
+def _dense_decoded_retry(
+    rejected: list[tuple[float, _DecodedView]],
+    points: list[Point3],
+    tol_mm: float,
+    budget: list[int] | None,
+) -> tuple[float, float, _DecodedView, dict[Point3, tuple[float, float]]] | None:
+    """Bounded dense retry over the best coarse-rejected surfaces.
+
+    ``rejected`` holds ``(coarse_max_mm, view)`` for every bbox-hit
+    surface whose coarse projection was finite but above ``tol_mm``.  The
+    retry keeps the same gate: it can only turn a refusal into a match,
+    never replace an accepted surface.  Above
+    :data:`BSPLINE_DENSE_RETRY_MAX_POINTS`, or once ``budget`` (a shared
+    one-slot list, per fit entry-point call) is spent, it returns
+    ``None``.
+    """
+
+    if len(points) > BSPLINE_DENSE_RETRY_MAX_POINTS:
+        return None
+    if BSPLINE_DENSE_RETRY_SURFACES <= 0:
+        return None
+    best = None
+    for _coarse_max, view in sorted(rejected, key=lambda item: item[0])[
+        :BSPLINE_DENSE_RETRY_SURFACES
+    ]:
+        if budget is not None:
+            if budget[0] <= 0:
+                break
+            budget[0] -= 1
+        match = _dense_decoded_match(view, points, tol_mm)
+        if match is None:
+            continue
+        if best is None or match[0] < best[0]:
+            best = (match[0], match[1], view, match[2])
+    return best
 
 
 def _bspline_params(decoded) -> dict[str, object]:
@@ -4801,21 +5107,56 @@ def _bspline_params(decoded) -> dict[str, object]:
     return params
 
 
+def _verify_decoded_positions(
+    decoded,
+    points: list[Point3],
+    positions: dict[Point3, tuple[float, float]],
+    tol_mm: float,
+) -> tuple[float, float] | None:
+    """Shipped-evaluator acceptance of a searched ``(u, v)`` per vertex.
+
+    The local-support evaluator is only a search backend; every accepted
+    decoded match is measured here with the shipped
+    :func:`_decoded_evaluate` at the found parameters and must still pass
+    the unchanged ``tol_mm`` gate.
+    """
+
+    distances = [
+        _norm(_sub(_decoded_evaluate(decoded, u, v), point))
+        for point, (u, v) in positions.items()
+    ]
+    max_mm = _max_abs(distances)
+    if max_mm > tol_mm:
+        return None
+    return max_mm, _rms(distances)
+
+
 def match_decoded_bspline_group(
     vertices: object,
     group: FaceGroup,
     decoded_surfaces: object,
     *,
     tol_mm: float = TOL_MM,
+    dense_budget: list[int] | None = None,
 ) -> FaceSurface | None:
     """Match one face group against the decoded exact B-spline surfaces.
 
     Surfaces whose control-point bbox does not contain every group vertex
     (expanded by ``5 * tol_mm``) are skipped up front; each survivor is
-    projected vertex by vertex.  The best surface that reproduces every
-    unique vertex inside ``tol_mm`` is returned with
-    ``provenance="decoded"`` and ``same_sense`` from ``S_u x S_v`` against
-    the triangle winding.
+    projected vertex by vertex with an 8x8/12 scan over a local-support
+    evaluator, and every candidate is re-measured with the shipped
+    evaluator at the found parameters before it can be accepted.  The best
+    surface that reproduces every unique vertex inside ``tol_mm`` is
+    returned with ``provenance="decoded"`` and ``same_sense`` from
+    ``S_u x S_v`` against the triangle winding.
+
+    When the coarse scan rejects every survivor, a bounded dense retry
+    (:data:`BSPLINE_DENSE_GRID` seeds, :data:`BSPLINE_DENSE_MAX_ITERATIONS`
+    steps) runs over the best rejected candidates; it uses the same gate
+    and the same shipped-evaluator verification.  ``dense_budget`` is a
+    shared one-slot list so one fit entry-point call spends at most
+    :data:`BSPLINE_DENSE_RETRY_BUDGET` retried surfaces across its groups;
+    ``None`` bounds a single call by the per-group constants.
     """
 
     triangles, _refs = _group_triangles(vertices, group)
@@ -4823,33 +5164,35 @@ def match_decoded_bspline_group(
     if len(points) < 4:
         return None
     best: tuple[float, float, object, dict[Point3, tuple[float, float]]] | None = None
+    rejected: list[tuple[float, _DecodedView]] = []
     for decoded in decoded_surfaces:  # type: ignore[union-attr]
         bbox = getattr(decoded, "bbox", None)
         if bbox is None or not _bspline_bbox_hit(points, bbox, tol_mm):
             continue
         try:
-            u_domain = decoded.u_domain
-            v_domain = decoded.v_domain
+            view = _DecodedView(decoded)
         except (AttributeError, IndexError):
             continue
-        distances: list[float] = []
-        positions: dict[Point3, tuple[float, float]] = {}
-        failed = False
-        for point in points:
-            distance, u, v = _bspline_project(decoded, point, u_domain, v_domain)
-            if not math.isfinite(distance):
-                failed = True
-                break
-            distances.append(distance)
-            positions[point] = (u, v)
-        if failed:
+        projected = _project_decoded_points(
+            view,
+            points,
+            coarse_grid=BSPLINE_COARSE_GRID,
+            max_iterations=BSPLINE_MAX_ITERATIONS,
+            evaluate=_dense_evaluate,
+        )
+        if projected is None:
             continue
+        distances, positions = projected
         max_mm = _max_abs(distances)
-        if max_mm > tol_mm:
+        verified = _verify_decoded_positions(view, points, positions, tol_mm)
+        if verified is None:
+            rejected.append((max_mm, view))
             continue
-        rms_mm = _rms(distances)
+        max_mm, rms_mm = verified
         if best is None or max_mm < best[0]:
-            best = (max_mm, rms_mm, decoded, positions)
+            best = (max_mm, rms_mm, view, positions)
+    if best is None and rejected:
+        best = _dense_decoded_retry(rejected, points, tol_mm, dense_budget)
     if best is None:
         return None
     max_mm, rms_mm, decoded, positions = best
@@ -5133,6 +5476,7 @@ def _refit_entity(
     decoded_surfaces: object = (),
     tol_mm: float = TOL_MM,
     expand_neighbor_crosses: bool = True,
+    dense_budget: list[int] | None = None,
 ) -> FaceSurface | None:
     """Re-fit a merged group with the entity its parts already agreed on."""
 
@@ -5179,7 +5523,11 @@ def _refit_entity(
         )
     if entity == "B_SPLINE_SURFACE_WITH_KNOTS":
         return match_decoded_bspline_group(
-            vertices, group, decoded_surfaces, tol_mm=tol_mm
+            vertices,
+            group,
+            decoded_surfaces,
+            tol_mm=tol_mm,
+            dense_budget=dense_budget,
         )
     return None
 
@@ -5213,6 +5561,7 @@ def _merge_groups(
     circles: object,
     tol_mm: float,
     decoded_surfaces: object = (),
+    dense_budget: list[int] | None = None,
 ) -> tuple[list[FaceGroup], list[FaceSurface | None], bool]:
     """Fold compatible adjacent groups, updating adjacency in O(deg).
 
@@ -5272,6 +5621,7 @@ def _merge_groups(
                     decoded_surfaces=decoded_surfaces,
                     tol_mm=tol_mm,
                     expand_neighbor_crosses=False,
+                    dense_budget=dense_budget,
                 )
                 if merged_surface is None or merged_surface.max_mm > tol_mm:
                     continue
@@ -5305,9 +5655,11 @@ def refine_face_groups(
     groups: object,
     *,
     circles: object = (),
+    decoded_surfaces: object = (),
     tol_mm: float = TOL_MM,
     split_angle_deg: float = 15.0,
     merge_cosurface: bool = True,
+    dense_budget: list[int] | None = None,
 ) -> tuple[tuple[FaceGroup, ...], dict[tuple[object, object], FaceSurface | None]]:
     """Fit, record-sub-split and co-surface-merge decoded face groups.
 
@@ -5322,6 +5674,16 @@ def refine_face_groups(
     a simpler entity is never re-examined as a more complex one.  With
     ``merge_cosurface`` adjacent groups of the same entity that remain
     aligned after a union refit are folded into ``record-merged`` groups.
+
+    ``decoded_surfaces`` (dyn-134 phase 2) adds one final pass on the
+    groups the whole historical ladder left unfitted: the shipped
+    :func:`match_decoded_bspline_group` is asked, with the unchanged
+    ``tol_mm`` gate, whether one decoded exact B-spline reproduces every
+    vertex.  Because the pass only fills ``None`` slots after the
+    historical walk, an already accepted surface is never replaced and
+    the plane/cylinder/split/co-surface decisions are byte-identical.
+    ``dense_budget`` shares the bounded dense-retry allowance across the
+    pass; ``None`` creates it.
     """
 
     current = list(groups)  # type: ignore[arg-type]
@@ -5438,6 +5800,20 @@ def refine_face_groups(
                 _revolution=None,
             )
 
+    if decoded_surfaces:
+        if dense_budget is None:
+            dense_budget = [BSPLINE_DENSE_RETRY_BUDGET]
+        for index, group in enumerate(current):
+            if surfaces[index] is not None:
+                continue
+            surfaces[index] = match_decoded_bspline_group(
+                vertices,
+                group,
+                decoded_surfaces,
+                tol_mm=tol_mm,
+                dense_budget=dense_budget,
+            )
+
     if merge_cosurface:
         progress = True
         while progress and len(current) > 1:
@@ -5460,6 +5836,7 @@ def _fit_all_faces_pass(
     decoded_surfaces: object,
     tol_mm: float,
     prior: dict[int, FaceSurface | None] | None = None,
+    dense_budget: list[int] | None = None,
 ) -> tuple[list[FaceSurface | None], dict[int, set[int]]]:
     """Plane pass, then the Occam ladder on every non-planar group."""
 
@@ -5528,7 +5905,11 @@ def _fit_all_faces_pass(
             )
         if surface is None:
             surface = match_decoded_bspline_group(
-                vertices, group, decoded_surfaces, tol_mm=tol_mm
+                vertices,
+                group,
+                decoded_surfaces,
+                tol_mm=tol_mm,
+                dense_budget=dense_budget,
             )
         if surface is None:
             surface = fit_bspline_surface_group(
@@ -5571,8 +5952,14 @@ def fit_all_faces(
     """
 
     current = list(groups)  # type: ignore[arg-type]
+    dense_budget = [BSPLINE_DENSE_RETRY_BUDGET]
     surfaces, _adjacency = _fit_all_faces_pass(
-        vertices, current, circles, decoded_surfaces, tol_mm
+        vertices,
+        current,
+        circles,
+        decoded_surfaces,
+        tol_mm,
+        dense_budget=dense_budget,
     )
 
     split_radians = math.radians(split_angle_deg)
@@ -5624,7 +6011,13 @@ def fit_all_faces(
         }
         current = split_groups
         surfaces, _adjacency = _fit_all_faces_pass(
-            vertices, current, circles, decoded_surfaces, tol_mm, prior
+            vertices,
+            current,
+            circles,
+            decoded_surfaces,
+            tol_mm,
+            prior,
+            dense_budget=dense_budget,
         )
 
     if merge_cosurface:
@@ -5639,6 +6032,7 @@ def fit_all_faces(
                 circles,
                 tol_mm,
                 decoded_surfaces,
+                dense_budget,
             )
 
     result = tuple(current)

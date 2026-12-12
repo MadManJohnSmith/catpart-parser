@@ -194,6 +194,87 @@ def test_planar_box_emits_exact_step(tmp_path: Path, monkeypatch) -> None:
     assert rule1.by_surface == {"PLANE": 6}
 
 
+def test_decoded_surfaces_reach_the_refine_pass(tmp_path: Path, monkeypatch) -> None:
+    """dyn-134: a non-empty decode rides the real refine call as a keyword."""
+
+    vertices, triangles, groups = _box()
+    _patch_geometry(monkeypatch, vertices, triangles, groups)
+    decoded = (SimpleNamespace(bbox=None),)
+    monkeypatch.setattr(ese, "decode_exact_surfaces", lambda _data: decoded)
+    seen: dict[str, object] = {}
+    real_refine = ese.refine_face_groups
+
+    def recording_refine(*args, **kwargs):
+        seen["decoded"] = kwargs.get("decoded_surfaces")
+        return real_refine(*args, **kwargs)
+
+    monkeypatch.setattr(ese, "refine_face_groups", recording_refine)
+
+    export, _out_vertices, _out_triangles = ese.emit_exact_step(
+        _part_file(tmp_path)
+    )
+
+    assert export.refusal is None, export.metadata
+    assert seen["decoded"] == decoded
+    assert export.metadata["decoded_surface_count"] == 1
+    assert export.metadata["surface_fit_path"] == "refine_face_groups+decoded"
+
+
+def test_decoder_failure_is_fail_closed_to_refine(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """dyn-134: a decoder defect leaves the historical pipeline untouched."""
+
+    vertices, triangles, groups = _box()
+    _patch_geometry(monkeypatch, vertices, triangles, groups)
+
+    def boom(_data):
+        raise ValueError("malformed record")
+
+    monkeypatch.setattr(ese, "decode_exact_surfaces", boom)
+    refined: list[object] = []
+    real_refine = ese.refine_face_groups
+
+    def recording_refine(*args, **kwargs):
+        refined.append(kwargs.get("decoded_surfaces"))
+        return real_refine(*args, **kwargs)
+
+    monkeypatch.setattr(ese, "refine_face_groups", recording_refine)
+
+    export, _out_vertices, _out_triangles = ese.emit_exact_step(
+        _part_file(tmp_path)
+    )
+
+    assert export.refusal is None, export.metadata
+    assert refined == [()]
+    assert export.metadata["decoded_surface_count"] == 0
+    assert export.metadata["surface_fit_path"] == "refine_face_groups"
+    assert export.metadata["decoded_surfaces_error"].startswith("ValueError")
+
+
+def test_no_decoded_arm_skips_the_decoder(tmp_path: Path, monkeypatch) -> None:
+    """dyn-134 A/B arm: the before emitter never decodes and never changes path."""
+
+    vertices, triangles, groups = _box()
+    _patch_geometry(monkeypatch, vertices, triangles, groups)
+    calls: list[int] = []
+
+    def decode(_data):
+        calls.append(1)
+        return (SimpleNamespace(bbox=None),)
+
+    monkeypatch.setattr(ese, "decode_exact_surfaces", decode)
+
+    export, _out_vertices, _out_triangles = ese.emit_exact_step_no_decoded(
+        _part_file(tmp_path)
+    )
+
+    assert export.refusal is None, export.metadata
+    assert calls == []
+    assert export.metadata["decoded_surface_count"] == 0
+    assert export.metadata["surface_fit_path"] == "refine_face_groups"
+
+
 def test_shell_closure_rescues_flipped_face(tmp_path: Path, monkeypatch) -> None:
     vertices, triangles, groups = _box()
     broken_groups = list(groups)
