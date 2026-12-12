@@ -175,9 +175,9 @@ Total fuentes primarias consultadas: 15.
 ## Entrega
 
 - Rama: fleet/dyn-138-research-beam
-- SHA: PENDIENTE (se completa tras commit)
+- SHA: 17898af9c53d0131bdd54b58d5b67dad1c396cd5
 - Fuentes primarias consultadas: 15
 - Top-3 fortalezas: (1) alto volumen agente/coding subtasks y tool loops; (2) multimodal + contexto 1M sin premium de contexto largo; (3) benchmarks documentados fuertes en agentes/coding a costo por tarea bajo.
 - Top-3 debilidades: (1) no recomendado para hard single-shot coding/knowledge/visual coding; (2) razonamiento obligatorio + rate limit 150 RPM + retención 30 días en OpenCode; (3) gratuidad temporal y disponibilidad regional limitada.
 
-Entrega final: rama=fleet/dyn-138-research-beam; SHA=PENDIENTE; fuentes_primarias=15; top3_fortalezas=alto-volumen-agente, multimodal-1M-sin-premium, benchmarks-agentes-coding; top3_debilidades=hard-single-shot-no-recomendado, reasoning-obligatorio+150RPM+retencion30d, gratuidad-temporal+regiones.
+Entrega final: rama=fleet/dyn-138-research-beam; SHA=17898af9c53d0131bdd54b58d5b67dad1c396cd5; fuentes_primarias=15; top3_fortalezas=alto-volumen-agente, multimodal-1M-sin-premium, benchmarks-agentes-coding; top3_debilidades=hard-single-shot-no-recomendado, reasoning-obligatorio+150RPM+retencion30d, gratuidad-temporal+regiones.
