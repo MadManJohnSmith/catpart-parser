@@ -265,12 +265,16 @@ def test_engine_parity_over_every_fixture_variant(tmp_path: Path) -> None:
     )
     assert port_classifications == base_summary["classifications"]
     assert rust_summary["l2_statuses"] == base_summary["l2_statuses"]
-    for engine_csv in (rust_csv, fast_csv):
-        count, divergences = compare_sweep_csvs(base_csv, engine_csv)
-        assert count == 1, "expected only the documented refusal label change: " + "; ".join(
-            divergences
-        )
-        assert "short-file.CATPart: classification:" in divergences[0]
+    # The fast Python engine shares the runner classification, so it
+    # diverges nowhere; only the Rust port (unchanged vocabulary) differs,
+    # on exactly the documented refusal label.
+    count, divergences = compare_sweep_csvs(base_csv, fast_csv)
+    assert count == 0, "fast engine should share the new label: " + "; ".join(divergences)
+    count, divergences = compare_sweep_csvs(base_csv, rust_csv)
+    assert count == 1, "expected only the documented refusal label change: " + "; ".join(
+        divergences
+    )
+    assert "short-file.CATPart: classification:" in divergences[0]
 
 
 def test_engine_parity_exercises_crash_and_export_failures(tmp_path: Path) -> None:
