@@ -71,14 +71,26 @@ def test_future_fields_accepted_additively() -> None:
 
 
 @pytest.mark.parametrize(
-    "value", ["V5R19SP0HF0", "V5R24SP6HF0", "V5R17SP1HF22", "unknown"]
+    "value",
+    [
+        "V5R19SP0HF0",
+        "V5R24SP6HF0",
+        "V5R17SP1HF22",
+        "V5R8",
+        "V5R11",
+        "V5R14",
+        "unknown",
+    ],
 )
 def test_detected_version_values_accepted(value: str) -> None:
-    # Ticket #13: the detected CNEXTINFOS version, documented additively.
+    # The detector emits both CNEXTINFOS marker tokens and anchored
+    # pre-R15 property/build-tag tokens.
     validate({**REPORT, "detected_version": value}, load_schema("v0"))
 
 
-@pytest.mark.parametrize("value", ["V5R21", "R21SP0HF0", "v5r21sp0hf0", ""])
+@pytest.mark.parametrize(
+    "value", ["R21SP0HF0", "v5r21sp0hf0", "V5R111", "V5R11SP", ""]
+)
 def test_detected_version_bad_values_rejected(value: str) -> None:
     with pytest.raises(ValidationError):
         validate({**REPORT, "detected_version": value}, load_schema("v0"))

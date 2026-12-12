@@ -57,9 +57,11 @@ except ImportError:
         source_offset: int | None = None
         rgb: tuple[int, int, int] | None = None
 
+
 from catpart.geometry.errors import ExportError
 from catpart.geometry import (
     display,
+    e5_planar,
     face_gp,
     facets,
     grid,
@@ -99,6 +101,7 @@ WARN_GRID_REFUSED = "grid-candidates-refused"
 WARN_FACE_GP_MESHED = "bagrep-face-gp-meshed"
 WARN_SEEBODY_GP_MESHED = "seebody-compact-face-gp-meshed"
 WARN_NO_SURFACE_DISPLAY = "no-surface-display"
+WARN_E5_PLANAR_BODY_MESHED = "e5-planar-body-meshed"
 
 
 @dataclasses.dataclass
@@ -318,7 +321,11 @@ QUALITY_DECLINED_CLASSES = (
     WARN_PRIMARY_SKIP,
     WARN_GRID_REFUSED,
 )
-QUALITY_FILTERED_CLASSES = (WARN_EXTENDED_FILTERED, WARN_SURFACE_FILTERED, WARN_DEGENERATE)
+QUALITY_FILTERED_CLASSES = (
+    WARN_EXTENDED_FILTERED,
+    WARN_SURFACE_FILTERED,
+    WARN_DEGENERATE,
+)
 
 
 def _leading_count(detail: str) -> int:
@@ -359,7 +366,9 @@ def quality_block(summary: dict) -> dict:
         declined["route-records-refused"] = guard_refused
     composite_block = summary.get("composite") or {}
     if composite_block.get("relaxed_loops_declined"):
-        declined["composite-relaxed-loops-declined"] = composite_block["relaxed_loops_declined"]
+        declined["composite-relaxed-loops-declined"] = composite_block[
+            "relaxed_loops_declined"
+        ]
     if composite_block.get("reps_unexported"):
         declined["composite-reps-unexported"] = composite_block["reps_unexported"]
     dup_pin = counts.get(WARN_CURVE_ENTRY_EXPORTED, 0)
@@ -368,16 +377,21 @@ def quality_block(summary: dict) -> dict:
     partial = bool(declined)
     inferred = bool(dup_pin or grid)
     status = (
-        "partial+inferred" if partial and inferred
-        else "partial" if partial
-        else "inferred" if inferred
+        "partial+inferred"
+        if partial and inferred
+        else "partial"
+        if partial
+        else "inferred"
+        if inferred
         else "complete"
     )
     return {
         "status": status,
         "declined": declined,
         "declined_total": sum(declined.values()),
-        "filtered_degenerate": sum(counts.get(cls, 0) for cls in QUALITY_FILTERED_CLASSES),
+        "filtered_degenerate": sum(
+            counts.get(cls, 0) for cls in QUALITY_FILTERED_CLASSES
+        ),
         "dup_pin_loops": dup_pin,
         "inferred_grid_meshes": grid,
         "untrimmed_bspline_surfaces": untrimmed,
@@ -603,9 +617,7 @@ def _surface_fallback(
     """
     result = surface.scan_part(data)
     if result.candidates == 0:
-        return _grid_fallback(
-            data, original, previous, spans, track_faces=track_faces
-        )
+        return _grid_fallback(data, original, previous, spans, track_faces=track_faces)
     if result.e5_candidates:
         frame_detail = (
             f"{result.candidates - result.e5_candidates} a5 03 34 surface "
@@ -616,8 +628,8 @@ def _surface_fallback(
     if not result.has_mesh:
         raise ExportError(
             "no-evaluable-surface",
-            frame_detail +
-            f"{result.decoded} head-decodable, {result.evaluable} evaluable, "
+            frame_detail
+            + f"{result.decoded} head-decodable, {result.evaluable} evaluable, "
             f"{result.tessellated} tessellated, {result.refused} refused "
             "(the exact B-spline battery: corner poles, finite samples, "
             "pole hull, no fold, model scale, and the chord-length band on "
@@ -778,9 +790,7 @@ def _grid_fallback(
         }
     ]
     if result.refused:
-        refusals = ", ".join(
-            f"{reason}={count}" for reason, count in result.refusals
-        )
+        refusals = ", ".join(f"{reason}={count}" for reason, count in result.refusals)
         detail = (
             f"{result.refused} grid candidate(s) refused "
             f"({refusals}); their bytes were not emitted"
@@ -1068,6 +1078,7 @@ def _seebody_fallback(
         "seebody_gp": {
             "source": seebody_gp.SOURCE,
             "nodes": scan.nodes,
+            "full_write_nodes": scan.full_write_nodes,
             "records_total": scan.records_total,
             "records_exact_close": scan.records_exact_close,
             "records_accepted": scan.records_accepted,
@@ -1105,11 +1116,61 @@ def _display_fallback(
     """
     previous_vertices = list(previous[1]) if previous is not None else []
     scan = display.scan_part(data, spans, previous_vertices)
+    planar_body = e5_planar.decode(data)
+    if planar_body is not None:
+        tree = display.scan_feature_tree(data)
+        summary, _, _ = _display_summary(previous, scan, tree, grid_scan)
+        summary["warnings"] = [
+            warning
+            for warning in summary["warnings"]
+            if warning["class"] != WARN_NO_SURFACE_DISPLAY
+        ]
+        summary["warnings"].append(
+            {
+                "class": WARN_E5_PLANAR_BODY_MESHED,
+                "detail": (
+                    f"the largest directly linked E5 face body ({len(planar_body.face_ids)} "
+                    "class-0 faces) decoded through class-0xc8/0xc9/0xca surface "
+                    "records, bounded class-0x96/0xa0/0x9b p-curves and class-0xff edge-use vertex IDs; "
+                    "the resulting shell is closed, manifold and oriented "
+                    "(docs/evidence/2026-12-11-e5-planar-body.md)"
+                ),
+            }
+        )
+        vertices = list(planar_body.vertices)
+        triangles = list(planar_body.triangles)
+        stats = mesh.mesh_stats(triangles)
+        summary.update(
+            {
+                "vertex_count": len(vertices),
+                "triangle_count": len(triangles),
+                "bounding_box": {
+                    "min": mesh.bounding_box(vertices)[0],
+                    "max": mesh.bounding_box(vertices)[1],
+                },
+                "degenerate_triangle_count": 0,
+                "mesh": {
+                    "edge_count": stats.edge_count,
+                    "manifold": stats.manifold,
+                    "closed": stats.closed,
+                    "oriented": stats.oriented,
+                    "boundary_edge_count": stats.boundary_edges,
+                },
+                "e5_planar_body": {
+                    "body_id": planar_body.body_id,
+                    "face_ids": list(planar_body.face_ids),
+                    "connectivity": "decoded-edge-use-vertex-ids",
+                    "body_selection": "unique-largest-linked-body",
+                    "planar_faces_convex": planar_body.planar_faces_convex,
+                },
+            }
+        )
+        _self_check(summary)
+        track = _FaceTrack(list(planar_body.triangle_face_ids), {})
+        return _tracked((summary, vertices, triangles), track, track_faces)
     if not scan.has_carriers:
         if previous is not None:
-            return _tracked(
-                previous, _segmented_track(previous[2]), track_faces
-            )
+            return _tracked(previous, _segmented_track(previous[2]), track_faces)
         raise original
     tree = display.scan_feature_tree(data)
     result = _display_summary(previous, scan, tree, grid_scan)
@@ -1170,9 +1231,7 @@ def _display_summary(previous, scan, tree, grid_scan) -> tuple[dict, list, list]
         "skipped_curve_records": scan.skipped_curve_records,
         "curve_points": scan.curve_points,
         "line_records": scan.line_records,
-        "families": {
-            f"33 {family:02x}": count for family, count in scan.families
-        },
+        "families": {f"33 {family:02x}": count for family, count in scan.families},
         # The non-empty carrier sources behind the points; the bag-rep
         # arrays are coordinates only (no face list — R-BAG's measured
         # negative for the mesh lever, docs/evidence/2026-11-19-bagrep.md).
@@ -1242,7 +1301,10 @@ def _recovered_error(exc: ExportError, span: store.StoreSpan, data) -> ExportErr
     unchanged. The stage-12 ``other-container`` family also names the
     block's doc-type name.
     """
-    if span.container == store.CONTAINER_STDCONT and span.tail_law == store.TAIL_LAW_SHIPPED:
+    if (
+        span.container == store.CONTAINER_STDCONT
+        and span.tail_law == store.TAIL_LAW_SHIPPED
+    ):
         return exc
     where = f"{span.container} probe"
     if span.container == store.CONTAINER_OTHER:
@@ -1250,8 +1312,7 @@ def _recovered_error(exc: ExportError, span: store.StoreSpan, data) -> ExportErr
         where = f"{span.container} ({name}) probe"
     return ExportError(
         exc.error_class,
-        f"{exc.detail} [store recovered via the {where}, "
-        f"{span.tail_law} tail law]",
+        f"{exc.detail} [store recovered via the {where}, {span.tail_law} tail law]",
     )
 
 
@@ -1261,7 +1322,10 @@ def _store_recovery_record(data, span: store.StoreSpan) -> dict | None:
     stage-12 corpus passes are the first recovered stores to export
     through the composite path). ``None`` on stores the shipped law
     located."""
-    if span.container == store.CONTAINER_STDCONT and span.tail_law == store.TAIL_LAW_SHIPPED:
+    if (
+        span.container == store.CONTAINER_STDCONT
+        and span.tail_law == store.TAIL_LAW_SHIPPED
+    ):
         return None
     recovery = {
         "container": span.container,
@@ -1434,7 +1498,10 @@ def _export_store(
             "boundary_edge_count": stats.boundary_edges,
         },
     }
-    if span.container != store.CONTAINER_STDCONT or span.tail_law != store.TAIL_LAW_SHIPPED:
+    if (
+        span.container != store.CONTAINER_STDCONT
+        or span.tail_law != store.TAIL_LAW_SHIPPED
+    ):
         # Stage 3a (#34): the store was recovered — name the probe and
         # the tail law on the summary (additive; absent on stores the
         # shipped law located). Stage 12 (#34): the other-container

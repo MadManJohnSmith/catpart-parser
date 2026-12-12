@@ -568,15 +568,62 @@ def test_count_first_token_node_decodes():
     node = count_first_node(TETRA, [0, 0, 0, 0])
     nodes = seebody_gp._find_cgr_nodes(node)
     assert len(nodes) == 1
-    _pos, n_verts, _end, elements = nodes[0]
+    _pos, n_verts, _end, elements, layout = nodes[0]
     assert n_verts == len(TETRA)
     assert [pt for _v, pt in elements] == TETRA
+    assert layout == "lcp"
 
 
 def test_count_first_token_node_fails_closed_on_a_wrong_count():
     node = count_first_node(TETRA, [0, 0, 0, 0])
     corrupt = node.replace(struct.pack("<I", 12), struct.pack("<I", 13), 1)
     assert seebody_gp._find_cgr_nodes(corrupt) == []
+
+
+def full_write_node(points, marker: int = 1) -> bytes:
+    """Candidate direct-XYZ node: declared count, CGR header, marker,
+    then exactly the declared number of f32 coordinate words."""
+    n_floats = 3 * len(points)
+    out = bytearray(b"\x04\x04\xfd\xff\xff\xff\x02\x00")
+    if n_floats <= 255:
+        out.append(n_floats)
+    else:
+        out.append(0xFF)
+        out.extend(struct.pack("<I", n_floats))
+    out.extend(b"\x11" * 5)
+    out.extend(b"\xa5\xd4\x68\x53")
+    out.append(marker)
+    out.extend(struct.pack("<" + "f" * n_floats, *(v for p in points for v in p)))
+    return bytes(out)
+
+
+def test_candidate_full_xyz_vertex_region_exports_only_with_exact_face_records(tmp_path) -> None:
+    node = full_write_node(TETRA)
+    scan = seebody_gp.scan_part(node + face_record(TETRA_TRIS, len(TETRA)))
+    assert scan is not None
+    assert scan.full_write_nodes == 1
+    assert scan.records_exact_close == 1
+    assert scan.records_accepted == 1
+    assert scan.triangles == tuple(TETRA_TRIS)
+    assert mesh.mesh_stats(list(scan.triangles)).closed is True
+
+    source = tmp_path / "candidate-full-write.CATPart"
+    source.write_bytes(node + face_record(TETRA_TRIS, len(TETRA)))
+    summary = build_export(source, tmp_path / "candidate-full-write.ply")
+    assert summary["triangle_count"] == 4
+    assert summary["mesh"]["manifold"] is True
+    assert summary["seebody_gp"]["full_write_nodes"] == 1
+    warning = next(w for w in summary["warnings"] if w["class"] == "seebody-compact-face-gp-meshed")
+    assert "candidate direct full-XYZ node" in warning["detail"]
+
+
+def test_candidate_full_xyz_vertex_region_fails_closed_on_marker_or_record_drift() -> None:
+    node = full_write_node(TETRA, marker=2)
+    rec = face_record(TETRA_TRIS, len(TETRA))
+    assert seebody_gp.scan_part(node + rec) is None
+
+    valid_node = full_write_node(TETRA)
+    assert seebody_gp.scan_part(valid_node + rec[:-4]) is None
 
 
 def test_a_leading_keep_resolves_to_the_origin():

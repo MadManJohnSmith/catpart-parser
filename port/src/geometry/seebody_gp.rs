@@ -80,6 +80,8 @@ pub struct SeeBodyScan {
     pub tri_colors: Vec<[u8; 3]>,
     /// Walk-exact compact nodes.
     pub nodes: usize,
+    /// Nodes using the two-sample, candidate full-XYZ array framing.
+    pub full_write_nodes: usize,
     /// Every candidate record over the nodes' territories.
     pub records_total: usize,
     /// Records closing byte-exact at their extent.
@@ -195,6 +197,7 @@ struct CgrNode {
     n_verts: usize,
     fend: usize,
     elems: Vec<Option<(f64, f64, f64)>>,
+    full_write: bool,
 }
 
 /// The record body encoding — the twin's ``fmt`` event element:
@@ -236,16 +239,21 @@ fn find_cgr_nodes(data: &[u8]) -> Vec<CgrNode> {
 /// count-first form; one node per magic, the shipped priority kept.
 fn node_at(data: &[u8], npos: usize, n: usize) -> Option<CgrNode> {
     let limit = (npos + 64).min(n);
-    if let Some(tok) = find_bytes(data, CGR_TOKEN, npos + 4, limit)
-        && let Some((n_floats, after)) = read_p1g(data, tok + 4)
-        && let Some(node) = walk_vertex_region(data, npos, n_floats, after)
+    if let Some(node) = find_bytes(data, CGR_TOKEN, npos + 4, limit)
+        .and_then(|tok| read_p1g(data, tok + 4))
+        .and_then(|(n_floats, after)| {
+            walk_vertex_region(data, npos, n_floats, after)
+                .or_else(|| walk_full_write_vertex_region(data, npos, n_floats, after))
+        })
     {
         return Some(node);
     }
     let tok = find_bytes(data, CGR_COUNT_FIRST_TOKEN, npos + 4, limit)?;
     let count_bytes: [u8; 4] = data.get(tok + 4..tok + 8)?.try_into().ok()?;
     let n_floats = u32::from_le_bytes(count_bytes) as usize;
-    walk_vertex_region(data, npos, n_floats, tok + 8)
+    let after = tok + 8;
+    walk_vertex_region(data, npos, n_floats, after)
+        .or_else(|| walk_full_write_vertex_region(data, npos, n_floats, after))
 }
 
 /// The walk-exact gate of one declared vertex region (see :fn:`node_at`).
@@ -317,6 +325,52 @@ fn walk_vertex_region(
         n_verts,
         fend: fp,
         elems,
+        full_write: false,
+    })
+}
+
+/// Candidate direct full-XYZ framing measured on two see-body gap parts.
+/// Marker ``0x01`` follows the normal LCP signature and is followed by
+/// exactly the declared xyz f32 words. The record and merged manifold
+/// gates remain unchanged; this is tried only after the LCP walk declines.
+fn walk_full_write_vertex_region(
+    data: &[u8],
+    npos: usize,
+    n_floats: usize,
+    count_end: usize,
+) -> Option<CgrNode> {
+    if n_floats == 0 || !n_floats.is_multiple_of(3) || n_floats / 3 > MAX_VERTS {
+        return None;
+    }
+    let n_verts = n_floats / 3;
+    let sig = find_bytes(data, LCP_SIG, count_end, count_end.saturating_add(32))?;
+    if data.get(sig + 4) != Some(&0x01) {
+        return None;
+    }
+    let fp = sig.checked_add(5)?;
+    let byte_count = n_floats.checked_mul(4)?;
+    let end = fp.checked_add(byte_count)?;
+    let bytes = data.get(fp..end)?;
+    let mut elems = Vec::with_capacity(n_verts);
+    let (chunks, remainder) = bytes.as_chunks::<12>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    for chunk in chunks {
+        let x = f32::from_le_bytes(chunk[0..4].try_into().ok()?) as f64;
+        let y = f32::from_le_bytes(chunk[4..8].try_into().ok()?) as f64;
+        let z = f32::from_le_bytes(chunk[8..12].try_into().ok()?) as f64;
+        if !nice(x) || !nice(y) || !nice(z) {
+            return None;
+        }
+        elems.push(Some((x, y, z)));
+    }
+    Some(CgrNode {
+        pos: npos,
+        n_verts,
+        fend: end,
+        elems,
+        full_write: true,
     })
 }
 
@@ -724,6 +778,7 @@ pub fn scan_part(data: &[u8]) -> Option<SeeBodyScan> {
         triangles: all_tris,
         tri_colors: all_cols,
         nodes: nodes.len(),
+        full_write_nodes: nodes.iter().filter(|node| node.full_write).count(),
         records_total: tot_recs,
         records_exact_close: tot_exact,
         records_accepted: tot_acc,
@@ -737,7 +792,8 @@ pub fn warning_detail(scan: &SeeBodyScan) -> String {
     let mut detail = format!(
         "{} compact see-body node(s), {}/{} face record(s) accepted \
          ({} byte-exact closures), {} vertices, {} triangles: the \
-         declared vertex region's 2-bit LCP table walk-exact gate, the \
+         declared vertex region's exact coordinate gate (2-bit LCP or \
+         candidate direct full-XYZ framing), the \
          per-record byte-exact closure gate and the incremental edge \
          guard (docs/evidence/2026-11-24-seebody-compact-face-gp.md)",
         scan.nodes,
@@ -747,6 +803,12 @@ pub fn warning_detail(scan: &SeeBodyScan) -> String {
         scan.vertices.len(),
         scan.triangles.len(),
     );
+    if scan.full_write_nodes > 0 {
+        detail.push_str(&format!(
+            "; {} candidate direct full-XYZ node(s)",
+            scan.full_write_nodes
+        ));
+    }
     if scan.degenerate_filtered > 0 {
         detail.push_str(&format!(
             "; {} collapsed (zero-area or repeated-coordinate) member \
@@ -801,6 +863,28 @@ mod tests {
         out.extend_from_slice(&(floats.len() as u32).to_le_bytes());
         for value in floats {
             out.extend_from_slice(&value.to_le_bytes());
+        }
+        out
+    }
+
+    fn full_write_node(points: &[(f64, f64, f64)], marker: u8) -> Vec<u8> {
+        let n_floats = 3 * points.len();
+        let mut out = Vec::new();
+        out.extend_from_slice(NODE_MAGIC);
+        out.extend_from_slice(CGR_TOKEN);
+        if n_floats <= 255 {
+            out.push(n_floats as u8);
+        } else {
+            out.push(0xFF);
+            out.extend_from_slice(&(n_floats as u32).to_le_bytes());
+        }
+        out.extend_from_slice(&[0x11; 5]);
+        out.extend_from_slice(LCP_SIG);
+        out.push(marker);
+        for point in points {
+            for value in [point.0, point.1, point.2] {
+                out.extend_from_slice(&(value as f32).to_le_bytes());
+            }
         }
         out
     }
@@ -870,6 +954,27 @@ mod tests {
         let at = 4 + 4;
         corrupt[at..at + 4].copy_from_slice(&13u32.to_le_bytes());
         assert!(find_cgr_nodes(&corrupt).is_empty());
+    }
+
+    #[test]
+    fn candidate_full_xyz_node_requires_exact_face_records() {
+        let mut data = full_write_node(&TETRA, 1);
+        data.extend(face_record(&TETRA_TRIS, TETRA.len(), None));
+        let scan = scan_part(&data).unwrap();
+        assert_eq!(scan.full_write_nodes, 1);
+        assert_eq!(scan.records_exact_close, 1);
+        assert_eq!(scan.records_accepted, 1);
+        assert_eq!(scan.triangles, TETRA_TRIS);
+        assert!(mesh::mesh_stats(&scan.triangles).closed);
+
+        let mut wrong_marker = full_write_node(&TETRA, 2);
+        wrong_marker.extend(face_record(&TETRA_TRIS, TETRA.len(), None));
+        assert!(scan_part(&wrong_marker).is_none());
+
+        let mut bad_tail = full_write_node(&TETRA, 1);
+        let record = face_record(&TETRA_TRIS, TETRA.len(), None);
+        bad_tail.extend_from_slice(&record[..record.len() - 4]);
+        assert!(scan_part(&bad_tail).is_none());
     }
 
     #[test]

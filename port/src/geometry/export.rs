@@ -265,6 +265,8 @@ pub struct SeeBodyGp {
     pub source: String,
     /// Walk-exact compact nodes.
     pub nodes: usize,
+    /// Nodes using the two-sample, candidate full-XYZ array framing.
+    pub full_write_nodes: usize,
     /// Every candidate record over the nodes' territories.
     pub records_total: usize,
     /// Records closing byte-exact at their extent.
@@ -1197,6 +1199,7 @@ fn seebody_fallback(
         seebody_gp: Some(SeeBodyGp {
             source: seebody_gp::SOURCE.to_string(),
             nodes: scan.nodes,
+            full_write_nodes: scan.full_write_nodes,
             records_total: scan.records_total,
             records_exact_close: scan.records_exact_close,
             records_accepted: scan.records_accepted,

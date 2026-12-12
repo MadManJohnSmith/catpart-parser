@@ -26,14 +26,15 @@
     </div>
     <div class="cta">
       <a class="btn primary" href="viewer/viewer.html">Open 3D Web Viewer</a>
+      <a class="btn" href="viewer/viewer.html?flatAssembly=assets/s42/assembly.json">View the TR-1700 S42 submarine</a>
       <a class="btn" href="https://github.com/MadManJohnSmith/catpart-parser#readme">Get started</a>
       <a class="btn" href="format.html">Explore the format</a>
     </div>
 
     <div class="stats">
       <div class="stat"><div class="k">L1 clean-parse (Dev)</div><div class="v good">99.66<span class="unit">%</span></div><div class="d">1,745 / 1,751 files · held-out 73/73</div></div>
-      <div class="stat"><div class="k">L2 geometry-sanity (Dev)</div><div class="v accent" id="stat-l2">90.44<span class="unit">%</span></div><div class="d">1,249 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%</div></div>
-      <div class="stat"><div class="k">L2 held-out</div><div class="v good">93.44<span class="unit">%</span></div><div class="d">57 / 61 parts · one repository (Guilherme115/Motor-V6, R20/R21)</div></div>
+      <div class="stat"><div class="k">L2 geometry-sanity (Dev)</div><div class="v accent" id="stat-l2">92.69<span class="unit">%</span></div><div class="d">1,280 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%</div></div>
+      <div class="stat"><div class="k">L2 held-out</div><div class="v good">100.00<span class="unit">%</span></div><div class="d">61 / 61 parts · one repository (Guilherme115/Motor-V6, R20/R21) · no regression</div></div>
       <div class="stat"><div class="k">Phase 6 Assemblies</div><div class="v good">100<span class="unit">%</span></div><div class="d">Product pairing &amp; 3D instancing · P4 bar met on the 2026-11-16 set · STEP-refuted identities 3 → 0 (2026-11-29), at the cost of 20 MB81 instances now undecodable (17 STEP-identity siblings)</div></div>
     </div>
   </header>
@@ -57,6 +58,7 @@
   <p class="section-sub">Everything here is generated from the repository — the format documentation, real decoder output, committed evidence and the grind log.</p>
   <div class="explore">
     <a class="card" href="viewer/viewer.html"><div class="ic">🌐</div><h3>3D Web Viewer</h3><p>Interactive client-side parser &amp; 3D viewer for <code>.CATPart</code> and <code>.CATProduct</code> assemblies in WebAssembly — with native CATIA colors, 28° crease shading, exploded view and instance classification.</p></a>
+    <a class="card" href="viewer/viewer.html?flatAssembly=assets/s42/assembly.json"><div class="ic">🚢</div><h3>TR-1700 S42 submarine</h3><p>Open the hosted view of all 756 reachable unique S42 part meshes. This mesh preview does not reconstruct repeated CATProduct occurrences or certify placement fidelity.</p></a>
     <a class="card" href="format.html"><div class="ic">📐</div><h3>Format portal</h3><p>The reverse-engineered CATIA V5 structures: header, container table, payload blocks, geometry, trailer — rendered straight from <code>docs/format/</code>.</p></a>
     <a class="card" href="gallery.html"><div class="ic">Meshes</div><h3>Export gallery</h3><p>Real <code>catpart-export</code> output rendered in 3D — corpus-free fixtures plus the G3 precedent part, with the summary JSON each run emits.</p></a>
     <a class="card" href="evidence.html"><div class="ic">▤</div><h3>Evidence browser</h3><p>The committed claims and validation CSVs — searchable, sortable. The byte-ranged discipline behind every number.</p></a>
@@ -86,7 +88,7 @@ catpart-inspect bracket.CATPart</pre>
     <tr><th>Level / Phase</th><th>Deliverable</th><th>Status</th></tr>
     <tr><td>L0 (Phases 0–1)</td><td>Public corpus + byte-level triage with reproducible evidence</td><td><span class="pill done">done</span></td></tr>
     <tr><td>L1 (Phases 2–3)</td><td>Container map, metadata, inventory, names</td><td><span class="pill done">done</span></td></tr>
-    <tr><td>L2 (Phase 4)</td><td>Geometry: renderable meshes · faceted STEP (triangle mesh, not exact B-rep) · closed 2026-11-13 at the re-adjusted 74.80% bar</td><td><span class="pill good">90.44% current</span></td></tr>
+    <tr><td>L2 (Phase 4)</td><td>Geometry: renderable meshes · faceted STEP (triangle mesh, not exact B-rep) · closed 2026-11-13 at the re-adjusted 74.80% bar</td><td><span class="pill good">92.69% current</span></td></tr>
     <tr><td>Phase 5</td><td>Web Viewer: client-side .CATPart parsing in WebAssembly</td><td><span class="pill done">done</span></td></tr>
     <tr><td>Phase 6</td><td>Assemblies: .CATProduct pairing, spatial instancing &amp; UI tree</td><td><span class="pill done">done</span></td></tr>
     <tr><td>L3 (Phase 7)</td><td>B-rep construct coverage: topology graph + faceted STEP (triangle mesh, not exact B-rep)</td><td><span class="pill good">14 decoded · 3 negative · 6 open · Phase 7 close-out baseline: 0/1,442 exact STEP solids</span></td></tr>
@@ -97,23 +99,23 @@ catpart-inspect bracket.CATPart</pre>
   <a href="exact-step.html">See exact STEP progress</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-11-18-phase7-close.md">Phase 7 close note</a>.</p>
 
   <h2 class="section">What an L2 pass means</h2>
-  <p class="section-sub">Dev, 1,381 parts, run <code>20261129T192008Z-6b280b</code>; exclusive classes, each part counted once.</p>
+  <p class="section-sub">Dev, 1,381 parts, accepted run <code>20261212T003327Z-00bbf7</code>; exclusive classes, each part counted once.</p>
   <table class="road" id="l2-quality">
     <tr><th>Class</th><th>Parts</th><th>Share</th></tr>
-    <tr><td>Pass, quality complete: nothing declined, nothing inferred</td><td>493</td><td>35.7%</td></tr>
-    <tr><td>Pass, declined geometry only</td><td>24</td><td>1.7%</td></tr>
-    <tr><td>Pass, <code>dup-pin</code> inferred welds only</td><td>672</td><td>48.7%</td></tr>
+    <tr><td>Pass, quality complete: nothing declined, nothing inferred</td><td>512</td><td>37.1%</td></tr>
+    <tr><td>Pass, declined geometry only</td><td>25</td><td>1.8%</td></tr>
+    <tr><td>Pass, <code>dup-pin</code> inferred welds only</td><td>680</td><td>49.2%</td></tr>
     <tr><td>Pass, declined geometry and <code>dup-pin</code> welds</td><td>60</td><td>4.3%</td></tr>
-    <tr><td>Fail — no mesh</td><td>132</td><td>9.6%</td></tr>
+    <tr><td>Fail — no mesh</td><td>104</td><td>7.5%</td></tr>
   </table>
-  <p class="section-sub">Only two external references are the same tessellation as their part (Audi R8, Ducati Motor): on the current decoder both are complete to within 1 mm (net missing area 0.02% and 0.00%). That holds only for those two parts: 84 passing Dev parts declined geometry and the 82 W26/W28 see-body parts have no oracle. With the <code>dup-pin</code> inference disabled they would miss 21.54% and 6.56%; corpus-wide the inference moves L2 by one part but carries 28.2% of the triangles of the Dev parts that use it (Phase 3 ablation, 2026-11-29).</p>
+  <p class="section-sub">Overlapping counts: 85 passing parts declined geometry and 740 depend on <code>dup-pin</code>. Only two external references are the same tessellation as their part (Audi R8, Ducati Motor): on the current decoder both are complete to within 1 mm (net missing area 0.02% and 0.00%). That holds only for those two parts; the corpus-wide <code>F_int</code> area tally is from the 2026-11-29 audit and was not recomputed in this run. With the <code>dup-pin</code> inference disabled they would miss 21.54% and 6.56%; the inference carries 28.2% of the triangles of the Dev parts that use it (Phase 3 ablation, 2026-11-29).</p>
 
   <h2 class="section">L2 by CATIA version (Dev)</h2>
   <table class="road" id="l2-versions">
     <tr><th>Version</th><th>Parts</th><th>Pass</th><th>Clean</th><th>Declined only</th><th><code>dup-pin</code> only</th><th>Declined + <code>dup-pin</code></th><th>No mesh</th></tr>
-    <tr><td>R19–R21</td><td>948</td><td>925 (97.6%)</td><td>239</td><td>3</td><td>623</td><td>60</td><td>23</td></tr>
+    <tr><td>R19–R21</td><td>948</td><td>930 (98.1%)</td><td>236</td><td>3</td><td>631</td><td>60</td><td>18</td></tr>
     <tr><td>R15–R18</td><td>158</td><td>127 (80.4%)</td><td>101</td><td>0</td><td>26</td><td>0</td><td>31</td></tr>
-    <tr><td>No version marker (154 carry only V5R8–R14 tokens)</td><td>240</td><td>164 (68.3%)</td><td>128</td><td>21</td><td>15</td><td>0</td><td>76</td></tr>
+    <tr><td>No CNEXTINFOS marker (154 carry pre-R15 V5R8–R14 tokens)</td><td>240</td><td>176 (73.3%)</td><td>139</td><td>22</td><td>15</td><td>0</td><td>64</td></tr>
     <tr><td>R23–R24</td><td>30</td><td>28 (93.3%)</td><td>22</td><td>0</td><td>6</td><td>0</td><td>2</td></tr>
     <tr><td>R25+ (R25, R26, R28, R32)</td><td>5</td><td>5 (100%)</td><td>3</td><td>0</td><td>2</td><td>0</td><td>0</td></tr>
   </table>

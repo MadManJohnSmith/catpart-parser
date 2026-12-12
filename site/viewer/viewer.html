@@ -31,6 +31,15 @@
           classified error, never a blank screen.</p>
         </div>
       </div>
+      <div class="s42-loader">
+        <a class="s42-demo-button" href="?flatAssembly=assets/s42/assembly.json">Open S42 submarine mesh preview</a>
+        <input type="file" id="s42-folder-input" accept=".CATPart,.catpart,.CATProduct,.catproduct" webkitdirectory directory multiple hidden>
+        <button id="s42-folder-button" type="button" disabled>Open a local S42 folder</button>
+        <p class="dim">The hosted preview opens without a local download. It shows the 756 reachable unique part meshes; repeated CATProduct occurrences and placement fidelity are not reconstructed. Or choose your own <code>Submarine-Tr-1700-S42-Catia</code> folder; those files stay on your device.</p>
+      </div>
+      <p id="assembly-view-note" class="assembly-view-note" hidden>
+        Showing the 756 reachable unique S42 part meshes. This view does not reconstruct repeated CATProduct occurrences or certify their placement fidelity.
+      </p>
       <canvas id="scene" class="scene" width="640" height="420"></canvas>
       <div id="display-label" class="display-label" hidden>
         <span id="display-label-text" class="display-label-text"></span>

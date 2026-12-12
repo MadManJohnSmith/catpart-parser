@@ -111,6 +111,8 @@ class SeeBodyScan:
     triangles: tuple[tuple[int, int, int], ...]
     tri_colors: tuple[tuple[int, int, int], ...]
     nodes: int
+    #: Nodes using the two-sample, candidate full-XYZ array framing.
+    full_write_nodes: int
     records_total: int
     records_exact_close: int
     records_accepted: int
@@ -176,10 +178,17 @@ def _node_at(data: bytes, npos: int, n: int):
             node = _walk_vertex_region(data, npos, n_floats, after)
             if node is not None:
                 return node
+            node = _walk_full_write_vertex_region(data, npos, n_floats, after)
+            if node is not None:
+                return node
     tok = data.find(CGR_COUNT_FIRST_TOKEN, npos + 4, limit)
     if tok >= 0 and tok + 8 <= n:
         n_floats = int.from_bytes(data[tok + 4 : tok + 8], "little")
-        return _walk_vertex_region(data, npos, n_floats, tok + 8)
+        after = tok + 8
+        node = _walk_vertex_region(data, npos, n_floats, after)
+        if node is not None:
+            return node
+        return _walk_full_write_vertex_region(data, npos, n_floats, after)
     return None
 
 
@@ -230,7 +239,34 @@ def _walk_vertex_region(data: bytes, npos: int, n_floats: int, count_end: int):
         if not (composite._nice(x) and composite._nice(y) and composite._nice(z)):
             return None
         elems.append((v, (x, y, z)))
-    return (npos, n_verts, fp, elems)
+    return (npos, n_verts, fp, elems, "lcp")
+
+
+def _walk_full_write_vertex_region(data: bytes, npos: int, n_floats: int, count_end: int):
+    """Read the candidate direct-XYZ variant measured in two gap parts.
+
+    The declared float count and the normal CGR header remain in place,
+    but marker ``0x01`` is followed by all ``n_floats`` xyz words rather
+    than the LCP table/write-count pair.  This is deliberately lower
+    priority than the walk-exact LCP framing, and the records still have
+    to close byte-exactly and pass the merged manifold gate.
+    """
+    if not (n_floats > 0 and n_floats % 3 == 0 and n_floats // 3 <= MAX_VERTS):
+        return None
+    n_verts = n_floats // 3
+    n = len(data)
+    sig = data.find(CGR_HEADER_SIG, count_end, min(n, count_end + 32))
+    if sig < 0 or sig + 5 > n or data[sig + 4] != 0x01:
+        return None
+    fp = sig + 5
+    end = fp + 4 * n_floats
+    if end > n:
+        return None
+    points = list(struct.iter_unpack("<fff", data[fp:end]))
+    if not all(composite._nice(x) and composite._nice(y) and composite._nice(z) for x, y, z in points):
+        return None
+    elems = [(0, point) for point in points]
+    return (npos, n_verts, end, elems, "candidate-full-write")
 
 
 class _KeepResolver:
@@ -384,7 +420,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
     next_fid = 0
     tot_recs = tot_exact = tot_acc = tot_degenerate = 0
 
-    for ni, (npos, n_verts, fend, elems) in enumerate(nodes):
+    for ni, (npos, n_verts, fend, elems, _layout) in enumerate(nodes):
         hi = nodes[ni + 1][0] if ni + 1 < len(nodes) else len(data)
         width = 1 if n_verts <= 255 else 2
         events = []
@@ -596,6 +632,7 @@ def _scan(data: bytes) -> SeeBodyScan | None:
         records_exact_close=tot_exact,
         records_accepted=tot_acc,
         degenerate_filtered=tot_degenerate,
+        full_write_nodes=sum(1 for node in nodes if node[4] == "candidate-full-write"),
         tri_face_ids=tuple(all_fids),
         face_meta=face_meta,
     )
@@ -616,10 +653,13 @@ def warning_detail(scan: SeeBodyScan) -> str:
         f"{scan.records_accepted}/{scan.records_total} face record(s) "
         f"accepted ({scan.records_exact_close} byte-exact closures), "
         f"{len(scan.vertices)} vertices, {len(scan.triangles)} triangles: "
-        "the declared vertex region's 2-bit LCP table walk-exact gate, "
+        "the declared vertex region's exact coordinate gate (2-bit LCP "
+        "or candidate direct full-XYZ framing), "
         "the per-record byte-exact closure gate and the incremental "
         "edge guard (docs/evidence/2026-11-24-seebody-compact-face-gp.md)"
     )
+    if scan.full_write_nodes:
+        detail += f"; {scan.full_write_nodes} candidate direct full-XYZ node(s)"
     if scan.degenerate_filtered:
         detail += (
             f"; {scan.degenerate_filtered} collapsed (zero-area or "

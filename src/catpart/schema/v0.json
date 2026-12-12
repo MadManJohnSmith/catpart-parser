@@ -26,8 +26,8 @@
     },
     "detected_version": {
       "type": "string",
-      "pattern": "^(unknown|V5R[0-9]{2}SP[0-9]+HF[0-9]+)$",
-      "description": "Release marker (V5RxxSPxxHFxx) detected from the embedded CNEXTINFOS string (docs/evidence/2026-11-07-container-triage.md, 'Per-file version marker'): 8 KB window first, 64 KB fallback, 'unknown' when no marker is present (map decision on ticket #4; 338/1818 corpus files)."
+      "pattern": "^(unknown|V5R[0-9]{1,2}|V5R[0-9]{2}SP[0-9]+HF[0-9]+)$",
+      "description": "Detected release token: an anchored CNEXTINFOS V5RxxSPxxHFxx marker, or an anchored pre-R15 CATIAV5Rnn property/build-tag form (V5Rnn); 8 KB window first, 64 KB fallback, 'unknown' when no supported marker is present."
     },
     "container_names": {
       "type": "array",

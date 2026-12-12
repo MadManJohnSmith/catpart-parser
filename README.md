@@ -11,6 +11,8 @@ files (`.CATPart`, `.CATProduct`) — reading the binary format directly,
 leave the machine): drag a `.CATPart` — or a `.CATProduct` with its parts
 folder / `.zip` — onto the
 [viewer](https://madmanjohnsmith.github.io/catpart-parser/viewer/viewer.html).
+To open the hosted TR-1700 S42 mesh preview directly, use
+[View the S42 submarine](https://madmanjohnsmith.github.io/catpart-parser/viewer/viewer.html?flatAssembly=assets/s42/assembly.json).
 More decoded-output examples in the
 [export gallery](https://madmanjohnsmith.github.io/catpart-parser/gallery.html).
 
@@ -41,9 +43,9 @@ for everyone who receives CATIA files without owning a CATIA seat.
 | Capability | Result | Evidence |
 |---|---|---|
 | **L1 — metadata & containers** (`catpart-inspect`) | 99.66% Dev (1,745/1,751), 100% held-out (73/73) — Phase 3 closed 2026-11-08 | [ROADMAP](docs/ROADMAP.md), [format docs](docs/format/README.md) |
-| **L2 — mesh export** (`catpart-export` → binary PLY) | 90.44% Dev (1,249/1,381) produce a **non-empty manifold mesh**; held-out 57/61 — **one repository** (`Guilherme115/Motor-V6`, R20/R21 only, 61 of 1,442 parts = 4.2%). Run `20261129T192008Z-6b280b` (2026-11-29). Phase 4 closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%). **L2 is a sanity gate, not geometric fidelity** — see the breakdown below. | [close-out](docs/evidence/2026-11-13-phase4-close.md), [honesty audit](docs/evidence/audit-honesty.md) |
+| **L2 — mesh export** (`catpart-export` → binary PLY) | **92.69% Dev (1,280/1,381)** produce a **non-empty manifold mesh**; held-out **61/61 (100%)** across one repository (`Guilherme115/Motor-V6`, R20/R21 only, 61 of 1,442 parts = 4.2%). Accepted run `20261212T020324Z-9a461f` (2026-12-12): +31 Dev and +4 held-out passes, 0 regressions vs. the 2026-11-29 baseline. Phase 4 closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%). **L2 is a sanity gate, not geometric fidelity** — see the breakdown below. | [run evidence](docs/evidence/2026-12-11-l2-full-xyz-run.md), [close-out](docs/evidence/2026-11-13-phase4-close.md), [honesty audit](docs/evidence/audit-honesty.md) |
 | **Part viewer** (WASM, in the browser) | Full-corpus parity on the current decoder (2026-11-29, `93760ce`): Python ≡ native Rust **3,266/3,266** (summary parsed-equal, PLY byte-identical, error classes); Python ≡ the shipped WASM bundle **1,442/1,442** parts (summary incl. the `quality` block, f32 vertex and u32 triangle buffers, and per-triangle native colors on the 80 parts that carry them). The first pass found 6 summary-only divergences (a split-skip counter and two WASM serialization gaps), fixed before the second. | [Phase 3 parity](docs/evidence/2026-11-29-phase3-dup-pin-ablation.md#3-parity-on-the-full-corpus-agentvm2) |
-| **Assembly viewer** (`.CATProduct`, multi-file) | Folder/`.zip` drag-drop ingestion, decoded `[tx, ty, tz, qw, qx, qy, qz]` transforms (f64le, w-first quaternion), GPU-instanced rendering, exploded view, 4-state classification tree; P4 Assembly Bar met on the 2026-11-16 acceptance set. **Fixed 2026-11-29:** the 3 instances the submarine STEP oracle rotates (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) were shown as `identity`; a rotation-bearing shared body that cannot be attributed now decodes `undecodable` (STEP-refuted identities 3 → 0; 17 sibling instances in the same documents also become `undecodable`, because their identity was not derivable from the bytes). | [spec](docs/specs/phase6-assembly-viewer-spec.md), [bar](docs/evidence/2026-11-14-p4-assembly-bar.md), [W9 oracle](docs/evidence/2026-11-22-w9-step-assemblies.md) |
+| **Assembly viewer** (`.CATProduct`, multi-file) | Folder/`.zip` drag-drop ingestion, decoded `[tx, ty, tz, qw, qx, qy, qz]` transforms (f64le, w-first quaternion), GPU-instanced rendering, exploded view, 4-state classification tree; P4 Assembly Bar met on the 2026-11-16 acceptance set. **TR-1700 S42 mesh preview:** use the direct Main-page link or open the web viewer and click **Open S42 submarine mesh preview**; the browser downloads the prebuilt mesh package from the site. Users with their own snapshot can instead choose its `Submarine-Tr-1700-S42-Catia` folder. It shows 756 reachable unique part meshes; it is not a reconstructed CATProduct occurrence tree or a placement-fidelity claim. **Fixed 2026-11-29:** the 3 instances the submarine STEP oracle rotates (`MD-escape-mtu-B2YR`, `MD-base-motor-01` ×2) were shown as `identity`; a rotation-bearing shared body that cannot be attributed now decodes `undecodable` (STEP-refuted identities 3 → 0; 17 sibling instances in the same documents also become `undecodable`, because their identity was not derivable from the bytes). | [viewer](site/viewer/viewer.html), [spec](docs/specs/phase6-assembly-viewer-spec.md), [bar](docs/evidence/2026-11-14-p4-assembly-bar.md), [W9 oracle](docs/evidence/2026-11-22-w9-step-assemblies.md) |
 | **L3 — B-rep constructs** | Phase 7 closed 2026-11-18 with 23/23 construct classes resolved (14 decoded · 3 negative · 6 open). Its **0/1,442 exact STEP** figure is a dated close-out baseline, not a current corpus result. | [close-out](docs/evidence/2026-11-18-phase7-close.md), [current exact STEP progress](docs/exact-step-progress.md) |
 | **STEP export** | `catpart-export` writes a binary PLY mesh and prints a JSON summary; faceted STEP is produced by a separate workflow. Exact B-rep STEP generation is under opt-in research; the dyn-125 run measured **530/1,381 (38.38%)** (2026-12-09) under the corrected Rule 1 contract. | [exact STEP progress](docs/exact-step-progress.md) |
 
@@ -82,32 +84,33 @@ the exporter itself refuses any record that would break the manifold
 check and filters degenerate members, so the manifold and degenerate
 checks never fail. An L2 pass therefore means "the part produced a
 non-empty mesh"; it does not measure completeness or distance to the
-real geometry. Exclusive classes (each part counted once). L2 status comes
-from the accepted run `20261129T192008Z-6b280b` (1,249/1,381, after W28). Loss and inference
+real geometry. Exclusive classes (each part counted once). L2 status and the
+quality categories below come from accepted run `20261212T020324Z-9a461f`.
+Loss and inference
 come from the export summary's `quality` block on the same `src/`, the same
 definition the viewer's badge uses:
 
 | Class | Parts | Share |
 |---|---:|---:|
-| Pass, `quality` complete: nothing declined, nothing inferred | 493 | 35.7% |
-| Pass, declined geometry only | 24 | 1.7% |
-| Pass, `dup-pin` inferred welds only | 672 | 48.7% |
+| Pass, `quality` complete: nothing declined, nothing inferred | 515 | 37.3% |
+| Pass, declined geometry only | 25 | 1.8% |
+| Pass, `dup-pin` inferred welds only | 680 | 49.2% |
 | Pass, declined geometry **and** `dup-pin` welds | 60 | 4.3% |
-| Fail — no mesh (`empty-mesh` 103, `missing-geometry-store` 19, `empty-geometry-store` 10) | 132 | 9.6% |
+| Fail — no mesh (`empty-mesh` 72, `missing-geometry-store` 19, `empty-geometry-store` 10) | 101 | 7.3% |
 | **Total** | **1,381** | 100% |
 
-Overlapping views of the same rows: 84 passing parts declined geometry
-(24 + 60) and 732 depend on the `dup-pin` inference (672 + 60).
+Overlapping views of the same rows: 85 passing parts declined geometry
+(25 + 60) and 740 depend on the `dup-pin` inference (680 + 60).
 
-**Two counts, two definitions.** The 84 are parts whose `quality` block
+**Two counts, two definitions.** The 85 are parts whose `quality` block
 names any declined unit. That includes curve-entry loops with no
 coordinates and refused route records, which have no measurable area.
-`F_int` counts the **53** passing Dev parts where a refused unit has
-measurable area > 0; all 53 are among the 84. The honesty audit's earlier
+The `F_int` area tally below is from the 2026-11-29 audit run and is not
+recomputed by the current fitness report. The honesty audit's earlier
 "121" used a different set of warning classes: it counted
 `unused-pool-vertices` and degenerate `members-filtered` warnings, which
 lose no surface, and left out refused route records. It is superseded by
-the 84. `dup-pin` welds a curve-entry skip slot to the preceding
+the current 85-part count. `dup-pin` welds a curve-entry skip slot to the preceding
 written vertex; its own evidence rates it 95.6% on the loops that can be
 checked, and 90.4% of the welded loops cannot be checked
 ([curve-entry analysis](docs/evidence/2026-11-12-curve-entry-analysis.md)).
@@ -143,12 +146,12 @@ held-out v2 drawn only from never-seen repositories is proposed separately
 
 | Version | Parts | Pass | Pass % | Clean | Declined only | `dup-pin` only | Declined + `dup-pin` | No mesh |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| R19–R21 | 948 | 925 | 97.6% | 239 | 3 | 623 | 60 | 23 |
+| R19–R21 | 948 | 932 | 98.3% | 238 | 3 | 631 | 60 | 16 |
 | R15–R18 | 158 | 127 | 80.4% | 101 | 0 | 26 | 0 | 31 |
-| No version marker (154 carry only V5R8–R14 tokens) | 240 | 164 | 68.3% | 128 | 21 | 15 | 0 | 76 |
+| No CNEXTINFOS marker (154 carry pre-R15 V5R8–R14 tokens) | 240 | 188 | 78.3% | 151 | 22 | 15 | 0 | 52 |
 | R23–R24 | 30 | 28 | 93.3% | 22 | 0 | 6 | 0 | 2 |
 | R25+ (R25, R26, R28, R32) | 5 | 5 | 100% | 3 | 0 | 2 | 0 | 0 |
-| **All** | **1,381** | **1,249** | **90.44%** | **493** | **24** | **672** | **60** | **132** |
+| **All** | **1,381** | **1,280** | **92.69%** | **515** | **25** | **680** | **60** | **101** |
 
 **Version blind spot:** modern releases are barely represented — R25–R32
 total **5 parts (6 files) in Dev and none in held-out**, and there is **no
@@ -326,7 +329,7 @@ curve overlay, in-browser sanity gate, exploded assembly view.
 |---|---|---|
 | L0 | Public corpus + byte-level triage with reproducible evidence | done (Phase 0/1) |
 | L1 | Container/section map, metadata, container inventory, names | done (Phase 3) |
-| L2 | Geometry basics: renderable meshes; **faceted STEP (triangle mesh, not exact B-rep)** | closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%); current rate 90.44% (run 20261129T192008Z-6b280b) |
+| L2 | Geometry basics: renderable meshes; **faceted STEP (triangle mesh, not exact B-rep)** | closed 2026-11-13 at the re-adjusted bar of 74.80% (original bar 80%); current rate 92.69% (run 20261212T020324Z-9a461f; 1,280/1,381 Dev, 61/61 held-out) |
 | Phase 5 (Viewer: Parts) | Client-side .CATPart parsing in WebAssembly, 3D WebGL render | done (Phase 5) |
 | Phase 6 (Assemblies) | Client-side .CATProduct parsing, multi-part instancing, 3D placement | done (Phase 6) |
 | L3 | B-rep constructs: topology graph + **faceted STEP (not exact B-rep)** | Phase 7 construct coverage closed 2026-11-18 — 14 decoded · 3 negative · 6 open. Its dated 0/1,442 exact STEP baseline is historical; dyn-125 later measured 530/1,381 with the applied Rule 3 tolerance persisted per row. |
@@ -341,7 +344,7 @@ Spec-by-spec summary — authoritative per-ticket state lives in the
 | A — tooling & CI ([#8](https://github.com/MadManJohnSmith/catpart-parser/issues/8)) | package skeleton, CLI, fixture generator, fitness runner, GitHub Actions, gh-pages | 6/6 done (2026-11-09) |
 | B — format inference ([#9](https://github.com/MadManJohnSmith/catpart-parser/issues/9)) | container table & trailer, header/tail semantics, payload blocks, CGMGeom/CATCGRCont, R19 vs R21, format doc v1 | 6/6 done (2026-11-09) |
 | C — L1 parser ([#10](https://github.com/MadManJohnSmith/catpart-parser/issues/10)) | schema v1 + baseline, feature tree, names/units, acceptance, publication | 5/5 done (Phase 3, 2026-11-08) |
-| D — L2 geometry ([#28](https://github.com/MadManJohnSmith/catpart-parser/issues/28)) | store navigation, vertex pool, primitive semantics, export CLI, L2 fitness, grind to bar | 6/6 done (Phase 4, 2026-11-13; now 90.44% after the post-v1.0 fixes, the 4-bit facet law, W26 and W28) |
+| D — L2 geometry ([#28](https://github.com/MadManJohnSmith/catpart-parser/issues/28)) | store navigation, vertex pool, primitive semantics, export CLI, L2 fitness, grind to bar | 6/6 done (Phase 4, 2026-11-13; now 92.69% after the full-XYZ see-body fallback, plus the post-v1.0 fixes, the 4-bit facet law, W26 and W28) |
 | E — WASM viewer ([#39](https://github.com/MadManJohnSmith/catpart-parser/issues/39)) | Rust toolchain, L1/L2 port + fidelity harness, composite decode, WASM boundary + viewer shell, in-browser reproduction, publication | 7/7 done (Phase 5, 2026-11-14) |
 | F — assemblies ([#45](https://github.com/MadManJohnSmith/catpart-parser/issues/45)) | product census, pairing law, transforms & instance binding, WASM product core, multi-file ingestion, 3D placement, UI + classification tree, headless Playwright acceptance | 12/12 done (Phase 6, 2026-11-16) |
 | G — B-rep ([#47](https://github.com/MadManJohnSmith/catpart-parser/issues/47)) | B-rep construct vocabulary, per-construct decode, topology graph + faceted STEP, L3 close | 6/6 done (Phase 7, 2026-11-18) |
