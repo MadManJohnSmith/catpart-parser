@@ -1,0 +1,2 @@
+shards,sample_rows,sample_offset_min,sample_offset_max,manifest_rows,dev_rows,ok,size_mismatch,sha_mismatch,both_mismatch,missing,unreadable,payload_bytes_hashed,sample_bytes_manifest,all_ok,manifest_sha256,corpus_root
+4,240,0,240,1824,1751,240,0,0,0,0,0,680914500,680914500,yes,dc75f8fe9156dd69b26f2a44ff642c396c7c484d4049a831b88cf6b91d11b164,/home/alan/catpart-corpus
