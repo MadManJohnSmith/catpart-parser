@@ -201,7 +201,7 @@ Notas:
 - La población L2 es solo de piezas: los products muestreados no llevan
   stores de geometría (0/37 — negativo documentado,
   [docs/evidence/2026-11-08-geometry-payloads.md](docs/evidence/2026-11-08-geometry-payloads.md)).
-- De las 132 piezas Dev que fallan, 48 son negativos documentados: 44 solo
+- De las 101 piezas Dev que fallan, 48 son negativos documentados: 44 solo
   contienen planos de referencia no acotados (no hay superficie que mallar)
   y 4 son stubs que no son CATPart. El techo honesto de Dev con la definición
   actual es por tanto 1,333/1,381 = 96.52% — un techo medido, no un resultado,

@@ -1,0 +1,90 @@
+check_id,category,description,expected,observed,result
+C001,file_hash,dyn-134 far-groups csv sha256,5017fe240d452d08b30dc5bd7ef2b544afeb40909c827ae38ae548a7d42e6a09,5017fe240d452d08b30dc5bd7ef2b544afeb40909c827ae38ae548a7d42e6a09,MATCH
+C002,file_hash,dyn-134 far-parts csv sha256,f56acd63d2dff9475c3068b6e77f98a963cd5fd06b2f213879719205c0bd4e08,f56acd63d2dff9475c3068b6e77f98a963cd5fd06b2f213879719205c0bd4e08,MATCH
+C003,file_hash,dyn-134 far-summary csv sha256,0588749f2f042c76f8b5a190a4c238486a3304fc1e2cf1baaaac2b85961d531c,0588749f2f042c76f8b5a190a4c238486a3304fc1e2cf1baaaac2b85961d531c,MATCH
+C004,file_hash,dyn-134 far-ladder csv sha256,be5994308b12c4b0de6381a8ff5efabd28535d231d84017da43a56cdc9a5f443,be5994308b12c4b0de6381a8ff5efabd28535d231d84017da43a56cdc9a5f443,MATCH
+C005,file_hash,dyn-127 unfitted census csv sha256,3b60d35c5654a0a61590c55e05904bda8a6061b46cf0d2acf15868ff2bbdca66,3b60d35c5654a0a61590c55e05904bda8a6061b46cf0d2acf15868ff2bbdca66,MATCH
+C006,population,census far-above-tolerance rows,1882,1882,MATCH
+C007,population,census far-bearing parts,82,82,MATCH
+C008,population,census far rows in solids,1099,1099,MATCH
+C009,population,far groups rows,1882,1882,MATCH
+C010,population,unique far-bearing parts in groups,82,82,MATCH
+C011,population,far parts rows,82,82,MATCH
+C012,population,ladder rows,24,24,MATCH
+C013,population,duplicate group keys,0,0,MATCH
+C014,population,group keys subset of census far keys,True,True,MATCH
+C015,population,group keys matching census far keys,1882,1882,MATCH
+C016,population,far groups in solids,1099,1099,MATCH
+C017,population,far groups outside solids,783,783,MATCH
+C018,population,committed parts == census far parts,True,True,MATCH
+C019,subfamily,h1-decoded-confirmed groups,137,137,MATCH
+C020,subfamily,h1-decoded-confirmed groups in solid,137,137,MATCH
+C021,subfamily,h1-decoded-dense-confirmed groups,8,8,MATCH
+C022,subfamily,h1-decoded-dense-confirmed groups in solid,8,8,MATCH
+C023,subfamily,h2-mixed-decoded groups,0,0,MATCH
+C024,subfamily,h2-mixed-decoded groups in solid,0,0,MATCH
+C025,subfamily,h4-underdetermined groups,796,796,MATCH
+C026,subfamily,h4-underdetermined groups in solid,574,574,MATCH
+C027,subfamily,h3-freeform-net-close groups,35,35,MATCH
+C028,subfamily,h3-freeform-net-close groups in solid,32,32,MATCH
+C029,subfamily,h3-freeform-net-far groups,435,435,MATCH
+C030,subfamily,h3-freeform-net-far groups in solid,145,145,MATCH
+C031,subfamily,h3-freeform-net-unavailable groups,100,100,MATCH
+C032,subfamily,h3-freeform-net-unavailable groups in solid,100,100,MATCH
+C033,subfamily,h3-freeform-below-net groups,371,371,MATCH
+C034,subfamily,h3-freeform-below-net groups in solid,103,103,MATCH
+C035,subfamily,unknown-stale groups,0,0,MATCH
+C036,subfamily,unknown-stale groups in solid,0,0,MATCH
+C037,subfamily,subfamily counts sum to group rows,1882,1882,MATCH
+C038,h1_scope,confirm groups,137,137,MATCH
+C039,h1_scope,dense-confirm groups,8,8,MATCH
+C040,h1_scope,union-confirm groups,0,0,MATCH
+C041,h1_scope,bbox-hit-unrelated groups,833,833,MATCH
+C042,h1_scope,no-bbox-hit groups,350,350,MATCH
+C043,h1_scope,no-bytes groups,554,554,MATCH
+C044,h1_scope,unknown groups,0,0,MATCH
+C045,h1_scope,scope counts sum to group rows,1882,1882,MATCH
+C046,evidence,probed groups,1312,1312,MATCH
+C047,evidence,census groups,570,570,MATCH
+C048,evidence,inferred groups,0,0,MATCH
+C049,evidence,unknown groups,0,0,MATCH
+C050,provenance,record-subsplit groups,1631,1631,MATCH
+C051,provenance,record groups,251,251,MATCH
+C052,provenance,record-merged groups,0,0,MATCH
+C053,cohort_shape,groups with n_components != 1,0,0,MATCH
+C054,cohort_shape,groups with n_split_components != 1,0,0,MATCH
+C055,cohort_shape,production_fitted groups,0,0,MATCH
+C056,cohort_shape,h1 neighbor claimed groups,5,5,MATCH
+C057,decoded_bytes,groups with decoded bytes,1328,1328,MATCH
+C058,decoded_bytes,parts with decoded bytes,44,44,MATCH
+C059,h4,h4 flag groups,820,820,MATCH
+C060,h4,h4 flag groups in solid,598,598,MATCH
+C061,h4,groups with n_points <= 11,820,820,MATCH
+C062,h4,groups with n_points <= 11 in solid,598,598,MATCH
+C063,h4,h4 subfamily median points,7,7,MATCH
+C064,h3,H3 groups,941,941,MATCH
+C065,h3,H3 groups in solid,380,380,MATCH
+C066,h3,h3_net_admissible groups,610,610,MATCH
+C067,h3,h3 beyond-admissible (H3 only),469,469,MATCH
+C068,h3,h3 below-net groups (12..23 vertices),371,371,MATCH
+C069,h3,net-far median residual ratio (4dp),58.7202,58.7202,MATCH
+C070,h3,net-far median pole estimate (4dp),49.6313,49.6313,MATCH
+C071,h1,H1a groups,137,137,MATCH
+C072,h1,H1a groups in solid,137,137,MATCH
+C073,h1,H1a worst residual mm (9dp),0.000791414,0.000791414,MATCH
+C074,h1,H1a median residual mm (5e),7.32891e-07,7.32891e-07,MATCH
+C075,h1,H1b groups,8,8,MATCH
+C076,h1,H1b groups in solid,8,8,MATCH
+C077,h1,H2 mixed groups,0,0,MATCH
+C078,parts,parts analysed ok,82,82,MATCH
+C079,parts,parts analysis timeout,0,0,MATCH
+C080,parts,parts analysis error,0,0,MATCH
+C081,parts,parts with n_far_groups mismatch,0,0,MATCH
+C082,parts,parts with n_far_in_solids mismatch,0,0,MATCH
+C083,parts,parts with n_groups_missing mismatch,0,0,MATCH
+C084,identity,group rows with identity drift or missing census anchor,0,0,MATCH
+C085,ladder,ladder groups,24,24,MATCH
+C086,ladder,ladder median exponent (8dp),2.20269567,2.20269567,MATCH
+C087,ladder,ladder median pole estimate (7dp),41.5372804,41.5372804,MATCH
+C088,summary,summary metrics recomputed (mismatch count),0,0,MATCH
+C089,summary,sample_rule present,True,True,MATCH

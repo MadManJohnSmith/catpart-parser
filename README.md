@@ -119,7 +119,7 @@ Only two external references are the same tessellation as their part
 (Audi R8, Ducati Motor). On the current decoder both are complete to within
 1 mm: **net missing area 0.02% (Audi) and 0.00% (Ducati)**. These figures
 hold **only for those two parts**, not for the rest of the corpus, where
-84 passing Dev parts declined geometry and the 82 W26/W28 see-body parts
+85 passing Dev parts declined geometry and the 82 W26/W28 see-body parts
 (one repository) have no oracle at all. On the two oracles, surface distance
 ours→ref is p95 0.00026 / max 0.00099 mm (Audi) and p95 0.000035 / max
 0.00081 mm (Ducati). Ref→ours max is 18.5 mm on Audi, at the 15 reference
@@ -192,7 +192,7 @@ Notes:
 - The L2 population is parts-only: sampled products carry no geometry
   stores (0/37 — documented negative,
   [docs/evidence/2026-11-08-geometry-payloads.md](docs/evidence/2026-11-08-geometry-payloads.md)).
-- Of the 132 failing Dev parts, 48 are documented negatives: 44 hold only
+- Of the 101 failing Dev parts, 48 are documented negatives: 44 hold only
   unbounded reference planes (no surface to mesh) and 4 are non-CATPart
   stubs. The honest Dev ceiling under the current definition is therefore
   1,333/1,381 = 96.52% — a measured ceiling, not a result, and the
@@ -263,7 +263,7 @@ artifact, cited as path:line. The terminal-scope statement is
   4,289-loop SRF-05 "ceiling" is withdrawn and must not be cited
   ([docs/ROADMAP.md:287](docs/ROADMAP.md)).
 - **CATIA V5 R18, pre-R15 or R25+ files:** R18 passes 48.3%; files with no
-  version marker (154 of 240 carry only V5R8–R14 tokens) pass 68.3%;
+  version marker (154 of 240 carry only V5R8–R14 tokens) pass 78.3%;
   R25–R32 have 5 parts in Dev and the no-marker band is 0/7 in held-out
   v2; R33–R35 are untested — no candidate source was found
   (L2-by-version table, blind spot and baseline-B bands above,

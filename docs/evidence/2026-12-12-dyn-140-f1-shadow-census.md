@@ -37,7 +37,7 @@ machine precision.
   `0x29` edge-use tail.
 - Kind 2: torus basis/parameter map/triangulation.
 - Kind 3: corner-patch law on class-0xcb records.
-- Kind 4: unmeasured (appears in 14 files); no law proposed.
+- Kind 4: unmeasured (appears in 9 files; corrected 2026-12-12 per dyn-182 recount); no law proposed.
 
 0xf1 remains necessary but not sufficient: winner bodies also carry
 non-fillet edge failures. No L2 gain claimed.

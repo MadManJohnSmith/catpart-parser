@@ -1,0 +1,35 @@
+check_id,category,description,expected,observed,result
+C001,population,dyn-143 CSV data rows,437,437,MATCH
+C002,population,unique profiled parts,5,5,MATCH
+C003,population,profiles dominated by refine-face-groups,4,4,MATCH
+C004,population,profiles dominated by mesh-export,1,1,MATCH
+C005,part,086a4effaab7 dominant stage,refine-face-groups,refine-face-groups,MATCH
+C006,part,086a4effaab7 dominant stage seconds,225.464769,225.464769,MATCH
+C007,part,086a4effaab7 fit_cylinder_group seconds,54.911167,54.911167,MATCH
+C008,part,086a4effaab7 LM generic seconds,69.028359,69.028359,MATCH
+C009,part,13bb5c0c4961 dominant stage,mesh-export,mesh-export,MATCH
+C010,part,13bb5c0c4961 dominant stage seconds,300.000123,300.000123,MATCH
+C011,part,13bb5c0c4961 fit_cylinder_group seconds,,,MATCH
+C012,part,13bb5c0c4961 LM generic seconds,,,MATCH
+C013,part,34aebc45ad63 dominant stage,refine-face-groups,refine-face-groups,MATCH
+C014,part,34aebc45ad63 dominant stage seconds,297.280262,297.280262,MATCH
+C015,part,34aebc45ad63 fit_cylinder_group seconds,147.430944,147.430944,MATCH
+C016,part,34aebc45ad63 LM generic seconds,135.578981,135.578981,MATCH
+C017,part,41e4f9c9cd83 dominant stage,refine-face-groups,refine-face-groups,MATCH
+C018,part,41e4f9c9cd83 dominant stage seconds,284.604609,284.604609,MATCH
+C019,part,41e4f9c9cd83 fit_cylinder_group seconds,32.149167,32.149167,MATCH
+C020,part,41e4f9c9cd83 LM generic seconds,141.296847,141.296847,MATCH
+C021,part,4d1b6c35efc8 dominant stage,refine-face-groups,refine-face-groups,MATCH
+C022,part,4d1b6c35efc8 dominant stage seconds,289.493057,289.493057,MATCH
+C023,part,4d1b6c35efc8 fit_cylinder_group seconds,178.450709,178.450709,MATCH
+C024,part,4d1b6c35efc8 LM generic seconds,94.712144,94.712144,MATCH
+C025,aggregate,"sum of refine-face-groups stages, seconds",1096.843,1096.843,MATCH
+C026,aggregate,"fit_cylinder_group inclusive sum, seconds",412.942,412.942,MATCH
+C027,aggregate,"_levenberg_marquardt_generic inclusive sum, seconds",440.617,440.616,MISMATCH
+C028,ceiling,"option 1 absolute LM ceiling, seconds",440.617,440.616,MISMATCH
+C029,ceiling,option 1 ceiling as percent of refine total,40.2,40.2,MATCH
+C030,ceiling,"option 2 guaranteed ceiling, seconds",0.000,0.000,MATCH
+C031,ceiling,"option 3 cache ceiling not separable; refine-context upper bound, seconds",1096.843,1096.843,MATCH
+C032,ceiling,"option 4 maximum refine-stage ceiling, seconds",1096.843,1096.843,MATCH
+C033,ceiling,"option 5 absolute cylinder-fit ceiling, seconds",412.942,412.942,MATCH
+C034,ceiling,option 5 cylinder-fit ceiling as percent of refine total,37.6,37.6,MATCH

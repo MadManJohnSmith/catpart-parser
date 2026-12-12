@@ -1,0 +1,87 @@
+check_id,category,description,expected,observed,result
+C001,population,census header columns,sha256;split;path;kind;l1_status;l2_status;failed_check;error_class;disposition;e5_records;e5_linked_bodies;e5_winner_faces;e5_winner_surface_classes;e5_f1_kinds;f1_kind1_seam_identity;e5_first_blocker;detector_does_not_discriminate,sha256;split;path;kind;l1_status;l2_status;failed_check;error_class;disposition;e5_records;e5_linked_bodies;e5_winner_faces;e5_winner_surface_classes;e5_f1_kinds;f1_kind1_seam_identity;e5_first_blocker;detector_does_not_discriminate,MATCH
+C002,population,census rows,103,103,MATCH
+C003,population,unique sha256,103,103,MATCH
+C004,population,rows sorted by sha256,True,True,MATCH
+C005,population,all rows dev split,103,103,MATCH
+C006,population,L2 failure rows,101,101,MATCH
+C007,population,L1 non-clean rows,6,6,MATCH
+C008,population,L1/L2 overlap rows,4,4,MATCH
+C009,population,union 101 + 6 - 4,103,103,MATCH
+C010,disposition,disposition reference-plane-only,39,39,MATCH
+C011,disposition,disposition store-ausente,25,25,MATCH
+C012,disposition,disposition no-e5-geometry,21,21,MATCH
+C013,disposition,disposition e5-candidate-no-link,10,10,MATCH
+C014,disposition,disposition e5-candidate-0xf1,2,2,MATCH
+C015,disposition,disposition stub,6,6,MATCH
+C016,disposition,dispositions sum to census rows,103,103,MATCH
+C017,disposition,disposition classes present,6,6,MATCH
+C018,disposition,one detector-limit line per class,6,6,MATCH
+C019,disposition,every row has a detector-limit line,103,103,MATCH
+C020,l1,L1 missing-invariant failures,5,5,MATCH
+C021,l1,L1 crash failures,1,1,MATCH
+C022,l1,L1 failures all stub disposition,6,6,MATCH
+C023,l1,L1 failures magic_ok=no (manifest join),6,6,MATCH
+C024,l1,census rows magic_ok=no (manifest join),6,6,MATCH
+C025,l1,census rows magic_ok=no are exactly the stubs,True,True,MATCH
+C026,l1,dev rows in manifest,1751,1751,MATCH
+C027,l1,dev magic_ok=yes rows in manifest,1745,1745,MATCH
+C028,l1,dev magic_ok=no rows in manifest,6,6,MATCH
+C029,l1,L1 clean/total derived from manifest,1745/1751,1745/1751,MATCH
+C030,l1,pinned report L1 dev clean/total,1745/1751,1745/1751,MATCH
+C031,l1,report dev clean set == manifest magic_ok=yes dev set,True,True,MATCH
+C032,l1,census L1-fail sha set == report L1-fail sha set,True,True,MATCH
+C033,l1,L1 if stubs excluded (proposal arithmetic),1745/1745,1745/1745,MATCH
+C034,l2_cause,L2 failures empty-mesh (failed_check),72,72,MATCH
+C035,l2_cause,L2 failures missing-geometry-store (error_class),19,19,MATCH
+C036,l2_cause,L2 failures empty-geometry-store (error_class),10,10,MATCH
+C037,l2_cause,L2 store errors (missing + empty),29,29,MATCH
+C038,l2_cause,causes partition the 101 failures,101,101,MATCH
+C039,l2_cause,rows with both failed_check and error_class,0,0,MATCH
+C040,l2_cause,rows with neither failed_check nor error_class,0,0,MATCH
+C041,l2_cause,pinned report L2 dev pass/total,1280/1381,1280/1381,MATCH
+C042,l2_cause,pinned report L2 dev failures,101,101,MATCH
+C043,l2_cause,dev kind=part rows in manifest (L2 denominator),1381,1381,MATCH
+C044,l2_cause,report L2 population == manifest dev part set,True,True,MATCH
+C045,l2_cause,L2 pass derived as denominator - failures,1280,1280,MATCH
+C046,l2_cause,census L2-fail sha set == report L2-fail sha set,True,True,MATCH
+C047,reference_join,reference-plane-only verdict rows,44,44,MATCH
+C048,reference_join,reference-plane-only rows all L2 fail there,44,44,MATCH
+C049,reference_join,reference-plane-only rows present in census,44,44,MATCH
+C050,reference_join,"of those, disposition reference-plane-only",39,39,MATCH
+C051,reference_join,"of those, disposition store-ausente",5,5,MATCH
+C052,reference_join,the 5 store-ausente are empty-geometry-store,5,5,MATCH
+C053,reference_join,census reference-plane-only rows all carry the verdict,39,39,MATCH
+C054,ceiling,documented negatives: reference-plane-only among L2 failures,44,44,MATCH
+C055,ceiling,documented negatives: stub among L2 failures,4,4,MATCH
+C056,ceiling,documented-negative stubs all kind=not-a-catpart,4,4,MATCH
+C057,ceiling,reference/stub overlap among L2 failures,0,0,MATCH
+C058,ceiling,documented negatives total,48,48,MATCH
+C059,ceiling,honest L2 ceiling numerator (1381 - 48),1333,1333,MATCH
+C060,ceiling,honest L2 ceiling,1333/1381,1333/1381,MATCH
+C061,ceiling,honest L2 ceiling percent (1dp),96.5,96.5,MATCH
+C062,ceiling,remaining open failures,53,53,MATCH
+C063,ceiling,remaining e5-candidate-0xf1,2,2,MATCH
+C064,ceiling,remaining e5-candidate-no-link,10,10,MATCH
+C065,ceiling,remaining no-e5-geometry,21,21,MATCH
+C066,ceiling,remaining non-reference store-ausente,20,20,MATCH
+C067,ceiling,remaining breakdown sums to 53,53,53,MATCH
+C068,ceiling,pass + remaining == ceiling numerator,1333,1333,MATCH
+C069,f1,Support-Servo winner faces,45,45,MATCH
+C070,f1,Support-Servo winner surface classes,0xc8:16;0xc9:18;0xf1:11,0xc8:16;0xc9:18;0xf1:11,MATCH
+C071,f1,Support-Servo 0xf1 kinds,1:6;2:3;3:2,1:6;2:3;3:2,MATCH
+C072,f1,Support-Servo kind-1 seam identity,pairs=1;match=1;worst=0,pairs=1;match=1;worst=0,MATCH
+C073,f1,Support-Servo edge blockers,edge-pc-0x96:11;edge-pc-0x97:4;edge-pc-0xa0:2,edge-pc-0x96:11;edge-pc-0x97:4;edge-pc-0xa0:2,MATCH
+C074,f1,Bague winner faces,17,17,MATCH
+C075,f1,Bague winner surface classes,0xc8:3;0xc9:10;0xf1:4,0xc8:3;0xc9:10;0xf1:4,MATCH
+C076,f1,Bague 0xf1 kinds,2:4,2:4,MATCH
+C077,f1,Bague edge blockers,edge-pc-0x96:2;edge-pc-0x97:2,edge-pc-0x96:2;edge-pc-0x97:2,MATCH
+C078,f1,both 0xf1 rows have linked winner bodies,True,True,MATCH
+C079,internal,no-e5-geometry rows all e5_records=0,21,21,MATCH
+C080,internal,"e5-candidate-no-link rows all linked_bodies=0, records>0",10,10,MATCH
+C081,internal,reference-plane-only rows all linked_bodies=0,39,39,MATCH
+C082,internal,stub rows all e5_records=0,6,6,MATCH
+C083,internal,store-ausente rows all carry a store error_class,25,25,MATCH
+C084,report_scalar,pinned report L2 held-out,61/61,61/61,MATCH
+C085,report_scalar,pinned report L3 resolved/total,23/23,23/23,MATCH
+C086,report_scalar,pinned report run_id,20261212T020324Z-9a461f,20261212T020324Z-9a461f,MATCH

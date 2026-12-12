@@ -169,6 +169,16 @@ ANALYTIC_EDGE_TOLERANCE_MM = 5.0e-5
 #: B-spline stays this close to both analytic surfaces.
 SPLINE_SURFACE_TOLERANCE_MM = 5.0e-5
 
+#: A ``CIRCLE``/``ELLIPSE`` edge must pass through both of its declared
+#: ``VERTEX_POINT``s within this distance.  The STEP reader trims a conic
+#: by projecting the edge vertices onto it; when the conic misses a
+#: vertex, the two pcurve ends at that corner disagree and the kernel
+#: reads the wire as open/self-intersecting even though the emitted
+#: ``EDGE_LOOP`` is closed.  This is an anchoring test on the emitted
+#: curve, not a metric tolerance: the fallback is the projected B-spline
+#: that interpolates the *same* vertices, so no rule-3 budget moves.
+ANALYTIC_EDGE_ANCHOR_TOLERANCE_MM = 1.0e-6
+
 #: Fallback bound for a projected spline whose *tight* bound cannot be
 #: met.  It never exceeds the rule-3 vertex-fidelity budget (``1e-3 mm``)
 #: and is used only after the tight attempt failed, so every currently
@@ -2621,6 +2631,95 @@ def _build_edge_curve(
     v_start: Point,
     v_end: Point,
 ) -> EdgeCurveGeometry:
+    """Build one edge curve anchored to its two ``VERTEX_POINT``s.
+
+    The analytic branch is taken first.  A conic that misses either
+    emitted endpoint is replaced by the projected B-spline through the
+    same chain: the STEP reader trims a conic by projecting the vertices
+    onto it, so an off-conic vertex leaves the adjacent pcurve ends
+    apart and the kernel reads the wire as open even when the
+    ``EDGE_LOOP`` is closed.  The projected spline cannot close every
+    edge (a two-point near-tangent chain is underdetermined); when it
+    refuses, the analytic curve is kept so this change can only add
+    anchored edges, never turn an emitted part into a refusal.
+    """
+    curve = _build_edge_curve_analytic(
+        surface_a, surface_b, chain_points, v_start, v_end
+    )
+    if curve.kind not in {"CIRCLE", "ELLIPSE"} or curve.closed:
+        return curve
+    if (
+        _conic_endpoint_gap(curve, v_start) <= ANALYTIC_EDGE_ANCHOR_TOLERANCE_MM
+        and _conic_endpoint_gap(curve, v_end) <= ANALYTIC_EDGE_ANCHOR_TOLERANCE_MM
+    ):
+        return curve
+    points = tuple(_point(point) for point in chain_points)
+    try:
+        return _interpolating_curve(
+            surface_a, surface_b, points, v_start, v_end
+        )
+    except ExactSolidError:
+        return curve
+
+
+def _conic_endpoint_gap(curve: EdgeCurveGeometry, point: Point) -> float:
+    """Distance from ``point`` to the analytic conic of ``curve``.
+
+    The conic is defined in the ``(reference, axis x reference)`` plane
+    of its placement.  A circle has a closed-form distance; an ellipse
+    is minimised over one period with a deterministic coarse scan plus
+    golden-section refinement (the endpoints are examined once per
+    edge, so the cost is negligible against the surface fit).
+    """
+    if curve.center is None or curve.axis is None or curve.reference is None:
+        return math.inf
+    semi_axis_1 = curve.semi_axis_1
+    if semi_axis_1 is None:
+        return math.inf
+    semi_axis_2 = (
+        curve.semi_axis_2 if curve.semi_axis_2 is not None else semi_axis_1
+    )
+    if semi_axis_1 <= 0.0 or semi_axis_2 <= 0.0:
+        return math.inf
+    second = _cross(curve.axis, curve.reference)
+    offset = _sub(point, curve.center)
+    axial = _dot(offset, curve.axis)
+    u = _dot(offset, curve.reference)
+    v = _dot(offset, second)
+    if curve.kind == "CIRCLE" or semi_axis_1 == semi_axis_2:
+        radial = math.hypot(u, v)
+        return math.hypot(radial - semi_axis_1, axial)
+
+    def squared(theta: float) -> float:
+        dx = semi_axis_1 * math.cos(theta) - u
+        dy = semi_axis_2 * math.sin(theta) - v
+        return dx * dx + dy * dy
+
+    start = math.atan2(v / semi_axis_2, u / semi_axis_1)
+    step = math.pi / 32.0
+    best = min(
+        (start + position * step for position in range(-32, 33)),
+        key=squared,
+    )
+    low, high = best - step, best + step
+    golden = (math.sqrt(5.0) - 1.0) / 2.0
+    for _ in range(60):
+        left = high - golden * (high - low)
+        right = low + golden * (high - low)
+        if squared(left) < squared(right):
+            high = right
+        else:
+            low = left
+    return math.sqrt(squared(0.5 * (low + high)) + axial * axial)
+
+
+def _build_edge_curve_analytic(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    chain_points: Sequence[Point],
+    v_start: Point,
+    v_end: Point,
+) -> EdgeCurveGeometry:
     """Build the analytic (or projected B-spline) geometry of one edge.
 
     Supported closed forms: ``PLANE cap PLANE`` (line),
@@ -4957,10 +5056,62 @@ def _emit_edge_curve(
     )
 
 
+def _audit_shell_wires(topology: ShellTopology) -> None:
+    """Refuse a shell whose loops or edge uses cannot close.
+
+    ``build_shell_topology`` assembles each face loop by concatenating
+    mesh chains in traversal order; this audit re-walks the *emitted*
+    loop uses before a single entity is written.  It is deterministic
+    and reads only the in-memory topology: every canonical edge must be
+    used exactly twice with one forward and one reverse sense, and every
+    loop's oriented edges must chain end-to-start and return to their
+    first vertex.  A failure raises the named, fail-closed
+    ``shell-wire-unclosed`` refusal instead of writing a ``CLOSED_SHELL``
+    the kernel has to reject.
+    """
+    uses: dict[int, list[bool]] = defaultdict(list)
+    for face in topology.faces:
+        for loop in face.loops:
+            ring: list[int] = []
+            for edge_index, forward in loop.edge_uses:
+                edge = topology.edges[edge_index]
+                uses[edge_index].append(forward)
+                chain = edge.vertices if forward else tuple(reversed(edge.vertices))
+                if ring and ring[-1] != chain[0]:
+                    raise ExactSolidError(
+                        "shell-wire-unclosed",
+                        f"face[{face.face_id}] loop edge {edge_index} starts "
+                        f"at vertex {chain[0]}, not at the previous vertex "
+                        f"{ring[-1]}",
+                    )
+                ring.extend(chain if not ring else chain[1:])
+            if not ring or ring[0] != ring[-1]:
+                raise ExactSolidError(
+                    "shell-wire-unclosed",
+                    f"face[{face.face_id}] loop is open at vertex "
+                    f"{ring[0] if ring else '?'}",
+                )
+            if tuple(ring[:-1]) != loop.vertices:
+                raise ExactSolidError(
+                    "shell-wire-unclosed",
+                    f"face[{face.face_id}] loop traversal does not match its "
+                    f"{len(loop.vertices)} declared vertices",
+                )
+    for edge_index, senses in uses.items():
+        if len(senses) != 2 or senses.count(True) != 1:
+            raise ExactSolidError(
+                "shell-wire-unclosed",
+                f"edge {edge_index} is used {len(senses)} times with "
+                f"{senses.count(True)} forward senses; every canonical edge "
+                "needs exactly two uses, one forward and one reverse",
+            )
+
+
 def _emit_shell(
     writer: _Writer,
     topology: ShellTopology,
 ) -> str:
+    _audit_shell_wires(topology)
     face_by_index = {face.index: face for face in topology.faces}
     curves: list[EdgeCurveGeometry] = []
     for edge in topology.edges:

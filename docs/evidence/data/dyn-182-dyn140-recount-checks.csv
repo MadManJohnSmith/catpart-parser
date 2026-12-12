@@ -1,0 +1,89 @@
+check_id,category,description,expected,observed,result
+C001,file_hash,dyn-140 seams csv sha256,7655495b70aad938af2e1ab7cdd7dd38a9372c39a35ea95b6a4feaf93a0a2448,7655495b70aad938af2e1ab7cdd7dd38a9372c39a35ea95b6a4feaf93a0a2448,MATCH
+C002,file_hash,dyn-140 files csv sha256,0f5f05c69b8fcbdd5df92464533c7c7ae297deb51ff21acfff7de4b3ae23fea5,0f5f05c69b8fcbdd5df92464533c7c7ae297deb51ff21acfff7de4b3ae23fea5,MATCH
+C003,file_hash,dyn-140 census note sha256,b7a31b63c66195fe405dd360d899737ff5565a172882dceddccec938890398c5,b7a31b63c66195fe405dd360d899737ff5565a172882dceddccec938890398c5,MATCH
+C004,population,seam rows,3272,3272,MATCH
+C005,population,files rows,84,84,MATCH
+C006,population,unique shas in seams,84,84,MATCH
+C007,population,unique shas in files,84,84,MATCH
+C008,population,seam sha set == files sha set,True,True,MATCH
+C009,population,unique paths in seams,84,84,MATCH
+C010,population,seam path set == files path set,True,True,MATCH
+C011,population,"duplicate (sha,face,edge) keys",0,0,MATCH
+C012,population,"duplicate (sha,face,surface,edge) keys",0,0,MATCH
+C013,population,seam rows with split=dev,3272,3272,MATCH
+C014,population,seam rows with split != dev,0,0,MATCH
+C015,population,files rows with split=dev,84,84,MATCH
+C016,kind,kind1 seam rows,2042,2042,MATCH
+C017,kind,kind2 seam rows,652,652,MATCH
+C018,kind,kind3 seam rows,321,321,MATCH
+C019,kind,kind4 seam rows,257,257,MATCH
+C020,kind,kind counts sum to seam rows,3272,3272,MATCH
+C021,evaluable,kind1 evaluable rows,56,56,MATCH
+C022,evaluable,kind1 non-evaluable rows,1986,1986,MATCH
+C023,evaluable,kind2 evaluable rows,0,0,MATCH
+C024,evaluable,kind2 non-evaluable rows,652,652,MATCH
+C025,evaluable,kind3 evaluable rows,0,0,MATCH
+C026,evaluable,kind3 non-evaluable rows,321,321,MATCH
+C027,evaluable,kind4 evaluable rows,0,0,MATCH
+C028,evaluable,kind4 non-evaluable rows,257,257,MATCH
+C029,evaluable,total evaluable rows,56,56,MATCH
+C030,evaluable,total non-evaluable rows,3216,3216,MATCH
+C031,exact,kind1 exact rows,56,56,MATCH
+C032,exact,kind1 evaluable-but-not-exact rows,0,0,MATCH
+C033,exact,non-evaluable exact rows,0,0,MATCH
+C034,exact,total exact rows,56,56,MATCH
+C035,exact,kind2 exact rows,0,0,MATCH
+C036,exact,kind3 exact rows,0,0,MATCH
+C037,exact,kind4 exact rows,0,0,MATCH
+C038,residual,kind1 rows with residual,56,56,MATCH
+C039,residual,kind2 rows with residual,0,0,MATCH
+C040,residual,kind3 rows with residual,0,0,MATCH
+C041,residual,kind4 rows with residual,0,0,MATCH
+C042,residual,kind1 worst residual (.12g),2.86428933844e-14,2.86428933844e-14,MATCH
+C043,residual,kind1 worst residual headline (3sf),2.86e-14,2.86e-14,MATCH
+C044,residual,kind1 median residual (.12g),1.7763568394e-15,1.7763568394e-15,MATCH
+C045,residual,kind1 median residual headline (3sf),1.78e-15,1.78e-15,MATCH
+C046,residual,kind1 rows with residual == 0,18,18,MATCH
+C047,residual,exact rows with residual > 1e-6 tol,0,0,MATCH
+C048,consistency,evaluable rows with empty residual,0,0,MATCH
+C049,consistency,non-evaluable rows with residual,0,0,MATCH
+C050,consistency,evaluable rows with non-empty blocker,0,0,MATCH
+C051,consistency,non-evaluable rows with empty blocker,0,0,MATCH
+C052,consistency,evaluable rows with n_candidates=2,56,56,MATCH
+C053,blocker,blocker (blank/evaluable) rows,56,56,MATCH
+C054,blocker,blocker not-evaluable rows,2009,2009,MATCH
+C055,blocker,blocker torus-path-kind2 rows,652,652,MATCH
+C056,blocker,blocker corner-patch-kind3 rows,321,321,MATCH
+C057,blocker,blocker tail-0x29 rows,210,210,MATCH
+C058,blocker,blocker edge-ref-shape rows,16,16,MATCH
+C059,blocker,blocker missing-records rows,7,7,MATCH
+C060,blocker,blocker curve-refs rows,1,1,MATCH
+C061,blocker,blocker counts sum to seam rows,3272,3272,MATCH
+C062,blocker_kind,kind1 blocker not-evaluable rows,1804,1804,MATCH
+C063,blocker_kind,kind1 blocker tail-0x29 rows,182,182,MATCH
+C064,blocker_kind,kind1 blocker (blank/evaluable) rows,56,56,MATCH
+C065,blocker_kind,kind2 blocker torus-path-kind2 rows,652,652,MATCH
+C066,blocker_kind,kind3 blocker corner-patch-kind3 rows,321,321,MATCH
+C067,blocker_kind,kind4 blocker not-evaluable rows,205,205,MATCH
+C068,blocker_kind,kind4 blocker tail-0x29 rows,28,28,MATCH
+C069,blocker_kind,kind4 blocker edge-ref-shape rows,16,16,MATCH
+C070,blocker_kind,kind4 blocker missing-records rows,7,7,MATCH
+C071,blocker_kind,kind4 blocker curve-refs rows,1,1,MATCH
+C072,kind4_files,files with kind4 seams (seam rows),9,9,MATCH
+C073,kind4_files,files with kind4 in f1_kinds (files csv),9,9,MATCH
+C074,kind4_files,kind4 file count seams == files csv,True,True,MATCH
+C075,kind4_files,note prose: files where kind4 appears,14,9,MISMATCH
+C076,faces,distinct faces in seam rows,830,830,MATCH
+C077,faces,sum of f1_faces in files csv,832,832,MATCH
+C078,faces,files where distinct seam faces < f1_faces,1,1,MATCH
+C079,faces,files with any evaluable seam,15,15,MATCH
+C080,files_cross,files with seams_total mismatch vs seam rows,0,0,MATCH
+C081,files_cross,files with seams_evaluable mismatch vs seam rows,0,0,MATCH
+C082,files_cross,files with seams_exact mismatch vs seam rows,0,0,MATCH
+C083,files_cross,files with seams_evaluable_kind1 mismatch vs seam rows,0,0,MATCH
+C084,files_cross,files with seams_exact_kind1 mismatch vs seam rows,0,0,MATCH
+C085,files_cross,files with worst_residual mismatch vs seam rows,0,0,MATCH
+C086,files_cross,files with median_residual mismatch vs seam rows,0,1,MISMATCH
+C087,files_cross,files with blocker_counts mismatch vs seam rows,0,0,MATCH
+C088,files_cross,files with identity mismatch vs seam rows,0,0,MATCH

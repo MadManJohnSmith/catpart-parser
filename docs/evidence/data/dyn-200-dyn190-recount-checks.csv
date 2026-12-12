@@ -1,0 +1,58 @@
+check_id,category,description,expected,observed,result
+D190-CSV-EXISTS,dyn190_csv,dyn-190 checks CSV present,True,True,MATCH
+D190-CSV-HEADER,dyn190_csv,dyn-190 checks CSV header,"check_id,category,description,expected,observed,result","check_id,category,description,expected,observed,result",MATCH
+D190-CSV-ROWS,dyn190_csv,dyn-190 checks total rows,41,41,MATCH
+D190-CSV-MATCH,dyn190_csv,dyn-190 checks MATCH count,41,41,MATCH
+D190-CSV-MISMATCH,dyn190_csv,dyn-190 checks MISMATCH count,0,0,MATCH
+D190-RERUN-EXIT,dyn190_rerun,recount_dyn146.py exit code,0,0,MATCH
+D190-RERUN-MATCH,dyn190_rerun,recount_dyn146.py MATCH count,41,41,MATCH
+D190-RERUN-MISMATCH,dyn190_rerun,recount_dyn146.py MISMATCH count,0,0,MATCH
+CSV-HEADER,csv,dyn-146 checks CSV header,"check_id,area,artifact,line,claim,observed,expected,status,evidence","check_id,area,artifact,line,claim,observed,expected,status,evidence",MATCH
+CSV-TOTAL,csv,dyn-146 checks total rows,402,402,MATCH
+CSV-PASS,csv,PASS count,384,384,MATCH
+CSV-FAIL,csv,FAIL count,5,5,MATCH
+CSV-NOT_DERIVABLE,csv,NOT_DERIVABLE count,13,13,MATCH
+CSV-SUM,csv,PASS+FAIL+ND = total,402,402,MATCH
+CSV-STATUSES,csv,status vocabulary,"FAIL,NOT_DERIVABLE,PASS","FAIL,NOT_DERIVABLE,PASS",MATCH
+CSV-UNIQUE,csv,unique check_ids,402,402,MATCH
+CSV-FAIL-IDS,csv,the 5 FAIL check_ids,"SITE-GRIND-DEV,SITE-GRIND-GAINS,SITE-GRIND-INTERNAL,SITE-GRIND-RUN,TL20-DEV-ARITH","SITE-GRIND-DEV,SITE-GRIND-GAINS,SITE-GRIND-INTERNAL,SITE-GRIND-RUN,TL20-DEV-ARITH",MATCH
+CSV-ND-IDS,csv,the 13 NOT_DERIVABLE check_ids,"ADJ-ND-1,ADJ-ND-2,T06-ND-1,T08-ND-1,T09-ND-1,T12-ND-1,T15-ND-1,T16-ND-1,T16-ND-2,T18-ND-1,T18-ND-2,T18-ND-3,T28-ND-1","ADJ-ND-1,ADJ-ND-2,T06-ND-1,T08-ND-1,T09-ND-1,T12-ND-1,T15-ND-1,T16-ND-1,T16-ND-2,T18-ND-1,T18-ND-2,T18-ND-3,T28-ND-1",MATCH
+CSV-AREA-SUM,csv,per-area rows sum to total,402,402,MATCH
+CSV-AREA-ADJACENT,csv,rows in area adjacent,16,16,MATCH
+CSV-AREA-HISTORY,csv,rows in area history,124,124,MATCH
+CSV-AREA-LATEST_ROW,csv,rows in area latest_row,7,7,MATCH
+CSV-AREA-REPORTS,csv,rows in area reports,91,91,MATCH
+CSV-AREA-SITE,csv,rows in area site,7,7,MATCH
+CSV-AREA-TESTS,csv,rows in area tests,20,20,MATCH
+CSV-AREA-TIMELINE,csv,rows in area timeline,137,137,MATCH
+CSV-HISTREPORT-FAIL,csv,FAILs in history/reports areas,0,0,MATCH
+NOTE190-VERDICT-HEADLINE,note190,dyn-190 note verdict headline 384/5/13,384/5/13 (total 402),384/5/13 (total 402),MATCH
+NOTE190-CLAIMS-41,note190,dyn-190 note claims 41 checks all MATCH,"41 checks, all MATCH","41 checks, all MATCH",MATCH
+NOTE190-CLAIMS-AUDITOR,note190,dyn-190 note claims auditor 389/0/13,"389 PASS, 0 FAIL, 13 NOT_DERIVABLE","389 PASS, 0 FAIL, 13 NOT_DERIVABLE",MATCH
+NOTE190-CLAIMS-GAINS,note190,dyn-190 note claims 31 Dev gains,31 Dev gains,31 Dev gains,MATCH
+HIST-COUNT,history,history rows,45,45,MATCH
+HIST-UNIQUE,history,unique run_ids,45,45,MATCH
+HIST-ACCEPTED,history,accepted rows,38,38,MATCH
+HIST-REJECTED,history,rejected rows,7,7,MATCH
+HIST-LAST-RUN,history,last accepted run_id,20261212T020324Z-9a461f,20261212T020324Z-9a461f,MATCH
+HIST-LAST-DEV,history,last accepted Dev pass/total,1280/1381,1280/1381,MATCH
+HIST-LAST-PCT,history,last accepted Dev pct (2dp),92.69,92.69,MATCH
+HIST-LAST-HO,history,last accepted held-out pass/total,61/61,61/61,MATCH
+HIST-L2-RATES,history,rows with L2 whose rate != pass/total,0,0,MATCH
+HIST-L2-ROWS,history,rows carrying L2,41,41,MATCH
+HIST-BASELINE-CHAIN,history,baseline chain breaks,0,0,MATCH
+AUDIT-RERUN-EXIT,auditor,audit_site_history.py exit code,0,0,MATCH
+AUDIT-RERUN-TOTAL,auditor,auditor total checks,402,402,MATCH
+AUDIT-RERUN-PASS,auditor,auditor PASS count,389,389,MATCH
+AUDIT-RERUN-FAIL,auditor,auditor FAIL count,0,0,MATCH
+AUDIT-RERUN-ND,auditor,auditor NOT_DERIVABLE count,13,13,MATCH
+SITE-LATEST-ROW,site_now,grind-data latest_row run/pass/pct,20261212T020324Z-9a461f 1280 92.69,20261212T020324Z-9a461f 1280 92.69,MATCH
+NOW-SITE-GRIND-RUN,site_now,SITE-GRIND-RUN now PASS,20261212T020324Z-9a461f,20261212T020324Z-9a461f,MATCH
+NOW-SITE-GRIND-DEV,site_now,SITE-GRIND-DEV now PASS,"1,280/1,381","1,280/1,381",MATCH
+NOW-SITE-GRIND-INTERNAL,site_now,SITE-GRIND-INTERNAL now PASS (pct matches count),92.69,92.69,MATCH
+NOW-SITE-GRIND-GAINS,site_now,SITE-GRIND-GAINS now PASS (per-part join),"31 Dev gains, 4 held-out gains, 0 losses","31 Dev gains, 4 held-out gains, 0 losses",MATCH
+NOW-GAINS-SCALAR,site_now,scalar delta agrees with per-part join,31/4,31/4,MATCH
+NOW-TL20-ARITH,site_now,TL20-DEV-ARITH now PASS (entry 20 pct),82.33,82.33,MATCH
+NOW-TL20-CALC,site_now,1137/1381 recomputed pct,82.33,82.33,MATCH
+NOW-TL20-STAGE,site_now,timeline entry 20 stage/commit,post-v1.0 d8554e0,post-v1.0 d8554e0,MATCH
+NOW-FIX-ANCESTOR,site_now,fix commit daeb2b5 is ancestor of HEAD,0,0,MATCH

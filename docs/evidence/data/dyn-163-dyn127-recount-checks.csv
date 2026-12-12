@@ -1,0 +1,105 @@
+check_id,category,description,expected,observed,result
+C001,population,census group rows,2450,2450,MATCH
+C002,population,census unique part ids,99,99,MATCH
+C003,population,cohort rows,99,99,MATCH
+C004,population,cohort unique part ids,99,99,MATCH
+C005,population,regression rows,160,160,MATCH
+C006,population,regression unique part ids,160,160,MATCH
+C007,population,census part set equals cohort part set,True,True,MATCH
+C008,population,sum of cohort n_unfitted_groups equals census rows,2450,2450,MATCH
+C009,population,sum of cohort n_unfitted_in_solids equals census in-solid rows,1516,1516,MATCH
+C010,population,census in-solid rows,1516,1516,MATCH
+C011,population,per-part census group count join mismatches,0,0,MATCH
+C012,population,per-part census in-solid count join mismatches,0,0,MATCH
+C013,class_count,groups classed far-above-tolerance,1882,1882,MATCH
+C014,class_count,groups classed near-miss,380,380,MATCH
+C015,class_count,groups classed search-miss,132,132,MATCH
+C016,class_count,groups classed probe-gate-exceeded,52,52,MATCH
+C017,class_count,groups classed bspline-control-cap,4,4,MATCH
+C018,class_count,groups classed disjoint-components,0,0,MATCH
+C019,class_count,class counts sum to group rows,2450,2450,MATCH
+C020,class_share,note share of groups far-above-tolerance (%),76.8163,76.8163,MATCH
+C021,class_share,note share of groups near-miss (%),15.5102,15.5102,MATCH
+C022,class_share,note share of groups search-miss (%),5.3878,5.3878,MATCH
+C023,class_share,note share of groups probe-gate-exceeded (%),2.1224,2.1224,MATCH
+C024,class_share,note share of groups bspline-control-cap (%),0.1633,0.1633,MATCH
+C025,class_share,note share of groups disjoint-components (%),0.0000,0.0000,MATCH
+C026,class_share,note share of groups inside a closed solid (%),61.9,61.9,MATCH
+C027,class_carriers,parts carrying >= 1 group of search-miss,24,24,MATCH
+C028,class_carriers,parts carrying >= 1 group of bspline-control-cap,2,2,MATCH
+C029,class_carriers,parts carrying >= 1 group of disjoint-components,0,0,MATCH
+C030,class_carriers,parts carrying >= 1 group of near-miss,41,41,MATCH
+C031,class_carriers,parts carrying >= 1 group of far-above-tolerance,82,82,MATCH
+C032,class_carriers,parts carrying >= 1 group of probe-gate-exceeded,14,14,MATCH
+C033,class_carriers,cohort n_class_search_miss per-part sum equals census class count,132,132,MATCH
+C034,class_carriers,cohort n_class_bspline_control_cap per-part sum equals census class count,4,4,MATCH
+C035,class_carriers,cohort n_class_disjoint_components per-part sum equals census class count,0,0,MATCH
+C036,class_carriers,cohort n_class_near_miss per-part sum equals census class count,380,380,MATCH
+C037,class_carriers,cohort n_class_far_above_tolerance per-part sum equals census class count,1882,1882,MATCH
+C038,class_carriers,cohort n_class_probe_gate_exceeded per-part sum equals census class count,52,52,MATCH
+C039,best_family,note best-family count cylinder,836,836,MATCH
+C040,best_family,note best-family count torus,545,545,MATCH
+C041,best_family,note best-family count cone,537,537,MATCH
+C042,best_family,note best-family count bspline,355,355,MATCH
+C043,best_family,note best-family count revolution,81,81,MATCH
+C044,best_family,note best-family count sphere,44,44,MATCH
+C045,best_family,note best-family count plane,0,0,MATCH
+C046,best_family,"rows with no best family (probe-gate lower bound, not listed in note)",52,52,MATCH
+C047,best_family,listed families + no-family rows == group rows,2450,2450,MATCH
+C048,far_ext_net,far rows whose ext_bspline_max_mm is empty or above 1e-3 mm,1882,1882,MATCH
+C049,in_solid,in-solid near-miss groups,277,277,MATCH
+C050,in_solid,parts with an in-solid near-miss group,39,39,MATCH
+C051,in_solid,in-solid groups with <= 11 unique vertices,884,884,MATCH
+C052,in_solid,min unique vertices of those groups,4,4,MATCH
+C053,in_solid,max unique vertices of those groups,11,11,MATCH
+C054,in_solid,median bbox diagonal of those groups (mm),5.388,5.388,MATCH
+C055,cohort,dyn125 status emitter_refused,99,99,MATCH
+C056,cohort,dyn125 cause unfitted-faces,99,99,MATCH
+C057,cohort,dyn127 status emitter_refused,99,99,MATCH
+C058,cohort,movement still_refused,99,99,MATCH
+C059,cohort,gained exact_ok,0,0,MATCH
+C060,cohort,fit_complete,4,4,MATCH
+C061,cohort,refusal unfitted-faces,95,95,MATCH
+C062,cohort,refusal edge-spline-exceeded,3,3,MATCH
+C063,cohort,refusal corner-refit-residual-exceeded,1,1,MATCH
+C064,cohort,parts with >= 1 in-solid unfitted group,98,98,MATCH
+C065,cohort,fit-fixable parts (every in-solid group search-miss/bspline),4,4,MATCH
+C066,cohort,fit_complete part set equals fit-fixable part set,True,True,MATCH
+C067,cohort,parts carrying an in-solid far/near/probe-gate group (note §3: 94),94,94,MATCH
+C068,note_prose,note §6: the other 95 cohort parts carry an in-solid far/near/probe group,95,94,MISMATCH
+C069,cohort,cohort parts with no closed solid,1,1,MATCH
+C070,cohort,no-solid part f4a5df2a has 862 groups,862,862,MATCH
+C071,regression,dyn125 status exact_ok,160,160,MATCH
+C072,regression,dyn127 status exact_ok,160,160,MATCH
+C073,regression,movement retained,160,160,MATCH
+C074,regression,"movement lost (dyn125 exact, dyn127 not exact)",0,0,MATCH
+C075,regression,fit_complete,160,160,MATCH
+C076,regression,rows declaring n_other_surfaces == 0,160,160,MATCH
+C077,cross_table,dyn-125 exact_ok population,530,530,MATCH
+C078,cross_table,regression ids missing from the dyn-125 exact_ok set,0,0,MATCH
+C079,cross_table,dyn-125 exact_ok rows declaring a non-zero other surface,0,0,MATCH
+C080,run_summary,run-summary rows,20,20,MATCH
+C081,run_summary,run-summary metrics are unique,True,True,MATCH
+C082,run_summary,run-summary metric set matches the recount,True,True,MATCH
+C083,run_summary,run-summary cohort_sample_parts,99,99,MATCH
+C084,run_summary,run-summary cohort_requested,99,99,MATCH
+C085,run_summary,run-summary cohort_gained_exact,0,0,MATCH
+C086,run_summary,run-summary cohort_still_refused,99,99,MATCH
+C087,run_summary,run-summary cohort_missing,0,0,MATCH
+C088,run_summary,run-summary cohort_in_solid_groups_parts,98,98,MATCH
+C089,run_summary,run-summary cohort_in_solid_groups_gained,0,0,MATCH
+C090,run_summary,run-summary cohort_fit_complete,4,4,MATCH
+C091,run_summary,run-summary regression_sample_parts,160,160,MATCH
+C092,run_summary,run-summary regression_requested,160,160,MATCH
+C093,run_summary,run-summary regression_retained,160,160,MATCH
+C094,run_summary,run-summary regression_lost,0,0,MATCH
+C095,run_summary,run-summary regression_missing,0,0,MATCH
+C096,run_summary,run-summary dyn125_exact_ok_population,530,530,MATCH
+C097,run_summary,run-summary cohort_n_class_search_miss,24,24,MATCH
+C098,run_summary,run-summary cohort_n_class_bspline_control_cap,2,2,MATCH
+C099,run_summary,run-summary cohort_n_class_disjoint_components,0,0,MATCH
+C100,run_summary,run-summary cohort_n_class_near_miss,41,41,MATCH
+C101,run_summary,run-summary cohort_n_class_far_above_tolerance,82,82,MATCH
+C102,run_summary,run-summary cohort_n_class_probe_gate_exceeded,14,14,MATCH
+C103,run_summary,run-summary cohort gained + still refused == sample,99,99,MATCH
+C104,run_summary,run-summary regression retained + lost == sample,160,160,MATCH

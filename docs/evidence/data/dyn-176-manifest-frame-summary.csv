@@ -1,0 +1,2 @@
+shards,frame_rows,dev_rows,manifest_rows,offsets,shard_rows,ok,size,sha,missing,unreadable,total_bytes,all_ok,manifest_sha256
+6,1751,1751,1824,0;292;584;876;1168;1460,s1=292;s2=292;s3=292;s4=292;s5=292;s6=291,1751,0,0,0,0,3426349028,yes,dc75f8fe9156dd69b26f2a44ff642c396c7c484d4049a831b88cf6b91d11b164
