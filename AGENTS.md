@@ -9,4 +9,4 @@
 
 ## Build VM
 
-- Heavy gates (`scripts/check.sh`, `port/` cargo + wasm steps) can run on the GCP build VM with `cloud-build run -- <command>`. Builds and tests only, no agents there, and the corpus is not copied without the owner's approval: `docs/agents/cloud-build.md`.
+- Heavy gates (`scripts/check.sh`, `port/` cargo + wasm steps) and sharded corpus triage runs can run on the GCP build VM with `cloud-build run -- <command>`. Builds, tests and corpus runs only, no agents there: `docs/agents/cloud-build.md`.

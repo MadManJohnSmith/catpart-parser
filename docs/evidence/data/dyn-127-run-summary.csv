@@ -1,0 +1,21 @@
+metric,value,note
+cohort_sample_parts,99,"even-spaced dyn-125 emitter_refused,unfitted-faces sample"
+cohort_requested,99,selection size before the even-spaced clamp
+cohort_gained_exact,0,sample parts whose status moved to exact_ok
+cohort_still_refused,99,sample parts still refused after the change
+cohort_missing,0,sample parts with no after-run JSONL row (must be 0)
+cohort_in_solid_groups_parts,98,sample parts whose census found >= 1 in-solid unfitted group
+cohort_in_solid_groups_gained,0,"of those, parts that became exact_ok"
+cohort_fit_complete,4,sample parts the after run got past the per-face surface check (exact or a post-surface refusal)
+regression_sample_parts,160,even-spaced slice of the 530 dyn-125 exact_ok parts
+regression_requested,160,selection size before the even-spaced clamp
+regression_retained,160,regression parts still exact_ok (must equal the sample size)
+regression_lost,0,regression parts that stopped being exact_ok (target 0)
+regression_missing,0,regression parts with no after-run JSONL row (must be 0)
+dyn125_exact_ok_population,530,denominator of the non-regression set in dyn-125-dev-parts.csv
+cohort_n_class_search_miss,24,sample parts carrying >= 1 group of that census class
+cohort_n_class_bspline_control_cap,2,sample parts carrying >= 1 group of that census class
+cohort_n_class_disjoint_components,0,sample parts carrying >= 1 group of that census class
+cohort_n_class_near_miss,41,sample parts carrying >= 1 group of that census class
+cohort_n_class_far_above_tolerance,82,sample parts carrying >= 1 group of that census class
+cohort_n_class_probe_gate_exceeded,14,sample parts carrying >= 1 group of that census class
