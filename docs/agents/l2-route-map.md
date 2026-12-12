@@ -66,7 +66,7 @@ open family with a measured diagnosis — expected landing
   value = local offset), class-0x9b cosine plane/cylinder rim law
   (`k = 1/R`, exact to ~1e-14 across paired forms), generalized
   cylinder-strip zippers for unequal chains and stepped sides;
-  +1 (Jack_Frame, 494v/988t), run `3001e0`.
+  +1 (Jack_Frame, 494v/988t), run `3001e0`, commit `781f5fe`.
 
 ## Frontier (next decision tickets, in order)
 
