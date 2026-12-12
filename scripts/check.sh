@@ -135,6 +135,10 @@ echo "check: dyn-128 edge-spline census CSVs"
 echo "check: dyn-128 phase-2 CSVs"
 "$PY" scripts/triage/build_dyn128_phase2_csvs.py --check
 
+# dyn-131 phase-2 target/regression/p2-3 CSVs and the recomputed summary.
+echo "check: dyn-131 phase-2 CSVs"
+"$PY" scripts/triage/build_dyn131_phase2_csvs.py --check
+
 # dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
 echo "check: emitter timeout CSVs"
 "$PY" scripts/triage/check_emitter_timeouts_csvs.py
