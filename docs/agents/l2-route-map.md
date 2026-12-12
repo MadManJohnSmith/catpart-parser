@@ -77,9 +77,23 @@ open family with a measured diagnosis — expected landing
 
 ## Frontier (next decision tickets, in order)
 
-1. **Class 0xf1 surfaces** — four faces of
-   `SP02_ALPHA_Bague-Vissage-Propu` (and Support-Servo rejects);
-   question: identify from payload + adjacent-face seams.
+1. **Class 0xf1 fillet surfaces** — measured diagnosis (2026-12-12,
+   not yet shipped): 0xf1 is a composite blend record (5 refs,
+   28-byte tail with kind u16 ∈ {1, 2, 3}). Kind 1: fillet between
+   the two plane refs, underlying surface = ref0 cylinder whose
+   (u, v) matches the F1 p-curve coefficients exactly on the
+   Support-Servo-Para boundary lines (u=0 and u=π both lie on the
+   base R2 cylinder). Kind 2: fillet between ref1 cylinder and
+   ref2 plane, underlying torus = ref0 class-0xcc (201 B: centre,
+   orthonormal frame, major 38 / minor 2 fillet radii); measured
+   mapping `θ = u/R_major`, `φ = v/2` against the decoded seam
+   curves. Kind 3: corner patches on class-0xcb records (153 B,
+   axes scaled by the minor radius). Only 2 Dev files currently
+   fail with 0xf1 winner faces (Support-Servo-Para needs all three
+   kinds; Bague-Vissage-Propu needs kind 2); 82 already-passing
+   files offer shadow validation. Question: confirm kind-1 (u, v)
+   identity and kind-3 law from seam ground truth, then ship
+   fail-closed per kind.
 2. **Remaining plane selectors** (114 B byte 2; rare 106 B bytes)
    — ambiguous or unsampled layouts; question: resolve from more
    solved straight edges.
