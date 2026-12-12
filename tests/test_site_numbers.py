@@ -388,3 +388,156 @@ def test_dyn125_current_run_is_published_everywhere() -> None:
     assert "persisted per row" in exact_page
     index = INDEX_PATH.read_text(encoding="utf-8")
     assert "530/1,381" in index
+
+
+# --- dyn-192: figures the dyn-175 audit found stale, pinned to the report ---
+
+GRIND_DATA_PATH = REPO_ROOT / "site" / "grind-data.js"
+
+
+def _last_report() -> dict:
+    row = last_row()
+    return json.loads((REPO_ROOT / "fitness" / row["report"]).read_text(encoding="utf-8"))
+
+
+def _version_bucket(detected_version: str | None) -> str:
+    """The dyn-175 band definitions (``scripts/audit_site_remaining.py``)."""
+    match = re.match(r"V5R(\d+)SP", detected_version or "")
+    if not match:
+        return "No CNEXTINFOS marker"
+    n = int(match.group(1))
+    if 19 <= n <= 21:
+        return "R19–R21"
+    if 15 <= n <= 18:
+        return "R15–R18"
+    if n in (23, 24):
+        return "R23–R24"
+    return "R25+"
+
+
+def _cells(row_html: str) -> list[str]:
+    return [
+        re.sub(r"<[^>]+>", "", cell).strip()
+        for cell in re.findall(r"<td[^>]*>(.*?)</td>", row_html, re.S)
+    ]
+
+
+def _dev_l2_population(report: dict) -> list[dict]:
+    return [f for f in report["files"] if f["split"] == "dev" and f.get("l2")]
+
+
+def test_by_version_table_reproduces_the_last_accepted_report() -> None:
+    # H1: the table reproduced the 2026-12-11 run, not the run it sits under.
+    page = INDEX_PATH.read_text(encoding="utf-8")
+    report = _last_report()
+    assert last_row()["run_id"] in page
+    table = re.search(r'<table class="road" id="l2-versions">(.*?)</table>', page, re.S)
+    assert table, f"{INDEX_PATH}: the by-version table changed shape"
+
+    want: dict[str, dict[str, int]] = {}
+    for f in _dev_l2_population(report):
+        cell = want.setdefault(
+            _version_bucket(f["detected_version"]),
+            dict.fromkeys(("parts", "pass", "complete", "partial", "inferred", "mixed", "nomesh"), 0),
+        )
+        cell["parts"] += 1
+        if f["l2"]["status"] != "pass":
+            cell["nomesh"] += 1
+            continue
+        cell["pass"] += 1
+        quality = f["l2"]["quality"]["status"]
+        cell[{"partial+inferred": "mixed"}.get(quality, quality)] += 1
+
+    seen = 0
+    pass_total = 0
+    for row_html in re.findall(r"<tr>(.*?)</tr>", table.group(1), re.S):
+        cells = _cells(row_html)
+        if not cells:  # header row
+            continue
+        label = next(b for b in want if cells[0].startswith(b))
+        w = want[label]
+        passed = f"{w['pass']:,} ({w['pass'] / w['parts'] * 100:.1f}%)".replace(".0%", "%")
+        assert cells[1:] == [
+            f"{w['parts']:,}",
+            passed,
+            str(w["complete"]),
+            str(w["partial"]),
+            str(w["inferred"]),
+            str(w["mixed"]),
+            str(w["nomesh"]),
+        ], f"by-version row {label!r} does not match {last_row()['run_id']}"
+        seen += 1
+        pass_total += w["pass"]
+    assert seen == len(want) == 5
+    assert pass_total == last_row()["scalars"]["L2"]["dev"]["pass"] == 1280
+
+
+def test_no_marker_rate_in_the_when_not_list_matches_the_table_row() -> None:
+    # H2: the list printed the 2026-11-29 rate (164/240), the table another.
+    page = INDEX_PATH.read_text(encoding="utf-8")
+    nm = [f for f in _dev_l2_population(_last_report()) if _version_bucket(f["detected_version"]) == "No CNEXTINFOS marker"]
+    passed = sum(1 for f in nm if f["l2"]["status"] == "pass")
+    rate = f"{passed / len(nm) * 100:.1f}%"
+    assert (passed, len(nm), rate) == (188, 240, "78.3%")
+    assert f"{passed} ({rate})" in page
+    assert f"only V5R8–R14 tokens) pass {rate}" in page
+    assert "68.3%" not in page and "73.3%" not in page
+
+
+def test_declined_geometry_count_agrees_across_the_index() -> None:
+    # H3: 84 on the when-not list, 85 in the overlapping-counts sentence.
+    page = INDEX_PATH.read_text(encoding="utf-8")
+    declined = sum(
+        1
+        for f in _dev_l2_population(_last_report())
+        if f["l2"]["status"] == "pass" and f["l2"]["quality"]["declined_total"] > 0
+    )
+    assert declined == 85
+    assert f"{declined} passing parts declined geometry" in page
+    assert f"{declined} passing Dev parts declined geometry" in page
+
+
+def test_chart_and_phase4_window_make_no_unsupported_day_count() -> None:
+    # H4: "3 days" (index) vs "four days" (grind) for a chart that plots every
+    # accepted L2 row; the window is now stated by its committed dates.
+    rows = [json.loads(line) for line in HISTORY_PATH.read_text(encoding="utf-8").splitlines()]
+    l2_accepted = [r for r in rows if r["accepted"] and r["scalars"]["L2"]]
+    first, last = l2_accepted[0]["timestamp"][:10], l2_accepted[-1]["timestamp"][:10]
+    assert (first, last) == ("2026-11-10", "2026-12-12")
+    index = INDEX_PATH.read_text(encoding="utf-8")
+    assert f"accepted L2 runs, {first} to {last}" in index
+    assert "3 days of the #34 grind" not in index
+    grind = " ".join(GRIND_PATH.read_text(encoding="utf-8").split())
+    assert "four days" not in grind
+    assert "on 2026-11-13, three days after the 2026-11-10 baseline" in grind
+    by_run = {r["run_id"]: r["timestamp"][:10] for r in l2_accepted}
+    assert by_run["20261110T172440Z-3ea53d"] == "2026-11-10"
+    assert by_run["20261113T231506Z-c2ab64"] == "2026-11-13"
+
+
+def _grind_data() -> dict:
+    text = GRIND_DATA_PATH.read_text(encoding="utf-8")
+    return json.loads(text[text.index("=") + 1 :].strip().rstrip(";"))
+
+
+def test_fail_closed_card_heading_quotes_the_sum_of_its_rows() -> None:
+    # H5: the heading said 93 over a table that sums to 386 (269 + 117).
+    rows = _grind_data()["classes"]["fail_closed_stores"]["rows"]
+    total = sum(r["n"] for r in rows)
+    assert total == 386
+    assert "269 fail-closed + 117 exported-but-failing" in _grind_data()["classes"]["fail_closed_stores"]["source"]
+    grind = GRIND_PATH.read_text(encoding="utf-8")
+    assert f"The {total} stores that fail closed or export but fail, partitioned" in grind
+    assert "The 93 fail-closed stores" not in grind
+
+
+def test_stage_3b_big_form_figure_is_the_review_corrected_note_figure() -> None:
+    # H6: 464/650 is in no committed note; node-streams.md carries 465/661
+    # (review F2 correction; 0/654 before) and 464/654 through the export seam.
+    notes = (REPO_ROOT / "docs" / "evidence" / "2026-11-10-node-streams.md").read_text(encoding="utf-8")
+    flat = " ".join(notes.split())
+    assert "465/661 big-form stores decode end-to-end" in flat
+    assert "big-form was 0/654 before this stage" in flat
+    entry = next(t for t in _grind_data()["timeline"] if t["stage"] == "stage 3b")
+    assert "big form 0/654 -> 465/661" in entry["text"]
+    assert "464/650" not in entry["text"]
