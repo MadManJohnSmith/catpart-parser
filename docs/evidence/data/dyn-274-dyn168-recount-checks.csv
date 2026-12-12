@@ -1,0 +1,70 @@
+check_id,category,description,expected,observed,result
+R001,source,source rows (excluding header),42,42,MATCH
+R002,source,sha256,bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,MATCH
+R003,pool,groups parsed,3,3,MATCH
+R004,pool,walked vertices (sum of counts),93522,93522,MATCH
+R005,pool,walked vertices equals pool_vertices row,93522,93522,MATCH
+R006,pool,body vertex records minus walked,8,8,MATCH
+R007,rep,rep0 group offset equals pool group 0,219163446,219163446,MATCH
+R008,rep,rep0 distinct equals group walk count,64539,64539,MATCH
+R009,rep,rep0 written pts equals elem,64538,64538,MATCH
+R010,rep,rep0 missing equals distinct minus elem,1,1,MATCH
+R011,rep,rep0 write_count is 3 words per element,193614,193614,MATCH
+R012,rep,rep1 group offset equals pool group 1,231423721,231423721,MATCH
+R013,rep,rep1 distinct equals group walk count,14490,14490,MATCH
+R014,rep,rep1 written pts equals elem,14490,14490,MATCH
+R015,rep,rep1 missing equals distinct minus elem,0,0,MATCH
+R016,rep,rep1 write_count is 3 words per element,43470,43470,MATCH
+R017,rep,rep2 group offset equals pool group 2,235316307,235316307,MATCH
+R018,rep,rep2 distinct equals group walk count,14493,14493,MATCH
+R019,rep,rep2 written pts equals elem,14493,14493,MATCH
+R020,rep,rep2 missing equals distinct minus elem,0,0,MATCH
+R021,rep,rep2 write_count is 3 words per element,43479,43479,MATCH
+R022,headline,rep0 distinct (ticket),64539,64539,MATCH
+R023,headline,rep0 elements (ticket),64538,64538,MATCH
+R024,headline,total missing across reps,1,1,MATCH
+R025,headline,reps with zero missing,2,2,MATCH
+R026,headline,surplus equals pigeonhole bound on rep0,1,1,MATCH
+R027,headline,reps 1+2 distinct equal elem exactly,True,True,MATCH
+R028,headline,global distinct pool vertices (ticket),93518,93518,MATCH
+R029,headline,flat walked text equals pool walk sum,93522,93522,MATCH
+R030,cross,cross-group duplicates (sum distinct minus global),4,4,MATCH
+R031,cross,raise text 'N of M' equals missing / global distinct,"(1, 93518)","(1, 93518)",MATCH
+R032,cross,composite-decode raise text equals store-export,"table walk exceeds the declared region at element 109 (shape 0 needs 3 f32 words, 4 left of the declared 194): walk-exact failure — the store's layout family does not decode under the stage-3b table law (U3-variant residue); the stage-4a raw-array law does not cover the store either (raw-array start not pinned: the trail-escape condition payload[start + 12*64538] == 0xFF selects 0 of the 9 candidate starts (4-aligned 32..64, the committed scan bound) — fail-closed (the law's start rule)); the stage-8 mixed-write per-rep composition does not export it either (the stage-8 mixed-write per-rep composition does not establish pool absorption: 1 of 93518 pool vertices are absent from every decoded rep region (3 law-decoded reps for 3 pool groups; vertices re-listed only by the 05 08 01 sub-node records have unpinned element indices — fail-closed for export until the sub-node element-index law p...","table walk exceeds the declared region at element 109 (shape 0 needs 3 f32 words, 4 left of the declared 194): walk-exact failure — the store's layout family does not decode under the stage-3b table law (U3-variant residue); the stage-4a raw-array law does not cover the store either (raw-array start not pinned: the trail-escape condition payload[start + 12*64538] == 0xFF selects 0 of the 9 candidate starts (4-aligned 32..64, the committed scan bound) — fail-closed (the law's start rule)); the stage-8 mixed-write per-rep composition does not export it either (the stage-8 mixed-write per-rep composition does not establish pool absorption: 1 of 93518 pool vertices are absent from every decoded rep region (3 law-decoded reps for 3 pool groups; vertices re-listed only by the 05 08 01 sub-node records have unpinned element indices — fail-closed for export until the sub-node element-index law p...",MATCH
+R033,vertex,missing vertex walk indices,[64404],[64404],MATCH
+R034,vertex,walk index inside rep0 group,True,True,MATCH
+R035,vertex,best tolerance exceeds NOISE_REL,True,True,MATCH
+R036,vertex,tolerance ratio to NOISE_REL (rounded 2dp),2.15,2.15,MATCH
+R037,vertex,occurrences in body,1,1,MATCH
+R038,vertex,occurrences in whole file,1,1,MATCH
+R039,vertex,decoded-rep hits,0,0,MATCH
+R040,vertex,other-pool-group hits,[],[],MATCH
+R041,vertex,single occurrence offset,[220129521],[220129521],MATCH
+R042,vertex,occurrence lies between group0 and group1 starts,True,True,MATCH
+R043,vertex,"(offset - group0) divisible by 15 (observed, one point)",0,0,MATCH
+R044,vertex,(offset - group0) / 15 minus (walk index + 1),0,0,MATCH
+R045,region,rep0 region bytes minus 4*write_count,48,48,MATCH
+R046,region,rep1 region bytes minus 4*write_count,48,48,MATCH
+R047,region,rep2 region bytes minus 4*write_count,48,48,MATCH
+R048,region,rep0 territory starts at region_end,213911908,213911908,MATCH
+R049,region,rep1 territory starts at region_end,230209445,230209445,MATCH
+R050,region,rep2 territory starts at region_end,234100969,234100969,MATCH
+R051,region,rep0 territory ends at rep1 node,230035517,230035517,MATCH
+R052,region,rep1 territory ends at rep2 node,233927005,233927005,MATCH
+R053,region,rep2 territory ends at body_hi,237822102,237822102,MATCH
+R054,region,territories tile with the rep nodes (no overlap),True,True,MATCH
+R055,shadow,rep0 max_ref equals elem minus 1,64537,64537,MATCH
+R056,shadow,rep0 distinct_refs equals elem,64538,64538,MATCH
+R057,shadow,rep1 max_ref equals elem minus 1,14489,14489,MATCH
+R058,shadow,rep1 distinct_refs equals elem,14490,14490,MATCH
+R059,shadow,rep2 max_ref equals elem minus 1,14492,14492,MATCH
+R060,shadow,rep2 distinct_refs equals elem,14493,14493,MATCH
+R061,shadow,rep0 triangles,129208,129208,MATCH
+R062,shadow,rep0 degenerate,1,1,MATCH
+R063,shadow,manifold flags rep0/1/2,"['False', 'True', 'True']","['False', 'True', 'True']",MATCH
+R064,shadow,reps with degenerate triangles,1,1,MATCH
+R065,shadow,total shadow triangles,187197,187197,MATCH
+R066,tail,mesh vertex_count,0,0,MATCH
+R067,tail,mesh triangle_count,0,0,MATCH
+R068,tail,l2 failed check,empty-mesh,empty-mesh,MATCH
+R069,tail,surface census all zero,0,0,MATCH
