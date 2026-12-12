@@ -247,4 +247,4 @@ All gates ran locally: the audit reads only committed JSON/CSV/HTML files, and
 the two test files are single-file runs.  No VM job was needed and no corpus
 run, held-out-v2 run or binary artifact was touched.
 
-Rama `fleet/dyn-146-site-history-audit` · SHA `PENDING` · MemAvailable `PENDING` MiB · Gates local: pytest 39 passed, ruff clean, audit 384/402 PASS + 5 FAIL + 13 NOT_DERIVABLE (5 findings by design) · Key: 5 discrepancias: 4 en `site/grind.html:22` y 1 en `site/grind-data.js:1` (entrada 20); 0 en `fitness/history.jsonl` o los 45 reportes.
+Rama `fleet/dyn-146-site-history-audit` · SHA `3c8cfed` · MemAvailable `11857` MiB · Gates local: pytest 39 passed, ruff clean, audit 384/402 PASS + 5 FAIL + 13 NOT_DERIVABLE (5 findings by design) · Key: 5 discrepancias: 4 en `site/grind.html:22` y 1 en `site/grind-data.js:1` (entrada 20); 0 en `fitness/history.jsonl` o los 45 reportes.
