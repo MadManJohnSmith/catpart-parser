@@ -1,0 +1,727 @@
+#!/usr/bin/env python3
+"""Independent recount of dyn-267 (which recounted dyn-263).
+
+Observed values are recomputed row by row from the committed sources:
+dyn-131 phase-2a status / negative-volume CSVs, crossed against
+dyn-125 dev parts and dyn-52 topology refusals. The dyn-267 checks
+CSV (local if present, else ``git show`` from its branch, ``main``,
+or its pinned commit) supplies only the expected column under audit
+plus the composition/sha gates; no dyn-267 aggregate is an input to
+any observed value. Predecessor checks CSVs in the dyn-195..dyn-263
+chain are read read-only for their composition gates.
+
+Run::
+
+    python scripts/triage/audit_dyn332_dyn267_recount.py
+
+Writes ``docs/evidence/data/dyn-332-dyn267-recount-checks.csv`` and
+exits non-zero on any mismatch. CSV only: no corpus, no OCCT, no
+held-out data.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import math
+import subprocess
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "docs" / "evidence" / "data"
+STATUS = DATA / "dyn-131-phase2a-checkfail-statuses.csv"
+MEASURE = DATA / "dyn-131-phase2a-negative-volume.csv"
+DEV125 = DATA / "dyn-125-dev-parts.csv"
+REFUSALS52 = DATA / "topology-refusals-parts.csv"
+ORACLE_PATH = "docs/evidence/data/dyn-267-dyn263-recount-checks.csv"
+ORACLE_REFS = ("origin/fleet/dyn-267-dyn263-recount",
+               "fleet/dyn-267-dyn263-recount",
+               "origin/t3/dyn-267-dyn263-recount",
+               "t3/dyn-267-dyn263-recount", "origin/main", "main",
+               "88eae8e1e37addbae065f3c53bcb9ffbe5b342e2")
+ORACLE_SHA = "41240ed7473d24e6c0400401f5b6dce446856bb33ab00f378c9940a452b3b4e9"
+PREV_PATH = "docs/evidence/data/dyn-263-dyn260-recount-checks.csv"
+PREV_REFS = ("origin/fleet/dyn-263-dyn260-recount",
+             "fleet/dyn-263-dyn260-recount",
+             "origin/t3/dyn-263-dyn260-recount",
+             "t3/dyn-263-dyn260-recount", "origin/main", "main",
+             "69a103f55a269601d20c6a64e2553a18c5baebcb")
+OUT = DATA / "dyn-332-dyn267-recount-checks.csv"
+INV = "BRepCheck_InvalidWire"
+SLF = "BRepCheck_SelfIntersectingWire"
+NEG_PREFIX = "75756ce67e"
+
+
+def read_csv(path):
+    with path.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def rows_of(raw):
+    return list(csv.reader(io.StringIO(raw.decode("utf-8"))))[1:]
+
+
+def resolve(repo_path, refs):
+    local = ROOT / repo_path
+    if local.exists():
+        return local.read_bytes()
+    for ref in refs:
+        got = subprocess.run(["git", "show", f"{ref}:{repo_path}"], cwd=ROOT,
+                             capture_output=True, check=False)
+        if got.returncode == 0 and got.stdout:
+            return got.stdout
+    raise SystemExit(f"not found locally or on {refs}")
+
+
+def prefix_rows(ticket):
+    matches = sorted(DATA.glob(f"dyn-{ticket}-*-checks.csv"))
+    if not matches:
+        raise SystemExit(f"dyn-{ticket} checks CSV missing in tree")
+    return matches[0]
+
+
+def main():
+    status = read_csv(STATUS)
+    measure = read_csv(MEASURE)
+    dev_all = read_csv(DEV125)
+    ref_all = read_csv(REFUSALS52)
+    oracle_raw = resolve(ORACLE_PATH, ORACLE_REFS)
+    oracle = {r[0]: r for r in rows_of(oracle_raw)}
+    by_id = {r["part_id"]: r for r in status}
+    dev = {r["sha256"]: r for r in dev_all}
+    ref52 = {r["sha256"]: r for r in ref_all}
+    neg_id = next(p for p in by_id if p.startswith(NEG_PREFIX))
+    out_rows = []
+    obs = {}
+
+    def emit(cid):
+        exp = oracle[cid]
+        row = [cid, exp[1], exp[2], exp[3], str(obs[cid]),
+               "MATCH" if exp[3] == str(obs[cid]) else "MISMATCH"]
+        out_rows.append(row)
+
+    def emit_extra(cid, category, description, expected, observed):
+        exp, got = str(expected), str(observed)
+        out_rows.append([cid, category, description, exp, got,
+                         "MATCH" if exp == got else "MISMATCH"])
+
+    # C001-C004 hashes of the four primary sources
+    for cid, path in zip(("C001", "C002", "C003", "C004"),
+                         (STATUS, MEASURE, DEV125, REFUSALS52)):
+        obs[cid] = sha(path.read_bytes())
+        emit(cid)
+
+    short = [r["primary_cause"].removeprefix("BRepCheck_") for r in status]
+    tokens = [set(r["occt_statuses"].split(";")) for r in status]
+    obs.update({
+        "C005": len(status), "C006": len(by_id),
+        "C007": sum(r["status"] == "validation_failed" for r in status),
+        "C008": sum(r["status"] == "exact_ok" for r in status),
+        "C009": sum(p == "InvalidWire" for p in short),
+        "C010": sum(p == "SelfIntersectingWire" for p in short),
+        "C011": ";".join(sorted({r["primary_cause"] for r in status})),
+        "C012": sum(r["brepcheck_source"] == "wire-census" for r in status),
+        "C013": sum("BRepCheck_CheckFail" in r["primary_cause"] + r["occt_statuses"]
+                    for r in status),
+        "C014": sum(r["primary_cause"] == r["occt_statuses"].split(";")[0]
+                    for r in status),
+        "C015": sum(t == {SLF} for t in tokens),
+        "C016": sum(t == {INV} for t in tokens),
+        "C017": sum(t == {INV, SLF} for t in tokens),
+        "C018": sum(r["rule1_ok"] == "True" for r in status),
+        "C019": sum(r["rule2_ok"] == "False" for r in status),
+        "C020": sum(r["rule3_ok"] == "True" for r in status),
+        "C021": sum(r["rule3_ok"] == "False" for r in status),
+        "C022": ";".join(r["part_id"][:10] for r in status
+                         if r["rule3_ok"] == "False"),
+        "C025": sum(int(r["brepcheck_bad_wires"]) > 0 for r in status),
+        "C026": sum(int(r["n_solids"]) for r in status),
+    })
+    total_bad = sum(int(r["brepcheck_bad_wires"]) for r in status)
+    total_seam = sum(int(r["brepcheck_seam_edges"]) for r in status)
+    obs["C023"], obs["C024"] = total_bad, total_seam
+    for cid in [f"C{i:03d}" for i in range(5, 27)]:
+        emit(cid)
+
+    def rep(prefix):
+        r = next(x for x in status if x["part_id"].startswith(prefix))
+        return ";".join((r["brepcheck_bad_wires"], r["brepcheck_seam_edges"],
+                         r["n_solids"], r["rule3_ok"]))
+
+    obs["C027"], obs["C028"] = rep("04adbcb7d6"), rep(NEG_PREFIX)
+    emit("C027")
+    emit("C028")
+
+    def refusal_rebuilt(r):
+        return (f"rule2: solids={r['n_solids']} valid=False free_edges=0 "
+                f"volume={r['volume_mm3']} "
+                f"statuses={r['occt_statuses'].split(';')} "
+                f"brepcheck=wire-census:bad_wires={r['brepcheck_bad_wires']},"
+                f"seam_edges={r['brepcheck_seam_edges']}")
+
+    obs["C029"] = sum(refusal_rebuilt(r) == r["refusal"] for r in status)
+    obs["C030"] = sum(math.isclose(
+        abs(float(r["volume_mm3"]) - float(r["mesh_volume_mm3"]))
+        / float(r["mesh_volume_mm3"]), float(r["rel_volume_err"]),
+        rel_tol=1e-12, abs_tol=1e-18) for r in status)
+    emit("C029")
+    emit("C030")
+
+    group = [r for r in dev_all if r["primary_cause"] == "BRepCheck_CheckFail"]
+    flag = {"1": "True", "0": "False", "True": "True", "False": "False"}
+    obs.update({
+        "C031": len(group), "C032": set(by_id) == {r["sha256"] for r in group},
+        "C033": sum(r["occt_statuses"] == "BRepCheck_CheckFail" for r in group),
+        "C034": sum((flag[dev[p]["rule1_ok"]], flag[dev[p]["rule2_ok"]],
+                     flag[dev[p]["rule3_ok"]])
+                    == (r["rule1_ok"], r["rule2_ok"], r["rule3_ok"])
+                    for p, r in by_id.items()),
+        "C035": sum(all(dev[p][k] == r[k] for k in
+                        ("n_solids", "n_faces", "mesh_volume_mm3",
+                         "max_vertex_dist_mm")) for p, r in by_id.items()),
+        "C036": sum(dev[p]["volume_mm3"] == r["volume_mm3"]
+                    for p, r in by_id.items()),
+        "C037": sum(dev[p]["rel_volume_err"] == r["rel_volume_err"]
+                    for p, r in by_id.items()),
+        "C038": ";".join(r["part_id"][:10] for p, r in by_id.items()
+                         if dev[p]["volume_mm3"] != r["volume_mm3"]),
+        "C039": sum(dev[p]["local_path"].startswith("corpus/")
+                    for p in by_id),
+        "C040": sum("heldout" in dev[p]["local_path"].lower()
+                    for p in by_id),
+    })
+    for cid in [f"C{i:03d}" for i in range(31, 41)]:
+        emit(cid)
+
+    summary = {r["metric"]: r["value"] for r in measure
+               if r["scope"] == "summary"}
+    per_solid = {}
+    for r in measure:
+        if r["scope"] != "summary":
+            per_solid.setdefault(r["scope"], {})[r["metric"]] = r["value"]
+    s0, s1 = per_solid.get("solid-0", {}), per_solid.get("solid-1", {})
+    obs.update({
+        "C041": len(measure), "C042": len({r["part_id"] for r in measure}),
+        "C043": measure[0]["part_id"] if measure else "",
+        "C044": sum(r["scope"] == "summary" for r in measure),
+        "C045": sum(r["scope"] == "solid-0" for r in measure),
+        "C046": sum(r["scope"] == "solid-1" for r in measure),
+        "C047": sum(n - 1 for n in Counter((r["scope"], r["metric"])
+                                           for r in measure).values() if n > 1),
+    })
+    for cid in [f"C{i:03d}" for i in range(41, 48)]:
+        emit(cid)
+    for cid, metric in zip([f"C{i:03d}" for i in range(48, 64)],
+                           ("step_sha256", "step_bytes", "n_solids", "n_shells",
+                            "n_faces_step", "n_faces_occt", "is_valid",
+                            "total_volume_mm3", "solid_volume_sum_mm3",
+                            "reversed_solid_volume_sum_mm3",
+                            "total_minus_solid_sum_mm3",
+                            "per_solid_negative_count", "has_voids",
+                            "shared_faces", "faces_extent_gt_10mm",
+                            "mesh_volume_mm3")):
+        obs[cid] = summary.get(metric, "")
+        emit(cid)
+    solid_sum = float(s0["volume_mm3"]) + float(s1["volume_mm3"])
+    obs.update({
+        "C064": s0.get("volume_mm3", ""), "C065": s1.get("volume_mm3", ""),
+        "C066": repr(-float(s0.get("volume_mm3", "nan"))),
+        "C067": repr(-float(s1.get("volume_mm3", "nan"))),
+        "C068": repr(solid_sum),
+        "C069": repr(float(s0["reversed_volume_mm3"])
+                     + float(s1["reversed_volume_mm3"])),
+        "C070": repr(float(summary["total_volume_mm3"]) - solid_sum),
+        "C071": sum(float(s["volume_mm3"]) < 0 for s in (s0, s1)),
+        "C072": f"{s0.get('shell_orientation', '')};{s1.get('shell_orientation', '')}",
+        "C073": f"{s0.get('solid_orientation', '')};{s1.get('solid_orientation', '')}",
+        "C074": int(s0["n_shells"]) + int(s1["n_shells"]),
+        "C075": int(s0["n_faces"]) + int(s1["n_faces"]),
+        "C076": int(s0["faces_extent_gt_10mm"]) + int(s1["faces_extent_gt_10mm"]),
+        "C077": f"{s0.get('is_valid', '')};{s1.get('is_valid', '')}",
+        "C078": by_id[neg_id]["volume_mm3"],
+        "C079": by_id[neg_id]["mesh_volume_mm3"],
+        "C080": by_id[neg_id]["n_solids"], "C081": by_id[neg_id]["n_faces"],
+    })
+    for cid in [f"C{i:03d}" for i in range(64, 82)]:
+        emit(cid)
+    exact_axes, within_all, nonexact = 0, True, []
+    for ax in ("xmin", "ymin", "zmin", "xmax", "ymax", "zmax"):
+        pool = (float(s0[f"bbox_{ax}"]), float(s1[f"bbox_{ax}"]))
+        union = min(pool) if ax.endswith("min") else max(pool)
+        step_val = float(summary[f"step_bbox_{ax}"])
+        if step_val == union:
+            exact_axes += 1
+        else:
+            nonexact.append(ax)
+        within_all &= abs(step_val - union) <= 1e-9
+    obs["C082"], obs["C083"] = exact_axes, within_all
+    emit("C082")
+    emit("C083")
+    for cid, metric in zip([f"C{i:03d}" for i in range(84, 90)],
+                           ("mesh_bbox_xmin", "mesh_bbox_xmax", "step_bbox_xmin",
+                            "step_bbox_xmax", "step_bbox_zmin", "step_bbox_zmax")):
+        obs[cid] = summary.get(metric, "")
+        emit(cid)
+
+    family = [r for r in group
+              if (r["rule1_ok"], r["rule2_ok"], r["rule3_ok"]) == ("1", "0", "1")]
+    family_ids = {r["sha256"] for r in family}
+    join_ids = [p for p in by_id
+                if ref52.get(p, {}).get("sub_mechanism") == "occt-checkfail"]
+    pid04 = next(p for p in by_id if p.startswith("04adbcb7d6"))
+    pid358 = next(p for p in by_id if p.startswith("3586266398"))
+    join_bad = sum(int(by_id[p]["brepcheck_bad_wires"]) for p in join_ids)
+    join_seam = sum(int(by_id[p]["brepcheck_seam_edges"]) for p in join_ids)
+    join52_bad = sum(int(ref52[p]["deep_bad_wires"]) for p in join_ids)
+    join52_seam = sum(int(ref52[p]["deep_seam_edges"]) for p in join_ids)
+    obs.update({
+        "C090": len(family), "C091": family_ids == set(by_id) - {neg_id},
+        "C092": family_ids <= set(by_id), "C093": len(join_ids),
+        "C094": join52_bad, "C095": join52_seam,
+        "C096": sum(int(ref52[p]["deep_bad_shells"]) for p in join_ids),
+        "C097": set(join_ids) <= family_ids <= set(by_id),
+        "C098": ";".join(p[:10] for p in by_id if p in family_ids - set(join_ids)),
+        "C099": ref52[pid04]["sub_mechanism"],
+        "C100": ref52[neg_id]["sub_mechanism"],
+        "C101": len(join_ids),
+        "C102": ";".join(r["part_id"][:10] for r in status
+                         if r["part_id"] not in set(join_ids)),
+        "C103": join_bad, "C104": join_seam,
+        "C105": join_bad + int(by_id[pid04]["brepcheck_bad_wires"])
+        + int(by_id[neg_id]["brepcheck_bad_wires"]),
+        "C106": join_seam + int(by_id[pid04]["brepcheck_seam_edges"])
+        + int(by_id[neg_id]["brepcheck_seam_edges"]),
+        "C107": sum(by_id[p]["brepcheck_bad_wires"] == ref52[p]["deep_bad_wires"]
+                    for p in join_ids),
+        "C108": sum(by_id[p]["brepcheck_seam_edges"] == ref52[p]["deep_seam_edges"]
+                    for p in join_ids),
+        "C109": ";".join(p[:10] for p in join_ids
+                         if by_id[p]["brepcheck_bad_wires"]
+                         != ref52[p]["deep_bad_wires"]),
+        "C110": f"{by_id[pid358]['brepcheck_bad_wires']};{ref52[pid358]['deep_bad_wires']}",
+        "C111": join_bad - join52_bad,
+    })
+    for cid in [f"C{i:03d}" for i in range(90, 112)]:
+        emit(cid)
+
+    raw195 = prefix_rows(195).read_bytes()
+    rows195 = rows_of(raw195)
+    obs["C112"] = len(rows195)
+    obs["C113"] = sum(r[3] == r[4] and r[5] == "MATCH" for r in rows195)
+    obs["C114"] = sha(raw195)
+    for cid in ("C112", "C113", "C114"):
+        emit(cid)
+    lines = {t: prefix_rows(t).read_bytes().splitlines()
+             for t in (206, 213, 220, 225)}
+    rows213 = rows_of(prefix_rows(213).read_bytes())
+    obs["C115"] = (f"{len(rows213)} rows; first111==dyn206:"
+                   f"{lines[213][1:112] == lines[206][1:112]}; "
+                   f"tail3==provenance:{rows213[-3:] == out_rows[111:114]}")
+    emit("C115")
+    rows220 = rows_of(prefix_rows(220).read_bytes())
+    obs["C116"] = (f"{len(rows220)} rows; first114==dyn213:"
+                   f"{lines[220][1:115] == lines[213][1:115]}; "
+                   f"allMATCH:{all(r[5] == 'MATCH' for r in rows220)}")
+    emit("C116")
+
+    for i, cid in enumerate([f"C{j:03d}" for j in range(117, 129)]):
+        r = status[i]
+        obs[cid] = ";".join((r["primary_cause"].removeprefix("BRepCheck_"),
+                             r["brepcheck_bad_wires"], r["brepcheck_seam_edges"],
+                             r["n_solids"], r["rule3_ok"]))
+        emit(cid)
+
+    # Composition gates C129+ : predecessor CSV vs lines / recomputed rows.
+    def comp_gate(cid, sha_cid, ticket, n_rows, label):
+        matches = sorted(DATA.glob(f"dyn-{ticket}-*-checks.csv"))
+        if matches:
+            raw = matches[0].read_bytes()
+        elif ticket == 260:
+            raw = resolve(
+                "docs/evidence/data/dyn-260-dyn256-recount-checks.csv",
+                ("origin/fleet/dyn-260-dyn256-recount",
+                 "fleet/dyn-260-dyn256-recount",
+                 "origin/t3/dyn-260-dyn256-recount",
+                 "t3/dyn-260-dyn256-recount", "origin/main", "main"))
+        else:
+            raise SystemExit(f"dyn-{ticket} checks CSV missing")
+        obs[cid] = (f"{n_rows} rows; first{n_rows}=={label}:"
+                    f"{rows_of(raw) == out_rows}; "
+                    f"allMATCH:{all(r[5] == 'MATCH' for r in rows_of(raw))}")
+        emit(cid)
+        obs[sha_cid] = sha(raw)
+        emit(sha_cid)
+        return raw
+
+    raw231 = prefix_rows(231).read_bytes()
+    rows231 = rows_of(raw231)
+    obs["C129"] = (f"{len(rows231)} rows; first128==dyn225:"
+                   f"{raw231.splitlines()[1:129] == lines[225][1:129]}; "
+                   f"allMATCH:{all(r[5] == 'MATCH' for r in rows231)}")
+    emit("C129")
+    obs["C130"] = sha(raw231)
+    emit("C130")
+    for cid, prefix in zip([f"C{i:03d}" for i in range(131, 141)],
+                           ("2b7d5e73dd", "3586266398", "5eac5773b3", "6a53ddc2d2",
+                            "998e4b3944", "9da604ebd4", "b04ed01f8a", "c0315f35c8",
+                            "c93c92f909", "e4f41b6c48")):
+        pid = next(p for p in by_id if p.startswith(prefix))
+        obs[cid] = f"{ref52[pid]['deep_bad_wires']};{ref52[pid]['deep_seam_edges']}"
+        emit(cid)
+
+    def decomp(cid):
+        emit(cid)
+
+    def blk(cid, value):
+        obs[cid] = value
+        decomp(cid)
+
+    bad_prim, seam_prim = defaultdict(int), defaultdict(int)
+    bad_sol, seam_sol, faces_sol, sum_sol = (defaultdict(int) for _ in range(4))
+    faces_prim, sum_prim, bad_pat, seam_pat, pat_fg = (defaultdict(int)
+                                                       for _ in range(5))
+
+    def pattern(r):
+        toks = tuple(t.removeprefix("BRepCheck_")
+                     for t in r["occt_statuses"].split(";"))
+        if toks == ("InvalidWire",):
+            return "InvPure"
+        if toks == ("SelfIntersectingWire",):
+            return "SelfPure"
+        return "Mixed"
+
+    for r in status:
+        b, s = int(r["brepcheck_bad_wires"]), int(r["brepcheck_seam_edges"])
+        bad_prim[r["primary_cause"]] += b
+        seam_prim[r["primary_cause"]] += s
+        bad_sol[r["n_solids"]] += b
+        seam_sol[r["n_solids"]] += s
+        faces_sol[r["n_solids"]] += int(r["n_faces"])
+        sum_sol[r["n_solids"]] += b + s
+        faces_prim[r["primary_cause"]] += int(r["n_faces"])
+        sum_prim[r["primary_cause"]] += b + s
+        bad_pat[pattern(r)] += b
+        seam_pat[pattern(r)] += s
+        pat_fg[pattern(r)] += b + s
+    rel_desc = sorted(status, key=lambda r: float(r["rel_volume_err"]),
+                      reverse=True)
+    rel_asc = sorted(status, key=lambda r: float(r["rel_volume_err"]))
+
+    def rel_at(k):
+        return (f"{rel_desc[k]['part_id'][:10]}:{rel_desc[k]['rel_volume_err']};"
+                f"{rel_asc[k]['part_id'][:10]}:{rel_asc[k]['rel_volume_err']}")
+
+    def full_list(cid, key, fmt):
+        ordered = sorted(status, key=key, reverse=True)
+        blk(cid, ";".join(fmt(r) for r in ordered))
+
+    def median(vals):
+        ordered = sorted(vals)
+        return (ordered[5] + ordered[6]) / 2
+
+    def subset(cid, pred):
+        sel = [r for r in status if pred(r)]
+        blk(cid, f"{len(sel)};" + ";".join(r["part_id"][:10] for r in sel))
+
+    def spans(scope_map, prefix):
+        return ";".join(repr(float(scope_map[f"{prefix}{ax}max"])
+                             - float(scope_map[f"{prefix}{ax}min"]))
+                        for ax in ("x", "y", "z"))
+
+    def centers(scope_map, prefix):
+        return ";".join(repr((float(scope_map[f"{prefix}{ax}min"])
+                              + float(scope_map[f"{prefix}{ax}max"])) / 2)
+                        for ax in ("x", "y", "z"))
+
+    comp_gate("C141", "C142", 235, 140, "recomputed")
+    blk("C143", f"{bad_prim[INV]};{bad_prim[SLF]};{bad_prim[INV] + bad_prim[SLF]}")
+    blk("C144", f"{seam_prim[INV]};{seam_prim[SLF]};{seam_prim[INV] + seam_prim[SLF]}")
+    blk("C145", f"{bad_sol['1']};{bad_sol['2']};{seam_sol['1']};{seam_sol['2']}")
+    blk("C146", f"{faces_sol['1'] + faces_sol['2']};{faces_sol['1']};{faces_sol['2']}")
+    blk("C147", ";".join(r["part_id"][:10] for r in status
+                         if int(r["brepcheck_seam_edges"]) == 0))
+    js = sorted(join_ids, key=lambda p: p[:10])
+    blk("C148", ";".join(str(int(by_id[p]["brepcheck_bad_wires"])
+                            - int(ref52[p]["deep_bad_wires"])) for p in js)
+        + "|" + ";".join(str(int(by_id[p]["brepcheck_seam_edges"])
+                             - int(ref52[p]["deep_seam_edges"])) for p in js))
+    blk("C149", ";".join(nonexact))
+    blk("C150", f"{by_id[pid04]['volume_mm3']};{dev[pid04]['volume_mm3']}")
+    comp_gate("C151", "C152", 239, 150, "recomputed")
+    blk("C153", f"{faces_prim[INV]};{faces_prim[SLF]};{faces_prim[INV] + faces_prim[SLF]}")
+    blk("C154", f"{sum_prim[INV]};{sum_prim[SLF]};{sum_prim[INV] + sum_prim[SLF]}")
+    max_bad = max(int(r["brepcheck_bad_wires"]) for r in status)
+    max_seam = max(int(r["brepcheck_seam_edges"]) for r in status)
+    blk("C155", ";".join(f"{r['part_id'][:10]}:{r['brepcheck_bad_wires']}"
+                         for r in status if int(r["brepcheck_bad_wires"]) == max_bad)
+        + ";" + ",".join(f"{r['part_id'][:10]}:{r['brepcheck_seam_edges']}"
+                         for r in status if int(r["brepcheck_seam_edges"]) == max_seam))
+    subset("C156", lambda r: int(r["brepcheck_bad_wires"]) >= 10)
+    subset("C157", lambda r: int(r["brepcheck_seam_edges"]) >= 20)
+    blk("C158", f"{rel_desc[0]['part_id'][:10]}:{rel_desc[0]['rel_volume_err']};"
+                f"{rel_desc[-1]['part_id'][:10]}:{rel_desc[-1]['rel_volume_err']}")
+    blk("C159", f"{repr(float(s0['volume_mm3']) - float(s1['volume_mm3']))};"
+                f"{int(s0['n_faces']) - int(s1['n_faces'])};"
+                f"{int(s0['faces_extent_gt_10mm']) - int(s1['faces_extent_gt_10mm'])}")
+    tok_counts = Counter(t for r in status for t in r["occt_statuses"].split(";"))
+    blk("C160", f"{tok_counts[INV]};{tok_counts[SLF]}")
+    comp_gate("C161", "C162", 241, 160, "recomputed")
+    blk("C163", f"{sum_sol['1']};{sum_sol['2']};{sum_sol['1'] + sum_sol['2']}")
+    fmax = max(status, key=lambda r: int(r["n_faces"]))
+    fmin = min(status, key=lambda r: int(r["n_faces"]))
+    blk("C164", f"{fmax['part_id'][:10]}:{fmax['n_faces']};"
+                f"{fmin['part_id'][:10]}:{fmin['n_faces']}")
+    subset("C165", lambda r: int(r["brepcheck_bad_wires"])
+           + int(r["brepcheck_seam_edges"]) >= 20)
+    blk("C166", f"{join52_bad + join52_seam};{join_bad + join_seam}")
+    mesh_vol, total_vol = float(summary["mesh_volume_mm3"]), float(summary["total_volume_mm3"])
+    blk("C167", f"{repr(mesh_vol - total_vol)};{repr(abs(total_vol) / mesh_vol)}")
+    cross = Counter()
+    for r in status:
+        cross[(r["primary_cause"], pattern(r))] += 1
+    blk("C168", f"{cross[(INV, 'InvPure')]};{cross[(INV, 'Mixed')]};"
+                f"{cross[(SLF, 'SelfPure')]}")
+    full_list("C169", lambda r: int(r["brepcheck_bad_wires"]),
+              lambda r: f"{r['part_id'][:10]}:{r['brepcheck_bad_wires']}")
+    blk("C170", rel_at(1))
+    comp_gate("C171", "C172", 244, 170, "recomputed")
+    full_list("C173", lambda r: int(r["brepcheck_seam_edges"]),
+              lambda r: f"{r['part_id'][:10]}:{r['brepcheck_seam_edges']}")
+    full_list("C174", lambda r: int(r["brepcheck_bad_wires"])
+              + int(r["brepcheck_seam_edges"]),
+              lambda r: f"{r['part_id'][:10]}:"
+                        f"{int(r['brepcheck_bad_wires']) + int(r['brepcheck_seam_edges'])}")
+    dmax = max(status, key=lambda r: float(r["max_vertex_dist_mm"]))
+    dmin = min(status, key=lambda r: float(r["max_vertex_dist_mm"]))
+    blk("C175", f"{dmax['part_id'][:10]}:{dmax['max_vertex_dist_mm']};"
+                f"{dmin['part_id'][:10]}:{dmin['max_vertex_dist_mm']}")
+    subset("C176", lambda r: int(r["brepcheck_bad_wires"])
+           + int(r["brepcheck_seam_edges"]) < 10)
+    blk("C177", repr(float(s1["volume_mm3"]) / float(s0["volume_mm3"])))
+    blk("C178", spans(summary, "step_bbox_"))
+    join_faces = sum(int(by_id[p]["n_faces"]) for p in join_ids)
+    nonjoin = [r for r in status if r["part_id"] not in set(join_ids)]
+    nonjoin_faces = sum(int(r["n_faces"]) for r in nonjoin)
+    blk("C179", f"{join_faces};{nonjoin_faces};{join_faces + nonjoin_faces}")
+    blk("C180", rel_at(2))
+    comp_gate("C181", "C182", 247, 180, "recomputed")
+    full_list("C183", lambda r: float(r["max_vertex_dist_mm"]),
+              lambda r: f"{r['part_id'][:10]}:{r['max_vertex_dist_mm']}")
+    full_list("C184", lambda r: int(r["n_faces"]),
+              lambda r: f"{r['part_id'][:10]}:{r['n_faces']}")
+    seam10 = [r for r in status if int(r["brepcheck_seam_edges"]) >= 10]
+    subset("C185", lambda r: int(r["brepcheck_seam_edges"]) >= 10)
+    blk("C186", spans(summary, "mesh_bbox_"))
+    abs_total = abs(total_vol)
+    blk("C187", f"{repr(abs(float(s0['volume_mm3'])) / abs_total)};"
+                f"{repr(abs(float(s1['volume_mm3'])) / abs_total)}")
+    blk("C188", f"{join_bad + join_seam};"
+                f"{sum(int(r['brepcheck_bad_wires']) + int(r['brepcheck_seam_edges']) for r in nonjoin)};"
+                f"{total_bad + total_seam}")
+    blk("C189", spans(s0, "bbox_") + "|" + spans(s1, "bbox_"))
+    blk("C190", rel_at(3))
+    comp_gate("C191", "C192", 250, 190, "recomputed")
+    blk("C193", rel_at(4))
+    full_list("C194", lambda r: float(r["volume_mm3"]),
+              lambda r: f"{r['part_id'][:10]}:{r['volume_mm3']}")
+    blk("C195", f"{pat_fg['InvPure']};{pat_fg['Mixed']};{pat_fg['SelfPure']};"
+                f"{pat_fg['InvPure'] + pat_fg['Mixed'] + pat_fg['SelfPure']}")
+    subset("C196", lambda r: int(r["brepcheck_bad_wires"]) >= 5
+           and int(r["brepcheck_seam_edges"]) >= 5)
+    rev_sum = float(summary["reversed_solid_volume_sum_mm3"])
+    blk("C197", f"{repr(abs(float(s0['volume_mm3'])) / rev_sum)};"
+                f"{repr(abs(float(s1['volume_mm3'])) / rev_sum)}")
+    blk("C198", centers(summary, "step_bbox_"))
+    blk("C199", ";".join(f"{median([int(r[k]) for r in status]):g}"
+                         for k in ("brepcheck_bad_wires", "brepcheck_seam_edges",
+                                   "n_faces")))
+    rest = [r for r in status if int(r["brepcheck_seam_edges"]) < 10]
+    blk("C200", f"{sum(int(r['n_faces']) for r in seam10)};"
+                f"{sum(int(r['brepcheck_bad_wires']) + int(r['brepcheck_seam_edges']) for r in seam10)};"
+                f"{sum(int(r['n_faces']) for r in rest)};"
+                f"{sum(int(r['brepcheck_bad_wires']) + int(r['brepcheck_seam_edges']) for r in rest)}")
+    comp_gate("C201", "C202", 254, 200, "recomputed")
+    blk("C203", rel_at(5))
+    full_list("C204", lambda r: float(r["mesh_volume_mm3"]),
+              lambda r: f"{r['part_id'][:10]}:{r['mesh_volume_mm3']}")
+    blk("C205", f"{bad_pat['InvPure']};{bad_pat['Mixed']};{bad_pat['SelfPure']};"
+                f"{bad_pat['InvPure'] + bad_pat['Mixed'] + bad_pat['SelfPure']}")
+    blk("C206", f"{seam_pat['InvPure']};{seam_pat['Mixed']};{seam_pat['SelfPure']};"
+                f"{seam_pat['InvPure'] + seam_pat['Mixed'] + seam_pat['SelfPure']}")
+    subset("C207", lambda r: int(r["brepcheck_bad_wires"])
+           + int(r["brepcheck_seam_edges"]) >= 30)
+    blk("C208", centers(summary, "mesh_bbox_"))
+    blk("C209", centers(s0, "bbox_") + "|" + centers(s1, "bbox_"))
+    blk("C210", repr(median([float(r["rel_volume_err"]) for r in status])))
+    comp_gate("C211", "C212", 256, 210, "recomputed")
+    blk("C213", rel_at(6))
+    mesh_asc = sorted(status, key=lambda r: float(r["mesh_volume_mm3"]))
+    blk("C214", ";".join(f"{r['part_id'][:10]}:{r['mesh_volume_mm3']}"
+                         for r in mesh_asc))
+    vol_asc = sorted(status, key=lambda r: float(r["volume_mm3"]))
+    blk("C215", ";".join(f"{r['part_id'][:10]}:{r['volume_mm3']}" for r in vol_asc))
+    bs_asc = sorted(status, key=lambda r: int(r["brepcheck_bad_wires"])
+                    + int(r["brepcheck_seam_edges"]))
+    blk("C216", ";".join(f"{r['part_id'][:10]}:"
+                         f"{int(r['brepcheck_bad_wires']) + int(r['brepcheck_seam_edges'])}"
+                         for r in bs_asc))
+    blk("C217", ";".join(repr(median([float(r[k]) for r in status]))
+                         for k in ("mesh_volume_mm3", "volume_mm3",
+                                   "max_vertex_dist_mm")))
+    bad_gt = [r for r in status if int(r["brepcheck_bad_wires"])
+              > int(r["brepcheck_seam_edges"])]
+    seam_gt = [r for r in status if int(r["brepcheck_seam_edges"])
+               > int(r["brepcheck_bad_wires"])]
+    blk("C218", f"{len(bad_gt)};" + ";".join(r["part_id"][:10] for r in bad_gt)
+        + "|" + f"{len(seam_gt)};"
+        + ";".join(r["part_id"][:10] for r in seam_gt))
+    blk("C219", ";".join(repr((float(s0[f"bbox_{ax}max"]) - float(s0[f"bbox_{ax}min"]))
+                              - (float(s1[f"bbox_{ax}max"]) - float(s1[f"bbox_{ax}min"])))
+                         for ax in ("x", "y", "z")))
+    subset("C220", lambda r: int(r["n_faces"]) >= 100)
+    comp_gate("C221", "C222", 260, 220, "recomputed")
+    blk("C223", rel_at(7))
+    vd_asc = sorted(status, key=lambda r: float(r["max_vertex_dist_mm"]))
+    blk("C224", ";".join(f"{r['part_id'][:10]}:{r['max_vertex_dist_mm']}"
+                         for r in vd_asc))
+    faces_asc = sorted(status, key=lambda r: int(r["n_faces"]))
+    blk("C225", ";".join(f"{r['part_id'][:10]}:{r['n_faces']}" for r in faces_asc))
+    mm_asc = sorted(status, key=lambda r: float(r["mesh_volume_mm3"])
+                    - float(r["volume_mm3"]))
+    blk("C226", ";".join(f"{r['part_id'][:10]}:"
+                         f"{float(r['mesh_volume_mm3']) - float(r['volume_mm3'])!r}"
+                         for r in mm_asc))
+    blk("C227", ";".join(repr(sum(float(r[k]) for r in status) / len(status))
+                         for k in ("rel_volume_err", "max_vertex_dist_mm")))
+    vol_neg = [r for r in status if float(r["volume_mm3"]) < 0]
+    vol_pos = [r for r in status if float(r["volume_mm3"]) > 0]
+    mesh_neg = [r for r in status if float(r["mesh_volume_mm3"]) < 0]
+    blk("C228", f"{len(vol_neg)};" + ";".join(r["part_id"][:10] for r in vol_neg)
+        + f"|{len(vol_pos)}|{len(mesh_neg)}")
+    lt50 = [r for r in status if int(r["n_faces"]) < 50]
+    blk("C229", f"{len(lt50)};" + ";".join(r["part_id"][:10] for r in lt50)
+        + "|" + str(sum(int(r["n_faces"]) for r in lt50)))
+    blk("C230", ";".join(repr((float(s0[f"bbox_{ax}max"]) + float(s0[f"bbox_{ax}min"])) / 2
+                             - (float(s1[f"bbox_{ax}max"]) + float(s1[f"bbox_{ax}min"])) / 2)
+                         for ax in ("x", "y", "z")))
+
+    prev_raw = resolve(PREV_PATH, PREV_REFS)
+    prev_rows = rows_of(prev_raw)
+    obs["C231"] = (f"{len(prev_rows)} rows; "
+                   f"first230==recomputed:{prev_rows == out_rows}; "
+                   f"allMATCH:{all(r[5] == 'MATCH' for r in prev_rows)}")
+    emit("C231")
+    obs["C232"] = sha(prev_raw)
+    emit("C232")
+    emit_extra("C233", "new_decomposition",
+               "rel_volume_err ninth-max part:value; ninth-min part:value",
+               "998e4b3944:0.00018924587018100085;9da604ebd4:0.003190959718534876",
+               rel_at(8))
+    emit_extra("C234", "new_decomposition",
+               "sum volume_mm3;sum mesh_volume_mm3 (12 parts)",
+               "543613.7970269007;541458.9843898684",
+               f"{repr(sum(float(r['volume_mm3']) for r in status))};"
+               f"{repr(sum(float(r['mesh_volume_mm3']) for r in status))}")
+    bad_asc = sorted(status, key=lambda r: int(r["brepcheck_bad_wires"]))
+    emit_extra("C235", "new_decomposition",
+               "bad wires ascending part:value (all 12)",
+               "c0315f35c8:1;6a53ddc2d2:3;c93c92f909:3;998e4b3944:4;"
+               "b04ed01f8a:4;e4f41b6c48:7;5eac5773b3:9;9da604ebd4:10;"
+               "2b7d5e73dd:16;75756ce67e:49;04adbcb7d6:66;3586266398:70",
+               ";".join(f"{r['part_id'][:10]}:{r['brepcheck_bad_wires']}"
+                        for r in bad_asc))
+
+    def bbox_volume(prefix):
+        vol = 1.0
+        for ax in ("x", "y", "z"):
+            vol *= (float(summary[f"{prefix}{ax}max"])
+                    - float(summary[f"{prefix}{ax}min"]))
+        return repr(vol)
+
+    emit_extra("C236", "new_decomposition",
+               "negvol step bbox volume;mesh bbox volume mm3",
+               "1082692.295576434;3.916513107394668",
+               f"{bbox_volume('step_bbox_')};{bbox_volume('mesh_bbox_')}")
+    lt5 = [r for r in status if int(r["brepcheck_bad_wires"]) < 5]
+    emit_extra("C237", "new_decomposition",
+               "parts with bad_wires<5 count;prefixes (file order)|their bad sum",
+               "5;6a53ddc2d2;998e4b3944;b04ed01f8a;c0315f35c8;c93c92f909|15",
+               f"{len(lt5)};" + ";".join(r["part_id"][:10] for r in lt5)
+               + "|" + str(sum(int(r["brepcheck_bad_wires"]) for r in lt5)))
+    emit_extra("C238", "new_decomposition",
+               "mean n_faces;mean bad+seam (12 parts)",
+               "136.83333333333334;34.666666666666664",
+               f"{repr(sum(int(r['n_faces']) for r in status) / len(status))};"
+               f"{repr(sum(int(r['brepcheck_bad_wires']) + int(r['brepcheck_seam_edges']) for r in status) / len(status))}")
+
+    oracle_rows = rows_of(oracle_raw)
+    emit_extra("C239", "dyn267_composition",
+               "dyn-267 checks = 238 rows (first 238 == recomputed C001-C238, all MATCH)",
+               "238 rows; first238==recomputed:True; allMATCH:True",
+               f"{len(oracle_rows)} rows; "
+               f"first238==recomputed:{oracle_rows == out_rows}; "
+               f"allMATCH:{all(r[5] == 'MATCH' for r in oracle_rows)}")
+    emit_extra("C240", "dyn267_composition", "dyn-267 checks sha256",
+               ORACLE_SHA, sha(oracle_raw))
+    emit_extra("C241", "new_decomposition",
+               "rel_volume_err tenth-max part:value; tenth-min part:value",
+               "b04ed01f8a:0.0001854339884979497;c93c92f909:0.007079323844002173",
+               rel_at(9))
+    emit_extra("C242", "new_decomposition",
+               "sum rel_volume_err;sum max_vertex_dist_mm (12 parts)",
+               "3.7363995525054268;0.973645902675872",
+               f"{repr(sum(float(r['rel_volume_err']) for r in status))};"
+               f"{repr(sum(float(r['max_vertex_dist_mm']) for r in status))}")
+    seam_asc = sorted(status, key=lambda r: int(r["brepcheck_seam_edges"]))
+    emit_extra("C243", "new_decomposition",
+               "seam edges ascending part:value (all 12)",
+               "3586266398:0;04adbcb7d6:3;6a53ddc2d2:4;75756ce67e:4;"
+               "2b7d5e73dd:6;e4f41b6c48:6;c0315f35c8:8;9da604ebd4:18;"
+               "5eac5773b3:21;c93c92f909:24;998e4b3944:40;b04ed01f8a:40",
+               ";".join(f"{r['part_id'][:10]}:{r['brepcheck_seam_edges']}"
+                        for r in seam_asc))
+
+    def span_sum(prefix):
+        return repr(sum(float(summary[f"{prefix}{ax}max"])
+                        - float(summary[f"{prefix}{ax}min"])
+                        for ax in ("x", "y", "z")))
+
+    emit_extra("C244", "new_decomposition",
+               "negvol step bbox span sum x+y+z;mesh bbox span sum mm",
+               "2228.28739741658;5.011614839242611",
+               f"{span_sum('step_bbox_')};{span_sum('mesh_bbox_')}")
+    lt100 = [r for r in status if int(r["n_faces"]) < 100]
+    emit_extra("C245", "new_decomposition",
+               "parts with n_faces<100 count;prefixes (file order)|faces sum",
+               "7;5eac5773b3;6a53ddc2d2;998e4b3944;9da604ebd4;"
+               "b04ed01f8a;c0315f35c8;c93c92f909|366",
+               f"{len(lt100)};" + ";".join(r["part_id"][:10] for r in lt100)
+               + "|" + str(sum(int(r["n_faces"]) for r in lt100)))
+    emit_extra("C246", "new_decomposition",
+               "mean volume_mm3;mean mesh_volume_mm3 (12 parts)",
+               "45301.14975224173;45121.58203248904",
+               f"{repr(sum(float(r['volume_mm3']) for r in status) / len(status))};"
+               f"{repr(sum(float(r['mesh_volume_mm3']) for r in status) / len(status))}")
+
+    with OUT.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["check_id", "category", "description",
+                         "expected", "observed", "result"])
+        writer.writerows(out_rows)
+    mism = [r for r in out_rows if r[5] != "MATCH"]
+    print(f"dyn-267 recount: {len(status)} parts, {total_bad} bad wires, "
+          f"{total_seam} seam edges, {len(out_rows)} checks, "
+          f"{len(mism)} mismatches")
+    for r in mism:
+        print("MISMATCH", r)
+    return 1 if mism else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
