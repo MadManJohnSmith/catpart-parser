@@ -1,0 +1,180 @@
+check_id,scope,artifact,artifact_line,observed,expected,verdict,dyn212_verdict,audit_verdict,source,detail
+dyn125_exact_pair,dyn180-row,README.es.md:51,51,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.es.md:62,62,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.es.md:70,70,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.es.md:81,81,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.es.md:233,233,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.es.md:356,356,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.md:50,50,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.md:60,60,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.md:67,67,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.md:78,78,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.md:222,222,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,README.md:338,338,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,docs/exact-step-progress.md:28,28,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_exact_pair,dyn180-row,docs/exact-step-progress.md:76,76,530/1381,530/1381,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts exact_ok/denominator,
+dyn125_max_tol,dyn180-row,README.es.md:62,62,8.617412,8.617412,match,match,ok,dyn-125-dev-parts.csv:max(volume_tol_rel) over exact_ok,
+dyn125_max_tol,dyn180-row,README.md:60,60,8.617412,8.617412,match,match,ok,dyn-125-dev-parts.csv:max(volume_tol_rel) over exact_ok,
+dyn125_max_tol,dyn180-row,docs/exact-step-progress.md:28,28,8.617412,8.617412,match,match,ok,dyn-125-dev-parts.csv:max(volume_tol_rel) over exact_ok,
+dyn125_n_rel,dyn180-row,README.es.md:62,62,335,335,match,match,ok,dyn-125-dev-parts.csv:count(rel_volume_err > 1e-4) over exact_ok,
+dyn125_n_rel,dyn180-row,README.md:60,60,335,335,match,match,ok,dyn-125-dev-parts.csv:count(rel_volume_err > 1e-4) over exact_ok,
+dyn125_n_rel,dyn180-row,docs/exact-step-progress.md:28,28,335,335,match,match,ok,dyn-125-dev-parts.csv:count(rel_volume_err > 1e-4) over exact_ok,
+dyn125_n_tol,dyn180-row,README.es.md:62,62,39,39,match,match,ok,dyn-125-dev-parts.csv:count(volume_tol_rel > 0.1) over exact_ok,
+dyn125_n_tol,dyn180-row,README.md:60,60,39,39,match,match,ok,dyn-125-dev-parts.csv:count(volume_tol_rel > 0.1) over exact_ok,
+dyn125_n_tol,dyn180-row,docs/exact-step-progress.md:28,28,39,39,match,match,ok,dyn-125-dev-parts.csv:count(volume_tol_rel > 0.1) over exact_ok,
+dyn125_pct,dyn180-row,README.es.md:51,51,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_pct,dyn180-row,README.es.md:62,62,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_pct,dyn180-row,README.es.md:81,81,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_pct,dyn180-row,README.es.md:233,233,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_pct,dyn180-row,README.md:50,50,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_pct,dyn180-row,README.md:60,60,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_pct,dyn180-row,README.md:78,78,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_pct,dyn180-row,README.md:222,222,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_pct,dyn180-row,docs/exact-step-progress.md:28,28,38.38,38.38,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts pct,
+dyn125_wave5,dyn180-row,README.es.md:62,62,502,502,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts wave5_exact_ok,
+dyn125_wave5,dyn180-row,README.md:60,60,502,502,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts wave5_exact_ok,
+dyn125_wave5,dyn180-row,docs/exact-step-progress.md:28,28,502,502,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts wave5_exact_ok,
+dyn125_wave5_pct,dyn180-row,README.es.md:62,62,36.35,36.35,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts wave5_pct,
+dyn125_wave5_pct,dyn180-row,README.md:60,60,36.35,36.35,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts wave5_pct,
+dyn125_wave5_pct,dyn180-row,docs/exact-step-progress.md:28,28,36.35,36.35,match,match,ok,dyn-125-dev-summary.csv:all_dev_parts wave5_pct,
+dyn129_ceiling_pair,dyn180-row,README.es.md:207,207,1333/1381,1333/1381,match,match,ok,20261212T020324Z-9a461f.json parts - 48 negatives,
+dyn129_ceiling_pair,dyn180-row,README.md:198,198,1333/1381,1333/1381,match,match,ok,20261212T020324Z-9a461f.json parts - 48 negatives,
+dyn129_ceiling_pct,dyn180-row,README.es.md:207,207,96.52,96.52,match,match,ok,20261212T020324Z-9a461f.json parts - 48 negatives,
+dyn129_ceiling_pct,dyn180-row,README.md:198,198,96.52,96.52,match,match,ok,20261212T020324Z-9a461f.json parts - 48 negatives,
+dyn129_fail,dyn180-row,README.es.md:204,204,132,101,mismatch,mismatch,ok,20261212T020324Z-9a461f.json:splits.dev.l2 fail,
+dyn129_fail,dyn180-row,README.md:195,195,132,101,mismatch,mismatch,ok,20261212T020324Z-9a461f.json:splits.dev.l2 fail,
+dyn129_negatives,dyn180-row,README.es.md:204,204,48,48,match,match,ok,reference-plane-only-parts.csv + dyn-129-census.csv:union of sha256,
+dyn129_negatives,dyn180-row,README.md:195,195,48,48,match,match,ok,reference-plane-only-parts.csv + dyn-129-census.csv:union of sha256,
+dyn129_refplane,dyn180-row,README.es.md:204,204,44,44,match,match,ok,reference-plane-only-parts.csv:verdict=reference-plane-only,
+dyn129_refplane,dyn180-row,README.md:195,195,44,44,match,match,ok,reference-plane-only-parts.csv:verdict=reference-plane-only,
+dyn129_stubs,dyn180-row,README.es.md:206,206,4,4,match,match,ok,dyn-129-census.csv:disposition=stub and l2_status=fail,
+dyn129_stubs,dyn180-row,README.md:196,196,4,4,match,match,ok,dyn-129-census.csv:disposition=stub and l2_status=fail,
+dyn81_candidates,dyn180-row,README.es.md:63,63,92/92,92/92,match,match,ok,dyn81-record-set-exact-summary.csv:dyn76-record-sets exact_ok/rows,
+dyn81_candidates,dyn180-row,README.md:61,61,92/92,92/92,match,match,ok,dyn81-record-set-exact-summary.csv:dyn76-record-sets exact_ok/rows,
+dyn81_candidates,dyn180-row,docs/exact-step-progress.md:29,29,92/92,92/92,match,match,ok,dyn81-record-set-exact-summary.csv:dyn76-record-sets exact_ok/rows,
+dyn81_controls,dyn180-row,README.es.md:63,63,2,2,match,match,ok,dyn81-record-set-exact-summary.csv:controls exact_ok,
+dyn81_controls,dyn180-row,README.md:61,61,2,2,match,match,ok,dyn81-record-set-exact-summary.csv:controls exact_ok,
+dyn81_controls,dyn180-row,docs/exact-step-progress.md:29,29,2,2,match,match,ok,dyn81-record-set-exact-summary.csv:controls exact_ok,
+dyn81_faces,dyn180-row,README.es.md:63,63,984,984,match,match,ok,dyn81-record-set-exact-summary.csv:sum(face_count),
+dyn81_faces,dyn180-row,README.md:61,61,984,984,match,match,ok,dyn81-record-set-exact-summary.csv:sum(face_count),
+dyn81_faces,dyn180-row,docs/exact-step-progress.md:29,29,984,984,match,match,ok,dyn81-record-set-exact-summary.csv:sum(face_count),
+dyn81_rows,dyn180-row,README.es.md:63,63,94,94,match,match,ok,dyn81-record-set-exact-summary.csv:sum(rows),
+dyn81_rows,dyn180-row,README.es.md:63,63,94,94,match,match,ok,dyn81-record-set-exact-summary.csv:sum(rows),
+dyn81_rows,dyn180-row,README.md:61,61,94,94,match,match,ok,dyn81-record-set-exact-summary.csv:sum(rows),
+dyn81_rows,dyn180-row,docs/exact-step-progress.md:29,29,94,94,match,match,ok,dyn81-record-set-exact-summary.csv:sum(rows),
+l2_all_row,dyn180-row,README.es.md:162,162,1381/1280,1381/1280,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 parts/pass,
+l2_all_row,dyn180-row,README.md:154,154,1381/1280,1381/1280,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 parts/pass,
+l2_all_row_fail,dyn180-row,README.es.md:162,162,101,101,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 fail,
+l2_all_row_fail,dyn180-row,README.md:154,154,101,101,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 fail,
+l2_heldout,dyn180-row,README.es.md:47,47,61/61,61/61,match,match,ok,20261212T020324Z-9a461f.json:splits.held-out.l2 pass/parts,
+l2_heldout,dyn180-row,README.es.md:353,353,61/61,61/61,match,match,ok,20261212T020324Z-9a461f.json:splits.held-out.l2 pass/parts,
+l2_heldout,dyn180-row,README.md:46,46,61/61,61/61,match,match,ok,20261212T020324Z-9a461f.json:splits.held-out.l2 pass/parts,
+l2_heldout,dyn180-row,README.md:335,335,61/61,61/61,match,match,ok,20261212T020324Z-9a461f.json:splits.held-out.l2 pass/parts,
+l2_pass_pair,dyn180-row,README.es.md:47,47,1280/1381,1280/1381,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pass_pair,dyn180-row,README.es.md:353,353,1280/1381,1280/1381,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pass_pair,dyn180-row,README.md:46,46,1280/1381,1280/1381,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pass_pair,dyn180-row,README.md:335,335,1280/1381,1280/1381,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pct,dyn180-row,README.es.md:47,47,92.69,92.69,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pct,dyn180-row,README.es.md:162,162,92.69,92.69,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pct,dyn180-row,README.es.md:353,353,92.69,92.69,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pct,dyn180-row,README.es.md:368,368,92.69,92.69,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pct,dyn180-row,README.md:46,46,92.69,92.69,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pct,dyn180-row,README.md:154,154,92.69,92.69,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pct,dyn180-row,README.md:335,335,92.69,92.69,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+l2_pct,dyn180-row,README.md:350,350,92.69,92.69,match,match,ok,20261212T020324Z-9a461f.json:splits.dev.l2 pass/parts,
+phase7_closed,dyn180-row,README.es.md:235,235,0/76,0/76,match,match,ok,2026-11-18-phase7-close.md:closed-shell pairing law,
+phase7_closed,dyn180-row,README.md:225,225,0/76,0/76,match,match,ok,2026-11-18-phase7-close.md:closed-shell pairing law,
+phase7_exact,dyn180-row,README.es.md:50,50,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+phase7_exact,dyn180-row,README.es.md:80,80,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+phase7_exact,dyn180-row,README.es.md:232,232,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+phase7_exact,dyn180-row,README.es.md:356,356,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+phase7_exact,dyn180-row,README.md:49,49,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+phase7_exact,dyn180-row,README.md:76,76,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+phase7_exact,dyn180-row,README.md:221,221,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+phase7_exact,dyn180-row,README.md:338,338,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+phase7_exact,dyn180-row,docs/exact-step-progress.md:83,83,0/1442,0/1442,match,match,ok,"2026-11-18-phase7-close.md:exact mode 0/1,442",
+wave6_halfcyl_pair,dyn180-row,README.es.md:64,64,14098/442668,14098/442668,match,match,ok,issue83-wave6-summary.csv:faces matched_halfcyl/oracle_total,
+wave6_halfcyl_pair,dyn180-row,README.md:62,62,14098/442668,14098/442668,match,match,ok,issue83-wave6-summary.csv:faces matched_halfcyl/oracle_total,
+wave6_halfcyl_pair,dyn180-row,docs/exact-step-progress.md:30,30,14098/442668,14098/442668,match,match,ok,issue83-wave6-summary.csv:faces matched_halfcyl/oracle_total,
+wave6_halfcyl_pct,dyn180-row,README.es.md:64,64,3.18,3.18,match,match,ok,issue83-wave6-summary.csv:faces matched_halfcyl/oracle_total,
+wave6_halfcyl_pct,dyn180-row,README.md:62,62,3.18,3.18,match,match,ok,issue83-wave6-summary.csv:faces matched_halfcyl/oracle_total,
+wave6_halfcyl_pct,dyn180-row,docs/exact-step-progress.md:30,30,3.18,3.18,match,match,ok,issue83-wave6-summary.csv:faces matched_halfcyl/oracle_total,
+wave6_zero,dyn180-row,README.es.md:64,64,0/9,0/9,match,match,ok,"issue83-wave6-summary.csv:steps_over_50_{strict,halfcyl}/steps_evaluated",
+wave6_zero,dyn180-row,README.es.md:71,71,0/9,0/9,match,match,ok,"issue83-wave6-summary.csv:steps_over_50_{strict,halfcyl}/steps_evaluated",
+wave6_zero,dyn180-row,README.md:62,62,0/9,0/9,match,match,ok,"issue83-wave6-summary.csv:steps_over_50_{strict,halfcyl}/steps_evaluated",
+wave6_zero,dyn180-row,README.md:69,69,0/9,0/9,match,match,ok,"issue83-wave6-summary.csv:steps_over_50_{strict,halfcyl}/steps_evaluated",
+wave6_zero,dyn180-row,docs/exact-step-progress.md:30,30,0/9,0/9,match,match,ok,"issue83-wave6-summary.csv:steps_over_50_{strict,halfcyl}/steps_evaluated",
+scan:exact_scoreboard,independent-scan,README.md:50,50,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.md:60,60,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.md:67,67,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.md:78,78,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.md:222,222,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.md:338,338,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.es.md:51,51,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.es.md:62,62,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.es.md:70,70,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.es.md:81,81,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.es.md:233,233,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,README.es.md:356,356,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,docs/exact-step-progress.md:28,28,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,independent-scan,docs/exact-step-progress.md:76,76,530/1381,530/1381,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,
+scan:exact_scoreboard,scan-count,3 artifacts,,14,14,match,match,ok,dyn-180 CSV rows for dyn125_exact_pair,"expected value 530/1381; scan found 14, CSV has 14"
+scan:l2_scoreboard,independent-scan,README.md:46,46,1280/1381,1280/1381,match,match,ok,dyn-180 CSV rows for l2_pass_pair,
+scan:l2_scoreboard,independent-scan,README.md:335,335,1280/1381,1280/1381,match,match,ok,dyn-180 CSV rows for l2_pass_pair,
+scan:l2_scoreboard,independent-scan,README.es.md:47,47,1280/1381,1280/1381,match,match,ok,dyn-180 CSV rows for l2_pass_pair,
+scan:l2_scoreboard,independent-scan,README.es.md:353,353,1280/1381,1280/1381,match,match,ok,dyn-180 CSV rows for l2_pass_pair,
+scan:l2_scoreboard,scan-count,3 artifacts,,4,4,match,match,ok,dyn-180 CSV rows for l2_pass_pair,"expected value 1280/1381; scan found 4, CSV has 4"
+scan:wave6_steps,independent-scan,README.md:62,62,0/9,0/9,match,match,ok,dyn-180 CSV rows for wave6_zero,
+scan:wave6_steps,independent-scan,README.md:69,69,0/9,0/9,match,match,ok,dyn-180 CSV rows for wave6_zero,
+scan:wave6_steps,independent-scan,README.es.md:64,64,0/9,0/9,match,match,ok,dyn-180 CSV rows for wave6_zero,
+scan:wave6_steps,independent-scan,README.es.md:71,71,0/9,0/9,match,match,ok,dyn-180 CSV rows for wave6_zero,
+scan:wave6_steps,independent-scan,docs/exact-step-progress.md:30,30,0/9,0/9,match,match,ok,dyn-180 CSV rows for wave6_zero,
+scan:wave6_steps,scan-count,3 artifacts,,5,5,match,match,ok,dyn-180 CSV rows for wave6_zero,"expected value 0/9; scan found 5, CSV has 5"
+scan:wave6_faces,independent-scan,README.md:62,62,14098/442668,14098/442668,match,match,ok,dyn-180 CSV rows for wave6_halfcyl_pair,
+scan:wave6_faces,independent-scan,README.es.md:64,64,14098/442668,14098/442668,match,match,ok,dyn-180 CSV rows for wave6_halfcyl_pair,
+scan:wave6_faces,independent-scan,docs/exact-step-progress.md:30,30,14098/442668,14098/442668,match,match,ok,dyn-180 CSV rows for wave6_halfcyl_pair,
+scan:wave6_faces,scan-count,3 artifacts,,3,3,match,match,ok,dyn-180 CSV rows for wave6_halfcyl_pair,"expected value 14098/442668; scan found 3, CSV has 3"
+scan:ceiling,independent-scan,README.md:198,198,1333/1381,1333/1381,match,match,ok,dyn-180 CSV rows for dyn129_ceiling_pair,
+scan:ceiling,independent-scan,README.es.md:207,207,1333/1381,1333/1381,match,match,ok,dyn-180 CSV rows for dyn129_ceiling_pair,
+scan:ceiling,scan-count,3 artifacts,,2,2,match,match,ok,dyn-180 CSV rows for dyn129_ceiling_pair,"expected value 1333/1381; scan found 2, CSV has 2"
+main:failing-parts,main-correction,README.md:195,195,101,101,match,match,ok,9a461f splits.dev.l2.fail (152cdcb corrected 132 -> 101),
+main:failing-parts,main-correction,README.es.md:204,204,101,101,match,match,ok,9a461f splits.dev.l2.fail (152cdcb corrected 132 -> 101),
+total_rows,aggregate,dyn-202 CSV,,140,140,match,match,ok,dyn-202 CSV,140 checks; dyn-202 CSV row count
+match_rows,aggregate,dyn-202 CSV,,138,138,match,match,ok,dyn-202 CSV,138 match; dyn-202 verdict=match
+mismatch_rows,aggregate,dyn-202 CSV,,2,2,match,match,ok,dyn-202 CSV,2 mismatch; dyn-202 verdict=mismatch
+scope_dyn180_row,aggregate,dyn-202 CSV,,105,105,match,match,ok,dyn-202 CSV,105 dyn180-row
+scope_independent_scan,aggregate,dyn-202 CSV,,28,28,match,match,ok,dyn-202 CSV,28 independent-scan
+scope_scan_count,aggregate,dyn-202 CSV,,5,5,match,match,ok,dyn-202 CSV,5 scan-count
+scope_main_correction,aggregate,dyn-202 CSV,,2,2,match,match,ok,dyn-202 CSV,2 main-correction
+dyn180_rows,aggregate,dyn-202 CSV,,105,105,match,match,ok,dyn-202 CSV,105 dyn-180 occurrences
+dyn180_match,aggregate,dyn-202 CSV,,103,103,match,match,ok,dyn-202 CSV,103 match; dyn-180 rows verdict=match
+dyn180_mismatch,aggregate,dyn-202 CSV,,2,2,match,match,ok,dyn-202 CSV,2 mismatch; dyn-180 rows verdict=mismatch
+cross_check,aggregate,dyn-202 CSV,,105,105,match,match,ok,dyn-202 CSV,105/105 align; dyn-180 counterparts found
+audit_verdict_all_ok,aggregate,dyn-202 CSV,,0,0,match,match,ok,dyn-202 CSV,dyn-202 audit_verdict failures
+scan_count:scan:exact_scoreboard,aggregate,3 artifacts,,14,14,match,match,ok,dyn-202 CSV,headline scoreboard occurrence count
+scan_count:scan:l2_scoreboard,aggregate,3 artifacts,,4,4,match,match,ok,dyn-202 CSV,headline scoreboard occurrence count
+scan_count:scan:wave6_steps,aggregate,3 artifacts,,5,5,match,match,ok,dyn-202 CSV,headline scoreboard occurrence count
+scan_count:scan:wave6_faces,aggregate,3 artifacts,,3,3,match,match,ok,dyn-202 CSV,headline scoreboard occurrence count
+scan_count:scan:ceiling,aggregate,3 artifacts,,2,2,match,match,ok,dyn-202 CSV,headline scoreboard occurrence count
+main_correction:README.md:195,aggregate,README.md:195,195,101,101,match,match,ok,9a461f splits.dev.l2.fail,152cdcb corrected 132 -> 101
+main_correction:README.es.md:204,aggregate,README.es.md:204,204,101,101,match,match,ok,9a461f splits.dev.l2.fail,152cdcb corrected 132 -> 101
+total_rows,aggregate,dyn-212 CSV,,159,159,match,,ok,dyn-212 CSV,159 checks; dyn-212 CSV row count
+match_rows,aggregate,dyn-212 CSV,,157,157,match,,ok,dyn-212 CSV,157 match; dyn-212 verdict=match
+mismatch_rows,aggregate,dyn-212 CSV,,2,2,match,,ok,dyn-212 CSV,2 mismatch; dyn-212 verdict=mismatch
+scope_dyn180_row,aggregate,dyn-212 CSV,,105,105,match,,ok,dyn-212 CSV,105 dyn180-row
+scope_independent_scan,aggregate,dyn-212 CSV,,28,28,match,,ok,dyn-212 CSV,28 independent-scan
+scope_scan_count,aggregate,dyn-212 CSV,,5,5,match,,ok,dyn-212 CSV,5 scan-count
+scope_main_correction,aggregate,dyn-212 CSV,,2,2,match,,ok,dyn-212 CSV,2 main-correction
+scope_aggregate,aggregate,dyn-212 CSV,,19,19,match,,ok,dyn-212 CSV,19 aggregate
+dyn180_rows,aggregate,dyn-212 CSV,,105,105,match,,ok,dyn-212 CSV,105 dyn-180 occurrences
+dyn180_match,aggregate,dyn-212 CSV,,103,103,match,,ok,dyn-212 CSV,103 match; dyn-180 rows verdict=match
+dyn180_mismatch,aggregate,dyn-212 CSV,,2,2,match,,ok,dyn-212 CSV,2 mismatch; dyn-180 rows verdict=mismatch
+cross_check,aggregate,dyn-212 CSV,,105,105,match,,ok,dyn-212 CSV,105/105 align; dyn-180 counterparts found
+audit_verdict_all_ok,aggregate,dyn-212 CSV,,0,0,match,,ok,dyn-212 CSV,dyn-212 audit_verdict failures
+scan_count:scan:exact_scoreboard,aggregate,3 artifacts,,14,14,match,,ok,dyn-212 CSV,headline scoreboard occurrence count
+scan_count:scan:l2_scoreboard,aggregate,3 artifacts,,4,4,match,,ok,dyn-212 CSV,headline scoreboard occurrence count
+scan_count:scan:wave6_steps,aggregate,3 artifacts,,5,5,match,,ok,dyn-212 CSV,headline scoreboard occurrence count
+scan_count:scan:wave6_faces,aggregate,3 artifacts,,3,3,match,,ok,dyn-212 CSV,headline scoreboard occurrence count
+scan_count:scan:ceiling,aggregate,3 artifacts,,2,2,match,,ok,dyn-212 CSV,headline scoreboard occurrence count
+main_correction:README.md:195,aggregate,README.md:195,195,101,101,match,,ok,9a461f splits.dev.l2.fail,152cdcb corrected 132 -> 101
+main_correction:README.es.md:204,aggregate,README.es.md:204,204,101,101,match,,ok,9a461f splits.dev.l2.fail,152cdcb corrected 132 -> 101
