@@ -1,0 +1,60 @@
+metric,value,note
+sample_rule,even-spaced sha256 sample of the dyn-127 far-bearing parts,--sample 82 --offset 0 --limit None
+population_far_groups,1882,committed dyn-127 far-above-tolerance group rows
+population_far_parts,82,distinct parts carrying at least one far group
+population_far_in_solids,1099,far groups the emitter refusal gate inspects (dyn-127 in_solid)
+expected_sample_parts,82,the deterministic sample the committed CSVs must cover
+sampled_parts,82,part rows in the committed CSV
+parts_analysed_ok,82,part rows whose analysis completed inside the timeout
+parts_analysis_timeout,0,SIGALRM cap; contributes no group rows
+parts_analysis_error,0,analysis exception; contributes no group rows
+far_groups,1882,far groups classified by this ticket
+far_groups_in_solids,1099,far groups inside a closed solid (emitter gate population)
+far_groups_outside_solids,783,far groups not reached by the emitter refusal
+groups_missing,0,census groups the branch refine did not reproduce
+groups_production_fitted,0,far groups the branch production ladder now fits (drift check)
+groups_with_decoded_bytes,1328,far groups whose part carries at least one decoded surface
+parts_with_decoded_bytes,44,sampled parts with a decoded B-spline record
+acceptance_tol_mm,0.001,unchanged plan-rule-3 vertex-to-surface tolerance
+probe_tol_mm,1,inherited instrument gate; never used to accept a group
+near_miss_factor,3,dyn-127 near-miss band and H3 close band
+underdetermined_max_points,11,H4 ceiling (below the torus/revolution 12-vertex floor)
+net_min_points,24,graph-net floor (BSPLINE_SURFACE_MIN_POINTS)
+dense_projection,24x24,seed grid; 48 Gauss-Newton steps
+subfamily_h1_decoded_confirmed,137,7.2795% of far groups
+subfamily_h1_decoded_confirmed_in_solid,137,12.4659% of in-solid far groups
+subfamily_h1_decoded_dense_confirmed,8,0.4251% of far groups
+subfamily_h1_decoded_dense_confirmed_in_solid,8,0.7279% of in-solid far groups
+subfamily_h2_mixed_decoded,0,0.0000% of far groups
+subfamily_h2_mixed_decoded_in_solid,0,0.0000% of in-solid far groups
+subfamily_h4_underdetermined,796,42.2954% of far groups
+subfamily_h4_underdetermined_in_solid,574,52.2293% of in-solid far groups
+subfamily_h3_freeform_net_close,35,1.8597% of far groups
+subfamily_h3_freeform_net_close_in_solid,32,2.9117% of in-solid far groups
+subfamily_h3_freeform_net_far,435,23.1137% of far groups
+subfamily_h3_freeform_net_far_in_solid,145,13.1938% of in-solid far groups
+subfamily_h3_freeform_net_unavailable,100,5.3135% of far groups
+subfamily_h3_freeform_net_unavailable_in_solid,100,9.0992% of in-solid far groups
+subfamily_h3_freeform_below_net,371,19.7131% of far groups
+subfamily_h3_freeform_below_net_in_solid,103,9.3722% of in-solid far groups
+subfamily_unknown_stale,0,0.0000% of far groups
+subfamily_unknown_stale_in_solid,0,0.0000% of in-solid far groups
+h1_scope_confirm,137,H1 decoded-surface scope of the group
+h1_scope_dense_confirm,8,H1 decoded-surface scope of the group
+h1_scope_union_confirm,0,H1 decoded-surface scope of the group
+h1_scope_bbox_hit_unrelated,833,H1 decoded-surface scope of the group
+h1_scope_no_bbox_hit,350,H1 decoded-surface scope of the group
+h1_scope_no_bytes,554,H1 decoded-surface scope of the group
+h1_scope_unknown,0,H1 decoded-surface scope of the group
+evidence_probed,1312,primary evidence provenance of the sub-family label
+evidence_census,570,primary evidence provenance of the sub-family label
+evidence_inferred,0,primary evidence provenance of the sub-family label
+evidence_unknown,0,primary evidence provenance of the sub-family label
+h1_neighbor_claimed,5,bbox-hit decoded surface that confirms an adjacent group instead
+h4_underdetermined_groups,820,"far groups with n_points <= 11 (structural property, independent of the primary sub-family)"
+h4_underdetermined_groups_in_solid,598,in-solid far groups with n_points <= 11
+h3_net_admissible,610,groups with n_points >= 24 (graph net admissible)
+h3_estimate_beyond_admissible,469,optimistic pole estimate above the count^2<=n_points ceiling
+ladder_groups,24,bounded empirical 4..20-control ladder rows
+ladder_exponent_median,2.20269567,observed log-log error decay (2.0 is the smooth O(c^-2) law)
+ladder_poles_needed_median,41.5372804,empirical pole estimate from the observed decay
