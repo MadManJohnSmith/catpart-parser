@@ -1,0 +1,274 @@
+check_id,category,source,description,expected,observed,result
+C001,dyn246_artifact,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,checks CSV present,True,True,MATCH
+C002,dyn246_artifact,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note present,True,True,MATCH
+C003,dyn246_artifact,audit_dyn246_dyn242_recount.py,script present,True,True,MATCH
+C004,dyn246_artifact,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,checks CSV sha256 (pinned),6fe5cfcfde4117f5bb68859cfe8e1bc1a0c92a55eb594a44fdced546cb8d65ee,6fe5cfcfde4117f5bb68859cfe8e1bc1a0c92a55eb594a44fdced546cb8d65ee,MATCH
+C005,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,unique check_id values equal row count,110,110,MATCH
+C006,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,check_id sequence is C001..Cnnn,True,True,MATCH
+C007,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,verdicts partition all rows,110,110,MATCH
+C008,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,MATCH + MISMATCH + NOT_VERIFIABLE equal row count,110,110,MATCH
+C009,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,MATCH rows equal row count (no MISMATCH),110,110,MATCH
+C010,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,MISMATCH rows,0,0,MATCH
+C011,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,NOT_VERIFIABLE rows,0,0,MATCH
+C012,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,only documented verdict labels,True,True,MATCH
+C013,dyn246_structure,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,MATCH rows agree on expected/observed,0,0,MATCH
+C014,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,every category row is MATCH,True,True,MATCH
+C015,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,rows in group artifact+verdicts of dyn-242,25,25,MATCH
+C016,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,rows in group join against dyn-237 CSV,10,10,MATCH
+C017,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,rows in group dyn-237 note claims,18,18,MATCH
+C018,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,rows in group direct join against dyn-221,15,15,MATCH
+C019,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,rows in group join against dyn-217/dyn-209/dyn-172,33,33,MATCH
+C020,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,rows in group gate rows,8,8,MATCH
+C021,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,rows in group gates hash,1,1,MATCH
+C022,dyn246_category,docs/evidence/data/dyn-246-dyn242-recount-checks.csv,documented groups sum to the CSV total,110,110,MATCH
+C023,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,total check rows: dyn-246 expected equals independent recount,91,91,MATCH
+C024,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,total check rows: dyn-246 observed equals independent recount,91,91,MATCH
+C025,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,unique check_id values: dyn-246 expected equals independent recount,91,91,MATCH
+C026,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,unique check_id values: dyn-246 observed equals independent recount,91,91,MATCH
+C027,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,check_id sequence C001..C091: dyn-246 expected equals independent recount,True,True,MATCH
+C028,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,check_id sequence C001..C091: dyn-246 observed equals independent recount,True,True,MATCH
+C029,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,MATCH rows: dyn-246 expected equals independent recount,91,91,MATCH
+C030,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,MATCH rows: dyn-246 observed equals independent recount,91,91,MATCH
+C031,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,MISMATCH rows: dyn-246 expected equals independent recount,0,0,MATCH
+C032,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,MISMATCH rows: dyn-246 observed equals independent recount,0,0,MATCH
+C033,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,NOT_VERIFIABLE rows: dyn-246 expected equals independent recount,0,0,MATCH
+C034,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,NOT_VERIFIABLE rows: dyn-246 observed equals independent recount,0,0,MATCH
+C035,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,verdicts partition total: dyn-246 expected equals independent recount,91,91,MATCH
+C036,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,verdicts partition total: dyn-246 observed equals independent recount,91,91,MATCH
+C037,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,only documented verdict labels: dyn-246 expected equals independent recount,True,True,MATCH
+C038,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,only documented verdict labels: dyn-246 observed equals independent recount,True,True,MATCH
+C039,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,MATCH rows agree on expected/observed: dyn-246 expected equals independent recount,0,0,MATCH
+C040,dyn242_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,MATCH rows agree on expected/observed: dyn-246 observed equals independent recount,0,0,MATCH
+C041,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category dyn237_artifact: dyn-246 expected equals independent recount,4,4,MATCH
+C042,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category dyn237_verdict_recount: dyn-246 expected equals independent recount,9,9,MATCH
+C043,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category dyn237_category_recount: dyn-246 expected equals independent recount,12,12,MATCH
+C044,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category dyn221_direct_join: dyn-246 expected equals independent recount,10,10,MATCH
+C045,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category dyn221_category_join: dyn-246 expected equals independent recount,5,5,MATCH
+C046,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category dyn217_verdict_recount: dyn-246 expected equals independent recount,11,11,MATCH
+C047,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category dyn209_verdict_recount: dyn-246 expected equals independent recount,11,11,MATCH
+C048,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category dyn172_verdict_recount: dyn-246 expected equals independent recount,11,11,MATCH
+C049,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category gate_recount: dyn-246 expected equals independent recount,8,8,MATCH
+C050,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category input_integrity: dyn-246 expected equals independent recount,1,1,MATCH
+C051,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,rows in category note_claims: dyn-246 expected equals independent recount,9,9,MATCH
+C052,dyn242_category_recount,/tmp/opencode/dyn251/dyn-242-checks-main.csv,category counts sum to the CSV total: dyn-246 expected equals independent recount,91,91,MATCH
+C053,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,CSV rows: dyn-246 expected equals independent recount,84,84,MATCH
+C054,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,CSV rows: dyn-246 observed equals independent recount,84,84,MATCH
+C055,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,CSV rows: dyn-242 observed equals independent recount,84,84,MATCH
+C056,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,unique check_id values: dyn-246 expected equals independent recount,84,84,MATCH
+C057,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,unique check_id values: dyn-246 observed equals independent recount,84,84,MATCH
+C058,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,unique check_id values: dyn-242 observed equals independent recount,84,84,MATCH
+C059,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 expected equals independent recount,True,True,MATCH
+C060,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 observed equals independent recount,True,True,MATCH
+C061,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-242 observed equals independent recount,True,True,MATCH
+C062,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MATCH rows: dyn-246 expected equals independent recount,84,84,MATCH
+C063,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MATCH rows: dyn-246 observed equals independent recount,84,84,MATCH
+C064,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MATCH rows: dyn-242 observed equals independent recount,84,84,MATCH
+C065,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MISMATCH rows: dyn-246 expected equals independent recount,0,0,MATCH
+C066,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MISMATCH rows: dyn-246 observed equals independent recount,0,0,MATCH
+C067,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MISMATCH rows: dyn-242 observed equals independent recount,0,0,MATCH
+C068,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 expected equals independent recount,0,0,MATCH
+C069,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 observed equals independent recount,0,0,MATCH
+C070,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,NOT_VERIFIABLE rows: dyn-242 observed equals independent recount,0,0,MATCH
+C071,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,verdicts partition all rows: dyn-246 expected equals independent recount,84,84,MATCH
+C072,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,verdicts partition all rows: dyn-246 observed equals independent recount,84,84,MATCH
+C073,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,verdicts partition all rows: dyn-242 observed equals independent recount,84,84,MATCH
+C074,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,only documented verdict labels: dyn-246 expected equals independent recount,True,True,MATCH
+C075,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,only documented verdict labels: dyn-246 observed equals independent recount,True,True,MATCH
+C076,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,only documented verdict labels: dyn-242 observed equals independent recount,True,True,MATCH
+C077,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,source CSV SHA-256: dyn-246 expected equals independent recount,b44b0b1ffcd61495c3f4bf495abd57352b4a2eaf1a5ac64b1bacf4109581cecf,b44b0b1ffcd61495c3f4bf495abd57352b4a2eaf1a5ac64b1bacf4109581cecf,MATCH
+C078,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,source CSV SHA-256: dyn-246 observed equals independent recount,b44b0b1ffcd61495c3f4bf495abd57352b4a2eaf1a5ac64b1bacf4109581cecf,b44b0b1ffcd61495c3f4bf495abd57352b4a2eaf1a5ac64b1bacf4109581cecf,MATCH
+C079,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,source CSV SHA-256: dyn-242 observed equals independent recount,b44b0b1ffcd61495c3f4bf495abd57352b4a2eaf1a5ac64b1bacf4109581cecf,b44b0b1ffcd61495c3f4bf495abd57352b4a2eaf1a5ac64b1bacf4109581cecf,MATCH
+C080,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MATCH rows agree on expected/observed: dyn-246 expected equals independent recount,0,0,MATCH
+C081,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MATCH rows agree on expected/observed: dyn-246 observed equals independent recount,0,0,MATCH
+C082,dyn237_join,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,MATCH rows agree on expected/observed: dyn-242 observed equals independent recount,0,0,MATCH
+C083,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,CSV rows: dyn-246 expected equals independent recount,31,31,MATCH
+C084,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,CSV rows: dyn-246 observed equals independent recount,31,31,MATCH
+C085,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,CSV rows: dyn-242 observed equals independent recount,31,31,MATCH
+C086,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,unique check_id values: dyn-246 expected equals independent recount,31,31,MATCH
+C087,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,unique check_id values: dyn-246 observed equals independent recount,31,31,MATCH
+C088,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,unique check_id values: dyn-242 observed equals independent recount,31,31,MATCH
+C089,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 expected equals independent recount,True,True,MATCH
+C090,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 observed equals independent recount,True,True,MATCH
+C091,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-242 observed equals independent recount,True,True,MATCH
+C092,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MATCH rows: dyn-246 expected equals independent recount,31,31,MATCH
+C093,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MATCH rows: dyn-246 observed equals independent recount,31,31,MATCH
+C094,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MATCH rows: dyn-242 observed equals independent recount,31,31,MATCH
+C095,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MISMATCH rows: dyn-246 expected equals independent recount,0,0,MATCH
+C096,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MISMATCH rows: dyn-246 observed equals independent recount,0,0,MATCH
+C097,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MISMATCH rows: dyn-242 observed equals independent recount,0,0,MATCH
+C098,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 expected equals independent recount,0,0,MATCH
+C099,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 observed equals independent recount,0,0,MATCH
+C100,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,NOT_VERIFIABLE rows: dyn-242 observed equals independent recount,0,0,MATCH
+C101,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,verdicts partition all rows: dyn-246 expected equals independent recount,31,31,MATCH
+C102,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,verdicts partition all rows: dyn-246 observed equals independent recount,31,31,MATCH
+C103,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,verdicts partition all rows: dyn-242 observed equals independent recount,31,31,MATCH
+C104,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,only documented verdict labels: dyn-246 expected equals independent recount,True,True,MATCH
+C105,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,only documented verdict labels: dyn-246 observed equals independent recount,True,True,MATCH
+C106,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,only documented verdict labels: dyn-242 observed equals independent recount,True,True,MATCH
+C107,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,source CSV SHA-256: dyn-246 expected equals independent recount,2035cfcdbcb8d1e6ba4fc4caf5754b750db2784ab2ba7575c2ff176aea65ae97,2035cfcdbcb8d1e6ba4fc4caf5754b750db2784ab2ba7575c2ff176aea65ae97,MATCH
+C108,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,source CSV SHA-256: dyn-246 observed equals independent recount,2035cfcdbcb8d1e6ba4fc4caf5754b750db2784ab2ba7575c2ff176aea65ae97,2035cfcdbcb8d1e6ba4fc4caf5754b750db2784ab2ba7575c2ff176aea65ae97,MATCH
+C109,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,source CSV SHA-256: dyn-242 observed equals independent recount,2035cfcdbcb8d1e6ba4fc4caf5754b750db2784ab2ba7575c2ff176aea65ae97,2035cfcdbcb8d1e6ba4fc4caf5754b750db2784ab2ba7575c2ff176aea65ae97,MATCH
+C110,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MATCH rows agree on expected/observed: dyn-246 expected equals independent recount,0,0,MATCH
+C111,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MATCH rows agree on expected/observed: dyn-246 observed equals independent recount,0,0,MATCH
+C112,dyn221_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MATCH rows agree on expected/observed: dyn-242 observed equals independent recount,0,0,MATCH
+C113,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category verdict_recount recorded by dyn-242 equals independent recount: dyn-246 expected equals independent recount,12,12,MATCH
+C114,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category verdict_recount recorded by dyn-242 equals independent recount: dyn-246 observed equals independent recount,12,12,MATCH
+C115,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category verdict_recount recorded by dyn-242 equals independent recount: dyn-242 observed equals independent recount,12,12,MATCH
+C116,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category structure recorded by dyn-242 equals independent recount: dyn-246 expected equals independent recount,12,12,MATCH
+C117,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category structure recorded by dyn-242 equals independent recount: dyn-246 observed equals independent recount,12,12,MATCH
+C118,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category structure recorded by dyn-242 equals independent recount: dyn-242 observed equals independent recount,12,12,MATCH
+C119,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category input_integrity recorded by dyn-242 equals independent recount: dyn-246 expected equals independent recount,4,4,MATCH
+C120,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category input_integrity recorded by dyn-242 equals independent recount: dyn-246 observed equals independent recount,4,4,MATCH
+C121,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category input_integrity recorded by dyn-242 equals independent recount: dyn-242 observed equals independent recount,4,4,MATCH
+C122,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category gate_recount recorded by dyn-242 equals independent recount: dyn-246 expected equals independent recount,3,3,MATCH
+C123,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category gate_recount recorded by dyn-242 equals independent recount: dyn-246 observed equals independent recount,3,3,MATCH
+C124,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category gate_recount recorded by dyn-242 equals independent recount: dyn-242 observed equals independent recount,3,3,MATCH
+C125,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,category counts sum recorded by dyn-242 equals independent recount: dyn-246 expected equals independent recount,31,31,MATCH
+C126,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,category counts sum recorded by dyn-242 equals independent recount: dyn-246 observed equals independent recount,31,31,MATCH
+C127,dyn221_category_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-221-dyn217-recount-checks.csv,category counts sum recorded by dyn-242 equals independent recount: dyn-242 observed equals independent recount,31,31,MATCH
+C128,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,CSV rows: dyn-246 expected equals independent recount,375,375,MATCH
+C129,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,CSV rows: dyn-246 observed equals independent recount,375,375,MATCH
+C130,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,CSV rows: dyn-242 observed equals independent recount,375,375,MATCH
+C131,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,unique check_id values: dyn-246 expected equals independent recount,375,375,MATCH
+C132,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,unique check_id values: dyn-246 observed equals independent recount,375,375,MATCH
+C133,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,unique check_id values: dyn-242 observed equals independent recount,375,375,MATCH
+C134,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 expected equals independent recount,True,True,MATCH
+C135,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 observed equals independent recount,True,True,MATCH
+C136,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-242 observed equals independent recount,True,True,MATCH
+C137,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,MATCH rows: dyn-246 expected equals independent recount,374,374,MATCH
+C138,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,MATCH rows: dyn-246 observed equals independent recount,374,374,MATCH
+C139,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,MATCH rows: dyn-242 observed equals independent recount,374,374,MATCH
+C140,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,MISMATCH rows: dyn-246 expected equals independent recount,0,0,MATCH
+C141,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,MISMATCH rows: dyn-246 observed equals independent recount,0,0,MATCH
+C142,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,MISMATCH rows: dyn-242 observed equals independent recount,0,0,MATCH
+C143,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 expected equals independent recount,1,1,MATCH
+C144,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 observed equals independent recount,1,1,MATCH
+C145,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,NOT_VERIFIABLE rows: dyn-242 observed equals independent recount,1,1,MATCH
+C146,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,verdicts partition all rows: dyn-246 expected equals independent recount,375,375,MATCH
+C147,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,verdicts partition all rows: dyn-246 observed equals independent recount,375,375,MATCH
+C148,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,verdicts partition all rows: dyn-242 observed equals independent recount,375,375,MATCH
+C149,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,only documented verdict labels: dyn-246 expected equals independent recount,True,True,MATCH
+C150,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,only documented verdict labels: dyn-246 observed equals independent recount,True,True,MATCH
+C151,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,only documented verdict labels: dyn-242 observed equals independent recount,True,True,MATCH
+C152,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,source CSV SHA-256: dyn-246 expected equals independent recount,6bf17b3c328d00f94f6bdbe725a9a565f4fe50908a47d1068ce23dcb692e701d,6bf17b3c328d00f94f6bdbe725a9a565f4fe50908a47d1068ce23dcb692e701d,MATCH
+C153,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,source CSV SHA-256: dyn-246 observed equals independent recount,6bf17b3c328d00f94f6bdbe725a9a565f4fe50908a47d1068ce23dcb692e701d,6bf17b3c328d00f94f6bdbe725a9a565f4fe50908a47d1068ce23dcb692e701d,MATCH
+C154,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,source CSV SHA-256: dyn-242 observed equals independent recount,6bf17b3c328d00f94f6bdbe725a9a565f4fe50908a47d1068ce23dcb692e701d,6bf17b3c328d00f94f6bdbe725a9a565f4fe50908a47d1068ce23dcb692e701d,MATCH
+C155,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,dyn-246 expected field count equals independent recount,9,9,MATCH
+C156,dyn217_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-217-dyn209-recount-checks.csv,dyn-246 all published rows MATCH equals independent recount,True,True,MATCH
+C157,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,CSV rows: dyn-246 expected equals independent recount,343,343,MATCH
+C158,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,CSV rows: dyn-246 observed equals independent recount,343,343,MATCH
+C159,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,CSV rows: dyn-242 observed equals independent recount,343,343,MATCH
+C160,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,unique check_id values: dyn-246 expected equals independent recount,343,343,MATCH
+C161,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,unique check_id values: dyn-246 observed equals independent recount,343,343,MATCH
+C162,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,unique check_id values: dyn-242 observed equals independent recount,343,343,MATCH
+C163,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 expected equals independent recount,True,True,MATCH
+C164,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 observed equals independent recount,True,True,MATCH
+C165,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-242 observed equals independent recount,True,True,MATCH
+C166,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,MATCH rows: dyn-246 expected equals independent recount,342,342,MATCH
+C167,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,MATCH rows: dyn-246 observed equals independent recount,342,342,MATCH
+C168,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,MATCH rows: dyn-242 observed equals independent recount,342,342,MATCH
+C169,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,MISMATCH rows: dyn-246 expected equals independent recount,0,0,MATCH
+C170,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,MISMATCH rows: dyn-246 observed equals independent recount,0,0,MATCH
+C171,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,MISMATCH rows: dyn-242 observed equals independent recount,0,0,MATCH
+C172,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 expected equals independent recount,1,1,MATCH
+C173,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 observed equals independent recount,1,1,MATCH
+C174,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,NOT_VERIFIABLE rows: dyn-242 observed equals independent recount,1,1,MATCH
+C175,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,verdicts partition all rows: dyn-246 expected equals independent recount,343,343,MATCH
+C176,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,verdicts partition all rows: dyn-246 observed equals independent recount,343,343,MATCH
+C177,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,verdicts partition all rows: dyn-242 observed equals independent recount,343,343,MATCH
+C178,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,only documented verdict labels: dyn-246 expected equals independent recount,True,True,MATCH
+C179,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,only documented verdict labels: dyn-246 observed equals independent recount,True,True,MATCH
+C180,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,only documented verdict labels: dyn-242 observed equals independent recount,True,True,MATCH
+C181,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,source CSV SHA-256: dyn-246 expected equals independent recount,6d331aa94ad2ce424ea9b8e44d25a4428d7875393bd3e64855fe2f89fc20dc20,6d331aa94ad2ce424ea9b8e44d25a4428d7875393bd3e64855fe2f89fc20dc20,MATCH
+C182,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,source CSV SHA-256: dyn-246 observed equals independent recount,6d331aa94ad2ce424ea9b8e44d25a4428d7875393bd3e64855fe2f89fc20dc20,6d331aa94ad2ce424ea9b8e44d25a4428d7875393bd3e64855fe2f89fc20dc20,MATCH
+C183,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,source CSV SHA-256: dyn-242 observed equals independent recount,6d331aa94ad2ce424ea9b8e44d25a4428d7875393bd3e64855fe2f89fc20dc20,6d331aa94ad2ce424ea9b8e44d25a4428d7875393bd3e64855fe2f89fc20dc20,MATCH
+C184,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,dyn-246 expected field count equals independent recount,9,9,MATCH
+C185,dyn209_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-209-dyn172-recount-checks.csv,dyn-246 all published rows MATCH equals independent recount,True,True,MATCH
+C186,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,CSV rows: dyn-246 expected equals independent recount,688,688,MATCH
+C187,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,CSV rows: dyn-246 observed equals independent recount,688,688,MATCH
+C188,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,CSV rows: dyn-242 observed equals independent recount,688,688,MATCH
+C189,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,unique check_id values: dyn-246 expected equals independent recount,688,688,MATCH
+C190,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,unique check_id values: dyn-246 observed equals independent recount,688,688,MATCH
+C191,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,unique check_id values: dyn-242 observed equals independent recount,688,688,MATCH
+C192,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 expected equals independent recount,True,True,MATCH
+C193,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-246 observed equals independent recount,True,True,MATCH
+C194,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,consecutive C001..Cnnn IDs: dyn-242 observed equals independent recount,True,True,MATCH
+C195,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,MATCH rows: dyn-246 expected equals independent recount,675,675,MATCH
+C196,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,MATCH rows: dyn-246 observed equals independent recount,675,675,MATCH
+C197,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,MATCH rows: dyn-242 observed equals independent recount,675,675,MATCH
+C198,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,MISMATCH rows: dyn-246 expected equals independent recount,0,0,MATCH
+C199,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,MISMATCH rows: dyn-246 observed equals independent recount,0,0,MATCH
+C200,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,MISMATCH rows: dyn-242 observed equals independent recount,0,0,MATCH
+C201,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 expected equals independent recount,13,13,MATCH
+C202,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,NOT_VERIFIABLE rows: dyn-246 observed equals independent recount,13,13,MATCH
+C203,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,NOT_VERIFIABLE rows: dyn-242 observed equals independent recount,13,13,MATCH
+C204,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,verdicts partition all rows: dyn-246 expected equals independent recount,688,688,MATCH
+C205,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,verdicts partition all rows: dyn-246 observed equals independent recount,688,688,MATCH
+C206,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,verdicts partition all rows: dyn-242 observed equals independent recount,688,688,MATCH
+C207,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,only documented verdict labels: dyn-246 expected equals independent recount,True,True,MATCH
+C208,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,only documented verdict labels: dyn-246 observed equals independent recount,True,True,MATCH
+C209,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,only documented verdict labels: dyn-242 observed equals independent recount,True,True,MATCH
+C210,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,source CSV SHA-256: dyn-246 expected equals independent recount,5f129857abce404a2eb012ef422c82ee6331dd832c6fef784b96b9919a9d3367,5f129857abce404a2eb012ef422c82ee6331dd832c6fef784b96b9919a9d3367,MATCH
+C211,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,source CSV SHA-256: dyn-246 observed equals independent recount,5f129857abce404a2eb012ef422c82ee6331dd832c6fef784b96b9919a9d3367,5f129857abce404a2eb012ef422c82ee6331dd832c6fef784b96b9919a9d3367,MATCH
+C212,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,source CSV SHA-256: dyn-242 observed equals independent recount,5f129857abce404a2eb012ef422c82ee6331dd832c6fef784b96b9919a9d3367,5f129857abce404a2eb012ef422c82ee6331dd832c6fef784b96b9919a9d3367,MATCH
+C213,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,dyn-246 expected field count equals independent recount,9,9,MATCH
+C214,dyn172_join,/home/alan/.t3/worktrees/catpart-parser/t3-a07f00c4-966628852130d252/docs/evidence/data/dyn-172-wave6-recount-checks.csv,dyn-246 all published rows MATCH equals independent recount,True,True,MATCH
+C215,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate row count,5,5,MATCH
+C216,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,passing gate rows,1,1,MATCH
+C217,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate1/frame_unaligned measured in gates CSV equals summary-derived,4,4,MATCH
+C218,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate1/frame_unaligned measured in gates CSV equals summary-derived: dyn-246 expected,4,4,MATCH
+C219,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate1/frame_unaligned measured in gates CSV equals summary-derived: dyn-246 observed,4,4,MATCH
+C220,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate1/frame_unaligned measured recorded by dyn-242 equals summary-derived: dyn-246 expected,4,4,MATCH
+C221,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate1/frame_unaligned measured recorded by dyn-242 equals summary-derived: dyn-246 observed,4,4,MATCH
+C222,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate2/offset_plus_angle measured in gates CSV equals summary-derived,8122,8122,MATCH
+C223,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate2/offset_plus_angle measured in gates CSV equals summary-derived: dyn-246 expected,8122,8122,MATCH
+C224,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate2/offset_plus_angle measured in gates CSV equals summary-derived: dyn-246 observed,8122,8122,MATCH
+C225,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate2/offset_plus_angle measured recorded by dyn-242 equals summary-derived: dyn-246 expected,8122,8122,MATCH
+C226,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate2/offset_plus_angle measured recorded by dyn-242 equals summary-derived: dyn-246 observed,8122,8122,MATCH
+C227,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl measured in gates CSV equals summary-derived,0,0,MATCH
+C228,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl measured in gates CSV equals summary-derived: dyn-246 expected,0,0,MATCH
+C229,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl measured in gates CSV equals summary-derived: dyn-246 observed,0,0,MATCH
+C230,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl measured recorded by dyn-242 equals summary-derived: dyn-246 expected,0,0,MATCH
+C231,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl measured recorded by dyn-242 equals summary-derived: dyn-246 observed,0,0,MATCH
+C232,input_integrity,docs/evidence/data/dyn-237-dyn228-recount-checks.csv,dyn-237 checks CSV SHA-256 equals pinned,b44b0b1ffcd61495c3f4bf495abd57352b4a2eaf1a5ac64b1bacf4109581cecf,b44b0b1ffcd61495c3f4bf495abd57352b4a2eaf1a5ac64b1bacf4109581cecf,MATCH
+C233,input_integrity,docs/evidence/data/dyn-242-dyn237-recount-checks.csv,dyn-242 checks CSV SHA-256 equals pinned,66c614d0c672dd89cd56b8213903c9bf7bdb68dc9b06e09856fac7eacf5c9097,66c614d0c672dd89cd56b8213903c9bf7bdb68dc9b06e09856fac7eacf5c9097,MATCH
+C234,input_integrity,docs/evidence/data/dyn-130-phase2-gates.csv,gates CSV SHA-256 recorded by dyn-246 equals committed file,dd8a682be7c57e2b68c164ddaf38182d6ccfce8001b4b4c238141ccb6fbfb733,dd8a682be7c57e2b68c164ddaf38182d6ccfce8001b4b4c238141ccb6fbfb733,MATCH
+C235,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states the dyn-246 headline,True,True,MATCH
+C236,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states dyn-242 verdicts,True,True,MATCH
+C237,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states dyn-221 verdicts,True,True,MATCH
+C238,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states dyn-217 verdicts,True,True,MATCH
+C239,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states dyn-209 verdicts,True,True,MATCH
+C240,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states dyn-172 verdicts,True,True,MATCH
+C241,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states frame_unaligned,True,True,MATCH
+C242,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states offset_plus_angle,True,True,MATCH
+C243,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states the offset+angle breakdown,True,True,MATCH
+C244,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states steps_over_50_halfcyl,True,True,MATCH
+C245,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states the dyn-237 headline,True,True,MATCH
+C246,dyn246_note_claims,docs/evidence/2026-12-12-dyn-246-dyn242-recount.md,note states the dyn-237 hash,True,True,MATCH
+C247,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,the 84-check headline: dyn-246 expected equals independent recount,True,True,MATCH
+C248,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,the 84-check headline: dyn-246 observed equals independent recount,True,True,MATCH
+C249,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,the 84-check headline: dyn-242 observed equals independent recount,True,True,MATCH
+C250,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-221 verdicts: dyn-246 expected equals independent recount,True,True,MATCH
+C251,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-221 verdicts: dyn-246 observed equals independent recount,True,True,MATCH
+C252,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-221 verdicts: dyn-242 observed equals independent recount,True,True,MATCH
+C253,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-217 verdicts: dyn-246 expected equals independent recount,True,True,MATCH
+C254,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-217 verdicts: dyn-246 observed equals independent recount,True,True,MATCH
+C255,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-217 verdicts: dyn-242 observed equals independent recount,True,True,MATCH
+C256,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-209 verdicts: dyn-246 expected equals independent recount,True,True,MATCH
+C257,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-209 verdicts: dyn-246 observed equals independent recount,True,True,MATCH
+C258,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-209 verdicts: dyn-242 observed equals independent recount,True,True,MATCH
+C259,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-172 verdicts: dyn-246 expected equals independent recount,True,True,MATCH
+C260,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-172 verdicts: dyn-246 observed equals independent recount,True,True,MATCH
+C261,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,dyn-172 verdicts: dyn-242 observed equals independent recount,True,True,MATCH
+C262,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,frame_unaligned: dyn-246 expected equals independent recount,True,True,MATCH
+C263,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,frame_unaligned: dyn-246 observed equals independent recount,True,True,MATCH
+C264,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,frame_unaligned: dyn-242 observed equals independent recount,True,True,MATCH
+C265,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,offset_plus_angle: dyn-246 expected equals independent recount,True,True,MATCH
+C266,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,offset_plus_angle: dyn-246 observed equals independent recount,True,True,MATCH
+C267,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,offset_plus_angle: dyn-242 observed equals independent recount,True,True,MATCH
+C268,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,steps_over_50_halfcyl: dyn-246 expected equals independent recount,True,True,MATCH
+C269,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,steps_over_50_halfcyl: dyn-246 observed equals independent recount,True,True,MATCH
+C270,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,steps_over_50_halfcyl: dyn-242 observed equals independent recount,True,True,MATCH
+C271,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,the offset+angle breakdown: dyn-246 expected equals independent recount,True,True,MATCH
+C272,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,the offset+angle breakdown: dyn-246 observed equals independent recount,True,True,MATCH
+C273,dyn237_note_claims,docs/evidence/2026-12-12-dyn-237-dyn228-recount.md,the offset+angle breakdown: dyn-242 observed equals independent recount,True,True,MATCH
