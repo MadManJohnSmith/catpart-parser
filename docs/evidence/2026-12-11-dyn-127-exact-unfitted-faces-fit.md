@@ -244,9 +244,11 @@ The 4 fit-complete parts are exactly the 4 *fit-fixable* parts of the
 census, and every one of them now refuses **downstream of the fit**:
 three at `edge-spline-exceeded` (`0032f87d...`, `07150c16...`,
 `90ac1c72...`) and one at `corner-refit-residual-exceeded`
-(`1dd64597...`).  The other 95 cohort parts still carry at least one
+(`1dd64597...`).  Of the other 95 cohort parts, 94 still carry at least one
 in-solid `far`/`near`/`probe-gate` group, i.e. a group no fail-closed
-production family reproduces within `1e-3 mm`.
+production family reproduces within `1e-3 mm` (the exception,
+`f4a5df2a...`, has no closed solid: 862 groups, all out-of-solid).
+Count corrected 2026-12-12 per dyn-163 recount audit.
 
 So the measured answer to the ticket's headline is a **negative**: the
 two widenings eliminate the `unfitted-faces` refusal on 4/99 sampled

@@ -1,0 +1,31 @@
+section,key,count,note
+frame,parts,46,"dyn-129 store-ausente + no-e5-geometry, sha256-sorted (full frame >= 30)"
+frame_disposition,no-e5-geometry,21,
+frame_disposition,store-ausente,25,
+verdict,probado-sin-geometria,16,
+verdict,store-recuperable-con-evidencia,30,
+disposition_verdict,no-e5-geometry|probado-sin-geometria,3,
+disposition_verdict,no-e5-geometry|store-recuperable-con-evidencia,18,
+disposition_verdict,store-ausente|probado-sin-geometria,13,
+disposition_verdict,store-ausente|store-recuperable-con-evidencia,12,
+evidence_parts,bag,3,parts with this primitive
+evidence_parts,nodes,28,parts with this primitive
+evidence_parts,points,22,parts with this primitive
+evidence_parts,pool,1,parts with this primitive
+evidence_parts,vrec,8,parts with this primitive
+evidence_class,bag-rep,2,strongest evidence per part
+evidence_class,none,11,strongest evidence per part
+evidence_class,point-run,5,strongest evidence per part
+evidence_class,pool,1,strongest evidence per part
+evidence_class,topology,20,strongest evidence per part
+evidence_class,vertex-records,7,strongest evidence per part
+block_outcome,located,23,
+block_outcome,none,416,
+located_container,other-container,1,
+located_container,stdcont,22,
+block_total,probed,439,
+evidence_total,pool_groups,3,
+evidence_total,vrec_hits,98744,
+evidence_total,node_records,1077,
+evidence_total,bag_tokens,72,
+evidence_total,point_run_max,9305,

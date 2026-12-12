@@ -1,0 +1,81 @@
+check_id,category,description,expected,observed,result
+C001,file_shape,per-part rows,300,300,MATCH
+C002,file_shape,"unique (population, sha256)",300,300,MATCH
+C003,file_shape,"duplicate (population, sha256)",0,0,MATCH
+C004,file_shape,cohort rows,100,100,MATCH
+C005,file_shape,regression rows,200,200,MATCH
+C006,file_shape,cohort/regression disjoint sha256,True,True,MATCH
+C007,file_shape,cohort sorted by sha256,True,True,MATCH
+C008,file_shape,regression sorted by sha256,True,True,MATCH
+C009,file_shape,summary rows,2,2,MATCH
+C010,file_shape,causes rows,14,14,MATCH
+C011,summary,cohort_no_closed_shell sample_size,100,100,MATCH
+C012,summary,cohort_no_closed_shell before_exact,4,4,MATCH
+C013,summary,cohort_no_closed_shell after_exact,10,10,MATCH
+C014,summary,cohort_no_closed_shell gained_exact,6,6,MATCH
+C015,summary,cohort_no_closed_shell retained_exact,4,4,MATCH
+C016,summary,cohort_no_closed_shell lost_exact,0,0,MATCH
+C017,summary,cohort_no_closed_shell still_failing,90,90,MATCH
+C018,summary,regression_exact_ok sample_size,200,200,MATCH
+C019,summary,regression_exact_ok before_exact,200,200,MATCH
+C020,summary,regression_exact_ok after_exact,200,200,MATCH
+C021,summary,regression_exact_ok gained_exact,0,0,MATCH
+C022,summary,regression_exact_ok retained_exact,200,200,MATCH
+C023,summary,regression_exact_ok lost_exact,0,0,MATCH
+C024,summary,regression_exact_ok still_failing,0,0,MATCH
+C025,headline,cohort before_exact (ticket 4),4,4,MATCH
+C026,headline,cohort after_exact (ticket 10),10,10,MATCH
+C027,headline,cohort gained_exact (ticket 6),6,6,MATCH
+C028,headline,cohort retained_exact (ticket 4),4,4,MATCH
+C029,headline,cohort lost_exact (ticket 0),0,0,MATCH
+C030,headline,cohort still_failing (ticket 90),90,90,MATCH
+C031,headline,regression before_exact (ticket 200),200,200,MATCH
+C032,headline,regression after_exact (ticket 200),200,200,MATCH
+C033,headline,regression gained_exact (ticket 0),0,0,MATCH
+C034,headline,regression retained_exact (ticket 200),200,200,MATCH
+C035,headline,regression lost_exact (ticket 0),0,0,MATCH
+C036,headline,regression still_failing (ticket 0),0,0,MATCH
+C037,status_counts,cohort before exact_ok,4,4,MATCH
+C038,status_counts,cohort before emitter_refused,96,96,MATCH
+C039,status_counts,cohort after exact_ok,10,10,MATCH
+C040,status_counts,cohort after emitter_refused,89,89,MATCH
+C041,status_counts,cohort after error,1,1,MATCH
+C042,status_counts,regression before all exact_ok,200,200,MATCH
+C043,status_counts,regression after all exact_ok,200,200,MATCH
+C044,cause_counts,cohort before emitter_refused/no-closed-shell,95,95,MATCH
+C045,cause_counts,cohort before emitter_refused/unsupported-surface,1,1,MATCH
+C046,cause_counts,cohort before exact_ok/exact_ok,4,4,MATCH
+C047,cause_counts,cohort after exact_ok/exact_ok,10,10,MATCH
+C048,cause_counts,cohort after emitter_refused/no-closed-shell,80,80,MATCH
+C049,cause_counts,cohort after emitter_refused/unfitted-faces,4,4,MATCH
+C050,cause_counts,cohort after emitter_refused/edge-spline-exceeded,1,1,MATCH
+C051,cause_counts,cohort after emitter_refused/loop-role-undecided,1,1,MATCH
+C052,cause_counts,cohort after emitter_refused/corner-refit-residual-exceeded,1,1,MATCH
+C053,cause_counts,cohort after emitter_refused/cone-apex-degenerate,1,1,MATCH
+C054,cause_counts,cohort after emitter_refused/unsupported-surface,1,1,MATCH
+C055,cause_counts,cohort after error/timeout,1,1,MATCH
+C056,causes_csv,committed causes CSV matches per-part rows,0,0,MATCH
+C057,exact_gates,exact rows total,210,210,MATCH
+C058,exact_gates,exact rows all rule1/2/3 yes,True,True,MATCH
+C059,exact_gates,exact rows vol err <= tol,True,True,MATCH
+C060,exact_gates,exact rows vertex dist <= 1e-3 mm,True,True,MATCH
+C061,exact_gates,exact rows positive solids,True,True,MATCH
+C062,rescue,gained rows,6,6,MATCH
+C063,rescue,gains all rescue_no_closed_shell=yes,True,True,MATCH
+C064,rescue,gains all rescue_planar_caps>=1,True,True,MATCH
+C065,rescue,gains total accepted planar caps (ticket 31),31,31,MATCH
+C066,rescue,gains closure steps all planar-cap,True,True,MATCH
+C067,rescue,gains total solids,20,20,MATCH
+C068,rescue,cap-accepted but refused by later stage,8,8,MATCH
+C069,rescue,cap-accepted refused: 4 unfitted-faces,4,4,MATCH
+C070,rescue,empty triangle pool rows (ticket 29),29,29,MATCH
+C071,rescue,timeout rows (ticket 1),1,1,MATCH
+C072,rescue,retained cohort rows took no rescue path,4,4,MATCH
+C073,rescue,regression rows took no rescue path,200,200,MATCH
+C074,pinned_tests,checker file exists,True,True,MATCH
+C075,pinned_tests,pinned test file exists,True,True,MATCH
+C076,pinned_tests,checker.check_family(DATA) == [],0,0,MATCH
+C077,pinned_tests,cohort sample >= MIN_COHORT(60),True,True,MATCH
+C078,pinned_tests,regression sample >= MIN_REGRESSION(150),True,True,MATCH
+C079,pinned_tests,cohort has >=1 gain (pinned test),True,True,MATCH
+C080,pinned_tests,regression has 0 losses (pinned test),True,True,MATCH

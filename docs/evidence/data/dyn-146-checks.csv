@@ -1,0 +1,403 @@
+check_id,area,artifact,line,claim,observed,expected,status,evidence
+H-COUNT,history,fitness/history.jsonl,173,committed history row count,45,45,PASS,fitness/history.jsonl non-empty lines
+H-UNIQUE,history,fitness/history.jsonl,1,run_id uniqueness,45,45,PASS,set(history run_id) vs row count
+H-ORDER,history,fitness/history.jsonl,1,timestamps are non-decreasing in file order,ordered,ordered,PASS,
+H-BASELINE-CHAIN,history,fitness/history.jsonl,1,each row's baseline_run_id is the previous accepted row,all subchecks match,all subchecks match,PASS,baseline_run_id chain over all 45 rows
+H-L2-DENOM,history,fitness/history.jsonl,1,L2 denominator is constant for every row carrying L2,"[(1381, 61)]","[(1381, 61)]",PASS,
+H-SCALAR-ROWS,history,fitness/history.jsonl,1,rows carrying L1 / L2 / L3,L1=45; L2=41; L3=31,L1=45; L2=41; L3=31,PASS,L1 count must equal the 45 rows; L2/L3 counts are the audit inventory
+H-VERDICTS,history,fitness/history.jsonl,1,accepted / rejected row split sums to the history count,accepted=38; rejected=7,accepted=38; rejected=7,PASS,sum=45
+H01-L1,history,fitness/history.jsonl,1,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H02-L1,history,fitness/history.jsonl,2,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H03-L1,history,fitness/history.jsonl,3,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H04-L1,history,fitness/history.jsonl,4,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H05-L1,history,fitness/history.jsonl,5,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H05-L2,history,fitness/history.jsonl,5,L2 rate equals pass/total on both splits,dev=0.055032585083273; held-out=0.000000000000000,dev=0.055032585083273; held-out=0.000000000000000,PASS,"dev 76/1381, held-out 0/61"
+H06-L1,history,fitness/history.jsonl,6,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H06-L2,history,fitness/history.jsonl,6,L2 rate equals pass/total on both splits,dev=0.078928312816799; held-out=0.000000000000000,dev=0.078928312816799; held-out=0.000000000000000,PASS,"dev 109/1381, held-out 0/61"
+H07-L1,history,fitness/history.jsonl,7,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H07-L2,history,fitness/history.jsonl,7,L2 rate equals pass/total on both splits,dev=0.531498913830558; held-out=0.786885245901639,dev=0.531498913830558; held-out=0.786885245901639,PASS,"dev 734/1381, held-out 48/61"
+H08-L1,history,fitness/history.jsonl,8,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H08-L2,history,fitness/history.jsonl,8,L2 rate equals pass/total on both splits,dev=0.630702389572773; held-out=0.901639344262295,dev=0.630702389572773; held-out=0.901639344262295,PASS,"dev 871/1381, held-out 55/61"
+H09-L1,history,fitness/history.jsonl,9,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H09-L2,history,fitness/history.jsonl,9,L2 rate equals pass/total on both splits,dev=0.641564083997104; held-out=0.901639344262295,dev=0.641564083997104; held-out=0.901639344262295,PASS,"dev 886/1381, held-out 55/61"
+H10-L1,history,fitness/history.jsonl,10,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H10-L2,history,fitness/history.jsonl,10,L2 rate equals pass/total on both splits,dev=0.686459087617668; held-out=0.901639344262295,dev=0.686459087617668; held-out=0.901639344262295,PASS,"dev 948/1381, held-out 55/61"
+H11-L1,history,fitness/history.jsonl,11,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H11-L2,history,fitness/history.jsonl,11,L2 rate equals pass/total on both splits,dev=0.689355539464156; held-out=0.901639344262295,dev=0.689355539464156; held-out=0.901639344262295,PASS,"dev 952/1381, held-out 55/61"
+H12-L1,history,fitness/history.jsonl,12,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H12-L2,history,fitness/history.jsonl,12,L2 rate equals pass/total on both splits,dev=0.698044895003621; held-out=0.901639344262295,dev=0.698044895003621; held-out=0.901639344262295,PASS,"dev 964/1381, held-out 55/61"
+H13-L1,history,fitness/history.jsonl,13,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H13-L2,history,fitness/history.jsonl,13,L2 rate equals pass/total on both splits,dev=0.724837074583635; held-out=0.901639344262295,dev=0.724837074583635; held-out=0.901639344262295,PASS,"dev 1001/1381, held-out 55/61"
+H14-L1,history,fitness/history.jsonl,14,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H14-L2,history,fitness/history.jsonl,14,L2 rate equals pass/total on both splits,dev=0.748008689355539; held-out=0.918032786885246,dev=0.748008689355539; held-out=0.918032786885246,PASS,"dev 1033/1381, held-out 56/61"
+H15-L1,history,fitness/history.jsonl,15,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H15-L2,history,fitness/history.jsonl,15,L2 rate equals pass/total on both splits,dev=0.748008689355539; held-out=0.918032786885246,dev=0.748008689355539; held-out=0.918032786885246,PASS,"dev 1033/1381, held-out 56/61"
+H15-L3,history,fitness/history.jsonl,15,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H16-L1,history,fitness/history.jsonl,16,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H16-L2,history,fitness/history.jsonl,16,L2 rate equals pass/total on both splits,dev=0.769732078204200; held-out=0.918032786885246,dev=0.769732078204200; held-out=0.918032786885246,PASS,"dev 1063/1381, held-out 56/61"
+H16-L3,history,fitness/history.jsonl,16,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H17-L1,history,fitness/history.jsonl,17,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H17-L2,history,fitness/history.jsonl,17,L2 rate equals pass/total on both splits,dev=0.780593772628530; held-out=0.934426229508197,dev=0.780593772628530; held-out=0.934426229508197,PASS,"dev 1078/1381, held-out 57/61"
+H17-L3,history,fitness/history.jsonl,17,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H18-L1,history,fitness/history.jsonl,18,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H18-L2,history,fitness/history.jsonl,18,L2 rate equals pass/total on both splits,dev=0.781317885590152; held-out=0.934426229508197,dev=0.781317885590152; held-out=0.934426229508197,PASS,"dev 1079/1381, held-out 57/61"
+H18-L3,history,fitness/history.jsonl,18,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H19-L1,history,fitness/history.jsonl,19,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H19-L2,history,fitness/history.jsonl,19,L2 rate equals pass/total on both splits,dev=0.784938450398262; held-out=0.934426229508197,dev=0.784938450398262; held-out=0.934426229508197,PASS,"dev 1084/1381, held-out 57/61"
+H19-L3,history,fitness/history.jsonl,19,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H20-L1,history,fitness/history.jsonl,20,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H20-L2,history,fitness/history.jsonl,20,L2 rate equals pass/total on both splits,dev=0.786386676321506; held-out=0.934426229508197,dev=0.786386676321506; held-out=0.934426229508197,PASS,"dev 1086/1381, held-out 57/61"
+H20-L3,history,fitness/history.jsonl,20,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H21-L1,history,fitness/history.jsonl,21,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H21-L2,history,fitness/history.jsonl,21,L2 rate equals pass/total on both splits,dev=0.791455467052860; held-out=0.934426229508197,dev=0.791455467052860; held-out=0.934426229508197,PASS,"dev 1093/1381, held-out 57/61"
+H21-L3,history,fitness/history.jsonl,21,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H22-L1,history,fitness/history.jsonl,22,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H22-L2,history,fitness/history.jsonl,22,L2 rate equals pass/total on both splits,dev=0.795076031860970; held-out=0.934426229508197,dev=0.795076031860970; held-out=0.934426229508197,PASS,"dev 1098/1381, held-out 57/61"
+H22-L3,history,fitness/history.jsonl,22,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H23-L1,history,fitness/history.jsonl,23,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H23-L2,history,fitness/history.jsonl,23,L2 rate equals pass/total on both splits,dev=0.805937726285300; held-out=0.934426229508197,dev=0.805937726285300; held-out=0.934426229508197,PASS,"dev 1113/1381, held-out 57/61"
+H23-L3,history,fitness/history.jsonl,23,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H24-L1,history,fitness/history.jsonl,24,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H24-L2,history,fitness/history.jsonl,24,L2 rate equals pass/total on both splits,dev=0.805937726285300; held-out=0.934426229508197,dev=0.805937726285300; held-out=0.934426229508197,PASS,"dev 1113/1381, held-out 57/61"
+H24-L3,history,fitness/history.jsonl,24,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H25-L1,history,fitness/history.jsonl,25,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H25-L2,history,fitness/history.jsonl,25,L2 rate equals pass/total on both splits,dev=0.812454742939899; held-out=0.934426229508197,dev=0.812454742939899; held-out=0.934426229508197,PASS,"dev 1122/1381, held-out 57/61"
+H25-L3,history,fitness/history.jsonl,25,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H26-L1,history,fitness/history.jsonl,26,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H26-L2,history,fitness/history.jsonl,26,L2 rate equals pass/total on both splits,dev=0.813902968863143; held-out=0.934426229508197,dev=0.813902968863143; held-out=0.934426229508197,PASS,"dev 1124/1381, held-out 57/61"
+H26-L3,history,fitness/history.jsonl,26,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H27-L1,history,fitness/history.jsonl,27,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H27-L2,history,fitness/history.jsonl,27,L2 rate equals pass/total on both splits,dev=0.813902968863143; held-out=0.934426229508197,dev=0.813902968863143; held-out=0.934426229508197,PASS,"dev 1124/1381, held-out 57/61"
+H27-L3,history,fitness/history.jsonl,27,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H28-L1,history,fitness/history.jsonl,28,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H28-L2,history,fitness/history.jsonl,28,L2 rate equals pass/total on both splits,dev=0.823316437364229; held-out=0.934426229508197,dev=0.823316437364229; held-out=0.934426229508197,PASS,"dev 1137/1381, held-out 57/61"
+H28-L3,history,fitness/history.jsonl,28,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H29-L1,history,fitness/history.jsonl,29,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H29-L2,history,fitness/history.jsonl,29,L2 rate equals pass/total on both splits,dev=0.823316437364229; held-out=0.934426229508197,dev=0.823316437364229; held-out=0.934426229508197,PASS,"dev 1137/1381, held-out 57/61"
+H29-L3,history,fitness/history.jsonl,29,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H30-L1,history,fitness/history.jsonl,30,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H30-L2,history,fitness/history.jsonl,30,L2 rate equals pass/total on both splits,dev=0.824040550325851; held-out=0.934426229508197,dev=0.824040550325851; held-out=0.934426229508197,PASS,"dev 1138/1381, held-out 57/61"
+H30-L3,history,fitness/history.jsonl,30,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H31-L1,history,fitness/history.jsonl,31,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H31-L2,history,fitness/history.jsonl,31,L2 rate equals pass/total on both splits,dev=0.845039826212889; held-out=0.934426229508197,dev=0.845039826212889; held-out=0.934426229508197,PASS,"dev 1167/1381, held-out 57/61"
+H31-L3,history,fitness/history.jsonl,31,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H32-L1,history,fitness/history.jsonl,32,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H32-L2,history,fitness/history.jsonl,32,L2 rate equals pass/total on both splits,dev=0.902968863142650; held-out=0.934426229508197,dev=0.902968863142650; held-out=0.934426229508197,PASS,"dev 1247/1381, held-out 57/61"
+H32-L3,history,fitness/history.jsonl,32,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H33-L1,history,fitness/history.jsonl,33,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H33-L2,history,fitness/history.jsonl,33,L2 rate equals pass/total on both splits,dev=0.904417089065894; held-out=0.934426229508197,dev=0.904417089065894; held-out=0.934426229508197,PASS,"dev 1249/1381, held-out 57/61"
+H33-L3,history,fitness/history.jsonl,33,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H34-L1,history,fitness/history.jsonl,34,L1 rate equals clean/total on both splits,dev=0.000000000000000; held-out=0.000000000000000,dev=0.000000000000000; held-out=0.000000000000000,PASS,"dev 0/1751, held-out 0/73"
+H34-L2,history,fitness/history.jsonl,34,L2 rate equals pass/total on both splits,dev=0.000000000000000; held-out=0.000000000000000,dev=0.000000000000000; held-out=0.000000000000000,PASS,"dev 0/1381, held-out 0/61"
+H34-L3,history,fitness/history.jsonl,34,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H35-L1,history,fitness/history.jsonl,35,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H35-L2,history,fitness/history.jsonl,35,L2 rate equals pass/total on both splits,dev=0.916727009413469; held-out=1.000000000000000,dev=0.916727009413469; held-out=1.000000000000000,PASS,"dev 1266/1381, held-out 61/61"
+H35-L3,history,fitness/history.jsonl,35,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H36-L1,history,fitness/history.jsonl,36,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H36-L2,history,fitness/history.jsonl,36,L2 rate equals pass/total on both splits,dev=0.917451122375091; held-out=1.000000000000000,dev=0.917451122375091; held-out=1.000000000000000,PASS,"dev 1267/1381, held-out 61/61"
+H36-L3,history,fitness/history.jsonl,36,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H37-L1,history,fitness/history.jsonl,37,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H37-L2,history,fitness/history.jsonl,37,L2 rate equals pass/total on both splits,dev=0.918175235336713; held-out=1.000000000000000,dev=0.918175235336713; held-out=1.000000000000000,PASS,"dev 1268/1381, held-out 61/61"
+H37-L3,history,fitness/history.jsonl,37,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H38-L1,history,fitness/history.jsonl,38,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H38-L2,history,fitness/history.jsonl,38,L2 rate equals pass/total on both splits,dev=0.919623461259957; held-out=1.000000000000000,dev=0.919623461259957; held-out=1.000000000000000,PASS,"dev 1270/1381, held-out 61/61"
+H38-L3,history,fitness/history.jsonl,38,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H39-L1,history,fitness/history.jsonl,39,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H39-L2,history,fitness/history.jsonl,39,L2 rate equals pass/total on both splits,dev=0.921071687183201; held-out=1.000000000000000,dev=0.921071687183201; held-out=1.000000000000000,PASS,"dev 1272/1381, held-out 61/61"
+H39-L3,history,fitness/history.jsonl,39,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H40-L1,history,fitness/history.jsonl,40,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H40-L2,history,fitness/history.jsonl,40,L2 rate equals pass/total on both splits,dev=0.923244026068067; held-out=1.000000000000000,dev=0.923244026068067; held-out=1.000000000000000,PASS,"dev 1275/1381, held-out 61/61"
+H40-L3,history,fitness/history.jsonl,40,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H41-L1,history,fitness/history.jsonl,41,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H41-L2,history,fitness/history.jsonl,41,L2 rate equals pass/total on both splits,dev=0.923968139029689; held-out=1.000000000000000,dev=0.923968139029689; held-out=1.000000000000000,PASS,"dev 1276/1381, held-out 61/61"
+H41-L3,history,fitness/history.jsonl,41,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H42-L1,history,fitness/history.jsonl,42,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H42-L2,history,fitness/history.jsonl,42,L2 rate equals pass/total on both splits,dev=0.924692251991311; held-out=1.000000000000000,dev=0.924692251991311; held-out=1.000000000000000,PASS,"dev 1277/1381, held-out 61/61"
+H42-L3,history,fitness/history.jsonl,42,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H43-L1,history,fitness/history.jsonl,43,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H43-L2,history,fitness/history.jsonl,43,L2 rate equals pass/total on both splits,dev=0.925416364952933; held-out=1.000000000000000,dev=0.925416364952933; held-out=1.000000000000000,PASS,"dev 1278/1381, held-out 61/61"
+H43-L3,history,fitness/history.jsonl,43,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H44-L1,history,fitness/history.jsonl,44,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H44-L2,history,fitness/history.jsonl,44,L2 rate equals pass/total on both splits,dev=0.926140477914555; held-out=1.000000000000000,dev=0.926140477914555; held-out=1.000000000000000,PASS,"dev 1279/1381, held-out 61/61"
+H44-L3,history,fitness/history.jsonl,44,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+H45-L1,history,fitness/history.jsonl,45,L1 rate equals clean/total on both splits,dev=0.996573386636208; held-out=1.000000000000000,dev=0.996573386636208; held-out=1.000000000000000,PASS,"dev 1745/1751, held-out 73/73"
+H45-L2,history,fitness/history.jsonl,45,L2 rate equals pass/total on both splits,dev=0.926864590876177; held-out=1.000000000000000,dev=0.926864590876177; held-out=1.000000000000000,PASS,"dev 1280/1381, held-out 61/61"
+H45-L3,history,fitness/history.jsonl,45,L3 rate is resolved/total and by_outcome sums to resolved,rate=1.000000000000000; resolved=23; by_outcome=23,rate=1.000000000000000; resolved=23; by_outcome=23,PASS,resolved/total 23/23
+R01-PIN,reports,fitness/reports/20261107T205256Z-f4fbe7.json,3,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:1
+R01-INTEGRITY,reports,fitness/reports/20261107T205256Z-f4fbe7.json,8,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:1
+R02-PIN,reports,fitness/reports/20261107T205330Z-31eef6.json,3,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:2
+R02-INTEGRITY,reports,fitness/reports/20261107T205330Z-31eef6.json,8,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:2
+R03-PIN,reports,fitness/reports/20261107T222002Z-983b82.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:3
+R03-INTEGRITY,reports,fitness/reports/20261107T222002Z-983b82.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:3
+R04-PIN,reports,fitness/reports/20261108T190649Z-a5daec.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:4
+R04-INTEGRITY,reports,fitness/reports/20261108T190649Z-a5daec.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:4
+R05-PIN,reports,fitness/reports/20261110T172440Z-3ea53d.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:5
+R05-INTEGRITY,reports,fitness/reports/20261110T172440Z-3ea53d.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:5
+R06-PIN,reports,fitness/reports/20261111T190621Z-0cb73c.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:6
+R06-INTEGRITY,reports,fitness/reports/20261111T190621Z-0cb73c.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:6
+R07-PIN,reports,fitness/reports/20261111T222739Z-5681cd.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:7
+R07-INTEGRITY,reports,fitness/reports/20261111T222739Z-5681cd.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:7
+R08-PIN,reports,fitness/reports/20261112T180626Z-0359d4.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:8
+R08-INTEGRITY,reports,fitness/reports/20261112T180626Z-0359d4.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:8
+R09-PIN,reports,fitness/reports/20261112T191848Z-96c80f.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:9
+R09-INTEGRITY,reports,fitness/reports/20261112T191848Z-96c80f.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:9
+R10-PIN,reports,fitness/reports/20261112T234237Z-80b284.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:10
+R10-INTEGRITY,reports,fitness/reports/20261112T234237Z-80b284.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:10
+R11-PIN,reports,fitness/reports/20261113T155028Z-1aac63.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:11
+R11-INTEGRITY,reports,fitness/reports/20261113T155028Z-1aac63.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:11
+R12-PIN,reports,fitness/reports/20261113T183024Z-071311.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:12
+R12-INTEGRITY,reports,fitness/reports/20261113T183024Z-071311.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:12
+R13-PIN,reports,fitness/reports/20261113T210248Z-ec1b5d.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:13
+R13-INTEGRITY,reports,fitness/reports/20261113T210248Z-ec1b5d.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:13
+R14-PIN,reports,fitness/reports/20261113T231506Z-c2ab64.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:14
+R14-INTEGRITY,reports,fitness/reports/20261113T231506Z-c2ab64.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:14
+R15-PIN,reports,fitness/reports/20261118T171127Z-0882ce.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:15
+R15-INTEGRITY,reports,fitness/reports/20261118T171127Z-0882ce.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:15
+R16-PIN,reports,fitness/reports/20261118T215424Z-a9c681.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:16
+R16-INTEGRITY,reports,fitness/reports/20261118T215424Z-a9c681.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:16
+R17-PIN,reports,fitness/reports/20261118T232016Z-64b2a1.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:17
+R17-INTEGRITY,reports,fitness/reports/20261118T232016Z-64b2a1.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:17
+R18-PIN,reports,fitness/reports/20261119T022504Z-a9bda9.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:18
+R18-INTEGRITY,reports,fitness/reports/20261119T022504Z-a9bda9.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:18
+R19-PIN,reports,fitness/reports/20261119T035609Z-7dc3ea.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:19
+R19-INTEGRITY,reports,fitness/reports/20261119T035609Z-7dc3ea.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:19
+R20-PIN,reports,fitness/reports/20261119T060710Z-5a9474.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:20
+R20-INTEGRITY,reports,fitness/reports/20261119T060710Z-5a9474.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:20
+R21-PIN,reports,fitness/reports/20261119T065149Z-e0016f.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:21
+R21-INTEGRITY,reports,fitness/reports/20261119T065149Z-e0016f.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:21
+R22-PIN,reports,fitness/reports/20261119T091806Z-c1fb47.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:22
+R22-INTEGRITY,reports,fitness/reports/20261119T091806Z-c1fb47.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:22
+R23-PIN,reports,fitness/reports/20261120T183229Z-d503ff.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:23
+R23-INTEGRITY,reports,fitness/reports/20261120T183229Z-d503ff.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:23
+R24-PIN,reports,fitness/reports/20261120T192800Z-c3cb79.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:24
+R24-INTEGRITY,reports,fitness/reports/20261120T192800Z-c3cb79.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:24
+R25-PIN,reports,fitness/reports/20261120T205938Z-6bbd19.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:25
+R25-INTEGRITY,reports,fitness/reports/20261120T205938Z-6bbd19.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:25
+R26-PIN,reports,fitness/reports/20261120T221222Z-6aa551.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:26
+R26-INTEGRITY,reports,fitness/reports/20261120T221222Z-6aa551.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:26
+R27-PIN,reports,fitness/reports/20261121T002059Z-b2f7d8.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:27
+R27-INTEGRITY,reports,fitness/reports/20261121T002059Z-b2f7d8.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:27
+R28-PIN,reports,fitness/reports/20261121T022927Z-cfb51d.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:28
+R28-INTEGRITY,reports,fitness/reports/20261121T022927Z-cfb51d.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:28
+R29-PIN,reports,fitness/reports/20261121T071114Z-e4a04e.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:29
+R29-INTEGRITY,reports,fitness/reports/20261121T071114Z-e4a04e.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:29
+R30-PIN,reports,fitness/reports/20261121T103944Z-d2c9ff.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:30
+R30-INTEGRITY,reports,fitness/reports/20261121T103944Z-d2c9ff.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:30
+R31-PIN,reports,fitness/reports/20261124T125633Z-38c46d.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:31
+R31-INTEGRITY,reports,fitness/reports/20261124T125633Z-38c46d.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:31
+R32-PIN,reports,fitness/reports/20261125T161156Z-c85026.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:32
+R32-INTEGRITY,reports,fitness/reports/20261125T161156Z-c85026.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:32
+R33-PIN,reports,fitness/reports/20261129T192008Z-6b280b.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:33
+R33-INTEGRITY,reports,fitness/reports/20261129T192008Z-6b280b.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:33
+R34-PIN,reports,fitness/reports/20261211T051024Z-d09dea.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:34
+R34-INTEGRITY,reports,fitness/reports/20261211T051024Z-d09dea.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:34
+R35-PIN,reports,fitness/reports/20261211T083831Z-5ec009.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:35
+R35-INTEGRITY,reports,fitness/reports/20261211T083831Z-5ec009.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:35
+R36-PIN,reports,fitness/reports/20261211T213538Z-9079f6.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:36
+R36-INTEGRITY,reports,fitness/reports/20261211T213538Z-9079f6.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:36
+R37-PIN,reports,fitness/reports/20261211T221938Z-514e45.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:37
+R37-INTEGRITY,reports,fitness/reports/20261211T221938Z-514e45.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:37
+R38-PIN,reports,fitness/reports/20261211T225523Z-234f8b.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:38
+R38-INTEGRITY,reports,fitness/reports/20261211T225523Z-234f8b.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:38
+R39-PIN,reports,fitness/reports/20261211T232754Z-ea7c07.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:39
+R39-INTEGRITY,reports,fitness/reports/20261211T232754Z-ea7c07.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:39
+R40-PIN,reports,fitness/reports/20261212T000004Z-0bfab4.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:40
+R40-INTEGRITY,reports,fitness/reports/20261212T000004Z-0bfab4.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:40
+R41-PIN,reports,fitness/reports/20261212T002047Z-17fe99.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:41
+R41-INTEGRITY,reports,fitness/reports/20261212T002047Z-17fe99.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:41
+R42-PIN,reports,fitness/reports/20261212T003327Z-00bbf7.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:42
+R42-INTEGRITY,reports,fitness/reports/20261212T003327Z-00bbf7.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:42
+R43-PIN,reports,fitness/reports/20261212T010808Z-6cd6c4.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:43
+R43-INTEGRITY,reports,fitness/reports/20261212T010808Z-6cd6c4.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:43
+R44-PIN,reports,fitness/reports/20261212T014109Z-3001e0.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:44
+R44-INTEGRITY,reports,fitness/reports/20261212T014109Z-3001e0.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:44
+R45-PIN,reports,fitness/reports/20261212T020324Z-9a461f.json,4,"report identity, verdict and scalars match the history row",all subchecks match,all subchecks match,PASS,history.jsonl:45
+R45-INTEGRITY,reports,fitness/reports/20261212T020324Z-9a461f.json,9,"report split counts, rates, per-file statuses and failure sums are coherent",all subchecks match,all subchecks match,PASS,history.jsonl:45
+R-SET,reports,fitness/reports,0,"pinned report set equals the history report paths (no orphan, no gap)",45 reports / 45 run ids,45 reports / 45 run ids,PASS,fitness/reports/*.json vs history.jsonl report fields
+LR-RUN,latest_row,site/grind-data.js,1,latest_row.run_id,20261212T020324Z-9a461f,20261212T020324Z-9a461f,PASS,history.jsonl:45 (last accepted row)
+LR-DEV-PASS,latest_row,site/grind-data.js,1,latest_row.dev.pass,1280,1280,PASS,history.jsonl:45 (last accepted row)
+LR-DEV-TOTAL,latest_row,site/grind-data.js,1,latest_row.dev.total,1381,1381,PASS,history.jsonl:45 (last accepted row)
+LR-DEV-PCT,latest_row,site/grind-data.js,1,latest_row.dev.pct (two decimals),92.69,92.69,PASS,history.jsonl:45 (last accepted row)
+LR-HO-PASS,latest_row,site/grind-data.js,1,latest_row.held_out.pass,61,61,PASS,history.jsonl:45 (last accepted row)
+LR-HO-TOTAL,latest_row,site/grind-data.js,1,latest_row.held_out.total,61,61,PASS,history.jsonl:45 (last accepted row)
+LR-HO-PCT,latest_row,site/grind-data.js,1,latest_row.held_out.pct (two decimals),100.00,100.00,PASS,history.jsonl:45 (last accepted row)
+TL-COUNT,timeline,site/grind-data.js,1,timeline entries carrying a run reference,42 entries; 22 with run; 20 without run,42 entries; 22 with run; 20 without run,PASS,only run-bearing entries are row-reconcilable
+TL01-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"76/1,381 (5.50%)","76/1,381 (5.50%)",PASS,entry 1 (L2 baseline)
+T01-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261110T172440Z-3ea53d accepted=True,20261110T172440Z-3ea53d accepted=True,PASS,entry 1 (L2 baseline)
+T01-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-10,2026-11-10,PASS,20261110T172440Z-3ea53d
+T01-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,76/1381 (5.50%),76/1381 (5.50%),PASS,20261110T172440Z-3ea53d
+T01-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,0/61,0/61,PASS,20261110T172440Z-3ea53d
+T03-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261111T190621Z-0cb73c accepted=True,20261111T190621Z-0cb73c accepted=True,PASS,entry 3 (stage 2c)
+T03-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-11,2026-11-11,PASS,20261111T190621Z-0cb73c
+T03-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,109 (7.89%),109 (7.89%),PASS,20261111T190621Z-0cb73c
+T03-ARROW,timeline,site/grind-data.js,1,quoted Dev arrow endpoints match the row and its baseline,76 -> 109 (7.89%),76 -> 109 (7.89%),PASS,20261111T190621Z-0cb73c
+T06-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261111T222739Z-5681cd accepted=True,20261111T222739Z-5681cd accepted=True,PASS,entry 6 (stage 3d)
+T06-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-11,2026-11-11,PASS,20261111T222739Z-5681cd
+T06-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,734 (53.15%),734 (53.15%),PASS,20261111T222739Z-5681cd
+T06-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,48/61,48/61,PASS,20261111T222739Z-5681cd
+T06-ND-1,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,exports 110 -> 753,not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T08-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261112T180626Z-0359d4 accepted=True,20261112T180626Z-0359d4 accepted=True,PASS,entry 8 (stage 5)
+T08-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-12,2026-11-12,PASS,20261112T180626Z-0359d4
+T08-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,871 (63.07%),871 (63.07%),PASS,20261112T180626Z-0359d4
+T08-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,55/61,55/61,PASS,20261112T180626Z-0359d4
+T08-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261112T180626Z-0359d4 vs 20261111T222739Z-5681cd (dev parts)
+T08-ND-1,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,A/B 782 -> 926 passes,not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T09-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261112T191848Z-96c80f accepted=True,20261112T191848Z-96c80f accepted=True,PASS,entry 9 (stage 6)
+T09-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-12,2026-11-12,PASS,20261112T191848Z-96c80f
+T09-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,886 (64.16%),886 (64.16%),PASS,20261112T191848Z-96c80f
+T09-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,55/61,55/61,PASS,20261112T191848Z-96c80f
+T09-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261112T191848Z-96c80f vs 20261112T180626Z-0359d4 (dev parts)
+T09-ND-1,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,"A/B 1,011 -> 1,039 exports",not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T12-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261112T234237Z-80b284 accepted=True,20261112T234237Z-80b284 accepted=True,PASS,entry 12 (stage 9)
+T12-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-12,2026-11-12,PASS,20261112T234237Z-80b284
+T12-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,948 (68.65%),948 (68.65%),PASS,20261112T234237Z-80b284
+T12-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,55/61,55/61,PASS,20261112T234237Z-80b284
+T12-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261112T234237Z-80b284 vs 20261112T191848Z-96c80f (dev parts)
+T12-ND-1,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,"exports 1,039 -> 1,120 (+81)",not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T13-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261113T155028Z-1aac63 accepted=True,20261113T155028Z-1aac63 accepted=True,PASS,entry 13 (stage 10)
+T13-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-13,2026-11-13,PASS,20261113T155028Z-1aac63
+T13-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,952 (68.94%),952 (68.94%),PASS,20261113T155028Z-1aac63
+T13-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,55/61,55/61,PASS,20261113T155028Z-1aac63
+T13-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261113T155028Z-1aac63 vs 20261112T234237Z-80b284 (dev parts)
+T15-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261113T183024Z-071311 accepted=True,20261113T183024Z-071311 accepted=True,PASS,entry 15 (stage 12)
+T15-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-13,2026-11-13,PASS,20261113T183024Z-071311
+T15-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,964 (69.80%),964 (69.80%),PASS,20261113T183024Z-071311
+T15-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,55/61,55/61,PASS,20261113T183024Z-071311
+T15-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261113T183024Z-071311 vs 20261113T155028Z-1aac63 (dev parts)
+T15-ND-1,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,"exports 1,120 -> 1,132 (+12)",not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T16-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261113T210248Z-ec1b5d accepted=True,20261113T210248Z-ec1b5d accepted=True,PASS,entry 16 (stage 13)
+T16-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-13,2026-11-13,PASS,20261113T210248Z-ec1b5d
+T16-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1001 (72.48%),1001 (72.48%),PASS,20261113T210248Z-ec1b5d
+T16-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261113T210248Z-ec1b5d vs 20261113T183024Z-071311 (dev parts)
+T16-ND-1,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,"exports 1,132 -> 1,173 (+41)",not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T16-ND-2,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,"all 1,019 baseline passes byte-identical",not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T18-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261113T231506Z-c2ab64 accepted=True,20261113T231506Z-c2ab64 accepted=True,PASS,entry 18 (stage 15)
+T18-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-13,2026-11-13,PASS,20261113T231506Z-c2ab64
+T18-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1033 (74.80%),1033 (74.80%),PASS,20261113T231506Z-c2ab64
+T18-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,56/61,56/61,PASS,20261113T231506Z-c2ab64
+T18-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261113T231506Z-c2ab64 vs 20261113T210248Z-ec1b5d (dev parts)
+T18-ND-1,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,dup-pin-ALL (+24),not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T18-ND-2,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,unordered-triangle dedup (+8),not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+T18-ND-3,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,exactly 35 rows changed,not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+TL20-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,137/1,381 (82.40%)","1,137/1,381 (82.33%)",FAIL,entry 20 (post-v1.0)
+TL20-HO-ARITH,timeline,site/grind-data.js,1,quoted held-out count and percentage agree with each other,57/61 (93.44%),57/61 (93.44%),PASS,entry 20 (post-v1.0)
+TL23-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,146/1,375 (83.35%)","1,146/1,375 (83.35%)",PASS,entry 23 (marathon v3)
+TL23-HO-ARITH,timeline,site/grind-data.js,1,quoted held-out count and percentage agree with each other,57/61 (93.44%),57/61 (93.44%),PASS,entry 23 (marathon v3)
+TL28-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,247/1,381 (90.30%)","1,247/1,381 (90.30%)",PASS,entry 28 (W26)
+T28-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261125T161156Z-c85026 accepted=True,20261125T161156Z-c85026 accepted=True,PASS,entry 28 (W26)
+T28-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-11-25,2026-11-25,PASS,20261125T161156Z-c85026
+T28-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1247/1381 (90.30%),1247/1381 (90.30%),PASS,20261125T161156Z-c85026
+T28-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,57/61,57/61,PASS,20261125T161156Z-c85026
+T28-AB,timeline,site/grind-data.js,1,quoted fail->pass / pass->fail counts equal the per-part report delta,"80 fail->pass, 0 pass->fail","80 fail->pass, 0 pass->fail",PASS,20261125T161156Z-c85026 vs 20261124T125633Z-38c46d (dev parts)
+T28-ND-1,timeline,site/grind-data.js,1,timeline claim outside the history/report schema,80/80 Python==Rust summaries and PLY bytes,not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,"export/A-B/byte metric, no report field"
+TL32-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,266/1,381 (91.67%)","1,266/1,381 (91.67%)",PASS,entry 32 (full-XYZ see-body follow-up)
+TL32-HO-ARITH,timeline,site/grind-data.js,1,quoted held-out count and percentage agree with each other,61/61 (100%),61/61 (100.00%),PASS,entry 32 (full-XYZ see-body follow-up)
+T32-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261211T083831Z-5ec009 accepted=True,20261211T083831Z-5ec009 accepted=True,PASS,entry 32 (full-XYZ see-body follow-up)
+T32-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-11,2026-12-11,PASS,20261211T083831Z-5ec009
+T32-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1266/1381 (91.67%),1266/1381 (91.67%),PASS,20261211T083831Z-5ec009
+T32-HO,timeline,site/grind-data.js,1,quoted held-out pass/total/pct equals the referenced row,61/61 (100%),61/61 (100.00%),PASS,20261211T083831Z-5ec009
+T32-GAINS,timeline,site/grind-data.js,1,quoted Dev/held-out gains and losses equal the per-part report delta,"17 Dev gains, 4 held-out gains, 0 losses","17 Dev gains, 4 held-out gains, 0 losses",PASS,20261211T083831Z-5ec009 vs 20261129T192008Z-6b280b
+T32-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261211T083831Z-5ec009 vs 20261129T192008Z-6b280b (dev parts)
+TL33-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,267/1,381 (91.75%)","1,267/1,381 (91.75%)",PASS,entry 33 (E5 planar body)
+T33-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261211T213538Z-9079f6 accepted=True,20261211T213538Z-9079f6 accepted=True,PASS,entry 33 (E5 planar body)
+T33-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-11,2026-12-11,PASS,20261211T213538Z-9079f6
+T33-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1267/1381 (91.75%),1267/1381 (91.75%),PASS,20261211T213538Z-9079f6
+T33-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+1,+1,PASS,20261211T213538Z-9079f6 vs 20261211T083831Z-5ec009
+T33-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261211T213538Z-9079f6 vs 20261211T083831Z-5ec009 (dev parts)
+TL34-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,268/1,381 (91.82%)","1,268/1,381 (91.82%)",PASS,entry 34 (E5 multi-body planar law)
+T34-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261211T221938Z-514e45 accepted=True,20261211T221938Z-514e45 accepted=True,PASS,entry 34 (E5 multi-body planar law)
+T34-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-11,2026-12-11,PASS,20261211T221938Z-514e45
+T34-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1268/1381 (91.82%),1268/1381 (91.82%),PASS,20261211T221938Z-514e45
+T34-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+1,+1,PASS,20261211T221938Z-514e45 vs 20261211T213538Z-9079f6
+T34-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261211T221938Z-514e45 vs 20261211T213538Z-9079f6 (dev parts)
+TL35-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,270/1,381 (91.96%)","1,270/1,381 (91.96%)",PASS,entry 35 (E5 cylinder hole walls)
+T35-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261211T225523Z-234f8b accepted=True,20261211T225523Z-234f8b accepted=True,PASS,entry 35 (E5 cylinder hole walls)
+T35-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-11,2026-12-11,PASS,20261211T225523Z-234f8b
+T35-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1270/1381 (91.96%),1270/1381 (91.96%),PASS,20261211T225523Z-234f8b
+T35-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+2,+2,PASS,20261211T225523Z-234f8b vs 20261211T221938Z-514e45
+T35-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261211T225523Z-234f8b vs 20261211T221938Z-514e45 (dev parts)
+TL36-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,272/1,381 (92.11%)","1,272/1,381 (92.11%)",PASS,entry 36 (E5 pocket fillets (absolute cylinder phase))
+T36-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261211T232754Z-ea7c07 accepted=True,20261211T232754Z-ea7c07 accepted=True,PASS,entry 36 (E5 pocket fillets (absolute cylinder phase))
+T36-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-11,2026-12-11,PASS,20261211T232754Z-ea7c07
+T36-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1272/1381 (92.11%),1272/1381 (92.11%),PASS,20261211T232754Z-ea7c07
+T36-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+2,+2,PASS,20261211T232754Z-ea7c07 vs 20261211T225523Z-234f8b
+T36-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261211T232754Z-ea7c07 vs 20261211T225523Z-234f8b (dev parts)
+TL37-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,275/1,381 (92.32%)","1,275/1,381 (92.32%)",PASS,entry 37 (E5 cone faces (0xca) + arc-keyed cylinder rims)
+T37-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261212T000004Z-0bfab4 accepted=True,20261212T000004Z-0bfab4 accepted=True,PASS,entry 37 (E5 cone faces (0xca) + arc-keyed cylinder rims)
+T37-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-12,2026-12-12,PASS,20261212T000004Z-0bfab4
+T37-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1275/1381 (92.32%),1275/1381 (92.32%),PASS,20261212T000004Z-0bfab4
+T37-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+3,+3,PASS,20261212T000004Z-0bfab4 vs 20261211T232754Z-ea7c07
+T37-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261212T000004Z-0bfab4 vs 20261211T232754Z-ea7c07 (dev parts)
+TL38-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,276/1,381 (92.40%)","1,276/1,381 (92.40%)",PASS,entry 38 (E5 compact 90-byte plane form + Jack writer forms)
+T38-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261212T002047Z-17fe99 accepted=True,20261212T002047Z-17fe99 accepted=True,PASS,entry 38 (E5 compact 90-byte plane form + Jack writer forms)
+T38-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-12,2026-12-12,PASS,20261212T002047Z-17fe99
+T38-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1276/1381 (92.40%),1276/1381 (92.40%),PASS,20261212T002047Z-17fe99
+T38-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+1,+1,PASS,20261212T002047Z-17fe99 vs 20261212T000004Z-0bfab4
+T38-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261212T002047Z-17fe99 vs 20261212T000004Z-0bfab4 (dev parts)
+TL39-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,277/1,381 (92.47%)","1,277/1,381 (92.47%)",PASS,entry 39 (E5 remaining plane forms (98/106/114/122 B) + dual-parameter guard)
+T39-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261212T003327Z-00bbf7 accepted=True,20261212T003327Z-00bbf7 accepted=True,PASS,entry 39 (E5 remaining plane forms (98/106/114/122 B) + dual-parameter guard)
+T39-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-12,2026-12-12,PASS,20261212T003327Z-00bbf7
+T39-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1277/1381 (92.47%),1277/1381 (92.47%),PASS,20261212T003327Z-00bbf7
+T39-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+1,+1,PASS,20261212T003327Z-00bbf7 vs 20261212T002047Z-17fe99
+T39-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261212T003327Z-00bbf7 vs 20261212T002047Z-17fe99 (dev parts)
+TL40-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,278/1,381 (92.54%)","1,278/1,381 (92.54%)",PASS,entry 40 (E5 Jack_Branch_3 (arc phase law + solver rounding + split strips + simple plane loops))
+T40-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261212T010808Z-6cd6c4 accepted=True,20261212T010808Z-6cd6c4 accepted=True,PASS,entry 40 (E5 Jack_Branch_3 (arc phase law + solver rounding + split strips + simple plane loops))
+T40-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-12,2026-12-12,PASS,20261212T010808Z-6cd6c4
+T40-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1278/1381 (92.54%),1278/1381 (92.54%),PASS,20261212T010808Z-6cd6c4
+T40-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+1,+1,PASS,20261212T010808Z-6cd6c4 vs 20261212T003327Z-00bbf7
+T40-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261212T010808Z-6cd6c4 vs 20261212T003327Z-00bbf7 (dev parts)
+TL41-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,279/1,381 (92.61%)","1,279/1,381 (92.61%)",PASS,entry 41 (E5 spline and cosine p-curves (0xa0/0x9b))
+T41-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261212T014109Z-3001e0 accepted=True,20261212T014109Z-3001e0 accepted=True,PASS,entry 41 (E5 spline and cosine p-curves (0xa0/0x9b))
+T41-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-12,2026-12-12,PASS,20261212T014109Z-3001e0
+T41-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1279/1381 (92.61%),1279/1381 (92.61%),PASS,20261212T014109Z-3001e0
+T41-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+1,+1,PASS,20261212T014109Z-3001e0 vs 20261212T010808Z-6cd6c4
+T41-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261212T014109Z-3001e0 vs 20261212T010808Z-6cd6c4 (dev parts)
+TL42-DEV-ARITH,timeline,site/grind-data.js,1,quoted Dev count and percentage agree with each other,"1,280/1,381 (92.69%)","1,280/1,381 (92.69%)",PASS,entry 42 (E5 ellipse + extruded surfaces (0x98/0xd2))
+T42-RUN,timeline,site/grind-data.js,1,timeline run id names a committed accepted row,20261212T020324Z-9a461f accepted=True,20261212T020324Z-9a461f accepted=True,PASS,entry 42 (E5 ellipse + extruded surfaces (0x98/0xd2))
+T42-DATE,timeline,site/grind-data.js,1,timeline date matches the report timestamp,2026-12-12,2026-12-12,PASS,20261212T020324Z-9a461f
+T42-DEV,timeline,site/grind-data.js,1,quoted Dev pass/total/pct equals the referenced row,1280/1381 (92.69%),1280/1381 (92.69%),PASS,20261212T020324Z-9a461f
+T42-DELTA,timeline,site/grind-data.js,1,quoted Dev increment equals the row's Dev pass delta,+1,+1,PASS,20261212T020324Z-9a461f vs 20261212T014109Z-3001e0
+T42-LOSS,timeline,site/grind-data.js,1,quoted zero-loss claim equals the per-part report delta,losses=0,losses=0,PASS,20261212T020324Z-9a461f vs 20261212T014109Z-3001e0 (dev parts)
+TS-ROWS,tests,tests/test_fitness_history.py,173,history row count pinned by the test,45,45,PASS,
+TS-PRE58,tests,tests/test_fitness_history.py,177,first 14 rows carry L3=null,14/14,14/14,PASS,
+TS-POST58,tests,tests/test_fitness_history.py,178,rows 15..45 carry a non-null L3 block,31/31,31/31,PASS,
+TS-LAST-RUN,tests,tests/test_fitness_history.py,72,LAST_ACCEPTED_RUN_ID equals the last accepted committed row,20261212T020324Z-9a461f,20261212T020324Z-9a461f,PASS,
+TS-LAST-ACCEPTED,tests,tests/test_fitness_history.py,185,last accepted row is accepted,True,True,PASS,
+TS-LAST-REASON,tests,tests/test_fitness_history.py,187,last accepted row's no_regret reason,L2 dev rose with L1 dev flat,L2 dev rose with L1 dev flat,PASS,
+TS-LAST-DEVROSE,tests,tests/test_fitness_history.py,188,last accepted row's dev_rose flag,True,True,PASS,
+TS-LAST-HOFELL,tests,tests/test_fitness_history.py,189,last accepted row's held_out_fell flag,False,False,PASS,
+TS-L3-COUNTS,tests,tests/test_fitness_history.py,192,last accepted row's L3 resolved/total,23/23,23/23,PASS,
+TS-L3-BLOCK,tests,tests/test_fitness_history.py,58,L3_BLOCK constant equals the last accepted row's L3 block,"{""by_outcome"":{""candidate"":0,""decoded"":14,""documented-negative"":3,""documented-open"":6,""pending-merge"":0},""resolved"":23,""total"":23}","{""by_outcome"":{""candidate"":0,""decoded"":14,""documented-negative"":3,""documented-open"":6,""pending-merge"":0},""resolved"":23,""total"":23}",PASS,
+TS-L1-TILE,tests,tests/test_site_numbers.py,122,L1 tile value/detail quoted from the last accepted row,"99.66|1,745 / 1,751 files · held-out 73/73","99.66|1,745 / 1,751 files · held-out 73/73",PASS,
+TS-L2HO-TILE,tests,tests/test_site_numbers.py,134,L2 held-out tile value/detail quoted from the last accepted row,"100.00|61 / 61 parts · one repository (Guilherme115/Motor-V6, R20/R21) · no regression","100.00|61 / 61 parts · one repository (Guilherme115/Motor-V6, R20/R21) · no regression",PASS,
+TS-L2DEV-TILE,tests,tests/test_site_numbers.py,149,L2 Dev tile value/detail quoted from the last accepted row,"92.69|1,280 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%","92.69|1,280 / 1,381 parts · non-empty mesh · bar 74.80% (2026-11-13), original 80%",PASS,
+TS-L3-PILL,tests,tests/test_site_numbers.py,215,L3 pill quotes the row's decoded/negative/open split,present,present,PASS,
+TS-L3-SUPPORT,tests,tests/test_site_numbers.py,215,L3 support paragraph quotes every row outcome and no percentage,all subchecks match,all subchecks match,PASS,
+TS-LEGEND,tests,tests/test_site_numbers.py,249,L2 chart legend names the original bar and the 2026-11-13 re-adjustment,present,present,PASS,
+TS-NO-CURRENT-BAR,tests,tests/test_site_numbers.py,262,the current rate is not printed as a bar,absent,absent,PASS,
+TS-POPULATIONS,tests,tests/test_site_numbers.py,267,roadmap/legend population labels quote the row totals,True|True,True|True,PASS,
+TS-PCT-SET,tests,tests/test_site_numbers.py,279,every static percentage on the index is a current-row scalar,"100.00,92.69,99.66","100.00,92.69,99.66",PASS,displayed <= known
+TS-GRIND-HEADLINE,tests,tests/test_site_numbers.py,304,grind headline quotes the last accepted L2 Dev rate (the only field the test pins),92.69,92.69,PASS,
+SITE-GRIND-RUN,site,site/grind.html,22,grind headline names the latest accepted run,20261212T003327Z-00bbf7,20261212T020324Z-9a461f,FAIL,checked against history.jsonl:45
+SITE-GRIND-DEV,site,site/grind.html,22,grind headline quotes the latest Dev pass/total,"1,277/1,381","1,280/1,381",FAIL,dev part of the same sentence
+SITE-GRIND-PCT,site,site/grind.html,22,grind headline percentage equals the latest row,92.69,92.69,PASS,
+SITE-GRIND-HO,site,site/grind.html,22,grind headline quotes the latest held-out pass/total,61/61,61/61,PASS,
+SITE-GRIND-GAINS,site,site/grind.html,22,grind headline's cumulative gains since the 2026-11-29 run,"28 Dev gains, 4 held-out gains, 0 losses","31 Dev gains, 4 held-out gains, 0 losses",FAIL,20261212T020324Z-9a461f vs 20261129T192008Z-6b280b
+SITE-GRIND-INTERNAL,site,site/grind.html,22,the headline's count and percentage agree with each other,"1,277/1,381 = 92.47%",92.69%,FAIL,"1,277/1,381 = 92.47%, printed 92.69%"
+SITE-INDEX-L2TABLE,site,site/index.html,102,L2 quality table label exists and its class counts partition that run's Dev parts,"20261212T003327Z-00bbf7; total=1,381; pass=1,277","20261212T003327Z-00bbf7; total=1,381; pass=1,277",PASS,"explicitly labeled snapshot (00bbf7), not the current row (9a461f)"
+ADJ-CENSUS,adjacent,site/grind-data.js,1,"baseline census families sum to the 1,442-part population",1442,1442,PASS,
+ADJ-FAILCLOSED,adjacent,site/grind-data.js,1,fail-closed family counts sum to the quoted 269,269,269,PASS,
+ADJ-EXPORTED,adjacent,site/grind-data.js,1,exported-but-failing family counts sum to the quoted 117,117,117,PASS,
+ADJ-TOTAL,adjacent,site/grind-data.js,1,386 = stage-13 dev failures + held-out failures,386,386,PASS,dev 380 + held-out 6
+ADJ-FAILCLOSED-REPORT,adjacent,site/grind-data.js,1,269 fail-closed = stage-13 report error classes over both splits,269,269,PASS,
+ADJ-EXPORTED-REPORT,adjacent,site/grind-data.js,1,117 exported-but-failing = stage-13 report failed checks over both splits,117,117,PASS,
+ADJ-MARATHON-DEV,adjacent,site/grind-data.js,1,marathon Dev pass/total/pct match the 2026-11-24 accepted row,1167/1381 (84.5%),1167/1381 (84.5%),PASS,
+ADJ-MARATHON-HO,adjacent,site/grind-data.js,1,marathon held-out pass/total/pct match the 2026-11-24 accepted row,57/61 (93.44%),57/61 (93.44%),PASS,
+ADJ-W26-DEV,adjacent,site/grind-data.js,1,W26 Dev pass/total/pct match the accepted c85026 row,1247/1381 (90.3%),1247/1381 (90.3%),PASS,
+ADJ-W26-HO,adjacent,site/grind-data.js,1,W26 held-out pass/total/pct match the accepted c85026 row,57/61 (93.44%),57/61 (93.44%),PASS,
+ADJ-W26-FAILSPLIT,adjacent,site/grind-data.js,1,W26's 105 empty-mesh + 19 missing-store + 10 empty-store = its 134 failures,105+19+10=134,105+19+10=134,PASS,report c85026 dev failures=134
+ADJ-W26-TRIANGLES,adjacent,site/grind-data.js,1,"W26's 31,887 new triangles equal the report triangle-count delta","31,887","31,887",PASS,"c85026 9,690,411 - 38c46d 9,658,524"
+ADJ-W26-CLOSED,adjacent,site/grind-data.js,1,W26's 23 closed among the 80 gained Dev parts,23,23,PASS,80 gains vs 38c46d
+ADJ-OPEN-RATE,adjacent,site/grind-data.js,1,"W26 open-rate 1,413/1,442 rounds to 97.99% and its classes sum to 1,442","1,413/1,442 = 97.99%; 1,304+109+29 = 1,442","1,413/1,442 = 97.99%; 1,304+109+29 = 1,442",PASS,
+ADJ-ND-1,adjacent,site/grind-data.js,1,adjacent claim outside the history/report schema,"1,203 pass->pass, 21 fail->pass, 0 pass->fail against cf1e158",not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,external snapshot or commit-level A/B
+ADJ-ND-2,adjacent,site/grind-data.js,1,adjacent claim outside the history/report schema,"Submarino 742/757 and its 20 fail->pass, 0 pass->fail",not carried by fitness/history.jsonl or fitness/reports,NOT_DERIVABLE,external snapshot or commit-level A/B

@@ -1,0 +1,3 @@
+rank,lever,faces_addressable,faces_remaining,oracle_faces_represented_after_recovery,remaining_face_fraction,ticket_cross_reference,attribution_limit
+1,missing_solid_export,420361,8209,434459,0.01854437185,dyn-126 no-closed-shell; dyn-128 edge-spline-exceeded; dyn-134 unfitted-faces,ticket cohorts are exporter failure classes; no committed TR-1700 product-to-failure join
+2,paired_solid_mismatch,8209,420361,22307,0.9496078325,dyn-130 phase-2 matcher/pose follow-up,face cause is exact globally; affected solid count and per-STEP cause split are unavailable

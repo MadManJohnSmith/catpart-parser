@@ -1,0 +1,11 @@
+step_file,oracle_solids,solids_paired,solids_unpaired_missing_export,oracle_faces,faces_matched_halfcyl,faces_unmatched,unmatched_face_fraction
+BW-Flooding-compartment-sup,276,0,276,8547,0,8547,1
+BW-section-bow,580,8,572,10018,187,9831,0.9813335995
+MD-Compart-02A-mtu,3828,196,3632,58206,546,57660,0.9906195238
+MD-Control-power-room,2857,393,2464,73468,3358,70110,0.9542930255
+MD-MTU-16V-652-MB81,1093,100,993,68319,653,67666,0.9904418976
+MD-Medio-Stern,10995,1381,9614,196231,9264,186967,0.9527903338
+MD-swbd-panel-0A1w,647,27,620,16510,84,16426,0.9949121744
+VM-vela-Mast,263,2,261,8222,2,8220,0.9997567502
+submarine-Tr-1700-S42-vela-Mast,155,2,153,3147,4,3143,0.9987289482
+TOTAL,20694,2109,18585,442668,14098,428570,0.9681522044

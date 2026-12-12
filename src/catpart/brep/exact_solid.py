@@ -169,6 +169,16 @@ ANALYTIC_EDGE_TOLERANCE_MM = 5.0e-5
 #: B-spline stays this close to both analytic surfaces.
 SPLINE_SURFACE_TOLERANCE_MM = 5.0e-5
 
+#: A ``CIRCLE``/``ELLIPSE`` edge must pass through both of its declared
+#: ``VERTEX_POINT``s within this distance.  The STEP reader trims a conic
+#: by projecting the edge vertices onto it; when the conic misses a
+#: vertex, the two pcurve ends at that corner disagree and the kernel
+#: reads the wire as open/self-intersecting even though the emitted
+#: ``EDGE_LOOP`` is closed.  This is an anchoring test on the emitted
+#: curve, not a metric tolerance: the fallback is the projected B-spline
+#: that interpolates the *same* vertices, so no rule-3 budget moves.
+ANALYTIC_EDGE_ANCHOR_TOLERANCE_MM = 1.0e-6
+
 #: Fallback bound for a projected spline whose *tight* bound cannot be
 #: met.  It never exceeds the rule-3 vertex-fidelity budget (``1e-3 mm``)
 #: and is used only after the tight attempt failed, so every currently
@@ -1053,14 +1063,31 @@ class EdgeCurveGeometry:
     max_deviation_mm: float = 0.0
 
 
-def _project_to_intersection(
+def _projection_residual(
+    point: Point,
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+) -> tuple[float, Point, Point, Point, Point]:
+    """Residual and gradients of ``point`` against both joined surfaces."""
+    value_a, gradient_a = _signed_distance_gradient(surface_a, point)
+    value_b, gradient_b = _signed_distance_gradient(surface_b, point)
+    return max(abs(value_a), abs(value_b)), gradient_a, gradient_b, value_a, value_b
+
+
+def _project_to_intersection_legacy(
     point: Sequence[float],
     surface_a: FaceSurface,
     surface_b: FaceSurface,
     *,
-    tolerance_mm: float = SPLINE_SURFACE_TOLERANCE_MM,
+    tolerance_mm: float,
 ) -> Point:
-    """Project ``point`` onto ``S1 cap S2`` with min-norm Newton steps."""
+    """The pre-D1 unbounded Newton projection, kept as a last resort.
+
+    D1 adds a step cap and a strict-decrease line search.  Edges that
+    already converted under the old trajectory must keep converting, so
+    when the robust corrector cannot reach the tolerance the legacy
+    corrector gets the original point and the original budget.
+    """
     current = _point(point)
     for _ in range(80):
         value_a, gradient_a = _signed_distance_gradient(surface_a, current)
@@ -1105,6 +1132,143 @@ def _project_to_intersection(
             "edge-spline-exceeded",
             f"Newton projection to the surface intersection stalled at "
             f"({value_a:.6g}, {value_b:.6g}) mm",
+        )
+    return current
+
+
+def _project_to_intersection(
+    point: Sequence[float],
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    *,
+    tolerance_mm: float = SPLINE_SURFACE_TOLERANCE_MM,
+    seed: Sequence[float] | None = None,
+    trust_radius_mm: float | None = None,
+) -> Point:
+    """Project ``point`` onto ``S1 cap S2`` with a damped, backtracked Newton.
+
+    The Newton step is the min-norm solution of the two signed-distance
+    equations.  A step is accepted only when it strictly decreases
+    ``max(|f_a|, |f_b|)``: the full step first, then up to eight halvings,
+    then a Levenberg-damped step.  ``trust_radius_mm`` bounds one step by
+    the local chain scale so a projection cannot jump to a different
+    intersection branch.  ``seed`` allows continuation along a chain: the
+    caller passes the previous projected point plus the raw displacement,
+    and the corrector stays in that branch.
+    """
+    current = _point(seed if seed is not None else point)
+    for _ in range(80):
+        try:
+            residual, gradient_a, gradient_b, value_a, value_b = (
+                _projection_residual(current, surface_a, surface_b)
+            )
+        except ExactSolidError:
+            raise
+        if not (
+            math.isfinite(residual)
+            and math.isfinite(value_a)
+            and math.isfinite(value_b)
+            and all(math.isfinite(component) for component in gradient_a)
+            and all(math.isfinite(component) for component in gradient_b)
+        ):
+            break
+        if residual <= 1e-13:
+            return current
+        values = [value_a, value_b]
+        rows = [gradient_a, gradient_b]
+        damping = 1e-15
+        multiplier: tuple[float, float] | None = None
+        for _attempt in range(12):
+            multiplier = _solve_2x2(rows, values, damping)
+            if multiplier is not None:
+                break
+            damping = max(damping * 100.0, 1e-30)
+        if multiplier is None:
+            break
+        accepted = False
+        step: Point = (0.0, 0.0, 0.0)
+        # A full step, then backtracking halvings: accept only a strict
+        # residual decrease.  A good edge takes the full step exactly as
+        # before, so already-converging projections are unchanged.
+        for _halving in range(9):
+            candidate = (
+                -(gradient_a[0] * multiplier[0] + gradient_b[0] * multiplier[1]),
+                -(gradient_a[1] * multiplier[0] + gradient_b[1] * multiplier[1]),
+                -(gradient_a[2] * multiplier[0] + gradient_b[2] * multiplier[1]),
+            )
+            length = _norm(candidate)
+            if trust_radius_mm is not None and length > trust_radius_mm:
+                candidate = _scale(candidate, trust_radius_mm / length)
+            trial = _add(current, candidate)
+            if not all(math.isfinite(component) for component in trial):
+                break
+            trial_residual, *_ = _projection_residual(
+                trial, surface_a, surface_b
+            )
+            if trial_residual < residual:
+                current = trial
+                step = candidate
+                accepted = True
+                break
+            multiplier = (0.5 * multiplier[0], 0.5 * multiplier[1])
+        if not accepted:
+            # The undamped min-norm step cannot descend; take a damped
+            # Gauss-Newton/Levenberg step before giving up.
+            for lambda_mm in (1e-6, 1e-4, 1e-2, 1.0, 1e2):
+                multiplier = _solve_2x2(rows, values, lambda_mm)
+                if multiplier is None:
+                    continue
+                candidate = (
+                    -(gradient_a[0] * multiplier[0] + gradient_b[0] * multiplier[1]),
+                    -(gradient_a[1] * multiplier[0] + gradient_b[1] * multiplier[1]),
+                    -(gradient_a[2] * multiplier[0] + gradient_b[2] * multiplier[1]),
+                )
+                length = _norm(candidate)
+                if trust_radius_mm is not None and length > trust_radius_mm:
+                    candidate = _scale(candidate, trust_radius_mm / length)
+                trial = _add(current, candidate)
+                if not all(math.isfinite(component) for component in trial):
+                    continue
+                trial_residual, *_ = _projection_residual(
+                    trial, surface_a, surface_b
+                )
+                if trial_residual < residual:
+                    current = trial
+                    step = candidate
+                    accepted = True
+                    break
+        if not accepted:
+            break
+        if _norm(step) <= 1e-15:
+            break
+    value_a, _ = _signed_distance_gradient(surface_a, current)
+    value_b, _ = _signed_distance_gradient(surface_b, current)
+    if not (
+        all(math.isfinite(component) for component in current)
+        and math.isfinite(value_a)
+        and math.isfinite(value_b)
+    ):
+        try:
+            return _project_to_intersection_legacy(
+                point, surface_a, surface_b, tolerance_mm=tolerance_mm
+            )
+        except ExactSolidError:
+            raise ExactSolidError(
+                "edge-spline-exceeded",
+                "Newton projection to the surface intersection diverged",
+            ) from None
+    if max(abs(value_a), abs(value_b)) > tolerance_mm:
+        try:
+            return _project_to_intersection_legacy(
+                point, surface_a, surface_b, tolerance_mm=tolerance_mm
+            )
+        except ExactSolidError:
+            pass
+        raise ExactSolidError(
+            "edge-spline-exceeded",
+            f"Newton projection to the surface intersection stalled at "
+            f"({value_a:.6g}, {value_b:.6g}) mm (residual "
+            f"{max(abs(value_a), abs(value_b)):.6g} mm)",
         )
     return current
 
@@ -1356,6 +1520,250 @@ def _interpolating_curve(
         )
 
 
+def _spline_knots_for_controls(
+    parameters: Sequence[float], control_count: int, degree: int
+) -> list[float]:
+    """Clamped knots for a least-squares fit with ``control_count`` poles.
+
+    The internal knots follow the data density, with a minimum gap so a
+    cluster of adaptive samples cannot collapse a knot span into the
+    ill-conditioned regime the least-squares fallback exists to avoid.
+    """
+    count = len(parameters)
+    if control_count >= count:
+        return _spline_knots(parameters, degree)
+    selected = [
+        parameters[min(count - 1, round(index * (count - 1) / (control_count - 1)))]
+        for index in range(control_count)
+    ]
+    minimum_gap = 1e-3 / max(control_count - 1, 1)
+    for index in range(1, control_count):
+        if selected[index] <= selected[index - 1] + minimum_gap:
+            selected[index] = selected[index - 1] + minimum_gap
+    if selected[-1] > 1.0:
+        selected = [value / selected[-1] for value in selected]
+    return _spline_knots(selected, degree)
+
+
+def _least_squares_spline(
+    points: Sequence[Point],
+    control_count: int,
+    degree: int = 3,
+    parameters: Sequence[float] | None = None,
+) -> tuple[tuple[Point, ...], tuple[float, ...], int] | None:
+    """Oversampled least-squares cubic B-spline fit of ``points``.
+
+    ``control_count`` is kept below the data count, so the normal
+    equations stay overdetermined even when consecutive chord
+    parameters are nearly duplicated; that is what stops the
+    interpolation solve from oscillating.  A tiny diagonal damping is
+    added only when the banded solve is singular.
+    """
+    count = len(points)
+    poles = max(degree + 1, min(control_count, count))
+    if parameters is None:
+        parameters = _chord_parameters(points)
+    knots = _spline_knots_for_controls(parameters, poles, degree)
+    rows: list[dict[int, float]] = [{} for _ in range(poles)]
+    rhs = [[0.0] * poles for _ in range(3)]
+    for point, parameter in zip(points, parameters):
+        span = _find_span(poles, degree, parameter, knots)
+        basis = _basis_functions(span, parameter, degree, knots)
+        indices = [span - degree + offset for offset in range(degree + 1)]
+        for left, value_left in zip(indices, basis):
+            if value_left == 0.0:
+                continue
+            for right, value_right in zip(indices, basis):
+                if value_right == 0.0:
+                    continue
+                rows[left][right] = (
+                    rows[left].get(right, 0.0) + value_left * value_right
+                )
+            for component in range(3):
+                rhs[component][left] += value_left * point[component]
+    trace = sum(rows[index].get(index, 0.0) for index in range(poles))
+    for scale in (1e-14, 1e-10, 1e-6, 1e-2):
+        regularized = [dict(row) for row in rows]
+        damping = max(1e-18, scale * trace / poles)
+        for index in range(poles):
+            regularized[index][index] = (
+                regularized[index].get(index, 0.0) + damping
+            )
+        solution = _solve_banded(regularized, rhs, degree)
+        if solution is not None:
+            return (
+                tuple((row[0], row[1], row[2]) for row in solution),
+                tuple(knots),
+                poles,
+            )
+    return None
+
+
+def _spline_segment_deviations(
+    control: Sequence[Point],
+    knots: Sequence[float],
+    parameters: Sequence[float],
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+) -> list[tuple[int, float, float]]:
+    """``(segment, worst_mm, parameter_of_worst)`` for every chord span."""
+    deviations: list[tuple[int, float, float]] = []
+    for segment in range(len(parameters) - 1):
+        start = parameters[segment]
+        span = parameters[segment + 1] - start
+        worst = 0.0
+        worst_parameter = start + 0.5 * span
+        for fraction in (0.2, 0.4, 0.6, 0.8):
+            parameter = start + fraction * span
+            sample = _evaluate_spline(control, 3, knots, parameter)
+            deviation = max(
+                _surface_distance(sample, surface_a),
+                _surface_distance(sample, surface_b),
+            )
+            if deviation > worst:
+                worst = deviation
+                worst_parameter = parameter
+        deviations.append((segment, worst, worst_parameter))
+    return deviations
+
+
+def _adaptive_interpolation_refit(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    cleaned: list[Point],
+    tolerance: float,
+) -> tuple[tuple[Point, ...], tuple[float, ...], float] | None:
+    """D2.1/D2.2/D2.5: worst-k, history and max-deviation insertion.
+
+    A second interpolating pass that differs from the legacy loop in the
+    three places the census showed it wastes its ten passes: it inserts
+    only the worst ``k`` spans, inserts at the parameter of maximum
+    deviation (not the span midpoint), and stops inserting when the
+    error stops halving.  It never accepts a curve above ``tolerance``.
+    """
+    history: list[float] = []
+    for _pass in range(20):
+        parameters = _chord_parameters(cleaned)
+        control, knots = _interpolate_spline(cleaned, 3)
+        deviations = _spline_segment_deviations(
+            control, knots, parameters, surface_a, surface_b
+        )
+        worst = max((value for _segment, value, _t in deviations), default=0.0)
+        if worst <= tolerance:
+            return control, knots, worst
+        improved = len(history) < 1 or worst < history[-1]
+        stalled = len(history) >= 2 and worst > 0.5 * history[-2]
+        history.append(worst)
+        if stalled and not improved:
+            # The interpolation cannot make progress with more data;
+            # hand over to the least-squares refit instead of spending
+            # the remaining passes on the same oscillation.
+            break
+        if len(cleaned) + 1 > _SPLINE_MAX_DATA_POINTS:
+            break
+        scored: list[tuple[float, int, float]] = []
+        for segment, deviation, parameter in deviations:
+            if deviation <= tolerance:
+                continue
+            chord = _norm(_sub(cleaned[segment + 1], cleaned[segment]))
+            score = deviation / max(chord, 1e-12)
+            scored.append((score, segment, parameter))
+        if not scored:
+            break
+        scored.sort(reverse=True)
+        budget = max(1, len(cleaned) // 8)
+        insertions: list[tuple[int, Point]] = []
+        for _score, segment, parameter in scored[:budget]:
+            raw = _evaluate_spline(control, 3, knots, parameter)
+            left = cleaned[segment]
+            right = cleaned[segment + 1]
+            chord = _norm(_sub(right, left))
+            _value, gradient_a, gradient_b, _a, _b = _projection_residual(
+                left, surface_a, surface_b
+            )
+            tangent = _unit(_cross(gradient_a, gradient_b))
+            seed = raw
+            if tangent is not None:
+                if _dot(tangent, _sub(right, left)) < 0.0:
+                    tangent = _scale(tangent, -1.0)
+                seed = _add(left, _scale(tangent, 0.5 * chord))
+            try:
+                refined = _project_to_intersection(
+                    raw,
+                    surface_a,
+                    surface_b,
+                    tolerance_mm=tolerance,
+                    seed=seed,
+                    trust_radius_mm=max(
+                        0.75 * chord, surface_a.max_mm, surface_b.max_mm
+                    ),
+                )
+            except ExactSolidError:
+                continue
+            minimum_gap = max(1e-7, 1e-6 * chord)
+            if (
+                _norm(_sub(refined, left)) <= minimum_gap
+                or _norm(_sub(refined, right)) <= minimum_gap
+            ):
+                continue
+            insertions.append((segment + 1, refined))
+        if not insertions:
+            break
+        for position, point in reversed(insertions):
+            cleaned.insert(position, point)
+    return None
+
+
+def _adaptive_projected_spline(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    points: Sequence[Point],
+    tolerance: float,
+) -> tuple[tuple[Point, ...], tuple[float, ...], float] | None:
+    """D2 adaptive fallback: worst-k interpolation, then oversampled LS.
+
+    Runs only after the legacy interpolating refit gave up, so every
+    edge that already converted keeps its exact geometry.  The
+    least-squares arm keeps at least one more sample than control poles
+    and stops at the hard ``_SPLINE_MAX_DATA_POINTS`` resource cap.
+    """
+    cleaned = list(points)
+    if len(cleaned) < 4:
+        return None
+    interpolated = _adaptive_interpolation_refit(
+        surface_a, surface_b, cleaned, tolerance
+    )
+    if interpolated is not None:
+        return interpolated
+    if not 4 <= len(cleaned) <= _SPLINE_MAX_DATA_POINTS:
+        return None
+    parameters = _chord_parameters(cleaned)
+    counts = sorted(
+        {
+            max(4, min(len(cleaned) - 1, count))
+            for count in (
+                len(cleaned) // 2,
+                (3 * len(cleaned)) // 4,
+                len(cleaned) - 1,
+            )
+        }
+    )
+    for control_count in counts:
+        fitted = _least_squares_spline(
+            cleaned, control_count, 3, parameters=parameters
+        )
+        if fitted is None:
+            continue
+        control, knots, _poles = fitted
+        deviations = _spline_segment_deviations(
+            control, knots, parameters, surface_a, surface_b
+        )
+        worst = max((value for _segment, value, _t in deviations), default=0.0)
+        if worst <= tolerance:
+            return control, knots, worst
+    return None
+
+
 def _interpolating_curve_impl(
     surface_a: FaceSurface,
     surface_b: FaceSurface,
@@ -1368,17 +1776,46 @@ def _interpolating_curve_impl(
     """One projected-spline attempt at a fixed surface-distance bound."""
     closed = _norm(_sub(v_start, v_end)) <= 1e-9
     projected: list[Point] = []
+    previous_raw: Point | None = None
+    previous_projected: Point | None = None
     for position, point in enumerate(chain_points):
+        raw = _point(point)
         if position == 0:
             projected.append(v_start)
         elif position == len(chain_points) - 1:
             projected.append(v_end)
         else:
-            projected.append(
-                _project_to_intersection(
-                    point, surface_a, surface_b, tolerance_mm=tolerance
+            try:
+                projected.append(
+                    _project_to_intersection(
+                        raw, surface_a, surface_b, tolerance_mm=tolerance
+                    )
                 )
-            )
+            except ExactSolidError:
+                if previous_raw is None or previous_projected is None:
+                    raise
+                # Continuation: the corrector starts from the previous
+                # projected point plus the raw chain displacement, so it
+                # stays on the same intersection branch instead of
+                # re-solving from a point that may sit near another one.
+                seed = _add(previous_projected, _sub(raw, previous_raw))
+                trust = max(
+                    _norm(_sub(raw, previous_raw)),
+                    surface_a.max_mm,
+                    surface_b.max_mm,
+                )
+                projected.append(
+                    _project_to_intersection(
+                        raw,
+                        surface_a,
+                        surface_b,
+                        tolerance_mm=tolerance,
+                        seed=seed,
+                        trust_radius_mm=trust,
+                    )
+                )
+        previous_raw = raw
+        previous_projected = projected[-1]
     # Collapse consecutive duplicates while preserving the exact endpoints.
     cleaned: list[Point] = [projected[0]]
     for point in projected[1:]:
@@ -1388,78 +1825,116 @@ def _interpolating_curve_impl(
             cleaned.append(point)
     while len(cleaned) < 4:
         left, right = cleaned[0], cleaned[1]
-        middle = _project_to_intersection(
-            _scale(_add(left, right), 0.5),
-            surface_a,
-            surface_b,
-            tolerance_mm=tolerance,
-        )
+        segment_length = _norm(_sub(right, left))
+        raw = _scale(_add(left, right), 0.5)
+        trust = max(segment_length, surface_a.max_mm, surface_b.max_mm)
+        try:
+            middle = _project_to_intersection(
+                raw, surface_a, surface_b, tolerance_mm=tolerance
+            )
+        except ExactSolidError:
+            middle = _project_to_intersection(
+                raw,
+                surface_a,
+                surface_b,
+                tolerance_mm=tolerance,
+                trust_radius_mm=trust,
+            )
         cleaned.insert(1, middle)
     control: tuple[Point, ...] = ()
     knots: tuple[float, ...] = ()
-    parameters: list[float] = []
-    for _ in range(10):
-        parameters = _chord_parameters(cleaned)
-        control, knots = _interpolate_spline(cleaned, 3)
-        worst = 0.0
-        flagged: list[int] = []
-        for segment in range(len(cleaned) - 1):
-            segment_worst = 0.0
-            for fraction in (0.25, 0.5, 0.75):
-                parameter = parameters[segment] + fraction * (
-                    parameters[segment + 1] - parameters[segment]
+    worst = 0.0
+    initial_cleaned = list(cleaned)
+    try:
+        parameters: list[float] = []
+        for _ in range(10):
+            parameters = _chord_parameters(cleaned)
+            control, knots = _interpolate_spline(cleaned, 3)
+            worst = 0.0
+            flagged: list[int] = []
+            for segment in range(len(cleaned) - 1):
+                segment_worst = 0.0
+                for fraction in (0.25, 0.5, 0.75):
+                    parameter = parameters[segment] + fraction * (
+                        parameters[segment + 1] - parameters[segment]
+                    )
+                    sample = _evaluate_spline(control, 3, knots, parameter)
+                    deviation = max(
+                        _surface_distance(sample, surface_a),
+                        _surface_distance(sample, surface_b),
+                    )
+                    segment_worst = max(segment_worst, deviation)
+                worst = max(worst, segment_worst)
+                if segment_worst > tolerance:
+                    flagged.append(segment)
+            if worst <= tolerance:
+                break
+            if (
+                not flagged
+                or len(cleaned) + len(flagged) > _SPLINE_MAX_DATA_POINTS
+            ):
+                raise ExactSolidError(
+                    "edge-spline-exceeded",
+                    f"projected B-spline cannot reach {tolerance:g} mm "
+                    f"(worst {worst:.6g} mm)",
                 )
-                sample = _evaluate_spline(control, 3, knots, parameter)
-                deviation = max(
-                    _surface_distance(sample, surface_a),
-                    _surface_distance(sample, surface_b),
+            insertions: list[tuple[int, Point]] = []
+            for segment in flagged:
+                start = parameters[segment]
+                end = parameters[segment + 1]
+                raw = _evaluate_spline(control, 3, knots, 0.5 * (start + end))
+                segment_length = _norm(
+                    _sub(cleaned[segment + 1], cleaned[segment])
                 )
-                segment_worst = max(segment_worst, deviation)
-            worst = max(worst, segment_worst)
-            if segment_worst > tolerance:
-                flagged.append(segment)
-        if worst <= tolerance:
-            break
-        if not flagged or len(cleaned) + len(flagged) > _SPLINE_MAX_DATA_POINTS:
+                try:
+                    refined = _project_to_intersection(
+                        raw, surface_a, surface_b, tolerance_mm=tolerance
+                    )
+                except ExactSolidError:
+                    refined = _project_to_intersection(
+                        raw,
+                        surface_a,
+                        surface_b,
+                        tolerance_mm=tolerance,
+                        trust_radius_mm=max(
+                            segment_length,
+                            surface_a.max_mm,
+                            surface_b.max_mm,
+                        ),
+                    )
+                minimum_gap = max(1e-7, 1e-6 * segment_length)
+                if _norm(_sub(refined, cleaned[segment])) <= minimum_gap or _norm(
+                    _sub(refined, cleaned[segment + 1])
+                ) <= minimum_gap:
+                    continue
+                insertions.append((segment + 1, refined))
+            if not insertions:
+                raise ExactSolidError(
+                    "edge-spline-exceeded",
+                    "projected B-spline refinement stagnated",
+                )
+            for position, point in reversed(insertions):
+                cleaned.insert(position, point)
+        else:
             raise ExactSolidError(
                 "edge-spline-exceeded",
-                f"projected B-spline cannot reach {tolerance:g} mm "
-                f"(worst {worst:.6g} mm)",
+                "projected B-spline refinement did not converge "
+                f"(worst {worst:.6g} mm after 10 passes)",
             )
-        insertions: list[tuple[int, Point]] = []
-        for segment in flagged:
-            start = parameters[segment]
-            end = parameters[segment + 1]
-            raw = _evaluate_spline(control, 3, knots, 0.5 * (start + end))
-            refined = _project_to_intersection(
-                raw, surface_a, surface_b, tolerance_mm=tolerance
-            )
-            segment_length = _norm(
-                _sub(cleaned[segment + 1], cleaned[segment])
-            )
-            minimum_gap = max(1e-7, 1e-6 * segment_length)
-            if _norm(_sub(refined, cleaned[segment])) <= minimum_gap or _norm(
-                _sub(refined, cleaned[segment + 1])
-            ) <= minimum_gap:
-                continue
-            insertions.append((segment + 1, refined))
-        if not insertions:
+        if not control:
             raise ExactSolidError(
                 "edge-spline-exceeded",
-                "projected B-spline refinement stagnated",
+                "no projected B-spline control points",
             )
-        for position, point in reversed(insertions):
-            cleaned.insert(position, point)
-    else:
-        raise ExactSolidError(
-            "edge-spline-exceeded",
-            "projected B-spline refinement did not converge",
+    except ExactSolidError as error:
+        if error.refusal != "edge-spline-exceeded":
+            raise
+        adaptive = _adaptive_projected_spline(
+            surface_a, surface_b, initial_cleaned, tolerance
         )
-    if not control:
-        raise ExactSolidError(
-            "edge-spline-exceeded",
-            "no projected B-spline control points",
-        )
+        if adaptive is None:
+            raise
+        control, knots, worst = adaptive
     multiplicities: list[int] = []
     distinct: list[float] = []
     for value in knots:
@@ -2150,6 +2625,95 @@ def _periodic_analytic_edge(
 
 
 def _build_edge_curve(
+    surface_a: FaceSurface,
+    surface_b: FaceSurface,
+    chain_points: Sequence[Point],
+    v_start: Point,
+    v_end: Point,
+) -> EdgeCurveGeometry:
+    """Build one edge curve anchored to its two ``VERTEX_POINT``s.
+
+    The analytic branch is taken first.  A conic that misses either
+    emitted endpoint is replaced by the projected B-spline through the
+    same chain: the STEP reader trims a conic by projecting the vertices
+    onto it, so an off-conic vertex leaves the adjacent pcurve ends
+    apart and the kernel reads the wire as open even when the
+    ``EDGE_LOOP`` is closed.  The projected spline cannot close every
+    edge (a two-point near-tangent chain is underdetermined); when it
+    refuses, the analytic curve is kept so this change can only add
+    anchored edges, never turn an emitted part into a refusal.
+    """
+    curve = _build_edge_curve_analytic(
+        surface_a, surface_b, chain_points, v_start, v_end
+    )
+    if curve.kind not in {"CIRCLE", "ELLIPSE"} or curve.closed:
+        return curve
+    if (
+        _conic_endpoint_gap(curve, v_start) <= ANALYTIC_EDGE_ANCHOR_TOLERANCE_MM
+        and _conic_endpoint_gap(curve, v_end) <= ANALYTIC_EDGE_ANCHOR_TOLERANCE_MM
+    ):
+        return curve
+    points = tuple(_point(point) for point in chain_points)
+    try:
+        return _interpolating_curve(
+            surface_a, surface_b, points, v_start, v_end
+        )
+    except ExactSolidError:
+        return curve
+
+
+def _conic_endpoint_gap(curve: EdgeCurveGeometry, point: Point) -> float:
+    """Distance from ``point`` to the analytic conic of ``curve``.
+
+    The conic is defined in the ``(reference, axis x reference)`` plane
+    of its placement.  A circle has a closed-form distance; an ellipse
+    is minimised over one period with a deterministic coarse scan plus
+    golden-section refinement (the endpoints are examined once per
+    edge, so the cost is negligible against the surface fit).
+    """
+    if curve.center is None or curve.axis is None or curve.reference is None:
+        return math.inf
+    semi_axis_1 = curve.semi_axis_1
+    if semi_axis_1 is None:
+        return math.inf
+    semi_axis_2 = (
+        curve.semi_axis_2 if curve.semi_axis_2 is not None else semi_axis_1
+    )
+    if semi_axis_1 <= 0.0 or semi_axis_2 <= 0.0:
+        return math.inf
+    second = _cross(curve.axis, curve.reference)
+    offset = _sub(point, curve.center)
+    axial = _dot(offset, curve.axis)
+    u = _dot(offset, curve.reference)
+    v = _dot(offset, second)
+    if curve.kind == "CIRCLE" or semi_axis_1 == semi_axis_2:
+        radial = math.hypot(u, v)
+        return math.hypot(radial - semi_axis_1, axial)
+
+    def squared(theta: float) -> float:
+        dx = semi_axis_1 * math.cos(theta) - u
+        dy = semi_axis_2 * math.sin(theta) - v
+        return dx * dx + dy * dy
+
+    start = math.atan2(v / semi_axis_2, u / semi_axis_1)
+    step = math.pi / 32.0
+    best = min(
+        (start + position * step for position in range(-32, 33)),
+        key=squared,
+    )
+    low, high = best - step, best + step
+    golden = (math.sqrt(5.0) - 1.0) / 2.0
+    for _ in range(60):
+        left = high - golden * (high - low)
+        right = low + golden * (high - low)
+        if squared(left) < squared(right):
+            high = right
+        else:
+            low = left
+    return math.sqrt(squared(0.5 * (low + high)) + axial * axial)
+
+
+def _build_edge_curve_analytic(
     surface_a: FaceSurface,
     surface_b: FaceSurface,
     chain_points: Sequence[Point],
@@ -4492,10 +5056,62 @@ def _emit_edge_curve(
     )
 
 
+def _audit_shell_wires(topology: ShellTopology) -> None:
+    """Refuse a shell whose loops or edge uses cannot close.
+
+    ``build_shell_topology`` assembles each face loop by concatenating
+    mesh chains in traversal order; this audit re-walks the *emitted*
+    loop uses before a single entity is written.  It is deterministic
+    and reads only the in-memory topology: every canonical edge must be
+    used exactly twice with one forward and one reverse sense, and every
+    loop's oriented edges must chain end-to-start and return to their
+    first vertex.  A failure raises the named, fail-closed
+    ``shell-wire-unclosed`` refusal instead of writing a ``CLOSED_SHELL``
+    the kernel has to reject.
+    """
+    uses: dict[int, list[bool]] = defaultdict(list)
+    for face in topology.faces:
+        for loop in face.loops:
+            ring: list[int] = []
+            for edge_index, forward in loop.edge_uses:
+                edge = topology.edges[edge_index]
+                uses[edge_index].append(forward)
+                chain = edge.vertices if forward else tuple(reversed(edge.vertices))
+                if ring and ring[-1] != chain[0]:
+                    raise ExactSolidError(
+                        "shell-wire-unclosed",
+                        f"face[{face.face_id}] loop edge {edge_index} starts "
+                        f"at vertex {chain[0]}, not at the previous vertex "
+                        f"{ring[-1]}",
+                    )
+                ring.extend(chain if not ring else chain[1:])
+            if not ring or ring[0] != ring[-1]:
+                raise ExactSolidError(
+                    "shell-wire-unclosed",
+                    f"face[{face.face_id}] loop is open at vertex "
+                    f"{ring[0] if ring else '?'}",
+                )
+            if tuple(ring[:-1]) != loop.vertices:
+                raise ExactSolidError(
+                    "shell-wire-unclosed",
+                    f"face[{face.face_id}] loop traversal does not match its "
+                    f"{len(loop.vertices)} declared vertices",
+                )
+    for edge_index, senses in uses.items():
+        if len(senses) != 2 or senses.count(True) != 1:
+            raise ExactSolidError(
+                "shell-wire-unclosed",
+                f"edge {edge_index} is used {len(senses)} times with "
+                f"{senses.count(True)} forward senses; every canonical edge "
+                "needs exactly two uses, one forward and one reverse",
+            )
+
+
 def _emit_shell(
     writer: _Writer,
     topology: ShellTopology,
 ) -> str:
+    _audit_shell_wires(topology)
     face_by_index = {face.index: face for face in topology.faces}
     curves: list[EdgeCurveGeometry] = []
     for edge in topology.edges:

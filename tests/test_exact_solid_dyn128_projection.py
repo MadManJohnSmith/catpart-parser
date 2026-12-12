@@ -1,0 +1,148 @@
+"""dyn-128 phase 2: D1 projection robustness and continuation.
+
+The real-surface case at the end is the plane/torus edge from the
+committed census that remains a genuine branch-bridge refusal: both
+endpoints sit on different connected components of the fitted
+``PLANE cap TORUS`` intersection, so no curve on the fitted pair can
+connect them inside the 1e-3 mm metric.  The test pins that the
+adaptive fallback fails closed instead of accepting an off-surface
+bridge.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from catpart.brep.exact_solid import (
+    FaceSurface,
+    ExactSolidError,
+    _adaptive_projected_spline,
+    _interpolating_curve_impl,
+    _project_to_intersection,
+    _signed_distance_gradient,
+)
+
+Point = tuple[float, float, float]
+
+
+def _plane(normal: Point, origin: Point, max_mm: float = 0.0) -> FaceSurface:
+    return FaceSurface(
+        entity="PLANE",
+        params={"normal": normal, "origin": origin},
+        same_sense=True,
+        provenance="decoded",
+        rms_mm=0.0,
+        max_mm=max_mm,
+    )
+
+
+def _cylinder(
+    origin: Point, axis: Point, radius: float, max_mm: float = 0.0
+) -> FaceSurface:
+    return FaceSurface(
+        entity="CYLINDRICAL_SURFACE",
+        params={"origin": origin, "axis": axis, "radius": radius},
+        same_sense=True,
+        provenance="decoded",
+        rms_mm=0.0,
+        max_mm=max_mm,
+    )
+
+
+def _torus(
+    origin: Point,
+    axis: Point,
+    major_radius: float,
+    minor_radius: float,
+    max_mm: float,
+) -> FaceSurface:
+    return FaceSurface(
+        entity="TOROIDAL_SURFACE",
+        params={
+            "origin": origin,
+            "axis": axis,
+            "major_radius": major_radius,
+            "minor_radius": minor_radius,
+        },
+        same_sense=True,
+        provenance="decoded",
+        rms_mm=0.0,
+        max_mm=max_mm,
+    )
+
+
+def _residual(point: Point, surface: FaceSurface) -> float:
+    value, _ = _signed_distance_gradient(surface, point)
+    return abs(value)
+
+
+def test_backtracking_projection_reaches_both_surfaces() -> None:
+    plane = _plane((0.0, 0.0, 1.0), (0.0, 0.0, 3.0))
+    cylinder = _cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0)
+    # A 95 mm overshoot: the unbounded min-norm step is long, and the
+    # line search has to accept only residual-decreasing halvings.
+    projected = _project_to_intersection(
+        (0.1, 0.0, 100.0), plane, cylinder, tolerance_mm=5e-5
+    )
+    assert _residual(projected, plane) <= 1e-9
+    assert _residual(projected, cylinder) <= 1e-9
+    assert math.isclose(projected[2], 3.0, abs_tol=1e-9)
+
+
+def test_seeded_continuation_stays_on_the_seed_branch() -> None:
+    first = _cylinder((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0)
+    second = _cylinder((6.0, 0.0, 0.0), (0.0, 0.0, 1.0), 5.0)
+    # Parallel equal cylinders: x = 3, y = +/-4.  The raw point is on
+    # the +y branch; the seed is just off the -y branch.
+    raw: Point = (3.05, 4.0, 1.0)
+    seed: Point = (3.2, -3.9, 0.5)
+    plain = _project_to_intersection(raw, first, second, tolerance_mm=5e-5)
+    seeded = _project_to_intersection(
+        raw,
+        first,
+        second,
+        tolerance_mm=5e-5,
+        seed=seed,
+        trust_radius_mm=0.5,
+    )
+    assert plain[1] > 0.0
+    assert seeded[1] < 0.0
+    assert _residual(seeded, first) <= 5e-5
+    assert _residual(seeded, second) <= 5e-5
+
+
+# The committed 05091b5d... edge 55: a plane/torus near-tangency whose
+# two endpoints lie on two separate intersection loops 0.79 mm apart.
+BRANCH_PLANE = _plane(
+    (-0.0, -1.0, -0.0),
+    (-8.74343729019165, -15.0, -3.2363795042037964),
+)
+BRANCH_TORUS = _torus(
+    (-8.743424648688343, -15.468806346156763, -4.185631897846377),
+    (4.647587378345533e-05, 0.3795172213888955, -0.925184671570625),
+    1.6565085848400045,
+    0.9616402787172835,
+    0.0006463187922097768,
+)
+BRANCH_CHAIN = (
+    (-9.138625893958503, -15.000273266668847, -3.671866350072796),
+    (-8.348251880047025, -15.0002786789133, -3.6718664228572635),
+)
+
+
+def test_real_branch_bridge_fails_closed() -> None:
+    assert _adaptive_projected_spline(
+        BRANCH_PLANE, BRANCH_TORUS, BRANCH_CHAIN, 1e-3
+    ) is None
+    with pytest.raises(ExactSolidError) as caught:
+        _interpolating_curve_impl(
+            BRANCH_PLANE,
+            BRANCH_TORUS,
+            BRANCH_CHAIN,
+            BRANCH_CHAIN[0],
+            BRANCH_CHAIN[-1],
+            tolerance=1e-3,
+        )
+    assert caught.value.refusal == "edge-spline-exceeded"

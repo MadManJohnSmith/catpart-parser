@@ -201,7 +201,7 @@ Notas:
 - La población L2 es solo de piezas: los products muestreados no llevan
   stores de geometría (0/37 — negativo documentado,
   [docs/evidence/2026-11-08-geometry-payloads.md](docs/evidence/2026-11-08-geometry-payloads.md)).
-- De las 132 piezas Dev que fallan, 48 son negativos documentados: 44 solo
+- De las 101 piezas Dev que fallan, 48 son negativos documentados: 44 solo
   contienen planos de referencia no acotados (no hay superficie que mallar)
   y 4 son stubs que no son CATPart. El techo honesto de Dev con la definición
   actual es por tanto 1,333/1,381 = 96.52% — un techo medido, no un resultado,
@@ -353,7 +353,7 @@ explosionada.
 | L2 | Geometría básica: mallas renderizables; **STEP facetado (malla triangular, no B-rep exacto)** | cerrada el 2026-11-13 con la barra re-ajustada de 74.80% (barra original 80%); tasa actual 92.69% (corrida 20261212T020324Z-9a461f; 1,280/1,381 Dev, 61/61 held-out) |
 | Fase 5 (Visor: Piezas) | Parseo de .CATPart en WebAssembly en cliente, render 3D WebGL | hecho (Fase 5) |
 | Fase 6 (Ensamblajes) | Parseo de .CATProduct en cliente, instanciación multi-pieza, colocación 3D | hecho (Fase 6) |
-| L3 | Constructos B-rep: grafo topológico + **STEP facetado (no B-rep exacto, sin sólidos CAD precisos)** | La cobertura de constructos cerró el 2026-11-18 — 14 decodificados · 3 negativos · 6 abiertos. La medición dyn-125 posterior registró 530/1,381 con la tolerancia aplicada de Rule 3 persistida por fila. |
+| L3 | Constructos B-rep: grafo topológico + **STEP facetado (no B-rep exacto, sin sólidos CAD precisos)** | La cobertura de constructos cerró el 2026-11-18 — 14 decodificados · 3 negativos · 6 abiertos. Su base fechada de 0/1,442 STEP exactos es histórica; dyn-125 midió después 530/1,381 con la tolerancia aplicada de Rule 3 persistida por fila ([README.md:338](README.md#L338)). |
 
 ## Progreso
 
@@ -372,7 +372,7 @@ Resumen spec por spec — el estado autoritativo por ticket vive en el
 
 ## Arquitectura
 
-Dos implementaciones mantenidas en sincronía por el arnés de fidelidad (última corrida de corpus completo sobre el árbol del 2026-11-14; ver *Qué funciona hoy*): la
+Dos implementaciones mantenidas en sincronía por el arnés de fidelidad (última corrida de corpus completo sobre el árbol del 2026-11-29; ver *Qué funciona hoy*) ([README.md:357](README.md#L357)): la
 referencia en Python (`src/catpart/`) y el port Rust→WASM (`port/`) que
 alimenta al visor del navegador. El pipeline de ensamblajes:
 

@@ -131,6 +131,14 @@ echo "check: dyn-131 residue census"
 echo "check: dyn-128 edge-spline census CSVs"
 "$PY" scripts/triage/dyn128_edge_spline_census.py --check --out docs/evidence/data
 
+# dyn-128 phase-2 before/after cohort, attribution, regression and class CSVs.
+echo "check: dyn-128 phase-2 CSVs"
+"$PY" scripts/triage/build_dyn128_phase2_csvs.py --check
+
+# dyn-131 phase-2 target/regression/p2-3 CSVs and the recomputed summary.
+echo "check: dyn-131 phase-2 CSVs"
+"$PY" scripts/triage/build_dyn131_phase2_csvs.py --check
+
 # dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
 echo "check: emitter timeout CSVs"
 "$PY" scripts/triage/check_emitter_timeouts_csvs.py
@@ -226,6 +234,16 @@ echo "check: dyn-134 far-group CSVs"
 # and the summary recomputed from them (no corpus).
 echo "check: dyn-134 phase-2 CSVs"
 "$PY" scripts/triage/build_dyn134_phase2.py --check
+# dyn-149 manifest integrity audit family: committed rows/shards/summary
+# re-checked without corpus access (no payloads hashed at gate time).
+echo "check: dyn-149 manifest integrity CSVs"
+"$PY" scripts/triage/audit_manifest_integrity.py --check
+# dyn-176: the six shard CSVs must tile the full 1,751-row dev frame.
+echo "check: dyn-149 full dev frame synthesis (S1-S6)"
+"$PY" scripts/triage/audit_dyn149_frame_synthesis.py --check
+# dyn-140 0xf1 shadow census family.
+echo "check: dyn-140 0xf1 shadow census CSVs"
+"$PY" scripts/triage/check_dyn140_csvs.py
 # dyn-41: every repo-relative link in GLOSSARY.md and docs/adr/*.md resolves.
 echo "check: glossary/ADR links"
 "$PY" -m pytest -q tests/test_glossary_links.py

@@ -31,6 +31,14 @@ Contract:
   and ``--selftest`` inject a ``validator_factory`` and never touch
   OCCT.  A real corpus run without cp-00 fails fast at the default
   factory instead of silently validating nothing.
+* **BRepCheck reporting**: a ``validation_failed`` row carries
+  ``brepcheck_statuses`` (the analyzer's own names when the binding can
+  read them), ``brepcheck_source``, ``brepcheck_bad_wires``,
+  ``brepcheck_seam_edges``, the first 30 ``brepcheck_wires`` details and
+  ``per_solid_volumes``.  The fallback source is a measured
+  ``ShapeAnalysis_Wire``/seam census; the status list remains reporting
+  only and never changes a rule verdict.  ``exact_ok`` rows keep their
+  previous shape.
 * **Split hygiene**: ``--split {dev,heldout-v1}`` (``heldout-v1``
   selects manifest rows with ``split == "held-out"``).  A structural
   guard refuses any ``--split``/``--manifest``/``--corpus-root``
@@ -72,6 +80,7 @@ from __future__ import annotations
 import argparse
 import csv
 import importlib.util
+import inspect
 import json
 import math
 import re
@@ -384,6 +393,66 @@ def _counts_from_faces(faces: list[Any]) -> tuple[dict[str, int], dict[str, int]
     return by_surface, by_provenance
 
 
+#: Reporting-only worker facts copied onto a ``validation_failed`` row.
+_DIAGNOSTIC_ROW_FIELDS = (
+    "brepcheck_statuses",
+    "brepcheck_source",
+    "brepcheck_bad_wires",
+    "brepcheck_seam_edges",
+    "brepcheck_wires",
+    "per_solid_volumes",
+)
+
+
+def _brepcheck_row_fields(response: dict[str, Any]) -> dict[str, Any]:
+    """Normalize the worker's BRepCheck/wire diagnostics for the JSONL row."""
+    statuses = [
+        str(status)
+        for status in (response.get("brepcheck_statuses") or ())
+        if str(status)
+    ]
+    wires = [
+        dict(wire)
+        for wire in (response.get("brepcheck_wires") or ())
+        if isinstance(wire, dict)
+    ]
+    per_solid = [
+        number
+        for value in (response.get("per_solid_volumes") or ())
+        if (number := _json_num(value)) is not None
+    ]
+    source = str(response.get("brepcheck_source") or "")
+    bad_wires = int(response.get("brepcheck_bad_wires") or 0)
+    seam_edges = int(response.get("brepcheck_seam_edges") or 0)
+    fields: dict[str, Any] = {}
+    if statuses:
+        fields["brepcheck_statuses"] = statuses
+    if source:
+        fields["brepcheck_source"] = source
+    if source or statuses or bad_wires or seam_edges:
+        fields["brepcheck_bad_wires"] = bad_wires
+        fields["brepcheck_seam_edges"] = seam_edges
+    if wires:
+        fields["brepcheck_wires"] = wires
+    if per_solid:
+        fields["per_solid_volumes"] = per_solid
+    return fields
+
+
+def _brepcheck_refusal_suffix(response: dict[str, Any]) -> str:
+    """One compact measurement suffix, or empty when the worker is old."""
+    source = str(response.get("brepcheck_source") or "")
+    if source == "wire-census":
+        return (
+            f" brepcheck=wire-census:bad_wires="
+            f"{int(response.get('brepcheck_bad_wires') or 0)},seam_edges="
+            f"{int(response.get('brepcheck_seam_edges') or 0)}"
+        )
+    if source in {"analyzer", "unavailable"}:
+        return f" brepcheck={source}"
+    return ""
+
+
 def _fallback_metric(
     export: Any,
     validator: Any,
@@ -503,10 +572,11 @@ def _fallback_metric(
     rule3_ok = dist_ok and vol_ok
 
     refusal = None
+    diagnostic_suffix = _brepcheck_refusal_suffix(response)
     if not rule2_ok:
         refusal = (
             f"rule2: solids={n_solids} valid={is_valid} free_edges={free_edges} "
-            f"volume={volume_mm3} statuses={statuses}"
+            f"volume={volume_mm3} statuses={statuses}{diagnostic_suffix}"
         )
     elif not rule3_ok:
         refusal = (
@@ -528,6 +598,7 @@ def _fallback_metric(
         "validate_ms": validate_ms,
         "refusal": refusal,
         "ok": rule2_ok and rule3_ok,
+        **_brepcheck_row_fields(response),
     }
 
 
@@ -567,16 +638,24 @@ def _delegate_metric(
     chord_tol: float,
     allow_missing_rule3: bool = False,
 ) -> dict[str, Any]:
-    validation = validate_module.validate_exact_step(
-        validator,
-        str(step_path),
-        vertices=vertices,
-        triangles=triangles,
-        mesh_volume_mm3=mesh_volume_mm3,
-        chord_tol=chord_tol,
-        allow_missing_rule3=allow_missing_rule3,
-    )
-    return _metric_from_solid_validation(validation)
+    diagnostics: dict[str, Any] = {}
+    try:
+        parameters = inspect.signature(validate_module.validate_exact_step).parameters
+    except (TypeError, ValueError):  # pragma: no cover - exotic callables
+        parameters = {}
+    kwargs: dict[str, Any] = {
+        "vertices": vertices,
+        "triangles": triangles,
+        "mesh_volume_mm3": mesh_volume_mm3,
+        "chord_tol": chord_tol,
+        "allow_missing_rule3": allow_missing_rule3,
+    }
+    if "diagnostics" in parameters:
+        kwargs["diagnostics"] = diagnostics
+    validation = validate_module.validate_exact_step(validator, str(step_path), **kwargs)
+    metric = _metric_from_solid_validation(validation)
+    metric.update(_brepcheck_row_fields(diagnostics))
+    return metric
 
 
 def _read_worker_rss_mb(validator: Any) -> float | None:
@@ -745,6 +824,10 @@ def _process_part(
     ):
         if key in metric and metric[key] is not None:
             row[key] = metric[key]
+    if row["status"] == "validation_failed":
+        for key in _DIAGNOSTIC_ROW_FIELDS:
+            if key in metric:
+                row[key] = metric[key]
     row["validate_ms"] = (
         round(_json_num(metric.get("validate_ms")), 3)
         if metric.get("validate_ms") is not None

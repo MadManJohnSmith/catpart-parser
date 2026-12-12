@@ -1,0 +1,7 @@
+failure_class,before_edges,after_edges,delta_edges,before_parts,after_parts,delta_parts,gained_parts
+interpolation-singular,37,20,-17,7,12,5,0
+newton-diverged,0,0,0,0,0,0,0
+newton-stalled,314,78,-236,75,23,-52,22
+refinement-not-converged,823,901,78,88,77,-11,8
+refinement-stagnated,0,1,1,0,1,1,0
+spline-not-reached,15,20,5,5,7,2,0
