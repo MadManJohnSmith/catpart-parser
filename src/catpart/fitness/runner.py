@@ -10,9 +10,9 @@ Implements the fitness protocol of ADR-0001 for ticket #14. Per run,
    each file: ``clean`` / ``schema-invalid`` (validated against the
    committed inspect schema — ``v1.json``, additively extended by
    ticket #25 — through :mod:`catpart.schema.validate`, the single
-   validation authority, not a fork) / ``crash`` (inspect raised,
-   including the documented file-level refusals such as a truncated
-   header) / ``missing-invariant`` (output valid but a minimal
+   validation authority, not a fork) / ``not-catia-container`` (inspect
+   refused a file too short to hold a CATIA header) / ``crash`` (inspect
+   raised an unexpected exception) / ``missing-invariant`` (output valid but a minimal
    invariant fails, :mod:`catpart.fitness.invariants`). Manifest rows
    whose file is not on disk are ``unavailable``: never parsed, and
    counted as not clean;
@@ -86,6 +86,7 @@ from pathlib import Path
 from catpart.brep.exact_solid import ExactStepExport, render_exact_solid_step
 from catpart.brep.surface_fit import refine_face_groups
 from catpart.cli import build_inspect_report
+from catpart.header import NotACatiaContainerError
 from catpart.fitness import FitnessError
 from catpart.fitness.history import (
     LEVELS,
@@ -135,11 +136,13 @@ L2_POPULATION_KIND = "part"
 CLASS_CLEAN = "clean"
 CLASS_SCHEMA_INVALID = "schema-invalid"
 CLASS_CRASH = "crash"
+CLASS_NOT_CATIA_CONTAINER = "not-catia-container"
 CLASS_MISSING_INVARIANT = "missing-invariant"
 CLASS_UNAVAILABLE = "unavailable"
 CLASSIFICATIONS: tuple[str, ...] = (
     CLASS_CLEAN,
     CLASS_SCHEMA_INVALID,
+    CLASS_NOT_CATIA_CONTAINER,
     CLASS_CRASH,
     CLASS_MISSING_INVARIANT,
     CLASS_UNAVAILABLE,
@@ -247,16 +250,17 @@ def _read_manifest(manifest_path: Path) -> list[dict[str, str]]:
 def _classify_file(file_path: Path) -> tuple[str, str | None, dict | None]:
     """Run the in-process ``catpart-inspect`` seam and classify the outcome.
 
-    Returns ``(classification, error, inspect_output)``. ``crash``
-    covers every exception raised while producing the output — the
-    documented file-level refusals (``OSError`` for unreadable files,
-    ``ValueError`` for files smaller than the 32-byte header) as well as
-    unexpected parser exceptions; the exception type name is preserved
-    in the error string so a parser bug is distinguishable from a bad
-    file. One broken file must never abort the run over the corpus.
+    Returns ``(classification, error, inspect_output)``. The documented
+    non-container refusal gets its own class; ``crash`` covers other
+    exceptions raised while producing the output. The exception type
+    name is preserved in the error string so a parser bug is
+    distinguishable from a bad file. One broken file must never abort
+    the run over the corpus.
     """
     try:
         report = build_inspect_report(file_path)
+    except NotACatiaContainerError as exc:
+        return CLASS_NOT_CATIA_CONTAINER, f"{type(exc).__name__}: {exc}", None
     except Exception as exc:  # noqa: BLE001 - classification boundary, see docstring
         return CLASS_CRASH, f"{type(exc).__name__}: {exc}", None
     try:
@@ -476,6 +480,7 @@ def _aggregate(
             "unavailable": counters[CLASS_UNAVAILABLE],
             "clean": counters[CLASS_CLEAN],
             "schema-invalid": counters[CLASS_SCHEMA_INVALID],
+            CLASS_NOT_CATIA_CONTAINER: counters[CLASS_NOT_CATIA_CONTAINER],
             "crash": counters[CLASS_CRASH],
             "missing-invariant": counters[CLASS_MISSING_INVARIANT],
             "rate": counters[CLASS_CLEAN] / len(rows),

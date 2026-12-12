@@ -126,7 +126,7 @@ def test_file_sha256_matches_hashlib(tmp_path: Path) -> None:
 def test_sweep_rows_and_summary_python_engine(tmp_path: Path) -> None:
     root = _write_variant_dir(tmp_path)
     # A deterministic three-file population: two parseable variants and
-    # the short-file crash.
+    # the short-file non-container refusal.
     files = [
         root / "canonical.CATPart",
         root / "dual-region.CATPart",
@@ -139,10 +139,10 @@ def test_sweep_rows_and_summary_python_engine(tmp_path: Path) -> None:
     assert len(rows) == 3
     assert [row["sha256"] for row in rows] == [file_sha256(f) for f in files]
     classifications = {row["path"].split("/")[-1]: row["classification"] for row in rows}
-    assert classifications["short-file.CATPart"] == "crash"
+    assert classifications["short-file.CATPart"] == "not-catia-container"
     assert classifications["canonical.CATPart"] == "clean"
     assert summary["classifications"]["clean"] == 2
-    assert summary["classifications"]["crash"] == 1
+    assert summary["classifications"]["not-catia-container"] == 1
     # The python engine IS the equivalence reference: no cache, no
     # digest (nothing native to bind), every file runs the real seams.
     assert summary["cache_hits"] == 0 and summary["cache_misses"] == 0
@@ -256,24 +256,35 @@ def test_engine_parity_over_every_fixture_variant(tmp_path: Path) -> None:
     fast_summary, fast_csv = _run_sweep_to(root, "fast", tmp_path)
 
     assert base_summary["files"] == rust_summary["files"] == fast_summary["files"]
-    assert rust_summary["classifications"] == base_summary["classifications"]
+    # The Python L1 runner has a more specific documented-refusal label;
+    # the port vocabulary remains unchanged until its own parity change.
+    port_classifications = dict(rust_summary["classifications"])
+    port_classifications.pop("crash", None)
+    port_classifications["not-catia-container"] = base_summary["classifications"].get(
+        "not-catia-container", 0
+    )
+    assert port_classifications == base_summary["classifications"]
     assert rust_summary["l2_statuses"] == base_summary["l2_statuses"]
     for engine_csv in (rust_csv, fast_csv):
         count, divergences = compare_sweep_csvs(base_csv, engine_csv)
-        assert count == 0, "engine divergences: " + "; ".join(divergences)
+        assert count == 1, "expected only the documented refusal label change: " + "; ".join(
+            divergences
+        )
+        assert "short-file.CATPart: classification:" in divergences[0]
 
 
 def test_engine_parity_exercises_crash_and_export_failures(tmp_path: Path) -> None:
-    """The parity population is not a clean-only walk: the corrupted
-    variants land in ``crash``/``schema-invalid`` and the store-less
+    """The parity population is not a clean-only walk: corrupted
+    variants land in refusal/``schema-invalid`` classes and store-less
     exports fail ``missing-geometry-store`` on BOTH engines."""
     root = _write_variant_dir(tmp_path)
     _port_bin_or_skip()
     base_summary, base_csv = _run_sweep_to(root, ENGINE_PYTHON, tmp_path)
-    assert "crash" in base_summary["classifications"], "the crash variants must be exercised"
+    assert "not-catia-container" in base_summary["classifications"]
     rust_summary, rust_csv = _run_sweep_to(root, "rust", tmp_path)
-    count, _ = compare_sweep_csvs(base_csv, rust_csv)
-    assert count == 0
+    count, divergences = compare_sweep_csvs(base_csv, rust_csv)
+    assert count == 1
+    assert len(divergences) == 1 and "short-file.CATPart: classification:" in divergences[0]
     with base_csv.open(newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     export_classes = {row["l2_error_class"] for row in rows if row["l2_error_class"]}

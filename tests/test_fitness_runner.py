@@ -185,7 +185,7 @@ def test_first_run_writes_report_and_single_baseline_row(
 
 
 def write_mini_corpus(tmp_path: Path, build_catpart) -> tuple[Path, dict[str, bytes]]:
-    """The standard fixture corpus: 2 clean dev, 1 crash dev, 2 clean held-out.
+    """The standard fixture corpus: 2 clean dev, 1 refusal dev, 2 clean held-out.
 
     Returns the manifest path and the file contents by name, so tests can
     rewrite fixture files between runs to simulate a parser change while
@@ -219,7 +219,7 @@ def write_mini_corpus(tmp_path: Path, build_catpart) -> tuple[Path, dict[str, by
     return write_manifest(tmp_path, rows), dict(files)
 
 
-def test_report_classifies_clean_and_crash_files(
+def test_report_classifies_clean_and_non_container_files(
     tmp_path: Path, build_catpart, capsys
 ) -> None:
     manifest_path, _ = write_mini_corpus(tmp_path, build_catpart)
@@ -241,23 +241,24 @@ def test_report_classifies_clean_and_crash_files(
     assert clean["path"] == "parts/dev-a.CATPart"
     assert clean["split"] == "dev"
 
-    crash = by_sha[sha256_of(b"V5_CFV2\x00")]
-    assert crash["classification"] == "crash"
-    assert crash["error"] == (
-        "ValueError: not a CATIA V5 container: header needs 32 bytes, got 8"
+    refused = by_sha[sha256_of(b"V5_CFV2\x00")]
+    assert refused["classification"] == "not-catia-container"
+    assert refused["error"] == (
+        "NotACatiaContainerError: not a CATIA V5 container: "
+        "header needs 32 bytes, got 8"
     )
-    assert crash["detected_version"] is None
-    assert crash["container_names"] is None
+    assert refused["detected_version"] is None
+    assert refused["container_names"] is None
 
     # The L2 seam runs independently of the L1 classification: the clean
     # part's export fails classified (fixtures carry no geometry store).
     assert clean["l2"]["status"] == "fail"
     assert clean["l2"]["error_class"] == "missing-geometry-store"
     assert clean["l2"]["failed_check"] is None
-    assert crash["l2"]["error_class"] == "missing-geometry-store"
+    assert refused["l2"]["error_class"] == "missing-geometry-store"
     # A failure records no summary data, the quality block included.
     assert clean["l2"]["quality"] is None
-    assert crash["l2"]["quality"] is None
+    assert refused["l2"]["quality"] is None
 
 
 def test_l2_record_carries_the_exporter_quality_block() -> None:
@@ -405,7 +406,8 @@ def test_unavailable_file_counts_against_rate(tmp_path: Path, build_catpart, cap
         "unavailable": 1,
         "clean": 1,
         "schema-invalid": 0,
-        "crash": 1,
+        "not-catia-container": 1,
+        "crash": 0,
         "missing-invariant": 0,
         "rate": 1 / 3,
         "l2": {

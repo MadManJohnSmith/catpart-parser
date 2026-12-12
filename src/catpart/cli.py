@@ -54,7 +54,7 @@ from pathlib import Path
 
 from catpart.containers import KIND_NOT_A_CATPART, detect_kind, parse_container_table
 from catpart.geometry import ExportError, build_export
-from catpart.header import HEADER_SIZE, parse_header
+from catpart.header import HEADER_SIZE, NotACatiaContainerError, parse_header
 from catpart.identity import parse_document_name
 from catpart.trailer import parse_trailer
 from catpart.version import detect_version
@@ -73,7 +73,7 @@ def build_inspect_report(path: Path) -> dict:
     """
     file_size = path.stat().st_size
     if file_size < HEADER_SIZE:
-        raise ValueError(
+        raise NotACatiaContainerError(
             f"not a CATIA V5 container: header needs {HEADER_SIZE} bytes, got {file_size}"
         )
     with open(path, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as data:

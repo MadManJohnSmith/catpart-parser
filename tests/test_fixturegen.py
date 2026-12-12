@@ -97,13 +97,12 @@ def test_truncated_table_breaks_h1_chain(tmp_path: Path) -> None:
     assert output is not None  # parser still reports, never crashes
 
 
-def test_short_file_is_crash(tmp_path: Path) -> None:
-    # Below the 32-byte header the parser refuses: the crash class
-    # (corpus junk behavior, #26).
+def test_short_file_is_not_catia_container(tmp_path: Path) -> None:
+    # Below the 32-byte header there cannot be a CATIA container header.
     path = tmp_path / "short.CATPart"
     path.write_bytes(build_fixture("part", seed=5, variant="short-file"))
     classification, error, output = _classify_file(path)
-    assert classification == "crash"
+    assert classification == "not-catia-container"
     assert output is None and error  # exception type preserved in the error
 
 

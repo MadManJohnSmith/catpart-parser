@@ -2956,7 +2956,7 @@ def build_fixture(
     )
 
     if variant == "short-file":
-        return data[:16]  # below the 32-byte header: parser refuses (crash class)
+        return data[:16]  # below the 32-byte header: documented container refusal
     if variant == "truncated-table":
         # Cut into the first record, after the 40-byte prefix but before
         # the names area ends, so the record model cannot complete. The
