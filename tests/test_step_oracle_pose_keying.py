@@ -114,22 +114,68 @@ def test_two_occurrences_get_one_exact_transform_per_solid(tmp_path,
     assert unmatched == []
 
 
-def test_occurrence_count_mismatch_fails_closed(tmp_path, monkeypatch):
+def test_occurrence_count_mismatch_never_guesses_a_pose(tmp_path, monkeypatch):
     _walk(tmp_path, monkeypatch, [
         _row("PART.1", [10, 0, 0, 1, 0, 0, 0], None),
         _row("PART.2", [20, 0, 0, 1, 0, 0, 0], None),
     ])
+    # no face anchors: placement cannot be measured, so nothing is assigned
     solids = [_solid("PART", []) for _ in range(3)]
     transform = sof._step_transforms(
         "STEP-X", solids,
         sof.walk_poses(tmp_path, ["STEP-X"]),
         sof.walk_occurrences(tmp_path, ["STEP-X"]))
-    # three solids cannot be matched to two occurrences: no pose is guessed
-    assert isinstance(transform["PART"], sof.Transform)
-    assert transform["PART"].translation == (0.0, 0.0, 0.0)
-    assert transform["PART"].label.startswith("ambiguous_occurrences_")
-    assert [sof.transform_for(transform, "PART", i).translation
-            for i in range(3)] == [(0.0, 0.0, 0.0)] * 3
+    # three solids cannot be matched to two occurrences by count: each solid
+    # is resolved by placement instead, and with no centroid all stay identity
+    assert isinstance(transform["PART"], list)
+    assert len(transform["PART"]) == 3
+    assert [t.translation for t in transform["PART"]] == [(0.0, 0.0, 0.0)] * 3
+    assert all(t.label.endswith("_no_pose") for t in transform["PART"])
+
+
+def test_ambiguous_occurrences_assign_by_placement_not_order(tmp_path,
+                                                            monkeypatch):
+    _walk(tmp_path, monkeypatch, [
+        _row("PART.1", [10, 0, 0, 1, 0, 0, 0], None),
+        _row("PART.2", [20, 0, 0, 1, 0, 0, 0], None),
+    ])
+    # solid order is the reverse of occurrence order: index zip would be wrong
+    solids = [
+        _solid("PART", [sof.plane((20.0, 0.0, 0.0), (0.0, 0.0, 1.0))]),
+        _solid("PART", [sof.plane((10.0, 0.0, 0.0), (0.0, 0.0, 1.0))]),
+        _solid("PART", [sof.plane((500.0, 0.0, 0.0), (0.0, 0.0, 1.0))]),
+    ]
+    transform = sof._step_transforms(
+        "STEP-X", solids,
+        sof.walk_poses(tmp_path, ["STEP-X"]),
+        sof.walk_occurrences(tmp_path, ["STEP-X"]))
+    assigned = transform["PART"]
+    assert [t.translation for t in assigned[:2]] == [
+        (-20.0, 0.0, 0.0), (-10.0, 0.0, 0.0)]
+    # 500 mm from every occurrence: labelled identity, never a borrowed pose
+    assert assigned[2].translation == (0.0, 0.0, 0.0)
+    assert assigned[2].label.endswith("_no_pose")
+
+
+def test_occurrence_beyond_one_mm_is_rejected(tmp_path, monkeypatch):
+    _walk(tmp_path, monkeypatch, [
+        _row("PART.1", [10, 0, 0, 1, 0, 0, 0], None),
+        _row("PART.2", [14, 0, 0, 1, 0, 0, 0], None),
+    ])
+    solids = [
+        _solid("PART", [sof.plane((10.0, 0.0, 0.0), (0.0, 0.0, 1.0))]),
+        # 2 mm from PART.2 and 4 mm from PART.1: both pairs exceed the bound
+        _solid("PART", [sof.plane((12.0, 0.0, 0.0), (0.0, 0.0, 1.0))]),
+        _solid("PART", [sof.plane((500.0, 0.0, 0.0), (0.0, 0.0, 1.0))]),
+    ]
+    transform = sof._step_transforms(
+        "STEP-X", solids,
+        sof.walk_poses(tmp_path, ["STEP-X"]),
+        sof.walk_occurrences(tmp_path, ["STEP-X"]))
+    assert transform["PART"][0].translation == (-10.0, 0.0, 0.0)
+    for unresolved in transform["PART"][1:]:
+        assert unresolved.translation == (0.0, 0.0, 0.0)
+        assert unresolved.label.endswith("_no_pose")
 
 
 def test_unrelated_suffix_is_not_grouped(tmp_path, monkeypatch):

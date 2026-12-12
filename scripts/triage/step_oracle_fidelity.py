@@ -2025,6 +2025,98 @@ def _occurrences_by_product(occurrences: list[dict],
     return groups
 
 
+#: A solid may take an occurrence's placement only when their centroids are
+#: this close (mm); anything farther is a different instance, never a pose.
+_MAX_OCCURRENCE_DISTANCE_MM = 1.0
+
+
+def _face_anchor(face: Surface) -> tuple | None:
+    """A representative point of one surface (origin, center or pole mean)."""
+    for key in ("origin", "center"):
+        if key in face.params:
+            return face.params[key]
+    if face.poles:
+        n = len(face.poles)
+        return tuple(sum(pole[i] for pole in face.poles) / n
+                     for i in range(3))
+    return None
+
+
+def solid_centroid(solid: Solid) -> tuple | None:
+    """Mean anchor of a solid's faces: a unit-agnostic placement proxy."""
+    anchors = [a for a in (_face_anchor(face) for face in solid.faces)
+               if a is not None]
+    if not anchors:
+        return None
+    n = len(anchors)
+    return tuple(sum(a[i] for a in anchors) / n for i in range(3))
+
+
+def _assignment_by_placement(
+    solid_points: list[tuple],
+    occurrence_points: list[tuple],
+    max_distance: float = _MAX_OCCURRENCE_DISTANCE_MM,
+) -> dict[int, int]:
+    """Minimum-distance solid -> occurrence assignment, far pairs rejected.
+
+    ``_hungarian`` minimises the total centroid distance; a pair farther
+    than ``max_distance`` is forbidden (large finite cost) and dropped even
+    when the solver had no alternative, so an unmatched solid is never
+    handed another solid's pose. Ties resolve by ascending index.
+    """
+    if not solid_points or not occurrence_points:
+        return {}
+    transpose = len(solid_points) > len(occurrence_points)
+    rows = occurrence_points if transpose else solid_points
+    cols = solid_points if transpose else occurrence_points
+    forbidden = max_distance * (len(cols) + 1)
+    cost: list[list[float]] = []
+    for row in rows:
+        line = []
+        for col in cols:
+            distance = _norm(_sub(row, col))
+            line.append(distance if distance <= max_distance else forbidden)
+        cost.append(line)
+    out: dict[int, int] = {}
+    for row, col in enumerate(_hungarian(cost)):
+        if col < 0:
+            continue
+        solid_index, occurrence_index = ((col, row) if transpose
+                                         else (row, col))
+        if _norm(_sub(solid_points[solid_index],
+                      occurrence_points[occurrence_index])) <= max_distance:
+            out[solid_index] = occurrence_index
+    return out
+
+
+def _placement_transforms(group_solids: list[Solid], occurrences: list[dict],
+                          base: Transform, label: str) -> list[Transform]:
+    """Bounded per-solid occurrence assignment for an ambiguous product.
+
+    The walk resolved more than one occurrence but not exactly as many as
+    the oracle solids, so a count-order zip would guess. Each solid is
+    assigned by centroid distance (Hungarian); only pairs within
+    ``_MAX_OCCURRENCE_DISTANCE_MM`` keep a real pose, every unmatched solid
+    stays a labelled identity (countable by its ``_no_pose`` label), never
+    another solid's placement.
+    """
+    poses = [instance_transform(occurrence["pose"], base.scale, label)
+             for occurrence in occurrences]
+    points = [solid_centroid(solid) for solid in group_solids]
+    valid = [index for index, point in enumerate(points) if point is not None]
+    assignment = _assignment_by_placement(
+        [base.point(points[index]) for index in valid],
+        # oracle solids are already placed, so compare against the forward
+        # occurrence translation, not the inverse transform applied below
+        [occurrence["pose"][1] for occurrence in occurrences])
+    out = [Transform(scale=base.scale,
+                     label=f"unassigned_occurrence_{base.label}_no_pose")
+           for _ in group_solids]
+    for solid_index, occurrence_index in assignment.items():
+        out[valid[solid_index]] = poses[occurrence_index]
+    return out
+
+
 def _step_transforms(step: str, solids: list[Solid],
                      poses: dict[str, dict[str, tuple]],
                      occurrences: dict[str, list[dict]] | None = None
@@ -2034,9 +2126,11 @@ def _step_transforms(step: str, solids: list[Solid],
     When several occurrences of one product can be resolved unambiguously
     (their count equals that product's oracle solid count), the map value is
     a LIST in occurrence order so each solid gets its own placement. When the
-    count differs the product falls back to an identity pose labelled
-    ``ambiguous_occurrences_*`` -- never the first occurrence repeated over
-    the others. A single occurrence keeps the existing per-product pose.
+    count differs, each solid is assigned to an occurrence by centroid
+    distance (Hungarian, pairs above 1 mm rejected): assigned solids get that
+    occurrence's pose, the rest keep a labelled identity -- never another
+    solid's placement. A single occurrence keeps the existing per-product
+    pose.
     """
     unit_clause = next((s.unit_clause for s in solids if s.unit_clause), "")
     base = step_transform(step, unit_clause=unit_clause)
@@ -2061,8 +2155,10 @@ def _step_transforms(step: str, solids: list[Solid],
                 for occurrence in group
             ]
         elif len(group) > 1:
-            transforms[product] = Transform(
-                label=f"ambiguous_occurrences_{base.label}")
+            transforms[product] = _placement_transforms(
+                [solid for solid in solids
+                 if solid.product_name == product],
+                group, base, label)
         elif pose is not None:
             transforms[product] = instance_transform(pose, base.scale, label)
         else:
