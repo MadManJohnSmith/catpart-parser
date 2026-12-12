@@ -1,0 +1,110 @@
+check_id,category,description,expected,observed,result
+C001,file_hash,issue83-wave6-per-step.csv sha256,e5540d96ec535afdebfe50b799e0637e55b049f16392146d15372ac1aa6ab15e,e5540d96ec535afdebfe50b799e0637e55b049f16392146d15372ac1aa6ab15e,MATCH
+C002,file_hash,issue83-wave6-summary.csv sha256,5d4d997f622e3a4798b6a1866d0d021042292a890498382ce95bf8bc4f0d6be5,5d4d997f622e3a4798b6a1866d0d021042292a890498382ce95bf8bc4f0d6be5,MATCH
+C003,file_hash,catia-step-oracle-join.csv sha256,63d1f4d9509753fce47ca90df7dea7c254acb33dcfca48c76a5e8d51c0286506,63d1f4d9509753fce47ca90df7dea7c254acb33dcfca48c76a5e8d51c0286506,MATCH
+C004,file_hash,dyn-141-per-step.csv sha256,43348b4be02f717b7eed77a3619ed8a5a4a6e514961229103c477cf089b42b38,43348b4be02f717b7eed77a3619ed8a5a4a6e514961229103c477cf089b42b38,MATCH
+C005,file_hash,dyn-141-per-step-cause.csv sha256,0a93b1e53b70efe0248264a0865b62f83a9437822ab643e4ce00ea3aaf85b0cb,0a93b1e53b70efe0248264a0865b62f83a9437822ab643e4ce00ea3aaf85b0cb,MATCH
+C006,file_hash,dyn-141-cause-ranking.csv sha256,8ec3bb7050da92869f8c98711274c7760a5c68af0f4b4c1e88666936476d514b,8ec3bb7050da92869f8c98711274c7760a5c68af0f4b4c1e88666936476d514b,MATCH
+C007,file_hash,dyn-126-summary.csv sha256,331fb43212b727a8f7441c33fca19ddb2b8a8aed927cf57648bb144f37eb9bc3,331fb43212b727a8f7441c33fca19ddb2b8a8aed927cf57648bb144f37eb9bc3,MATCH
+C008,file_hash,dyn-134-far-summary.csv sha256,0588749f2f042c76f8b5a190a4c238486a3304fc1e2cf1baaaac2b85961d531c,0588749f2f042c76f8b5a190a4c238486a3304fc1e2cf1baaaac2b85961d531c,MATCH
+C009,population,wave6 per-step rows,9,9,MATCH
+C010,population,oracle-join rows,730,730,MATCH
+C011,population,STEP sets equal (join vs wave6),"['BW-Flooding-compartment-sup', 'BW-section-bow', 'MD-Compart-02A-mtu', 'MD-Control-power-room', 'MD-MTU-16V-652-MB81', 'MD-Medio-Stern', 'MD-swbd-panel-0A1w', 'VM-vela-Mast', 'submarine-Tr-1700-S42-vela-Mast']","['BW-Flooding-compartment-sup', 'BW-section-bow', 'MD-Compart-02A-mtu', 'MD-Control-power-room', 'MD-MTU-16V-652-MB81', 'MD-Medio-Stern', 'MD-swbd-panel-0A1w', 'VM-vela-Mast', 'submarine-Tr-1700-S42-vela-Mast']",MATCH
+C012,population,assignments (parts_total sum),710,710,MATCH
+C013,population,exported assignments sum,203,203,MATCH
+C014,population,failed assignments sum,507,507,MATCH
+C015,population,exported+failed,710,710,MATCH
+C016,population,exported share pct (4dp),28.5915,28.5915,MATCH
+C017,population,join expanded assignments == parts_total per STEP (mismatch count),0,0,MATCH
+C018,population,join oracle faces == wave6 oracle_faces_total per STEP (mismatch count),0,0,MATCH
+C019,population,oracle faces total,442668,442668,MATCH
+C020,population,found oracle faces total,433380,433380,MATCH
+C021,population,not-found oracle faces total,9288,9288,MATCH
+C022,population,found+notfound == oracle total,442668,442668,MATCH
+C023,population,multi-stem join rows total,1,1,MATCH
+C024,per_step_faces_per_assignment,BW-Flooding-compartment-sup faces/assignment (4dp),334.6000,334.6000,MATCH
+C025,per_step_pool,BW-Flooding-compartment-sup estimated faces behind failed (4dp),1673.0000,1673.0000,MATCH
+C026,per_step_faces_per_assignment,BW-section-bow faces/assignment (4dp),151.0909,151.0909,MATCH
+C027,per_step_pool,BW-section-bow estimated faces behind failed (4dp),8914.3636,8914.3636,MATCH
+C028,per_step_faces_per_assignment,MD-Compart-02A-mtu faces/assignment (4dp),5820.6000,5820.6000,MATCH
+C029,per_step_pool,MD-Compart-02A-mtu estimated faces behind failed (4dp),34923.6000,34923.6000,MATCH
+C030,per_step_faces_per_assignment,MD-Control-power-room faces/assignment (4dp),486.5430,486.5430,MATCH
+C031,per_step_pool,MD-Control-power-room estimated faces behind failed (4dp),48654.3046,48654.3046,MATCH
+C032,per_step_faces_per_assignment,MD-MTU-16V-652-MB81 faces/assignment (4dp),379.7989,379.7989,MATCH
+C033,per_step_pool,MD-MTU-16V-652-MB81 estimated faces behind failed (4dp),50513.2514,50513.2514,MATCH
+C034,per_step_faces_per_assignment,MD-Medio-Stern faces/assignment (4dp),936.2440,936.2440,MATCH
+C035,per_step_pool,MD-Medio-Stern estimated faces behind failed (4dp),121711.7225,121711.7225,MATCH
+C036,per_step_faces_per_assignment,MD-swbd-panel-0A1w faces/assignment (4dp),500.3030,500.3030,MATCH
+C037,per_step_pool,MD-swbd-panel-0A1w estimated faces behind failed (4dp),13508.1818,13508.1818,MATCH
+C038,per_step_faces_per_assignment,VM-vela-Mast faces/assignment (4dp),224.8333,224.8333,MATCH
+C039,per_step_pool,VM-vela-Mast estimated faces behind failed (4dp),5620.8333,5620.8333,MATCH
+C040,per_step_faces_per_assignment,submarine-Tr-1700-S42-vela-Mast faces/assignment (4dp),116.5556,116.5556,MATCH
+C041,per_step_pool,submarine-Tr-1700-S42-vela-Mast estimated faces behind failed (4dp),2564.2222,2564.2222,MATCH
+C042,pool,"failed pool, by STEP route (4dp)",288083.4795,288083.4795,MATCH
+C043,pool,"failed pool, by cause route (4dp)",288083.4795,288083.4795,MATCH
+C044,pool,dyn-141 per-step rounded cells sum (4dp),288083.4794,288083.4794,MATCH
+C045,cause_counts,cause set (8 causes),"['corner-refit-degenerate', 'corner-refit-shift-exceeded', 'edge-spline-exceeded', 'loop-role-undecided', 'no-closed-shell', 'timeout', 'unfitted-faces', 'unsupported-surface']","['corner-refit-degenerate', 'corner-refit-shift-exceeded', 'edge-spline-exceeded', 'loop-role-undecided', 'no-closed-shell', 'timeout', 'unfitted-faces', 'unsupported-surface']",MATCH
+C046,cause_counts,no-closed-shell failed assignments,279,279,MATCH
+C047,cause_counts,no-closed-shell wave6-summary part_failure count,279,279,MATCH
+C048,cause_counts,unfitted-faces failed assignments,130,130,MATCH
+C049,cause_counts,unfitted-faces wave6-summary part_failure count,130,130,MATCH
+C050,cause_counts,edge-spline-exceeded failed assignments,88,88,MATCH
+C051,cause_counts,edge-spline-exceeded wave6-summary part_failure count,88,88,MATCH
+C052,cause_counts,loop-role-undecided failed assignments,4,4,MATCH
+C053,cause_counts,loop-role-undecided wave6-summary part_failure count,4,4,MATCH
+C054,cause_counts,corner-refit-degenerate failed assignments,2,2,MATCH
+C055,cause_counts,corner-refit-degenerate wave6-summary part_failure count,2,2,MATCH
+C056,cause_counts,corner-refit-shift-exceeded failed assignments,1,1,MATCH
+C057,cause_counts,corner-refit-shift-exceeded wave6-summary part_failure count,1,1,MATCH
+C058,cause_counts,timeout failed assignments,2,2,MATCH
+C059,cause_counts,timeout wave6-summary part_failure count,2,2,MATCH
+C060,cause_counts,unsupported-surface failed assignments,1,1,MATCH
+C061,cause_counts,unsupported-surface wave6-summary part_failure count,1,1,MATCH
+C062,cause_counts,cause counts sum,507,507,MATCH
+C063,top3,top-3 assignments (279+130+88),497,497,MATCH
+C064,top3,top-3 share of 507 pct (4dp),98.0276,98.0276,MATCH
+C065,top3,top-3 share of 507 pct (2dp),98.03,98.03,MATCH
+C066,ranking,top-3 order by count,no-closed-shell>unfitted-faces>edge-spline-exceeded,no-closed-shell>unfitted-faces>edge-spline-exceeded,MATCH
+C067,ranking,top-3 order by estimated faces,no-closed-shell>unfitted-faces>edge-spline-exceeded,no-closed-shell>unfitted-faces>edge-spline-exceeded,MATCH
+C068,cause_faces,no-closed-shell estimated faces (4dp),187333.7252,187333.7252,MATCH
+C069,cause_faces,no-closed-shell dyn-141 ranking cell (4dp),187333.7252,187333.7252,MATCH
+C070,cause_faces,unfitted-faces estimated faces (4dp),47874.2581,47874.2581,MATCH
+C071,cause_faces,unfitted-faces dyn-141 ranking cell (4dp),47874.2581,47874.2581,MATCH
+C072,cause_faces,edge-spline-exceeded estimated faces (4dp),43209.9399,43209.9399,MATCH
+C073,cause_faces,edge-spline-exceeded dyn-141 ranking cell (4dp),43209.9399,43209.9399,MATCH
+C074,cause_faces,loop-role-undecided estimated faces (4dp),8072.8869,8072.8869,MATCH
+C075,cause_faces,loop-role-undecided dyn-141 ranking cell (4dp),8072.8869,8072.8869,MATCH
+C076,cause_faces,corner-refit-degenerate estimated faces (4dp),759.5978,759.5978,MATCH
+C077,cause_faces,corner-refit-degenerate dyn-141 ranking cell (4dp),759.5978,759.5978,MATCH
+C078,cause_faces,corner-refit-shift-exceeded estimated faces (4dp),379.7989,379.7989,MATCH
+C079,cause_faces,corner-refit-shift-exceeded dyn-141 ranking cell (4dp),379.7989,379.7989,MATCH
+C080,cause_faces,timeout estimated faces (4dp),302.1818,302.1818,MATCH
+C081,cause_faces,timeout dyn-141 ranking cell (4dp),302.1818,302.1818,MATCH
+C082,cause_faces,unsupported-surface estimated faces (4dp),151.0909,151.0909,MATCH
+C083,cause_faces,unsupported-surface dyn-141 ranking cell (4dp),151.0909,151.0909,MATCH
+C084,cells,"(STEP,cause) groups recomputed",29,29,MATCH
+C085,cells,"(STEP,cause) count cells vs dyn-141 csv (mismatch count)",0,0,MATCH
+C086,cells,"(STEP,cause) faces cells vs dyn-141 csv 4dp (mismatch count)",0,0,MATCH
+C087,residual,no-live-ticket causes count,5,5,MATCH
+C088,residual,no-live-ticket assignments (10),10,10,MATCH
+C089,residual,no-live-ticket faces (4dp),9665.5563,9665.5563,MATCH
+C090,residual,no-live-ticket share of 507 pct (4dp),1.9724,1.9724,MATCH
+C091,ticket_rates,dyn-126 measured rate 6/100,6/100,6/100,MATCH
+C092,ticket_rates,no-closed-shell faces at measured rate (4dp),11240.0235,11240.0235,MATCH
+C093,ticket_rates,dyn-134p2 H1 scope groups 145/1099,145/1099,145/1099,MATCH
+C094,ticket_rates,unfitted faces in design scope (4dp),6316.4399,6316.4399,MATCH
+C095,ticket_rates,unfitted faces outside design scope (4dp),41557.8182,41557.8182,MATCH
+C096,md_compart,MD-Compart found faces,58206,58206,MATCH
+C097,md_compart,MD-Compart expanded assignments,10,10,MATCH
+C098,md_compart,MD-Compart faces/assignment (4dp),5820.6000,5820.6000,MATCH
+C099,md_compart,MD-Compart loop-role-undecided assignments,1,1,MATCH
+C100,md_compart,"MD-Compart loop-role-undecided faces, recomputed (4dp)",5820.6000,5820.6000,MATCH
+C101,md_compart,MD-MTU loop-role-undecided assignments,1,1,MATCH
+C102,md_compart,MD-MTU loop-role-undecided faces (4dp),379.7989,379.7989,MATCH
+C103,md_compart,MD-Medio-Stern loop-role-undecided assignments,2,2,MATCH
+C104,md_compart,MD-Medio-Stern loop-role-undecided faces (4dp),1872.4880,1872.4880,MATCH
+C105,md_compart,loop-role-undecided STEPs,3,3,MATCH
+C106,md_compart,loop-role-undecided total assignments,4,4,MATCH
+C107,md_compart,loop-role-undecided total faces (4dp),8072.8869,8072.8869,MATCH
+C108,md_compart,MD-Compart share of loop-role faces pct (4dp),72.1006,72.1006,MATCH
+C109,md_compart_attribution,dyn-141 prose ll.138-141: faces attributed to the single MD-Compart loop-role-undecided assignment (4dp),8072.8869,5820.6000,MISMATCH
