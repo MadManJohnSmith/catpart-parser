@@ -45,6 +45,7 @@ ARC_PCURVE = 0x97
 EDGE_USE = 0xFF
 CURVE = 0xC0
 CIRCLE_CURVE = 0xBF
+COMPOSITE_CURVE = 0xC1
 LINK = 0x01
 BODY = 0x08
 PLANE = 0xC8
@@ -58,7 +59,7 @@ MAX_MID_POINTS = 8192
 _ARC_STEP_RAD = math.pi / 12.0
 MAX_ASSIGNMENT_NODES = 20000
 MAX_MODEL_COORDINATE = grid.COORD_CEIL
-_FACE_TAILS = (b"\x01\x00", b"\xff\xff")
+_FACE_TAILS = (b"\x01\x00", b"\xff\xff", b"\x01\x00\x00", b"\xff\xff\x00")
 _EDGE_USE_TAILS = (
     b"\x21",
     b"\x22",
@@ -429,7 +430,41 @@ def _parameter_map(payload: bytes) -> dict[int, float] | None:
     return dict(zip(refs[0], decoded, strict=True))
 
 
+_PLANE90_BYTE_AXES = {
+    # byte -> (u-axis components, v-axis components) as signed
+    # coordinate axes, measured on decoded disc/straight edges.
+    46: ((1, 0, 0), (0, 1, 0)),
+    53: ((0, 1, 0), (1, 0, 0)),
+    29: ((0, 1, 0), (0, 0, 1)),
+    43: ((0, 0, 1), (0, 1, 0)),
+    51: ((0, 0, 1), (1, 0, 0)),
+    30: ((1, 0, 0), (0, 0, 1)),
+}
+
+
 def _plane_basis(payload: bytes) -> tuple[Vec3, Vec3, Vec3] | None:
+    if len(payload) == 90 and payload[0] == 0x80:
+        # Compact axis-aligned form: origin, one selector byte, the
+        # two axis signs, two 1.0 markers, then bounds. The byte
+        # selects which coordinate axes (U, V) are, in which order;
+        # the signs carry the axis directions.
+        selector = _PLANE90_BYTE_AXES.get(payload[25])
+        if selector is None:
+            return None
+        origin = struct.unpack_from("<3d", payload, 1)
+        sign_u, sign_v, marker_a, marker_b = struct.unpack_from("<4d", payload, 26)
+        if (
+            not all(math.isfinite(value) for value in origin)
+            or abs(sign_u) != 1.0
+            or abs(sign_v) != 1.0
+            or marker_a != 1.0
+            or marker_b != 1.0
+        ):
+            return None
+        (u_parts, v_parts) = selector
+        u_axis = tuple(sign_u * part for part in u_parts)
+        v_axis = tuple(sign_v * part for part in v_parts)
+        return origin, u_axis, v_axis  # type: ignore[return-value]
     if len(payload) != 121 or payload[0] != 0x80:
         return None
     values = struct.unpack_from("<15d", payload, 1)
@@ -749,14 +784,21 @@ def _decode_loop(
     if loop_refs is None:
         return None
     edge_refs = list(loop_refs[0])
-    # The measured writer form appends the surface reference after the
-    # edge pairs; its 9+6e tail law differs from the older form's, which
-    # this route does not consume.
-    if len(edge_refs) % 2 == 0 or edge_refs[-1] != surface_id:
+    # Two measured writer forms: the newer form appends the surface
+    # reference after the edge pairs (9+6e tail); the older form
+    # omits it and carries a 7+6e tail (both Jack frames).
+    if len(edge_refs) % 2 == 1 and edge_refs[-1] == surface_id:
+        edge_refs = edge_refs[:-1]
+        tail_bytes = 9
+    elif len(edge_refs) % 2 == 0:
+        tail_bytes = 7
+    else:
         return None
-    edge_refs = edge_refs[:-1]
     edge_count = len(edge_refs) // 2
-    if edge_count < 2 or len(loop_record[1]) - loop_refs[1] != 9 + 6 * edge_count:
+    if (
+        edge_count < 2
+        or len(loop_record[1]) - loop_refs[1] != tail_bytes + 6 * edge_count
+    ):
         return None
 
     edges: list[_Edge] = []
@@ -798,14 +840,39 @@ def _decode_edge(
     if (
         v0 == v1
         or curve_record is None
-        or curve_record[0] not in (CURVE, CIRCLE_CURVE)
+        or curve_record[0] not in (CURVE, CIRCLE_CURVE, COMPOSITE_CURVE)
         or (curve_refs := _references(curve_record[1])) is None
-        or pcurve_id not in curve_refs[0]
         or start_record is None
         or start_record[0] != PARAMETER
         or end_record is None
         or end_record[0] != PARAMETER
     ):
+        return None
+
+    def collect_candidates(ref_ids: list[int], depth: int = 0) -> list[int]:
+        """Flatten composite-curve references to p-curve candidates.
+
+        The class-0xc1 form lists class-0xc0 sub-curves, each in
+        turn listing its p-curve forms (measured on Jack_Branch_3);
+        plain forms list p-curves directly and pass through.
+        """
+        collected: list[int] = []
+        for ref_id in ref_ids:
+            ref_record = records.get(ref_id)
+            if (
+                ref_record is not None
+                and ref_record[0] in (CURVE, CIRCLE_CURVE, COMPOSITE_CURVE)
+                and depth < 3
+            ):
+                sub_refs = _references(ref_record[1])
+                if sub_refs is not None:
+                    collected.extend(collect_candidates(sub_refs[0], depth + 1))
+                    continue
+            collected.append(ref_id)
+        return collected
+
+    flattened_refs = collect_candidates(curve_refs[0])
+    if pcurve_id not in flattened_refs:
         return None
     start_values = _parameter_map(start_record[1])
     end_values = _parameter_map(end_record[1])
@@ -814,7 +881,7 @@ def _decode_edge(
 
     points_and_uv: tuple[tuple[Vec3, ...], tuple[Vec2, ...]] | None = None
     candidate_order = [pcurve_id] + [
-        candidate for candidate in curve_refs[0] if candidate != pcurve_id
+        candidate for candidate in flattened_refs if candidate != pcurve_id
     ]
 
     def candidate_surface(candidate_id: int) -> tuple[int, int] | None:

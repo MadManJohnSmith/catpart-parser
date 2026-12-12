@@ -542,6 +542,45 @@ def test_mesh_signature_distinguishes_different_geometry() -> None:
     assert e5_planar._mesh_signature(one) != e5_planar._mesh_signature(other)
 
 
+def _plane90_payload(selector: int, sign_u: float, sign_v: float) -> bytes:
+    return (
+        b"\x80"
+        + struct.pack("<3d", 1.0, 2.0, 3.0)
+        + bytes((selector,))
+        + struct.pack(
+            "<8d",
+            sign_u,
+            sign_v,
+            1.0,
+            1.0,
+            -10_000_000.0,
+            10_000_000.0,
+            -10_000_000.0,
+            10_000_000.0,
+        )
+    )
+
+
+def test_compact_plane_form_selects_signed_coordinate_axes() -> None:
+    # Measured on the 90-byte plane records of passing controls and
+    # the Part2 discs: the selector byte picks the (U, V) coordinate
+    # axes and the two signs carry their directions.
+    expected = {
+        46: ((1.0, 0.0, 0.0), (0.0, -1.0, 0.0)),
+        53: ((0.0, 1.0, 0.0), (-1.0, 0.0, 0.0)),
+        29: ((0.0, 1.0, 0.0), (0.0, 0.0, -1.0)),
+        43: ((0.0, 0.0, 1.0), (0.0, -1.0, 0.0)),
+        51: ((0.0, 0.0, 1.0), (-1.0, 0.0, 0.0)),
+        30: ((1.0, 0.0, 0.0), (0.0, 0.0, -1.0)),
+    }
+    for selector, (u_axis, v_axis) in expected.items():
+        basis = e5_planar._plane_basis(_plane90_payload(selector, 1.0, -1.0))
+        assert basis == ((1.0, 2.0, 3.0), u_axis, v_axis)
+    # An unmeasured selector or a non-unit sign fails closed.
+    assert e5_planar._plane_basis(_plane90_payload(99, 1.0, 1.0)) is None
+    assert e5_planar._plane_basis(_plane90_payload(46, 2.0, 1.0)) is None
+
+
 def _barrel_part() -> bytes:
     """Build a solid cylinder: two half-cylinder faces, two disc faces.
 

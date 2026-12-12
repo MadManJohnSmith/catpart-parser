@@ -28,6 +28,7 @@ CASES = {
     "accepted-r13-cube": "e2aea6b9298d",
     "accepted-plate": "2aa2dc84be5d",
     "cone-target-holes": "ca533c0439ef",
+    "plane90-target-part2": "1968ce854d85",
     "arc-target-ombpart1": "50ef4e9af9a9",
     "arc-target-pn": "c98bce652d28",
     "cylinder-target": "4360727601d9",
@@ -125,6 +126,7 @@ def run(corpus_root: Path, manifest: Path) -> list[dict]:
                         "pocket target unexpectedly passed in the baseline"
                     )
             elif name in (
+                "plane90-target-part2",
                 "cone-target-holes",
                 "arc-target-ombpart1",
                 "arc-target-pn",
@@ -132,6 +134,7 @@ def run(corpus_root: Path, manifest: Path) -> list[dict]:
                 "cylinder-target-nut4",
             ):
                 expected = {
+                    "plane90-target-part2": (96, 192),
                     "cone-target-holes": (248, 492),
                     "arc-target-ombpart1": (48, 92),
                     "arc-target-pn": (192, 380),

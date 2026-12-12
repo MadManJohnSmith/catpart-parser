@@ -346,3 +346,39 @@ fail-to-pass transitions — `HolesWithChecksRules`,
 and zero triangle/vertex-count changes on already-passing Dev
 parts. The report is
 [`fitness/reports/20261212T000004Z-0bfab4.json`](../../fitness/reports/20261212T000004Z-0bfab4.json).
+
+## Addendum (2026-12-12): compact plane form and Jack writer forms
+
+Class-0xc8 planes also ship in a compact 90-byte axis-aligned
+form: origin, one selector byte, two axis signs, two 1.0 markers,
+then bounds. The selector byte chooses the (U, V) coordinate axes
+and their order (46: x/y, 53: y/x, 29: y/z, 43: z/y, 51: z/x,
+30: x/z); the signs carry the directions. The mapping was fitted
+against decoded straight edges whose endpoints come from paired
+cylinder forms (108 solved cases, every selector consistent), and
+`CATIA1/Part2`'s two disc planes (selector 46, signs +1/-1) decode
+through it. Other plane payload lengths (98/106/114/122 bytes)
+remain undecoded.
+
+The Jack frames use an older record dialect, also shipped: face
+tails `01 00 00` / `ff ff 00`, loop reference lists without the
+trailing surface reference (7+6e tail), and class-0xc1 composite
+curve records that reference class-0xc0 sub-curves in turn.
+With those, every `Jack_Branch_3` face decodes (its body still
+fails the vertex-assignment solver on inconsistent arc endpoints
+in two plane faces) and most `Jack_Frame` faces decode (the rest
+wait on class-0xa0/0x9b spline p-curves). No Dev gain came from
+the Jack forms alone in this increment; they shipped together
+with the plane form because the corpus sweep showed no
+regression and the Part2 gain carried the acceptance.
+
+### Full-run acceptance of the compact plane form
+
+Run `20261212T002047Z-17fe99` was accepted against baseline
+`20261212T000004Z-0bfab4` (same corpus digest, Python engine,
+`include_exact_step=False`): Dev L2 **1,276/1,381 (92.40%)**,
+held-out-v1 61/61. The per-SHA join found exactly one fail-to-pass
+transition — `CATIA1/Part2` (96 vertices / 192 triangles) — zero
+pass-to-fail, and zero triangle/vertex-count changes on
+already-passing Dev parts. The report is
+[`fitness/reports/20261212T002047Z-17fe99.json`](../../fitness/reports/20261212T002047Z-17fe99.json).
