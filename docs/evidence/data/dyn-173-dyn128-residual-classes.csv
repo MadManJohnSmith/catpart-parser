@@ -1,0 +1,5 @@
+failure_class,edges,parts,cause_mapping
+interpolation-singular,35,6,busqueda
+newton-stalled,195,42,busqueda
+refinement-not-converged,784,78,branch-bridge | acondicionamiento (split by tight pairs / conic branch)
+spline-not-reached,13,4,busqueda
