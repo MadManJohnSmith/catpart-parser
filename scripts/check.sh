@@ -122,6 +122,11 @@ echo "check: exact-step wave-5 CSVs"
 echo "check: exact-step dyn-125 CSVs"
 "$PY" scripts/triage/check_exact_step_dyn125_csvs.py
 
+# dyn-131 exact-STEP validation residue census: per-part and per-cluster
+# diagnosis rebuilt byte-identically from the committed CSVs (no corpus).
+echo "check: dyn-131 residue census"
+"$PY" scripts/triage/build_dyn131_residue_census.py --check
+
 # dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
 echo "check: emitter timeout CSVs"
 "$PY" scripts/triage/check_emitter_timeouts_csvs.py
