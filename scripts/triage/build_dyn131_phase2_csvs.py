@@ -135,14 +135,15 @@ P23_HEADER = [
 SUMMARY_HEADER = ["metric", "value"]
 
 P23_DIAGNOSIS = (
-    "two positive mesh components emit two MANIFOLD_SOLID_BREPs whose "
-    "OCCT per-solid volumes are negative and ~60x the mesh volume; the "
-    "component triples themselves have positive signed volume, and the "
-    "STEP carries 48 bad wires with a 0.09 mm conic-endpoint gap"
+    "two positive mesh components (signed volume 0.0472 mm3 each) emit "
+    "two MANIFOLD_SOLID_BREPs whose OCCT per-solid volumes are negative "
+    "(-2.8096 / -3.2127 mm3) against a 2.2606 mm3 mesh; the STEP also "
+    "carries 48 bad wires and a 0.0900 mm conic-endpoint gap"
 )
 P23_FIX = (
     "none accepted: conic anchoring turns both per-solid volumes positive "
-    "(0.0408 / 0.0409 mm3) but 33 wires stay invalid, so Rule 2 fails; "
+    "(0.040818 / 0.040876 mm3) and the shape total from -5.9832 to "
+    "0.1003 mm3, but 33 wires stay invalid and Rule 2 still fails; "
     "recorded as a fail-closed negative, no orientation-only repair"
 )
 
