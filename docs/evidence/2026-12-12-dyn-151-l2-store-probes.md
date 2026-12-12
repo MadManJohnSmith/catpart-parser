@@ -14,9 +14,9 @@ without geometry**.
 `docs/evidence/data/dyn-129-census.csv`, dispositions `store-ausente` (25)
 and `no-e5-geometry` (21), sha256-sorted: **46 parts**. The full frame is
 probed (no subsampling), so it is a deterministic superset of the required
->=30-part sample. 9 of the 25 `store-ausente` rows carry E5 records but no
-linked body; the census disposition, not the record count, defines the
-frame.
+>=30-part sample. 5 of the 25 `store-ausente` rows carry E5 records but no
+linked body (count corrected 2026-12-12 per dyn-179 recount); the census
+disposition, not the record count, defines the frame.
 
 ## Method (`scripts/triage/build_dyn151_store_probes.py`)
 

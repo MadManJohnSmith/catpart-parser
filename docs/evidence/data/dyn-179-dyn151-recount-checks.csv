@@ -1,0 +1,147 @@
+check_id,category,description,expected,observed,result
+C001,file_hash,dyn-151 parts csv sha256,824436236521e7713ced84789c040f9e93793723c820264edf665ce3b599f277,824436236521e7713ced84789c040f9e93793723c820264edf665ce3b599f277,MATCH
+C002,file_hash,dyn-151 blocks csv sha256,5ee6893d55efa787acbc51f99b99d73535ecac1b3d5c9309e1f3581cf44bc0ac,5ee6893d55efa787acbc51f99b99d73535ecac1b3d5c9309e1f3581cf44bc0ac,MATCH
+C003,file_hash,dyn-151 summary csv sha256,8a19872aba55a796893a64b15e8b354ec636e822550842d8d8c65fe764231098,8a19872aba55a796893a64b15e8b354ec636e822550842d8d8c65fe764231098,MATCH
+C004,file_hash,dyn-129 census csv sha256,5ce6ddbabc5102fd3891123af3b9fe76f97beb4f6f42436a2be83251748c1309,5ce6ddbabc5102fd3891123af3b9fe76f97beb4f6f42436a2be83251748c1309,MATCH
+C005,frame,frame parts,46,46,MATCH
+C006,frame,frame store-ausente,25,25,MATCH
+C007,frame,frame no-e5-geometry,21,21,MATCH
+C008,frame,frame >= 30-part minimum,True,True,MATCH
+C009,frame,frame unique sha256,46,46,MATCH
+C010,frame,frame is exactly the parts CSV population,True,True,MATCH
+C011,frame,frame sha256 sorted,True,True,MATCH
+C012,frame,parts sha256 sorted (sample_rank order),True,True,MATCH
+C013,frame,sample_rank is 0..45,True,True,MATCH
+C014,frame,frame rows split dev,46,46,MATCH
+C015,frame,part path/disposition/error/kind/split match census,0 offenders,0 offenders,MATCH
+C016,note_prose,store-ausente rows with E5 records and no linked body (note: 9),9,5,MISMATCH
+C017,frame,store-ausente rows with a linked E5 body,0,0,MATCH
+C018,frame,no-e5-geometry rows with zero E5 records,21,21,MATCH
+C019,verdict,store-recuperable-con-evidencia parts,30,30,MATCH
+C020,verdict,probado-sin-geometria parts,16,16,MATCH
+C021,verdict,verdict labels,2,2,MATCH
+C022,verdict,no-e5-geometry recoverable,18,18,MATCH
+C023,verdict,no-e5-geometry probado,3,3,MATCH
+C024,verdict,store-ausente recoverable,12,12,MATCH
+C025,verdict,store-ausente probado,13,13,MATCH
+C026,verdict,part verdict recomputed from part totals,0 offenders,0 offenders,MATCH
+C027,evidence_class,evidence_class recomputed from part totals,0 offenders,0 offenders,MATCH
+C028,evidence_class,evidence_sources recomputed from part totals,0 offenders,0 offenders,MATCH
+C029,verdict,detector limit text matches verdict,0 offenders,0 offenders,MATCH
+C030,evidence_class,strongest class pool,1,1,MATCH
+C031,evidence_class,strongest class vertex-records,7,7,MATCH
+C032,evidence_class,strongest class topology,20,20,MATCH
+C033,evidence_class,strongest class bag-rep,2,2,MATCH
+C034,evidence_class,strongest class point-run,5,5,MATCH
+C035,evidence_class,strongest class none,11,11,MATCH
+C036,evidence_class,evidence classes sum to frame,46,46,MATCH
+C037,evidence_total,parts with pool primitive,1,1,MATCH
+C038,evidence_total,parts with vertex-record primitive,8,8,MATCH
+C039,evidence_total,parts with node-record primitive,28,28,MATCH
+C040,evidence_total,parts with point-run primitive,22,22,MATCH
+C041,evidence_total,parts with bag-rep primitive,3,3,MATCH
+C042,evidence_total,pool_groups total,3,3,MATCH
+C043,evidence_total,vrec_hits union total,98744,98744,MATCH
+C044,evidence_total,node_records union total,1077,1077,MATCH
+C045,evidence_total,bag_tokens union total,72,72,MATCH
+C046,evidence_total,point_run max,9305,9305,MATCH
+C047,block,block rows,439,439,MATCH
+C048,block,located blocks,23,23,MATCH
+C049,block,blocks without a store,416,416,MATCH
+C050,block,malformed block headers,0,0,MATCH
+C051,block,part spans_malformed sum,0,0,MATCH
+C052,block,parts with a non-CATIA header family,0,0,MATCH
+C053,block,header families,2,2,MATCH
+C054,block,located CATStdCont,22,22,MATCH
+C055,block,located CATBRepModeContainer,1,1,MATCH
+C056,block,located CATStdCont shipped,21,21,MATCH
+C057,block,located CATStdCont padded,1,1,MATCH
+C058,block,located CATBRepModeContainer padded,1,1,MATCH
+C059,block,parts with CATSeeBodyCont block,43,43,MATCH
+C060,block,parts with CATXDocLinkCont block,3,3,MATCH
+C061,block,CATSeeBodyCont located stores,0,0,MATCH
+C062,block,CATXDocLinkCont located stores,0,0,MATCH
+C063,cross_consistency,part block count == block CSV rows,0 offenders,0 offenders,MATCH
+C064,cross_consistency,part block_names == block CSV block names,0 offenders,0 offenders,MATCH
+C065,cross_consistency,block container_family mapping,0 offenders,0 offenders,MATCH
+C066,cross_consistency,located body interval inside its block region,0 offenders,0 offenders,MATCH
+C067,cross_consistency,block evidence text == numeric columns,0 offenders,0 offenders,MATCH
+C068,cross_consistency,block body_bytes == body_hi - body_lo,0 offenders,0 offenders,MATCH
+C069,cross_consistency,block rows belong to parts,True,True,MATCH
+C070,cross_consistency,"duplicate (sha256, block_start) keys",0,0,MATCH
+C071,cross_consistency,spans_located == located blocks + self-named + outer,0 offenders,0 offenders,MATCH
+C072,union,located block spans are disjoint per part,0 offenders,0 offenders,MATCH
+C073,union,part union totals >= union of located block spans,0 offenders,0 offenders,MATCH
+C074,union,parts with a located block,23,23,MATCH
+C075,union,parts with more than one located block,0,0,MATCH
+C076,union,recoverable parts without a located block,7,7,MATCH
+C077,union,probado parts without a located block,16,16,MATCH
+C078,union,recoverable parts without a located block are outer:trimmed,0 offenders,0 offenders,MATCH
+C079,note_prose,11 no-evidence parts are outer:trimmed only,0 offenders,0 offenders,MATCH
+C080,note_prose,no-evidence parts,11,11,MATCH
+C081,palmdown,PalmDown5motors2 is in the frame,True,True,MATCH
+C082,palmdown,PalmDown5motors2 sha256,bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,bad44bdf52f5c411a2c7f3c8fd087ce5591991503bef777434086338cf0fcaf0,MATCH
+C083,palmdown,PalmDown5motors2 disposition,no-e5-geometry,no-e5-geometry,MATCH
+C084,palmdown,PalmDown5motors2 census failed check,empty-mesh,empty-mesh,MATCH
+C085,palmdown,PalmDown5motors2 census E5 records,0,0,MATCH
+C086,palmdown,PalmDown5motors2 verdict,store-recuperable-con-evidencia,store-recuperable-con-evidencia,MATCH
+C087,palmdown,PalmDown5motors2 located CATStdCont store,True,True,MATCH
+C088,palmdown,PalmDown5motors2 store law,shipped,shipped,MATCH
+C089,palmdown,PalmDown5motors2 block pool_groups,3,3,MATCH
+C090,palmdown,PalmDown5motors2 block vrec_hits,93530,93530,MATCH
+C091,palmdown,PalmDown5motors2 block node_records,33,33,MATCH
+C092,palmdown,PalmDown5motors2 block point_run,9305,9305,MATCH
+C093,palmdown,PalmDown5motors2 union pool_groups,3,3,MATCH
+C094,palmdown,PalmDown5motors2 union vrec_hits,98648,98648,MATCH
+C095,palmdown,PalmDown5motors2 union node_records,33,33,MATCH
+C096,palmdown,PalmDown5motors2 union point_run,9305,9305,MATCH
+C097,palmdown,PalmDown5motors2 block-to-union vrec delta,5118,5118,MATCH
+C098,note_prose,point-run-only parts stay probado,5,5,MATCH
+C099,note_prose,point-run-only max point run,93,93,MATCH
+C100,note_prose,point-run-only max part is CAAMaiUdfForMfgHoleInstance,True,True,MATCH
+C101,note_prose,bag-rep-only parts,2,2,MATCH
+C102,note_prose,bag-rep-only parts are CAAGsiCreateJoinSurface and Cube,True,True,MATCH
+C103,note_prose,WT15x54/WT18x179.5 parts,5,5,MATCH
+C104,note_prose,"WT family carries vertex records, 13 node records and no pool",0 offenders,0 offenders,MATCH
+C105,note_prose,one padded CATBRepModeContainer store-ausente recovery,1,1,MATCH
+C106,note_prose,padded CATBRepModeContainer part,sample/CAAProductStructure.edu/CNext/resources/graphic/CAAPstPrdProperties_Part.CATPart,sample/CAAProductStructure.edu/CNext/resources/graphic/CAAPstPrdProperties_Part.CATPart,MATCH
+C107,note_prose,padded CATBRepModeContainer tail law,padded,padded,MATCH
+C108,note_prose,padded CATBRepModeContainer node records,8,8,MATCH
+C109,note_prose,padded CATBRepModeContainer pool/vertex records,True,True,MATCH
+C110,note_prose,padded CATBRepModeContainer strongest class,topology,topology,MATCH
+C111,note_prose,non-CATStdCont recoveries,1,1,MATCH
+C112,note_prose,only non-CATStdCont recovery path,sample/CAAProductStructure.edu/CNext/resources/graphic/CAAPstPrdProperties_Part.CATPart,sample/CAAProductStructure.edu/CNext/resources/graphic/CAAPstPrdProperties_Part.CATPart,MATCH
+C113,summary,committed summary rows,30,30,MATCH
+C114,summary,summary columns,True,True,MATCH
+C115,summary,rebuilt summary rows,30,30,MATCH
+C116,summary,summary row frame|parts,"46|dyn-129 store-ausente + no-e5-geometry, sha256-sorted (full frame >= 30)","46|dyn-129 store-ausente + no-e5-geometry, sha256-sorted (full frame >= 30)",MATCH
+C117,summary,summary row frame_disposition|no-e5-geometry,21|,21|,MATCH
+C118,summary,summary row frame_disposition|store-ausente,25|,25|,MATCH
+C119,summary,summary row verdict|probado-sin-geometria,16|,16|,MATCH
+C120,summary,summary row verdict|store-recuperable-con-evidencia,30|,30|,MATCH
+C121,summary,summary row disposition_verdict|no-e5-geometry|probado-sin-geometria,3|,3|,MATCH
+C122,summary,summary row disposition_verdict|no-e5-geometry|store-recuperable-con-evidencia,18|,18|,MATCH
+C123,summary,summary row disposition_verdict|store-ausente|probado-sin-geometria,13|,13|,MATCH
+C124,summary,summary row disposition_verdict|store-ausente|store-recuperable-con-evidencia,12|,12|,MATCH
+C125,summary,summary row evidence_parts|bag,3|parts with this primitive,3|parts with this primitive,MATCH
+C126,summary,summary row evidence_parts|nodes,28|parts with this primitive,28|parts with this primitive,MATCH
+C127,summary,summary row evidence_parts|points,22|parts with this primitive,22|parts with this primitive,MATCH
+C128,summary,summary row evidence_parts|pool,1|parts with this primitive,1|parts with this primitive,MATCH
+C129,summary,summary row evidence_parts|vrec,8|parts with this primitive,8|parts with this primitive,MATCH
+C130,summary,summary row evidence_class|bag-rep,2|strongest evidence per part,2|strongest evidence per part,MATCH
+C131,summary,summary row evidence_class|none,11|strongest evidence per part,11|strongest evidence per part,MATCH
+C132,summary,summary row evidence_class|point-run,5|strongest evidence per part,5|strongest evidence per part,MATCH
+C133,summary,summary row evidence_class|pool,1|strongest evidence per part,1|strongest evidence per part,MATCH
+C134,summary,summary row evidence_class|topology,20|strongest evidence per part,20|strongest evidence per part,MATCH
+C135,summary,summary row evidence_class|vertex-records,7|strongest evidence per part,7|strongest evidence per part,MATCH
+C136,summary,summary row block_outcome|located,23|,23|,MATCH
+C137,summary,summary row block_outcome|none,416|,416|,MATCH
+C138,summary,summary row located_container|other-container,1|,1|,MATCH
+C139,summary,summary row located_container|stdcont,22|,22|,MATCH
+C140,summary,summary row block_total|probed,439|,439|,MATCH
+C141,summary,summary row evidence_total|pool_groups,3|,3|,MATCH
+C142,summary,summary row evidence_total|vrec_hits,98744|,98744|,MATCH
+C143,summary,summary row evidence_total|node_records,1077|,1077|,MATCH
+C144,summary,summary row evidence_total|bag_tokens,72|,72|,MATCH
+C145,summary,summary row evidence_total|point_run_max,9305|,9305|,MATCH
+C146,summary,summary rows reproduce from parts+blocks,0,0,MATCH
