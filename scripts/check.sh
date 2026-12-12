@@ -222,6 +222,10 @@ echo "check: revision manifest"
 # union, H4 and graph-net evidence CSVs.
 echo "check: dyn-134 far-group CSVs"
 "$PY" scripts/triage/check_dyn134_csvs.py
+# dyn-149 manifest integrity audit family: committed rows/shards/summary
+# re-checked without corpus access (no payloads hashed at gate time).
+echo "check: dyn-149 manifest integrity CSVs"
+"$PY" scripts/triage/audit_manifest_integrity.py --check
 # dyn-140 0xf1 shadow census family.
 echo "check: dyn-140 0xf1 shadow census CSVs"
 "$PY" scripts/triage/check_dyn140_csvs.py

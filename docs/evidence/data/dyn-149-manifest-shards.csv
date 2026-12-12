@@ -1,0 +1,5 @@
+shard,offset,limit,rows,ok,size_mismatch,sha_mismatch,both_mismatch,missing,unreadable,payload_bytes_hashed,all_ok
+s0,0,60,60,60,0,0,0,0,0,34540107,yes
+s1,60,60,60,60,0,0,0,0,0,21243690,yes
+s2,120,60,60,60,0,0,0,0,0,603568293,yes
+s3,180,60,60,60,0,0,0,0,0,21562410,yes
