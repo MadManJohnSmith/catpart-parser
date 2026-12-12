@@ -94,6 +94,15 @@ open family with a measured diagnosis — expected landing
    files offer shadow validation. Question: confirm kind-1 (u, v)
    identity and kind-3 law from seam ground truth, then ship
    fail-closed per kind.
+   (dyn-129, 2026-12-11: re-measured and still not shipped. Kinds
+   are `1:6;2:3;3:2` in Support-Servo and `2:4` in Bague; a kind-1
+   p-curve evaluated on ref0 through the 0xf1 surface key matched
+   its paired plane endpoints exactly on the one evaluable seam
+   pair. Kind 1 also needs the `82+6e` loop bounds form on a
+   cylinder and the unmeasured edge-use tail `0x29`; kind 2 needs a
+   torus path; both bodies keep non-fillet edge failures, so 0xf1
+   alone cannot close them. See
+   `docs/evidence/2026-12-11-dyn-129-l2-l1-ceiling-census.md`.)
 2. **Remaining plane selectors** (114 B byte 2; rare 106 B bytes)
    — ambiguous or unsampled layouts; question: resolve from more
    solved straight edges.
