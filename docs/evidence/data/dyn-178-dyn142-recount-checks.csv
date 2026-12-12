@@ -138,7 +138,7 @@ C136,dyn154_join,dyn-154 raising_frames cites cli.py:76,True,True,MATCH
 C137,dyn154_join,dyn-154 raising_frames cites header.py:70,True,True,MATCH
 C138,dyn154_join,dyn-154 raising_frames cites runner.py:261,True,True,MATCH
 C139,source_citation,invariants first entry line == dyn-142:139,139,139,MATCH
-C140,source_citation,header.py guard line == dyn-142 CSV citation (stale; see dyn-154),46,71,MISMATCH
+C140,source_citation,header.py guard line == dyn-142 CSV citation (stale; see dyn-154),46,76,MISMATCH
 C141,source_citation,invariants docstring states 1818 magic-verified files,True,True,MATCH
 C142,note_text,dyn-142 note contains '(6/1751)',True,True,MATCH
 C143,note_text,dyn-142 note contains '1745 clean / 1751 total',True,True,MATCH
