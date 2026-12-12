@@ -1,0 +1,61 @@
+check_id,category,description,expected,observed,result
+C001,population,total dev part rows,1381,1381,MATCH
+C002,population,unique sha256,1381,1381,MATCH
+C003,population,exact_ok count,530,530,MATCH
+C004,population,emitter_refused count,813,813,MATCH
+C005,population,validation_failed count,33,33,MATCH
+C006,population,error (timeout) count,5,5,MATCH
+C007,planar_curved,all-planar exact rows,88,88,MATCH
+C008,planar_curved,curved exact rows,442,442,MATCH
+C009,planar_curved,planar + curved == exact_ok,530,530,MATCH
+C010,volume_strata,stratum le_1e-6,120,120,MATCH
+C011,volume_strata,stratum le_1e-4,75,75,MATCH
+C012,volume_strata,stratum le_1e-3,160,160,MATCH
+C013,volume_strata,stratum le_1e-2,125,125,MATCH
+C014,volume_strata,stratum le_1e-1,47,47,MATCH
+C015,volume_strata,stratum gt_1e-1,3,3,MATCH
+C016,volume_strata,strata sum == exact_ok,530,530,MATCH
+C017,volume_strata,max rel_volume_err,0.110721,0.110721,MATCH
+C018,tolerance,max applied tolerance on exact row,8.617412,8.617412,MATCH
+C019,tolerance,all-planar exact rows use 1e-6,{1e-06},{1e-06},MATCH
+C020,tolerance,smallest curved applied tolerance,0.0001,0.0001,MATCH
+C021,tolerance,all 530 exact satisfy rel_err<=tol and dist<=1e-3,True,True,MATCH
+C022,movement,retained_exact,502,502,MATCH
+C023,movement,gained,28,28,MATCH
+C024,movement,lost,0,0,MATCH
+C025,movement,still_failing,851,851,MATCH
+C026,note_figure,census closed-shell exact 525,525,525,MATCH
+C027,note_figure,census closed-shell denom 992,992,992,MATCH
+C028,note_figure,pilot 441,441,441,MATCH
+C029,note_figure,pilot denom 477,477,477,MATCH
+C030,note_figure,band planar_only exact 88,88,88,MATCH
+C031,note_figure,band planar_only denom 92,92,92,MATCH
+C032,note_figure,band planar_cyl exact 353,353,353,MATCH
+C033,note_figure,band planar_cyl denom 385,385,385,MATCH
+C034,note_figure,band unfit_bspline exact 3,3,3,MATCH
+C035,note_figure,band unfit_bspline denom 206,206,206,MATCH
+C036,note_figure,band unfit_other exact 81,81,81,MATCH
+C037,note_figure,band unfit_other denom 309,309,309,MATCH
+C038,note_figure,no closed shell decoded ok exact 5,5,5,MATCH
+C039,note_figure,no closed shell decoded ok denom 360,360,360,MATCH
+C040,note_figure,no closed shell export error exact 0,0,0,MATCH
+C041,note_figure,no closed shell export error denom 29,29,29,MATCH
+C042,note_figure,magic_ok=no exact 0,0,0,MATCH
+C043,note_figure,magic_ok=no denom 4,4,4,MATCH
+C044,note_figure,open shell rescue exact 2,2,2,MATCH
+C045,note_figure,open shell rescue denom 68,68,68,MATCH
+C046,cause_count,emitter_refused no-closed-shell,311,311,MATCH
+C047,cause_count,emitter_refused unfitted-faces,298,298,MATCH
+C048,cause_count,emitter_refused edge-spline-exceeded,134,134,MATCH
+C049,cause_count,validation_failed BRepCheck_CheckFail,12,12,MATCH
+C050,cause_count,validation_failed rule3,12,12,MATCH
+C051,cause_count,validation_failed rule1,7,7,MATCH
+C052,cause_count,validation_failed rule2,2,2,MATCH
+C053,cause_count,error timeout,5,5,MATCH
+C054,taxonomy_table,taxonomy row count,28,28,MATCH
+C055,taxonomy_table,taxonomy rows match recomputation,True,True,MATCH
+C056,taxonomy_table,taxonomy total count,1381,1381,MATCH
+C057,summary_table,summary row count,13,13,MATCH
+C058,summary_table,summary rows match recomputation,True,True,MATCH
+C059,volume_strata_table,volume strata rows match recomputation,True,True,MATCH
+C060,volume_strata_table,volume strata row count,6,6,MATCH
