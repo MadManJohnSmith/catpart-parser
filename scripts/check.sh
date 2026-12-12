@@ -139,6 +139,10 @@ echo "check: dyn-128 phase-2 CSVs"
 echo "check: dyn-131 phase-2 CSVs"
 "$PY" scripts/triage/build_dyn131_phase2_csvs.py --check
 
+# dyn-173 residual diagnosis of the dyn-128 phase-2 86-part cohort.
+echo "check: dyn-173 dyn-128 residual CSVs"
+"$PY" scripts/triage/build_dyn173_dyn128_residual.py --check
+
 # dyn-40 emitter timeout profiling: stage times, hotspots and equivalence.
 echo "check: emitter timeout CSVs"
 "$PY" scripts/triage/check_emitter_timeouts_csvs.py

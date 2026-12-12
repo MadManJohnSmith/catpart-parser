@@ -1,0 +1,4 @@
+proximate_cause,edges,parts_with_cause,parts_primary,description
+branch-bridge,549,47,36,refinement-not-converged edges whose endpoints sit on distinct connected components of the fitted pair intersection (phase-2 note sec.4); not fixable by search
+acondicionamiento,235,42,35,"tight-only CYLINDRICAL|PLANE / CYLINDRICAL|CYLINDRICAL pairs and rejected conic (ELLIPSE/LINE) candidates: surface-fit conditioning, near-tangent; D4 analytic lever"
+busqueda,243,43,15,"newton-stalled, spline-not-reached and interpolation-singular edges: projection/interpolation search failures; D1/D2b/D3 levers"
