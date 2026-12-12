@@ -1,0 +1,95 @@
+check_id,category,description,expected,observed,result
+D335-001,population,census columns,"['sha256', 'split', 'path', 'kind', 'l1_status', 'l2_status', 'failed_check', 'error_class', 'disposition', 'e5_records', 'e5_linked_bodies', 'e5_winner_faces', 'e5_winner_surface_classes', 'e5_f1_kinds', 'f1_kind1_seam_identity', 'e5_first_blocker', 'detector_does_not_discriminate']","['sha256', 'split', 'path', 'kind', 'l1_status', 'l2_status', 'failed_check', 'error_class', 'disposition', 'e5_records', 'e5_linked_bodies', 'e5_winner_faces', 'e5_winner_surface_classes', 'e5_f1_kinds', 'f1_kind1_seam_identity', 'e5_first_blocker', 'detector_does_not_discriminate']",MATCH
+D335-002,population,census rows,103,103,MATCH
+D335-003,population,distinct sha256,103,103,MATCH
+D335-004,population,rows sorted by sha256,True,True,MATCH
+D335-005,population,all rows dev split,103,103,MATCH
+D335-006,population,L2 failure rows,101,101,MATCH
+D335-007,population,L1 non-clean rows,6,6,MATCH
+D335-008,population,L1/L2 overlap rows,4,4,MATCH
+D335-009,population,L1 union L2 = census rows,103,103,MATCH
+D335-010,population,manifest dev rows,1751,1751,MATCH
+D335-011,disposition,reference-plane-only rows,39,39,MATCH
+D335-012,disposition,store-ausente rows,25,25,MATCH
+D335-013,disposition,no-e5-geometry rows,21,21,MATCH
+D335-014,disposition,e5-candidate-no-link rows,10,10,MATCH
+D335-015,disposition,e5-candidate-0xf1 rows,2,2,MATCH
+D335-016,disposition,stub rows,6,6,MATCH
+D335-017,disposition,dispositions partition the census,103,103,MATCH
+D335-018,disposition,distinct disposition classes,6,6,MATCH
+D335-019,disposition,every row carries a detector-limit line,103,103,MATCH
+D335-020,disposition,one detector-limit line per class,6,6,MATCH
+D335-021,disposition,class to detector line is a bijection,6,6,MATCH
+D335-022,l1,missing-invariant failures,5,5,MATCH
+D335-023,l1,crash failures,1,1,MATCH
+D335-024,l1,L1 failures with stub disposition,6,6,MATCH
+D335-025,l1,L1 failures with magic_ok=no,6,6,MATCH
+D335-026,l1,census magic_ok=no set equals stub set,True,True,MATCH
+D335-027,l1,manifest dev magic_ok=yes,1745,1745,MATCH
+D335-028,l1,manifest dev magic_ok=no,6,6,MATCH
+D335-029,l1,L1 clean/total derived from manifest,1745/1751,1745/1751,MATCH
+D335-030,l1,L1 total if the 6 stubs are excluded,1745/1745,1745/1745,MATCH
+D335-031,l2_cause,empty-mesh failures,72,72,MATCH
+D335-032,l2_cause,missing-geometry-store failures,19,19,MATCH
+D335-033,l2_cause,empty-geometry-store failures,10,10,MATCH
+D335-034,l2_cause,store errors (missing + empty),29,29,MATCH
+D335-035,l2_cause,causes partition the failures,101,101,MATCH
+D335-036,l2_cause,rows with both failed_check and error_class,0,0,MATCH
+D335-037,l2_cause,rows with neither failed_check nor error_class,0,0,MATCH
+D335-038,l2_denominator,manifest dev kind=part,1381,1381,MATCH
+D335-039,l2_denominator,L2 pass derived as denominator - failures,1280,1280,MATCH
+D335-040,l2_denominator,L2 Dev rate derived from the CSVs,1280/1381,1280/1381,MATCH
+D335-041,reference_join,reference-plane-only verdict rows,44,44,MATCH
+D335-042,reference_join,those rows are all dev,44,44,MATCH
+D335-043,reference_join,those rows are all L2 failures in the reference CSV,44,44,MATCH
+D335-044,reference_join,reference-plane-only rows present in the census,44,44,MATCH
+D335-045,reference_join,joined rows with reference-plane-only disposition,39,39,MATCH
+D335-046,reference_join,joined rows with store-ausente disposition,5,5,MATCH
+D335-047,reference_join,joined store-ausente rows are empty-geometry-store,5,5,MATCH
+D335-048,reference_join,census reference-plane-only rows all carry the verdict,39,39,MATCH
+D335-049,ceiling,documented negatives: reference-plane-only,44,44,MATCH
+D335-050,ceiling,documented negatives: stub,4,4,MATCH
+D335-051,ceiling,documented-negative stubs are kind=not-a-catpart,4,4,MATCH
+D335-052,ceiling,reference/stub overlap,0,0,MATCH
+D335-053,ceiling,documented negatives total,48,48,MATCH
+D335-054,ceiling,honest L2 ceiling numerator,1333,1333,MATCH
+D335-055,ceiling,honest L2 ceiling,1333/1381,1333/1381,MATCH
+D335-056,ceiling,honest L2 ceiling percent (1dp),96.5,96.5,MATCH
+D335-057,ceiling,remaining open failures,53,53,MATCH
+D335-058,ceiling,remaining e5-candidate-0xf1,2,2,MATCH
+D335-059,ceiling,remaining e5-candidate-no-link,10,10,MATCH
+D335-060,ceiling,remaining no-e5-geometry,21,21,MATCH
+D335-061,ceiling,remaining non-reference store-ausente,20,20,MATCH
+D335-062,ceiling,remaining breakdown sums to 53,53,53,MATCH
+D335-063,ceiling,pass + remaining equals ceiling,1333,1333,MATCH
+D335-064,f1,Support-Servo winner faces,45,45,MATCH
+D335-065,f1,Support-Servo surface classes,0xc8:16;0xc9:18;0xf1:11,0xc8:16;0xc9:18;0xf1:11,MATCH
+D335-066,f1,Support-Servo 0xf1 kinds,1:6;2:3;3:2,1:6;2:3;3:2,MATCH
+D335-067,f1,Support-Servo kind-1 seam identity,pairs=1;match=1;worst=0,pairs=1;match=1;worst=0,MATCH
+D335-068,f1,Support-Servo edge blockers,edge-pc-0x96:11;edge-pc-0x97:4;edge-pc-0xa0:2,edge-pc-0x96:11;edge-pc-0x97:4;edge-pc-0xa0:2,MATCH
+D335-069,f1,Bague winner faces,17,17,MATCH
+D335-070,f1,Bague surface classes,0xc8:3;0xc9:10;0xf1:4,0xc8:3;0xc9:10;0xf1:4,MATCH
+D335-071,f1,Bague 0xf1 kinds,2:4,2:4,MATCH
+D335-072,f1,Bague edge blockers,edge-pc-0x96:2;edge-pc-0x97:2,edge-pc-0x96:2;edge-pc-0x97:2,MATCH
+D335-073,f1,both 0xf1 rows have a linked winner body,2,2,MATCH
+D335-074,internal,no-e5-geometry rows have e5_records=0,21,21,MATCH
+D335-075,internal,e5-candidate-no-link rows: no linked body and records>0,10,10,MATCH
+D335-076,internal,reference-plane-only rows have no linked body,39,39,MATCH
+D335-077,internal,stub rows have e5_records=0,6,6,MATCH
+D335-078,internal,store-ausente rows carry a store error_class,25,25,MATCH
+D335-079,dyn288_join,census rows,103,103,MATCH
+D335-080,dyn288_join,L2 failures,101,101,MATCH
+D335-081,dyn288_join,L1 failures,6,6,MATCH
+D335-082,dyn288_join,L1/L2 overlap,4,4,MATCH
+D335-083,dyn288_join,L1 Dev clean,1745/1751,1745/1751,MATCH
+D335-084,dyn288_join,L2 Dev parts,1280/1381,1280/1381,MATCH
+D335-085,dyn288_join,documented negatives,48,48,MATCH
+D335-086,dyn288_join,honest L2 ceiling,1333/1381,1333/1381,MATCH
+D335-087,dyn288_join,honest L2 ceiling percent,96.5,96.5,MATCH
+D335-088,dyn288_join,remaining open,53,53,MATCH
+D335-089,dyn288_join,reference-plane-only verdict rows,44,44,MATCH
+D335-090,dyn288_join,joined reference dispositions,39+5,39+5,MATCH
+D335-091,dyn288_join,L2 causes,72+19+10,72+19+10,MATCH
+D335-092,dyn288_join,dispositions,39+25+21+10+2+6,39+25+21+10+2+6,MATCH
+D335-093,dyn288_join,Support-Servo edge blockers,edge-pc-0x96:11;edge-pc-0x97:4;edge-pc-0xa0:2,edge-pc-0x96:11;edge-pc-0x97:4;edge-pc-0xa0:2,MATCH
+D335-094,dyn288_join,Bague edge blockers,edge-pc-0x96:2;edge-pc-0x97:2,edge-pc-0x96:2;edge-pc-0x97:2,MATCH
