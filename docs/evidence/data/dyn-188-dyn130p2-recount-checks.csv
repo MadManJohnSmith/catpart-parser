@@ -1,0 +1,72 @@
+check_id,category,description,expected,observed,result
+C001,file_hash,dyn-130-phase2-per-step.csv sha256 (pinned),716f5563579cccf94447ae0f87a2c529319efb3ea43e1019f7838e6a4beae2d6,716f5563579cccf94447ae0f87a2c529319efb3ea43e1019f7838e6a4beae2d6,MATCH
+C002,file_hash,dyn-130-phase2-summary.csv sha256 (pinned),81ba89afe41e5ab7b2f975325f4387855ffdfc2193330ebc0eb8ee3f656cf95e,81ba89afe41e5ab7b2f975325f4387855ffdfc2193330ebc0eb8ee3f656cf95e,MATCH
+C003,file_hash,dyn-130-phase2-gates.csv sha256 (pinned),dd8a682be7c57e2b68c164ddaf38182d6ccfce8001b4b4c238141ccb6fbfb733,dd8a682be7c57e2b68c164ddaf38182d6ccfce8001b4b4c238141ccb6fbfb733,MATCH
+C004,file_hash,issue83-wave6-per-step.csv sha256 (pinned),e5540d96ec535afdebfe50b799e0637e55b049f16392146d15372ac1aa6ab15e,e5540d96ec535afdebfe50b799e0637e55b049f16392146d15372ac1aa6ab15e,MATCH
+C005,file_hash,issue83-wave6-summary.csv sha256 (pinned),5d4d997f622e3a4798b6a1866d0d021042292a890498382ce95bf8bc4f0d6be5,5d4d997f622e3a4798b6a1866d0d021042292a890498382ce95bf8bc4f0d6be5,MATCH
+C006,file_hash,issue83-verdict-per-step.csv sha256 (pinned),53cd63302ad2c74985096e059fec8872d28a304793bdaa24ded0d2501b3e2bde,53cd63302ad2c74985096e059fec8872d28a304793bdaa24ded0d2501b3e2bde,MATCH
+C007,file_hash,issue83-verdict-summary.csv sha256 (pinned),d5ef7ab3472f2b5eb358ec1534305100e5844e30943078cc82d8d6c21e89eeb5,d5ef7ab3472f2b5eb358ec1534305100e5844e30943078cc82d8d6c21e89eeb5,MATCH
+C008,structure,phase-2 per-STEP rows,9,9,MATCH
+C009,structure,phase-2 summary rows,80,80,MATCH
+C010,structure,phase-2 gate rows,5,5,MATCH
+C011,structure,wave-6 per-STEP rows,9,9,MATCH
+C012,structure,dyn-26 per-STEP rows,9,9,MATCH
+C013,headline,matched faces (half-cyl) phase-2,14098,14098,MATCH
+C014,headline,matched faces (half-cyl) wave-6 (via per-step),14098,14098,MATCH
+C015,headline,matched faces (half-cyl) dyn-26 (via per-step),13159,13159,MATCH
+C016,headline,oracle faces total,442668,442668,MATCH
+C017,headline,matched strict phase-2,14019,14019,MATCH
+C018,summary,faces.matched_halfcyl phase2_count,14098,14098,MATCH
+C019,summary,faces.matched_halfcyl wave6_count,14098,14098,MATCH
+C020,summary,faces.matched_halfcyl dyn26_count,13159,13159,MATCH
+C021,summary,faces.oracle_total,442668,442668,MATCH
+C022,summary,faces.unmatched_total,428570,428570,MATCH
+C023,taxonomy,unmatched_reason sum == unmatched_total,428570,428570,MATCH
+C024,headline,offset_or_radius_mismatch,7484,7484,MATCH
+C025,headline,angle_mismatch,638,638,MATCH
+C026,headline,offset + angle,8122,8122,MATCH
+C027,headline,frame_unaligned,4,4,MATCH
+C028,headline,extra_or_missing_face_count,83,83,MATCH
+C029,wave6,wave6 offset + angle,8122,8122,MATCH
+C030,wave6,wave6 frame_unaligned,4,4,MATCH
+C031,dyn26,dyn26 offset + angle (weak floor),7123,7123,MATCH
+C032,headline,steps_over_50_halfcyl,0,0,MATCH
+C033,headline,steps_evaluated,9,9,MATCH
+C034,per_step,STEPs losing matched faces vs wave6,0,0,MATCH
+C035,per_step,sum delta_vs_wave6,0,0,MATCH
+C036,per_step,all delta_vs_wave6 == 0,True,True,MATCH
+C037,per_step,movement_vs_wave6 all unchanged,True,True,MATCH
+C038,byte_identical,all summary delta_vs_wave6 == 0,True,True,MATCH
+C039,gate,gate1 frame_unaligned measured,4,4,MATCH
+C040,gate,gate1 frame_unaligned passed,0,0,MATCH
+C041,gate,gate1 steps_losing measured,0,0,MATCH
+C042,gate,gate1 steps_losing passed,1,1,MATCH
+C043,gate,gate2 offset_plus_angle measured,8122,8122,MATCH
+C044,gate,gate2 target (half of wave6),4061,4061,MATCH
+C045,gate,gate2 baseline (dyn26),7123,7123,MATCH
+C046,gate,gate2 offset_plus_angle passed,0,0,MATCH
+C047,gate,gate2 vs floor measured,8122,8122,MATCH
+C048,gate,gate2 vs floor passed,0,0,MATCH
+C049,gate,gate3 steps_over_50 measured,0,0,MATCH
+C050,gate,gate3 target,5,5,MATCH
+C051,gate,gate3 passed,0,0,MATCH
+C052,gate,gates passed total,1,1,MATCH
+C053,ceiling,paired_faces,22307,22307,MATCH
+C054,ceiling,paired fraction (6dp),0.050392,0.050392,MATCH
+C055,ceiling,matched_halfcyl faces,14098,14098,MATCH
+C056,pose_keying,total instances,961,961,MATCH
+C057,pose_keying,identity,791,791,MATCH
+C058,pose_keying,placed_identity,15,15,MATCH
+C059,pose_keying,placed_rotated,14,14,MATCH
+C060,pose_keying,undecodable,102,102,MATCH
+C061,pose_keying,no_walk_row,39,39,MATCH
+C062,pose_keying,pose_keying rows sum instances,961,961,MATCH
+C063,pose_keying,pose step rows,9,9,MATCH
+C064,taxonomy_detail,offset share_of_mismatch,0.9116822999,0.9116822999,MATCH
+C065,taxonomy_detail,angle share_of_mismatch,0.07771957608,0.07771957608,MATCH
+C066,surface,PLANE unmatched,323609,323609,MATCH
+C067,surface,CYLINDRICAL unmatched,94451,94451,MATCH
+C068,parts,parts_total,710,710,MATCH
+C069,parts,parts_exported,203,203,MATCH
+C070,parts,parts_failed,507,507,MATCH
+C071,parts,parts_exported+failed,710,710,MATCH
