@@ -1,0 +1,140 @@
+check_id,category,description,expected,observed,result
+C001,population,parts header columns,sha256;frame_rank;split;path;kind;dyn129_failed_check;dyn129_error_class;disposition;size_bytes;spans_located;composite_spans;noncomposite_token_node_spans;noncomposite_pool_token_spans;pool_scan_errors;probed_span;span_container;span_block_start;body_bytes;pool_groups;token_nodes;nodes_decoded;reps_total;reps_absorbed;reps_forced;reps_forced_loose;reps_otro;reps_no_decoded;total_missing;total_surplus_forced;shipped_composite_outcome;verdict;detail,sha256;frame_rank;split;path;kind;dyn129_failed_check;dyn129_error_class;disposition;size_bytes;spans_located;composite_spans;noncomposite_token_node_spans;noncomposite_pool_token_spans;pool_scan_errors;probed_span;span_container;span_block_start;body_bytes;pool_groups;token_nodes;nodes_decoded;reps_total;reps_absorbed;reps_forced;reps_forced_loose;reps_otro;reps_no_decoded;total_missing;total_surplus_forced;shipped_composite_outcome;verdict;detail,MATCH
+C002,population,reps header columns,sha256;path;span_index;rep;group_offset;node_pos;law;elem;pts;pts_distinct;pool_walk;distinct;missing_exact;missing;surplus_distinct_minus_elem;rep_class,sha256;path;span_index;rep;group_offset;node_pos;law;elem;pts;pts_distinct;pool_walk;distinct;missing_exact;missing;surplus_distinct_minus_elem;rep_class,MATCH
+C003,population,summary header columns,metric;value,metric;value,MATCH
+C004,population,parts rows,101,101,MATCH
+C005,population,unique part sha256,101,101,MATCH
+C006,population,parts sorted by sha256,True,True,MATCH
+C007,population,frame_rank is 0..100 in sha order,True,True,MATCH
+C008,population,reps rows,3,3,MATCH
+C009,population,"unique (sha,span,rep) rep keys",3,3,MATCH
+C010,population,summary metrics,21,21,MATCH
+C011,population,summary metric keys unique,21,21,MATCH
+C012,population,all parts dev split,101,101,MATCH
+C013,frame129,dyn-129 census rows,103,103,MATCH
+C014,frame129,dyn-129 L2 failure rows,101,101,MATCH
+C015,frame129,dyn-129 empty-mesh,72,72,MATCH
+C016,frame129,dyn-129 missing-geometry-store,19,19,MATCH
+C017,frame129,dyn-129 empty-geometry-store,10,10,MATCH
+C018,frame129,dyn-129 partition sums to the 101 frame,101,101,MATCH
+C019,frame129,parts cause partition empty-mesh,72,72,MATCH
+C020,frame129,parts cause partition missing-geometry-store,19,19,MATCH
+C021,frame129,parts cause partition empty-geometry-store,10,10,MATCH
+C022,frame129,parts sha set == dyn-129 L2-fail sha set,True,True,MATCH
+C023,frame129,parts path matches dyn-129 row for every part,101,101,MATCH
+C024,frame129,parts kind matches dyn-129 row for every part,101,101,MATCH
+C025,frame129,parts disposition matches dyn-129 row for every part,101,101,MATCH
+C026,frame129,parts dyn129_failed_check matches dyn-129 row for every part,101,101,MATCH
+C027,frame129,parts dyn129_error_class matches dyn-129 row for every part,101,101,MATCH
+C028,verdict,verdict sin-store,38,38,MATCH
+C029,verdict,verdict no-alcanza-composite,62,62,MATCH
+C030,verdict,verdict patron-forzado,1,1,MATCH
+C031,verdict,verdict patron-forzado-parcial,0,0,MATCH
+C032,verdict,verdict otro-residuo,0,0,MATCH
+C033,verdict,verdict absorbed,0,0,MATCH
+C034,verdict,verdict composite-exported,0,0,MATCH
+C035,verdict,verdict classes present,3,3,MATCH
+C036,verdict,verdicts sum to frame,101,101,MATCH
+C037,verdict,sin-store rows all spans_located=0,38,38,MATCH
+C038,verdict,no-alcanza-composite rows spans>0 and composite=0,62,62,MATCH
+C039,verdict,patron-forzado rows spans=1 and composite=1,1,1,MATCH
+C040,verdict,spans_located total,63,63,MATCH
+C041,verdict,composite_spans total,1,1,MATCH
+C042,verdict,pool_scan_errors total,0,0,MATCH
+C043,verdict,parts with at least one located span,63,63,MATCH
+C044,verdict,parts with no located span,38,38,MATCH
+C045,verdict,non-probed parts (blank probed_span),100,100,MATCH
+C046,verdict,parts with rep counters blank,100,100,MATCH
+C047,crosstab,empty-mesh x no-alcanza-composite,52,52,MATCH
+C048,crosstab,empty-mesh x sin-store,19,19,MATCH
+C049,crosstab,empty-mesh x patron-forzado,1,1,MATCH
+C050,crosstab,missing-geometry-store x sin-store,19,19,MATCH
+C051,crosstab,missing-geometry-store x no-alcanza-composite,0,0,MATCH
+C052,crosstab,missing-geometry-store x patron-forzado,0,0,MATCH
+C053,crosstab,empty-geometry-store x no-alcanza-composite,10,10,MATCH
+C054,crosstab,empty-geometry-store x sin-store,0,0,MATCH
+C055,crosstab,empty-geometry-store x patron-forzado,0,0,MATCH
+C056,reps,parts naming PalmDown5motors2,1,1,MATCH
+C057,reps,reps distinct sha256,1,1,MATCH
+C058,reps,reps rows all PalmDown5motors2 path,3,3,MATCH
+C059,reps,reps rows all on parts PalmDown sha,3,3,MATCH
+C060,reps,reps span_index all 0,3,3,MATCH
+C061,reps,rep ids in order,0;1;2,0;1;2,MATCH
+C062,reps,rep0 elem,64538,64538,MATCH
+C063,reps,rep0 pts,64538,64538,MATCH
+C064,reps,rep0 pts == elem,True,True,MATCH
+C065,reps,rep0 pts_distinct,64538,64538,MATCH
+C066,reps,rep0 distinct,64539,64539,MATCH
+C067,reps,rep0 pool_walk,64539,64539,MATCH
+C068,reps,rep0 distinct - elem,1,1,MATCH
+C069,reps,rep0 missing,1,1,MATCH
+C070,reps,rep0 missing == distinct - elem (64539-64538),True,True,MATCH
+C071,reps,rep0 missing_exact,1,1,MATCH
+C072,reps,rep0 surplus_distinct_minus_elem,1,1,MATCH
+C073,reps,rep0 recorded rep_class,patron-forzado,patron-forzado,MATCH
+C074,reps,rep0 strict forced predicate holds,True,True,MATCH
+C075,reps,reps matching strict patron-forzado predicate,1,1,MATCH
+C076,reps,reps matching absorbed predicate (missing=0),2,2,MATCH
+C077,reps,reps matching forzado-sin-pts-eq predicate,0,0,MATCH
+C078,reps,reps matching otro-residuo predicate,0,0,MATCH
+C079,reps,recorded rep_class == predicate class for every rep,3,3,MATCH
+C080,reps,reps recorded patron-forzado,1,1,MATCH
+C081,reps,reps recorded absorbed,2,2,MATCH
+C082,reps,reps recorded otro-residuo,0,0,MATCH
+C083,reps,reps recorded forzado-sin-pts-eq,0,0,MATCH
+C084,reps,reps recorded no-decoded-rep,0,0,MATCH
+C085,reps,parts with reps probed (reps_total>0),1,1,MATCH
+C086,reps,parts reps_total sum,3,3,MATCH
+C087,reps,parts reps_absorbed sum,2,2,MATCH
+C088,reps,parts reps_forced sum,1,1,MATCH
+C089,reps,parts reps_forced_loose sum,0,0,MATCH
+C090,reps,parts reps_otro sum,0,0,MATCH
+C091,reps,parts reps_no_decoded sum,0,0,MATCH
+C092,reps,parts total_missing sum,1,1,MATCH
+C093,reps,parts total_surplus_forced sum,1,1,MATCH
+C094,reps,parts reps_forced sum == reps.csv forced count,1,1,MATCH
+C095,reps,parts reps_absorbed sum == reps.csv absorbed count,2,2,MATCH
+C096,reps,PalmDown dyn-129 cause is empty-mesh,empty-mesh,empty-mesh,MATCH
+C097,reps,PalmDown dyn-129 disposition,no-e5-geometry,no-e5-geometry,MATCH
+C098,reps,PalmDown shipped outcome,died-at-absorption,died-at-absorption,MATCH
+C099,stage13,noncomposite token-node spans total,44,44,MATCH
+C100,stage13,noncomposite pool+token spans total,0,0,MATCH
+C101,stage13,parts with noncomposite token-node spans,44,44,MATCH
+C102,stage13,parts with noncomposite pool+token spans,0,0,MATCH
+C103,stage13,token-node parts all no-alcanza-composite,44,44,MATCH
+C104,stage13,noncomposite_token_node_spans == 1 rows,44,44,MATCH
+C105,stage13,noncomposite_token_node_spans == 0 rows,57,57,MATCH
+C106,stage13,noncomposite_pool_token_spans == 0 rows,101,101,MATCH
+C107,stage13,PalmDown noncomposite token spans,0,0,MATCH
+C108,stage13,PalmDown noncomposite pool+token spans,0,0,MATCH
+C109,outcome,shipped died-at-absorption parts,1,1,MATCH
+C110,outcome,shipped outcome blank (not-run) parts,100,100,MATCH
+C111,outcome,patron-forzado parts died at absorption,1,1,MATCH
+C112,summary,summary metric frame_parts,101,101,MATCH
+C113,summary,summary metric rep_rows,3,3,MATCH
+C114,summary,summary metric parts_with_reps,1,1,MATCH
+C115,summary,summary metric verdict:no-alcanza-composite,62,62,MATCH
+C116,summary,summary metric verdict:patron-forzado,1,1,MATCH
+C117,summary,summary metric verdict:sin-store,38,38,MATCH
+C118,summary,summary metric by_dyn129:empty-geometry-store:no-alcanza-composite,10,10,MATCH
+C119,summary,summary metric by_dyn129:empty-mesh:no-alcanza-composite,52,52,MATCH
+C120,summary,summary metric by_dyn129:empty-mesh:patron-forzado,1,1,MATCH
+C121,summary,summary metric by_dyn129:empty-mesh:sin-store,19,19,MATCH
+C122,summary,summary metric by_dyn129:missing-geometry-store:sin-store,19,19,MATCH
+C123,summary,summary metric shipped_outcome:not-run,100,100,MATCH
+C124,summary,summary metric shipped_outcome:died-at-absorption,1,1,MATCH
+C125,summary,summary metric forced_parts_died_at_absorption,1,1,MATCH
+C126,summary,summary metric forced_reps_total,1,1,MATCH
+C127,summary,summary metric forced_surplus_total,1,1,MATCH
+C128,summary,summary metric noncomposite_token_node_spans_total,44,44,MATCH
+C129,summary,summary metric noncomposite_pool_token_spans_total,0,0,MATCH
+C130,summary,summary metric pool_scan_errors_total,0,0,MATCH
+C131,summary,summary metric spans_located_total,63,63,MATCH
+C132,summary,summary metric palmdown_verdict,patron-forzado,patron-forzado,MATCH
+C133,dyn216file,dyn-216 checks header columns,check_id;category;description;expected;observed;result,check_id;category;description;expected;observed;result,MATCH
+C134,dyn216file,dyn-216 checks rows,139,139,MATCH
+C135,dyn216file,dyn-216 checks ids C001..C139 sequential,True,True,MATCH
+C136,dyn216file,dyn-216 checks rows result MATCH,139,139,MATCH
+C137,dyn216file,dyn-216 checks core descriptions == recomputed core,True,True,MATCH
+C138,dyn216file,dyn-216 checks core categories == recomputed core,True,True,MATCH
+C139,dyn216file,"dyn-216 checks core (expected,observed) == recomputed core pairs",132,132,MATCH
