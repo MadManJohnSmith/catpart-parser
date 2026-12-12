@@ -73,7 +73,7 @@ open family with a measured diagnosis — expected landing
   along a unit direction (only the measured `(1, 1)` profile kind
   ships), long `82+6e` loop tails carrying trimmed bounds,
   adaptive spline sampling step; +1 (ContouringInstance,
-  346v/688t), run `9a461f`.
+  346v/688t), run `9a461f`, commit `c07e7e0`.
 
 ## Frontier (next decision tickets, in order)
 
