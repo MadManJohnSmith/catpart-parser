@@ -218,6 +218,10 @@ echo "check: format dictionary + coverage"
 # Revision manifest (git history harvest): structure + split hygiene.
 echo "check: revision manifest"
 "$PY" scripts/triage/check_revision_manifest.py
+# dyn-134 far-group classifier family: decoded-surface, dense-seed, H2
+# union, H4 and graph-net evidence CSVs.
+echo "check: dyn-134 far-group CSVs"
+"$PY" scripts/triage/check_dyn134_csvs.py
 # dyn-41: every repo-relative link in GLOSSARY.md and docs/adr/*.md resolves.
 echo "check: glossary/ADR links"
 "$PY" -m pytest -q tests/test_glossary_links.py
