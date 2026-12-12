@@ -222,6 +222,10 @@ echo "check: revision manifest"
 # union, H4 and graph-net evidence CSVs.
 echo "check: dyn-134 far-group CSVs"
 "$PY" scripts/triage/check_dyn134_csvs.py
+# dyn-134 phase-2 decoded-wiring measurement: cohort/regression before/after
+# and the summary recomputed from them (no corpus).
+echo "check: dyn-134 phase-2 CSVs"
+"$PY" scripts/triage/build_dyn134_phase2.py --check
 # dyn-41: every repo-relative link in GLOSSARY.md and docs/adr/*.md resolves.
 echo "check: glossary/ADR links"
 "$PY" -m pytest -q tests/test_glossary_links.py

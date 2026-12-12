@@ -1,0 +1,41 @@
+metric,value,note
+cohort_sample_parts,99,even-spaced dyn-125 unfitted cohort
+cohort_before_exact,0,before arm (emit_exact_step_no_decoded) exact_ok
+cohort_after_exact,2,after arm (emit_exact_step) exact_ok
+cohort_gained_exact,2,parts moved to exact_ok; the acceptance floor is >= 1
+cohort_retained_exact,0,baseline exact parts that stayed exact in this cohort
+cohort_lost_exact,0,cohort exact_ok losses
+cohort_still_refused,97,after rows not exact_ok (fit-complete refusals included)
+cohort_fit_complete,17,after rows past the per-face surface check (not a gain)
+cohort_fit_stage_gained,13,parts whose before refusal was unfitted-faces and the after run got past the fit
+cohort_after_unfitted_faces,81,after rows still refusing at unfitted-faces
+cohort_missing_before,0,cohort parts without a before JSONL row (must be 0)
+cohort_missing_after,0,cohort parts without an after JSONL row (must be 0)
+cohort_parts_with_decoded_bytes_phase1,44,phase-1 inventory: cohort parts with >= 1 decoded exact B-spline
+cohort_emit_ms_median_before,9228.709,per-part emitter wall clock
+cohort_emit_ms_median_after,11211.687,per-part emitter wall clock
+cohort_emit_ms_max_before,280218.31,per-part emitter wall clock
+cohort_emit_ms_max_after,300000.097,per-part emitter wall clock
+cohort_emit_ms_delta_median,126.35,"after - before, paired parts"
+cohort_emit_ms_delta_positive,58,paired parts whose after arm is slower
+cohort_after_timeouts,1,after rows whose refusal is the runner's 300 s cap
+regression_sample_parts,160,even-spaced slice of the 530 dyn-125 exact_ok parts
+regression_floor,150,ticket floor on the retained exact_ok count
+regression_before_exact,160,before arm exact_ok
+regression_after_exact,160,after arm exact_ok
+regression_retained,160,parts exact_ok before and after (must be >= regression_floor)
+regression_lost,0,parts that stopped being exact_ok (target 0)
+regression_missing_before,0,regression parts without a before JSONL row (must be 0)
+regression_missing_after,0,regression parts without an after JSONL row (must be 0)
+regression_emit_ms_median_before,51.988,per-part emitter wall clock
+regression_emit_ms_median_after,64.781,per-part emitter wall clock
+regression_emit_ms_max_before,3848.589,per-part emitter wall clock
+regression_emit_ms_max_after,3939.545,per-part emitter wall clock
+regression_emit_ms_delta_median,0.1775,"after - before, paired parts"
+dyn125_exact_ok_population,530,denominator of the non-regression set in dyn-125-dev-parts.csv
+dense_retry_grid,24x24,dyn-134 phase-2 retry bound
+dense_retry_iterations,48,dyn-134 phase-2 retry bound
+dense_retry_surfaces_per_group,2,dyn-134 phase-2 retry bound
+dense_retry_max_points,512,dyn-134 phase-2 retry bound
+dense_retry_subset_points,64,dyn-134 phase-2 retry bound
+dense_retry_budget_per_part,8,dyn-134 phase-2 retry bound
