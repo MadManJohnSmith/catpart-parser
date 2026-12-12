@@ -43,11 +43,12 @@ branch can run under the dedicated OCCT venv (Python 3.12, no
 ``catpart`` installed); ``catpart.brep.exact_types`` is imported
 lazily by the parent-side functions only, and OCP only inside the
 worker.  Known OCP 8.0.1.1 binding limitation: ``BRepCheck_Result.
-Status()`` returns an unregistered ``NCollection_List``, so status
-names are synthesized from bound diagnostics (``ShapeAnalysis_*``,
-free-bound wire census) and always mapped onto real ``BRepCheck_Status``
-enum members; ``BRepCheck_Analyzer.IsValid()`` stays the validity
-authority.
+Status()`` returns an unregistered ``NCollection_List``, so the worker
+first attempts the analyzer's own status lists and, when the conversion
+fails, measures the failing face wires and seam edges instead.  The
+status list stays reporting-only: synthesized names map onto real
+``BRepCheck_Status`` enum members and ``BRepCheck_Analyzer.IsValid()``
+remains the validity authority.
 """
 
 from __future__ import annotations
@@ -1079,6 +1080,159 @@ def _effective_mesh_volume_mm3(
 # ---------------------------------------------------------------------------
 
 
+def _brepcheck_status_name(status: Any) -> str | None:
+    """Map one analyzer status (enum member or int) to its enum name.
+
+    Only real ``BRepCheck_*`` members are reported; ``BRepCheck_NoError``
+    is not a diagnostic and an unregistered binding value is dropped rather
+    than stringified into the status list.
+    """
+    name = getattr(status, "name", None)
+    if not isinstance(name, str):
+        if isinstance(status, int):
+            try:
+                from OCP.BRepCheck import BRepCheck_Status
+
+                name = BRepCheck_Status(status).name
+            except Exception:  # noqa: BLE001 - no OCP/unknown value
+                return None
+        else:
+            name = str(status).rsplit(".", 1)[-1]
+    if name == "BRepCheck_NoError" or not name.startswith("BRepCheck_"):
+        return None
+    return name
+
+
+def _analyzer_status_names(analyzer: Any, shape: Any) -> tuple[list[str], bool]:
+    """Read the analyzer's own ``Status()`` lists, if the binding exposes them.
+
+    Returns ``(names, read_ok)``.  ``read_ok`` is false when OCP 8.0.1.1's
+    unregistered ``NCollection_List<BRepCheck_Status>`` conversion fires;
+    callers then use the measured wire census instead.  The per-subshape
+    scan only runs for an invalid shape and stops at the first conversion
+    failure.
+    """
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SHELL
+    from OCP.TopExp import TopExp_Explorer
+
+    def read(result: Any, subshape: Any | None = None) -> list[str] | None:
+        try:
+            raw = result.Status() if subshape is None else result.StatusOnShape(subshape)
+            values = list(raw)
+        except Exception:  # noqa: BLE001 - binding limitation
+            return None
+        names: list[str] = []
+        for value in values:
+            name = _brepcheck_status_name(value)
+            if name is not None:
+                names.append(name)
+        return names
+
+    try:
+        top = analyzer.Result(shape)
+    except Exception:  # noqa: BLE001 - binding limitation
+        return [], False
+    top_names = read(top)
+    if top_names is None:
+        return [], False
+
+    names = list(top_names)
+    for kind in (TopAbs_SHELL, TopAbs_FACE, TopAbs_EDGE):
+        explorer = TopExp_Explorer(shape, kind)
+        while explorer.More():
+            subshape = explorer.Current()
+            try:
+                if not analyzer.IsValid(subshape):
+                    sub_names = read(analyzer.Result(subshape), subshape)
+                    if sub_names is None:
+                        return sorted(set(names)), True
+                    names.extend(sub_names)
+            except Exception:  # noqa: BLE001 - one bad subshape is not fatal
+                pass
+            explorer.Next()
+    return sorted(set(names)), True
+
+
+def _wire_status_names(
+    order_bad: bool, self_intersection: bool, small: bool
+) -> list[str]:
+    """Real ``BRepCheck_Status`` names for the measured wire defects."""
+    names: list[str] = []
+    if self_intersection:
+        names.append("BRepCheck_SelfIntersectingWire")
+    if order_bad or small:
+        names.append("BRepCheck_InvalidWire")
+    return names
+
+
+def _wire_census(shape: Any) -> tuple[list[dict[str, Any]], int, int, str]:
+    """Per-face wire/seam census when the analyzer status list is unreadable.
+
+    Returns ``(bad_wires, bad_wire_count, seam_edges, source)``.  The
+    detail list is capped at 30 rows; the count is not.  ``CheckOrder`` and
+    ``CheckSmall`` map to ``BRepCheck_InvalidWire`` and
+    ``CheckSelfIntersection`` to ``BRepCheck_SelfIntersectingWire``; both
+    are real enum members, named from a measured check rather than guessed.
+    """
+    from OCP.BRep import BRep_Tool
+    from OCP.ShapeAnalysis import ShapeAnalysis_Wire
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_WIRE
+    from OCP.TopoDS import TopoDS
+    from OCP.TopExp import TopExp_Explorer
+
+    bad_wires: list[dict[str, Any]] = []
+    bad_wire_count = 0
+    seam_edges = 0
+    face_index = 0
+    face_exp = TopExp_Explorer(shape, TopAbs_FACE)
+    try:
+        while face_exp.More():
+            face = TopoDS.Face(face_exp.Current())
+            wire_index = 0
+            wire_exp = TopExp_Explorer(face, TopAbs_WIRE)
+            while wire_exp.More():
+                wire = TopoDS.Wire(wire_exp.Current())
+                edge_count = 0
+                edge_exp = TopExp_Explorer(wire, TopAbs_EDGE)
+                while edge_exp.More():
+                    edge = TopoDS.Edge(edge_exp.Current())
+                    edge_count += 1
+                    if BRep_Tool.IsClosed_s(edge):
+                        seam_edges += 1
+                    edge_exp.Next()
+                try:
+                    checker = ShapeAnalysis_Wire(wire, face, 1e-6)
+                    order_bad = bool(checker.CheckOrder(True, True))
+                    self_intersection = bool(checker.CheckSelfIntersection())
+                    small = bool(checker.CheckSmall(1e-6))
+                except Exception:  # noqa: BLE001 - binding variability
+                    order_bad = self_intersection = small = False
+                if order_bad or self_intersection or small:
+                    bad_wire_count += 1
+                    if len(bad_wires) < 30:
+                        wire_statuses = _wire_status_names(
+                            order_bad, self_intersection, small
+                        )
+                        bad_wires.append(
+                            {
+                                "face": face_index,
+                                "wire": wire_index,
+                                "edges": edge_count,
+                                "order_bad": order_bad,
+                                "self_intersection": self_intersection,
+                                "small": small,
+                                "statuses": wire_statuses,
+                            }
+                        )
+                wire_index += 1
+                wire_exp.Next()
+            face_index += 1
+            face_exp.Next()
+    except Exception:  # noqa: BLE001 - keep the partial census
+        return bad_wires, bad_wire_count, seam_edges, "unavailable"
+    return bad_wires, bad_wire_count, seam_edges, "wire-census"
+
+
 def _worker_handle(req: dict[str, Any]) -> dict[str, Any]:
     """One validation request inside the worker process."""
     started = time.perf_counter()
@@ -1137,6 +1291,30 @@ def _occt_facts(
 
     analyzer = BRepCheck_Analyzer(shape)
     is_valid = analyzer.IsValid()
+
+    # Exact analyzer status names when the binding can read them; otherwise
+    # the measured wire/seam census below supplies the per-part evidence.
+    # This is reporting only: ``is_valid`` stays the Rule-2 authority.
+    brepcheck_statuses: list[str] = []
+    brepcheck_source = "not-run"
+    brepcheck_bad_wires = 0
+    brepcheck_seam_edges = 0
+    brepcheck_wires: list[dict[str, Any]] = []
+    if not is_valid:
+        analyzer_names, analyzer_read_ok = _analyzer_status_names(analyzer, shape)
+        if analyzer_read_ok and analyzer_names:
+            brepcheck_statuses = analyzer_names
+            brepcheck_source = "analyzer"
+            statuses.extend(analyzer_names)
+        else:
+            (
+                brepcheck_wires,
+                brepcheck_bad_wires,
+                brepcheck_seam_edges,
+                brepcheck_source,
+            ) = _wire_census(shape)
+            for wire in brepcheck_wires:
+                statuses.extend(wire["statuses"])
 
     # Shell-level diagnostics (see module docstring on the binding
     # limitation): these synthesize real BRepCheck_Status names.
@@ -1236,6 +1414,11 @@ def _occt_facts(
         "volume_mm3": volume_mm3,
         "per_solid_volumes": per_solid_volumes,
         "occt_statuses": tuple(sorted(set(statuses))),
+        "brepcheck_statuses": tuple(sorted(set(brepcheck_statuses))),
+        "brepcheck_source": brepcheck_source,
+        "brepcheck_bad_wires": brepcheck_bad_wires,
+        "brepcheck_seam_edges": brepcheck_seam_edges,
+        "brepcheck_wires": tuple(brepcheck_wires),
         "max_vertex_dist_mm": max_vertex_dist_mm,
         "mesh_volume_mm3": eff_mesh_volume,
         "error": None,
@@ -1476,6 +1659,63 @@ def _resolve_occ_python(explicit: str | os.PathLike[str] | None) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def _brepcheck_diagnostics(resp: dict[str, Any]) -> dict[str, Any]:
+    """Normalize the worker's reporting-only diagnostics for JSON output."""
+    statuses: list[str] = []
+    for status in resp.get("brepcheck_statuses") or ():
+        name = _brepcheck_status_name(status)
+        if name is not None:
+            statuses.append(name)
+    wires: list[dict[str, Any]] = []
+    for wire in resp.get("brepcheck_wires") or ():
+        if isinstance(wire, dict):
+            wires.append(
+                {
+                    "face": int(wire.get("face") or 0),
+                    "wire": int(wire.get("wire") or 0),
+                    "edges": int(wire.get("edges") or 0),
+                    "order_bad": bool(wire.get("order_bad")),
+                    "self_intersection": bool(wire.get("self_intersection")),
+                    "small": bool(wire.get("small")),
+                    "statuses": [
+                        name
+                        for status in wire.get("statuses") or ()
+                        if (name := _brepcheck_status_name(status)) is not None
+                    ],
+                }
+            )
+    per_solid: list[float] = []
+    for value in resp.get("per_solid_volumes") or ():
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(number):
+            per_solid.append(number)
+    return {
+        "brepcheck_statuses": tuple(sorted(set(statuses))),
+        "brepcheck_source": str(resp.get("brepcheck_source") or ""),
+        "brepcheck_bad_wires": int(resp.get("brepcheck_bad_wires") or 0),
+        "brepcheck_seam_edges": int(resp.get("brepcheck_seam_edges") or 0),
+        "brepcheck_wires": tuple(wires),
+        "per_solid_volumes": tuple(per_solid),
+    }
+
+
+def _brepcheck_refusal_suffix(resp: dict[str, Any]) -> str:
+    """One compact measurement suffix, or empty when the worker is old."""
+    source = str(resp.get("brepcheck_source") or "")
+    if source == "wire-census":
+        return (
+            f" brepcheck=wire-census:bad_wires="
+            f"{int(resp.get('brepcheck_bad_wires') or 0)},seam_edges="
+            f"{int(resp.get('brepcheck_seam_edges') or 0)}"
+        )
+    if source in {"analyzer", "unavailable"}:
+        return f" brepcheck={source}"
+    return ""
+
+
 def validate_exact_step(
     validator: PersistentOCCTValidator | None,
     step_path: str | os.PathLike[str],
@@ -1485,11 +1725,16 @@ def validate_exact_step(
     expected_solids: int | None = None,
     chord_tol: float = 1e-4,
     allow_missing_rule3: bool = False,
+    diagnostics: dict[str, Any] | None = None,
 ) -> SolidValidation:
     """Run the pre-registered metric (plan §1) on one STEP file.
 
     ``validator=None`` short-circuits rules 2/3 with a refusal so the
     lexical rule stays testable without the OCCT venv.
+
+    ``diagnostics`` is an optional out-parameter for the runner: it
+    receives the worker's reporting-only BRepCheck names and wire/seam
+    counts.  It never changes a rule verdict.
 
     Rule 3 is fail-closed: a passing rule 2 is not enough.  By default
     the worker must report a complete fidelity comparison (a finite,
@@ -1559,6 +1804,11 @@ def validate_exact_step(
             refusal=f"worker: {resp['error']}",
         )
 
+    specifics = _brepcheck_diagnostics(resp)
+    if diagnostics is not None:
+        diagnostics.update(specifics)
+    refusal_suffix = _brepcheck_refusal_suffix(resp)
+
     n_solids = int(resp.get("n_solids") or 0)
     is_valid = bool(resp.get("is_valid"))
     free_edges = int(resp.get("free_edges") or 0)
@@ -1618,8 +1868,10 @@ def validate_exact_step(
 
     refusal = None
     if not rule2_ok:
-        refusal = f"rule2: solids={n_solids} valid={is_valid} free_edges={free_edges} " \
-                  f"volume={volume_mm3} statuses={list(statuses)}"
+        refusal = (
+            f"rule2: solids={n_solids} valid={is_valid} free_edges={free_edges} "
+            f"volume={volume_mm3} statuses={list(statuses)}{refusal_suffix}"
+        )
     elif not rule3_ok:
         refusal = (
             f"rule3: max_vertex_dist_mm={max_dist} rel_volume_err={rel_volume_err} "

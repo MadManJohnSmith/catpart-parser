@@ -33,6 +33,7 @@ import importlib.util
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -594,6 +595,111 @@ def test_rule3_rejects_inward_mesh_without_supplied_volume(tmp_path: Path) -> No
     assert result.refusal is not None and result.refusal.startswith("rule3:")
 
 
+def test_brepcheck_status_names_are_real_enum_members() -> None:
+    class _Status:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+    assert esv._brepcheck_status_name(_Status("BRepCheck_NotClosed")) == \
+        "BRepCheck_NotClosed"
+    assert esv._brepcheck_status_name("BRepCheck_Status.BRepCheck_FreeEdge") == \
+        "BRepCheck_FreeEdge"
+    assert esv._brepcheck_status_name(_Status("BRepCheck_NoError")) is None
+    assert esv._brepcheck_status_name("not-a-status") is None
+    assert esv._wire_status_names(False, False, False) == []
+    assert esv._wire_status_names(False, True, False) == [
+        "BRepCheck_SelfIntersectingWire"
+    ]
+    assert esv._wire_status_names(True, False, False) == ["BRepCheck_InvalidWire"]
+    assert esv._wire_status_names(False, False, True) == ["BRepCheck_InvalidWire"]
+    assert esv._wire_status_names(True, True, True) == [
+        "BRepCheck_SelfIntersectingWire",
+        "BRepCheck_InvalidWire",
+    ]
+
+
+def test_brepcheck_diagnostics_are_normalized_and_compact() -> None:
+    facts = {
+        "brepcheck_statuses": (
+            "BRepCheck_NotClosed",
+            "BRepCheck_NoError",
+            "not-a-status",
+        ),
+        "brepcheck_source": "wire-census",
+        "brepcheck_bad_wires": 2,
+        "brepcheck_seam_edges": 3,
+        "brepcheck_wires": (
+            {
+                "face": 1,
+                "wire": 0,
+                "edges": 4,
+                "order_bad": False,
+                "self_intersection": True,
+                "small": False,
+                "statuses": ["BRepCheck_SelfIntersectingWire", "BRepCheck_NoError"],
+            },
+        ),
+        "per_solid_volumes": (-2.5, 1.5, "not-a-number"),
+    }
+    diagnostics = esv._brepcheck_diagnostics(facts)
+    assert diagnostics["brepcheck_statuses"] == ("BRepCheck_NotClosed",)
+    assert diagnostics["brepcheck_source"] == "wire-census"
+    assert diagnostics["brepcheck_bad_wires"] == 2
+    assert diagnostics["brepcheck_seam_edges"] == 3
+    assert diagnostics["brepcheck_wires"][0]["statuses"] == [
+        "BRepCheck_SelfIntersectingWire"
+    ]
+    assert diagnostics["per_solid_volumes"] == (-2.5, 1.5)
+    assert esv._brepcheck_refusal_suffix(facts) == (
+        " brepcheck=wire-census:bad_wires=2,seam_edges=3"
+    )
+    assert esv._brepcheck_refusal_suffix({}) == ""
+
+
+def test_validate_exact_step_receives_diagnostics_without_verdict_change(
+    tmp_path: Path,
+) -> None:
+    class _DiagnosticFacts:
+        def validate(self, step_path, vertices=None, triangles=None,
+                     mesh_volume_mm3=None):
+            return {
+                "n_solids": 2,
+                "is_valid": False,
+                "free_edges": 0,
+                "volume_mm3": -5.0,
+                "per_solid_volumes": [-2.0, -3.0],
+                "occt_statuses": ["BRepCheck_InvalidWire"],
+                "brepcheck_statuses": [],
+                "brepcheck_source": "wire-census",
+                "brepcheck_bad_wires": 2,
+                "brepcheck_seam_edges": 3,
+                "brepcheck_wires": (),
+                "max_vertex_dist_mm": 0.0,
+                "mesh_volume_mm3": 1000.0,
+                "error": None,
+            }
+
+    step = _write(tmp_path, "diagnostics.step", cube_step())
+    diagnostics: dict[str, object] = {}
+    result = esv.validate_exact_step(
+        _DiagnosticFacts(),
+        step,
+        vertices=cube_mesh()[0],
+        triangles=cube_mesh()[1],
+        diagnostics=diagnostics,
+    )
+    assert not result.ok and not result.rule2_ok
+    assert result.rule1_ok
+    assert result.occt_statuses == ("BRepCheck_InvalidWire",)
+    assert result.refusal is not None
+    assert "brepcheck=wire-census:bad_wires=2,seam_edges=3" in result.refusal
+    assert diagnostics["brepcheck_statuses"] == ()
+    assert diagnostics["brepcheck_source"] == "wire-census"
+    assert diagnostics["brepcheck_bad_wires"] == 2
+    assert diagnostics["brepcheck_seam_edges"] == 3
+    assert diagnostics["per_solid_volumes"] == (-2.0, -3.0)
+
+
 # ---------------------------------------------------------------------------
 # exact_types unit tests (always run, no OCCT)
 # ---------------------------------------------------------------------------
@@ -974,6 +1080,29 @@ def test_negative_inverted_face(tmp_path) -> None:
     assert v.n_solids == 0
     assert v.free_edges > 0
     assert not v.ok
+
+
+@requires_occt
+def test_negative_broken_loop_records_brepcheck_census(tmp_path) -> None:
+    """An invalid shape carries the measured fallback, not a guessed status."""
+    text = cube_step()
+    loop = re.search(r"EDGE_LOOP\('',\(([^)]*)\)\)", text)
+    assert loop is not None
+    refs = re.findall(r"#\d+", loop.group(1))
+    broken = text.replace(loop.group(1), ",".join(refs[1:]), 1)
+    step = _write(tmp_path, "broken-wire.step", broken)
+    diagnostics: dict[str, object] = {}
+    with esv.PersistentOCCTValidator() as validator:
+        v = esv.validate_exact_step(validator, step, diagnostics=diagnostics)
+    assert not v.ok and not v.rule2_ok
+    assert v.rule1_ok
+    assert diagnostics["brepcheck_source"] == "wire-census"
+    assert diagnostics["brepcheck_bad_wires"] == 0
+    assert diagnostics["brepcheck_seam_edges"] == 0
+    assert v.refusal is not None
+    assert "brepcheck=wire-census:bad_wires=0,seam_edges=0" in v.refusal
+    assert v.occt_statuses
+    assert all(status.startswith("BRepCheck_") for status in v.occt_statuses)
 
 
 # ---------------------------------------------------------------------------

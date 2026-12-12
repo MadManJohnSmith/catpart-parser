@@ -381,6 +381,58 @@ def test_validation_failed_row_carries_occt_status(tmp_path):
     assert row["occt_statuses"] == ["BRepCheck_UnorientableShape"]
 
 
+def test_validation_failed_row_carries_brepcheck_census(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+    taxonomy = tmp_path / "taxonomy.csv"
+
+    def respond(text, mesh_volume_mm3):
+        facts = _ok_facts(mesh_volume_mm3)
+        facts["n_solids"] = 2
+        facts["is_valid"] = False
+        facts["volume_mm3"] = -5.0
+        facts["per_solid_volumes"] = [-2.0, -3.0]
+        facts["occt_statuses"] = ["BRepCheck_InvalidWire"]
+        facts["brepcheck_statuses"] = []
+        facts["brepcheck_source"] = "wire-census"
+        facts["brepcheck_bad_wires"] = 7
+        facts["brepcheck_seam_edges"] = 4
+        facts["brepcheck_wires"] = [
+            {
+                "face": 2,
+                "wire": 0,
+                "edges": 5,
+                "order_bad": True,
+                "self_intersection": False,
+                "small": False,
+                "statuses": ["BRepCheck_InvalidWire"],
+            }
+        ]
+        return facts
+
+    module.run_corpus(
+        module.replace(
+            cfg,
+            emitter=_scripted_emitter(),
+            validator_factory=_make_validator(respond)[0],
+            taxonomy_csv=taxonomy,
+        )
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "validation_failed"
+    assert row["brepcheck_source"] == "wire-census"
+    assert row["brepcheck_bad_wires"] == 7
+    assert row["brepcheck_seam_edges"] == 4
+    assert row["brepcheck_wires"][0]["face"] == 2
+    assert row["per_solid_volumes"] == [-2.0, -3.0]
+    assert "brepcheck=wire-census:bad_wires=7,seam_edges=4" in row["refusal"]
+    with taxonomy.open(newline="", encoding="utf-8") as handle:
+        table = list(csv.reader(handle))
+    assert ("validation_failed", "BRepCheck_InvalidWire", "1") in [
+        tuple(row[:3]) for row in table[1:]
+    ]
+
+
 def test_export_only_emitter_skips_rule3_numbers(tmp_path):
     module = _load_runner()
     cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
@@ -738,6 +790,62 @@ def test_delegation_normalizes_solid_validation(tmp_path):
     row = _read_rows(cfg2.out_jsonl)[0]
     assert row["status"] == "validation_failed"
     assert row["refusal"].startswith("rule2:")
+
+
+def test_delegation_passes_brepcheck_diagnostics(tmp_path):
+    module = _load_runner()
+    cfg, _ = _write_mini_corpus(tmp_path, ["p1"])
+
+    def stub(validator, step_path, vertices=None, triangles=None,
+             mesh_volume_mm3=None, chord_tol=1e-4,
+             allow_missing_rule3=False, diagnostics=None):
+        if diagnostics is not None:
+            diagnostics.update(
+                {
+                    "brepcheck_statuses": (),
+                    "brepcheck_source": "wire-census",
+                    "brepcheck_bad_wires": 9,
+                    "brepcheck_seam_edges": 2,
+                    "brepcheck_wires": (),
+                    "per_solid_volumes": (-1.0, -2.0),
+                }
+            )
+        return _StubValidation(
+            {
+                "ok": False,
+                "rule1_ok": True,
+                "rule2_ok": False,
+                "rule3_ok": False,
+                "n_solids": 2,
+                "n_faces": 2,
+                "by_surface": {"PLANE": 2},
+                "by_provenance": {"fitted": 2},
+                "is_valid": False,
+                "free_edges": 0,
+                "volume_mm3": -3.0,
+                "mesh_volume_mm3": 1.0,
+                "rel_volume_err": None,
+                "max_vertex_dist_mm": None,
+                "occt_statuses": ["BRepCheck_InvalidWire"],
+                "refusal": "rule2: solids=2 valid=False",
+                "elapsed_ms": 1.0,
+            }
+        )
+
+    module.run_corpus(
+        module.replace(
+            cfg,
+            emitter=_scripted_emitter(),
+            validator_factory=_make_validator(_respond_ok)[0],
+            validate_module=SimpleNamespace(validate_exact_step=stub),
+        )
+    )
+    row = _read_rows(cfg.out_jsonl)[0]
+    assert row["status"] == "validation_failed"
+    assert row["brepcheck_source"] == "wire-census"
+    assert row["brepcheck_bad_wires"] == 9
+    assert row["brepcheck_seam_edges"] == 2
+    assert row["per_solid_volumes"] == [-1.0, -2.0]
 
 
 def test_runner_serializes_the_applied_planar_volume_tolerance(tmp_path):
