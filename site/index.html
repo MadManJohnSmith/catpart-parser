@@ -99,14 +99,14 @@ catpart-inspect bracket.CATPart</pre>
   <a href="exact-step.html">See exact STEP progress</a> · <a href="https://github.com/MadManJohnSmith/catpart-parser/blob/main/docs/evidence/2026-11-18-phase7-close.md">Phase 7 close note</a>.</p>
 
   <h2 class="section">What an L2 pass means</h2>
-  <p class="section-sub">Dev, 1,381 parts, accepted run <code>20261212T003327Z-00bbf7</code>; exclusive classes, each part counted once.</p>
+  <p class="section-sub">Dev, 1,381 parts, accepted run <code>20261212T020324Z-9a461f</code>; exclusive classes, each part counted once.</p>
   <table class="road" id="l2-quality">
     <tr><th>Class</th><th>Parts</th><th>Share</th></tr>
-    <tr><td>Pass, quality complete: nothing declined, nothing inferred</td><td>512</td><td>37.1%</td></tr>
+    <tr><td>Pass, quality complete: nothing declined, nothing inferred</td><td>515</td><td>37.3%</td></tr>
     <tr><td>Pass, declined geometry only</td><td>25</td><td>1.8%</td></tr>
     <tr><td>Pass, <code>dup-pin</code> inferred welds only</td><td>680</td><td>49.2%</td></tr>
     <tr><td>Pass, declined geometry and <code>dup-pin</code> welds</td><td>60</td><td>4.3%</td></tr>
-    <tr><td>Fail — no mesh</td><td>104</td><td>7.5%</td></tr>
+    <tr><td>Fail — no mesh</td><td>101</td><td>7.3%</td></tr>
   </table>
   <p class="section-sub">Overlapping counts: 85 passing parts declined geometry and 740 depend on <code>dup-pin</code>. Only two external references are the same tessellation as their part (Audi R8, Ducati Motor): on the current decoder both are complete to within 1 mm (net missing area 0.02% and 0.00%). That holds only for those two parts; the corpus-wide <code>F_int</code> area tally is from the 2026-11-29 audit and was not recomputed in this run. With the <code>dup-pin</code> inference disabled they would miss 21.54% and 6.56%; the inference carries 28.2% of the triangles of the Dev parts that use it (Phase 3 ablation, 2026-11-29).</p>
 
