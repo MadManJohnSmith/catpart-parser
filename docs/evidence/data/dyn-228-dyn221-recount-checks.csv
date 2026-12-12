@@ -1,0 +1,65 @@
+check_id,category,source,description,expected,observed,result
+C001,dyn221_artifact,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,checks CSV present,True,True,MATCH
+C002,dyn221_artifact,docs/evidence/2026-12-12-dyn-221-dyn217-recount.md,note present,True,True,MATCH
+C003,dyn221_artifact,audit_dyn221_dyn217_recount.py,script present,True,True,MATCH
+C004,dyn221_artifact,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,checks CSV sha256 (pinned),2035cfcdbcb8d1e6ba4fc4caf5754b750db2784ab2ba7575c2ff176aea65ae97,2035cfcdbcb8d1e6ba4fc4caf5754b750db2784ab2ba7575c2ff176aea65ae97,MATCH
+C005,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,total check rows,31,31,MATCH
+C006,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,unique check_id values,31,31,MATCH
+C007,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,check_id sequence C001..C031,True,True,MATCH
+C008,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MATCH rows,31,31,MATCH
+C009,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MISMATCH rows,0,0,MATCH
+C010,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,NOT_VERIFIABLE rows,0,0,MATCH
+C011,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,verdicts partition total,31,31,MATCH
+C012,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,only documented verdict labels,True,True,MATCH
+C013,dyn221_verdict_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,MATCH rows agree on expected/observed,0,0,MATCH
+C014,dyn221_category_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category verdict_recount,12,12,MATCH
+C015,dyn221_category_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category structure,12,12,MATCH
+C016,dyn221_category_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category input_integrity,4,4,MATCH
+C017,dyn221_category_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,rows in category gate_recount,3,3,MATCH
+C018,dyn221_category_recount,docs/evidence/data/dyn-221-dyn217-recount-checks.csv,category counts sum to the CSV total,31,31,MATCH
+C019,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,dyn-221 published one row per derived field,9,9,MATCH
+C020,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,CSV rows recorded by dyn-221 equals independent recount,375,375,MATCH
+C021,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,unique check_id values recorded by dyn-221 equals independent recount,375,375,MATCH
+C022,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,consecutive C001..Cnnn IDs recorded by dyn-221 equals independent recount,True,True,MATCH
+C023,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,MATCH rows recorded by dyn-221 equals independent recount,374,374,MATCH
+C024,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,MISMATCH rows recorded by dyn-221 equals independent recount,0,0,MATCH
+C025,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,NOT_VERIFIABLE rows recorded by dyn-221 equals independent recount,1,1,MATCH
+C026,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,verdicts partition all rows recorded by dyn-221 equals independent recount,375,375,MATCH
+C027,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,only documented verdict labels recorded by dyn-221 equals independent recount,True,True,MATCH
+C028,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,source CSV SHA-256 recorded by dyn-221 equals independent recount,6bf17b3c328d00f94f6bdbe725a9a565f4fe50908a47d1068ce23dcb692e701d,6bf17b3c328d00f94f6bdbe725a9a565f4fe50908a47d1068ce23dcb692e701d,MATCH
+C029,dyn217_verdict_recount,docs/evidence/data/dyn-217-dyn209-recount-checks.csv,all published rows recorded MATCH,True,True,MATCH
+C030,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,dyn-221 published one row per derived field,9,9,MATCH
+C031,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,CSV rows recorded by dyn-221 equals independent recount,343,343,MATCH
+C032,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,unique check_id values recorded by dyn-221 equals independent recount,343,343,MATCH
+C033,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,consecutive C001..Cnnn IDs recorded by dyn-221 equals independent recount,True,True,MATCH
+C034,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,MATCH rows recorded by dyn-221 equals independent recount,342,342,MATCH
+C035,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,MISMATCH rows recorded by dyn-221 equals independent recount,0,0,MATCH
+C036,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,NOT_VERIFIABLE rows recorded by dyn-221 equals independent recount,1,1,MATCH
+C037,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,verdicts partition all rows recorded by dyn-221 equals independent recount,343,343,MATCH
+C038,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,only documented verdict labels recorded by dyn-221 equals independent recount,True,True,MATCH
+C039,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,source CSV SHA-256 recorded by dyn-221 equals independent recount,6d331aa94ad2ce424ea9b8e44d25a4428d7875393bd3e64855fe2f89fc20dc20,6d331aa94ad2ce424ea9b8e44d25a4428d7875393bd3e64855fe2f89fc20dc20,MATCH
+C040,dyn209_verdict_recount,docs/evidence/data/dyn-209-dyn172-recount-checks.csv,all published rows recorded MATCH,True,True,MATCH
+C041,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,dyn-221 published one row per derived field,9,9,MATCH
+C042,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,CSV rows recorded by dyn-221 equals independent recount,688,688,MATCH
+C043,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,unique check_id values recorded by dyn-221 equals independent recount,688,688,MATCH
+C044,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,consecutive C001..Cnnn IDs recorded by dyn-221 equals independent recount,True,True,MATCH
+C045,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,MATCH rows recorded by dyn-221 equals independent recount,675,675,MATCH
+C046,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,MISMATCH rows recorded by dyn-221 equals independent recount,0,0,MATCH
+C047,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,NOT_VERIFIABLE rows recorded by dyn-221 equals independent recount,13,13,MATCH
+C048,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,verdicts partition all rows recorded by dyn-221 equals independent recount,688,688,MATCH
+C049,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,only documented verdict labels recorded by dyn-221 equals independent recount,True,True,MATCH
+C050,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,source CSV SHA-256 recorded by dyn-221 equals independent recount,5f129857abce404a2eb012ef422c82ee6331dd832c6fef784b96b9919a9d3367,5f129857abce404a2eb012ef422c82ee6331dd832c6fef784b96b9919a9d3367,MATCH
+C051,dyn172_verdict_recount,docs/evidence/data/dyn-172-wave6-recount-checks.csv,all published rows recorded MATCH,True,True,MATCH
+C052,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate row count,5,5,MATCH
+C053,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,passing gate rows,1,1,MATCH
+C054,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate1/frame_unaligned measured in gates CSV equals summary-derived,4,4,MATCH
+C055,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate1/frame_unaligned measured recorded by dyn-221 equals summary-derived,4,4,MATCH
+C056,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate2/offset_plus_angle measured in gates CSV equals summary-derived,8122,8122,MATCH
+C057,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate2/offset_plus_angle measured recorded by dyn-221 equals summary-derived,8122,8122,MATCH
+C058,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl measured in gates CSV equals summary-derived,0,0,MATCH
+C059,gate_recount,docs/evidence/data/dyn-130-phase2-gates.csv,gate3/steps_over_50_halfcyl measured recorded by dyn-221 equals summary-derived,0,0,MATCH
+C060,input_integrity,docs/evidence/data/dyn-130-phase2-gates.csv,gates CSV SHA-256 recorded by dyn-221 equals committed file,dd8a682be7c57e2b68c164ddaf38182d6ccfce8001b4b4c238141ccb6fbfb733,dd8a682be7c57e2b68c164ddaf38182d6ccfce8001b4b4c238141ccb6fbfb733,MATCH
+C061,note_claims,docs/evidence/2026-12-12-dyn-221-dyn217-recount.md,note states '31 comprobaciones: 31 MATCH / 0 MISMATCH / 0 NOT_VERIFIABLE',True,True,MATCH
+C062,note_claims,docs/evidence/2026-12-12-dyn-221-dyn217-recount.md,note states '375 filas: 374 MATCH / 0 MISMATCH / 1 NOT_VERIFIABLE',True,True,MATCH
+C063,note_claims,docs/evidence/2026-12-12-dyn-221-dyn217-recount.md,note states '343: 342 / 0 / 1',True,True,MATCH
+C064,note_claims,docs/evidence/2026-12-12-dyn-221-dyn217-recount.md,note states '688: 675 / 0 / 13',True,True,MATCH
