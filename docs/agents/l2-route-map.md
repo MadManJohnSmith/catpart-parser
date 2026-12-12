@@ -39,31 +39,35 @@ open family with a measured diagnosis — expected landing
   `φ = u/R`, trimmed limits to one full turn, pocket edge-use tails,
   tied largest bodies accepted only on identical decoded surface;
   +2 (both DoublePocket UDF finals), run `ea7c07`, commit `a13af79`.
+- [Cone faces + arc-keyed cylinder rims](../evidence/2026-12-11-e5-planar-body.md):
+  class-0xca law (slant v, arc-length-scaled u, 48-byte p-curve
+  form), cylinder forms driven by 0x97-arc-keyed circle parameters,
+  tolerance-based two-reference guard; +3 (HolesWithChecksRules,
+  CAAOmbPart1, PN-27112000-1700), run `0bfab4`, commit `0e7ead4`.
 
 ## Frontier (next decision tickets, in order)
 
-1. **Cone surfaces (class 0xca)** — `HolesWithChecksRules` drill
-   cones (185 B payloads) plus its disc-arc faces; question: cone
-   evaluation law and whether the disc arcs resolve through paired
-   cone p-curves. Blocks the Holes family.
-2. **Class 0xd2 surfaces** — two faces of
+1. **Class 0xd2 surfaces** — two faces of
    `CAAMaiUdfFor2DProfileContouringInstance` final body; question:
    identify the surface kind (sphere/torus/cone) from payload +
    passing-control tessellation before any decode.
-3. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
+2. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
    WT profiles, `PalmDown5motors2`: geometry lives in the compact
    A/B store the exporter does not locate; question: locate without
    inventing extent.
-4. **Missing/empty store parts without E5** (~24): question per
+3. **Missing/empty store parts without E5** (~21): question per
    family whether a nested CATSeeBodyCont/CATXDocLinkCont stream
    carries the geometry in an unlocated form, or the part is
    honestly blank (sketch/toolpath samples).
+4. **Remaining bounded-E5 finals** (PCB-Coiffe, Bague-Vissage, Jack
+   frames, Support-Servo, Patin-class plane arc edges): question
+   per family which attempt law or surface form still rejects.
 
 ## Not yet specified (fog)
 
 - Whether the remaining bounded-E5 finals with cylinder faces
   (PCB-Coiffe, Bague-Vissage, Jack frames, Support-Servo) share one
-  law or several writer variants — answer comes after tickets 1–2.
+  law or several writer variants — answer comes after ticket 1.
 - The exact-STEP percentage objective (separate metric, OCCT gate)
   and TR-1700 fidelity are different hills; this map only climbs L2.
 
