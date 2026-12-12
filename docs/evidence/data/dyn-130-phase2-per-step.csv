@@ -1,0 +1,10 @@
+step_file,oracle_solids,oracle_faces_total,faces_matched_strict,faces_matched_halfcyl,pct_faces_halfcyl,issue83_step_halfcyl,solids_paired,parts_total,parts_exported,parts_failed,wave6_faces_matched_halfcyl,delta_vs_wave6,dyn26_faces_matched_halfcyl,delta_vs_dyn26,movement_vs_wave6,movement_vs_dyn26
+BW-Flooding-compartment-sup,276,8547,0,0,0,0,0,5,0,5,0,0,0,0,unchanged,unchanged
+BW-section-bow,580,10018,187,187,1.86664005,0,8,66,7,59,187,0,171,16,unchanged,improved
+MD-Compart-02A-mtu,3828,58206,546,546,0.938047624,0,196,10,4,6,546,0,546,0,unchanged,unchanged
+MD-Control-power-room,2857,73468,3290,3358,4.57069745,0,393,151,51,100,3358,0,3266,92,unchanged,improved
+MD-MTU-16V-652-MB81,1093,68319,643,653,0.955810243,0,100,179,46,133,653,0,437,216,unchanged,improved
+MD-Medio-Stern,10995,196231,9264,9264,4.72096662,0,1381,209,79,130,9264,0,8649,615,unchanged,improved
+MD-swbd-panel-0A1w,647,16510,83,84,0.508782556,0,27,33,6,27,84,0,84,0,unchanged,unchanged
+VM-vela-Mast,263,8222,2,2,0.0243249818,0,2,30,5,25,2,0,2,0,unchanged,unchanged
+submarine-Tr-1700-S42-vela-Mast,155,3147,4,4,0.12710518,0,2,27,5,22,4,0,4,0,unchanged,unchanged

@@ -393,8 +393,10 @@ def evaluate_step_instances(
     owns; instances of one CATPart share the export by construction.
     """
     allowed = sof._allowed_pairs(step, oracle_solids, mine, join_rows)
-    per_solid = [sof.transform_for(transform, solid.product_name)
-                 for solid in oracle_solids]
+    # Per-occurrence poses: a product with as many resolved walk occurrences
+    # as oracle solids carries a LIST in occurrence order, so each solid must
+    # consume its own entry (dyn-73 semantics), never occurrence 0 repeated.
+    per_solid = sof._per_solid_transforms(transform, oracle_solids)
     row: dict[str, object] = {
         "step_file": step,
         "oracle_solids": len(oracle_solids),
@@ -673,6 +675,10 @@ def run(args: argparse.Namespace) -> int:
         print(f"warning: unparsable export {failure}", file=sys.stderr)
     assigned = sof._assign_step_files(mine, dict(oracle_by_step), join_rows)
     poses = sof.walk_poses(w9_dir, sorted(oracle_by_step))
+    # The occurrence-aware walk is what lets _step_transforms hand a product
+    # with N occurrences and N oracle solids one placement per solid; without
+    # it every product keeps a single name-keyed pose.
+    occurrences = sof.walk_occurrences(w9_dir, sorted(oracle_by_step))
 
     rows: list[dict] = []
     unmatched: list[tuple[str, str, str]] = []
@@ -682,7 +688,7 @@ def run(args: argparse.Namespace) -> int:
         if wanted_steps and step not in wanted_steps:
             continue
         solids = oracle_by_step[step]
-        transform = sof._step_transforms(step, solids, poses)
+        transform = sof._step_transforms(step, solids, poses, occurrences)
         raw, step_unmatched = evaluate_step_instances(
             step, solids, assigned.get(step, []), transform, join_rows,
             band=sof.STANDARD)
