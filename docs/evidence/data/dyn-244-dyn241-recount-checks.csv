@@ -1,0 +1,171 @@
+check_id,category,description,expected,observed,result
+C001,file_hash,dyn-131-phase2a-checkfail-statuses.csv sha256,fab77b64e52144cfd4fd34fe1447ce7c5d92b7f4634d272abff368d48522ff88,fab77b64e52144cfd4fd34fe1447ce7c5d92b7f4634d272abff368d48522ff88,MATCH
+C002,file_hash,dyn-131-phase2a-negative-volume.csv sha256,da3d44b0525bfa1b7edfc645db395840fd6ae867ca3399e9f5072917c9776ff0,da3d44b0525bfa1b7edfc645db395840fd6ae867ca3399e9f5072917c9776ff0,MATCH
+C003,file_hash,dyn-125-dev-parts.csv sha256,7c843f91603817c36c7562de5edd58e02515411d29b46f9029926ce1b3da24c3,7c843f91603817c36c7562de5edd58e02515411d29b46f9029926ce1b3da24c3,MATCH
+C004,file_hash,topology-refusals-parts.csv sha256,cde5c6b7688110399d5c7b4d08b7fd52b5c578061afef13f7059d3ca80e00a6e,cde5c6b7688110399d5c7b4d08b7fd52b5c578061afef13f7059d3ca80e00a6e,MATCH
+C005,population,phase2a status rows,12,12,MATCH
+C006,population,unique part_ids,12,12,MATCH
+C007,population,validation_failed rows,12,12,MATCH
+C008,population,exact_ok rows,0,0,MATCH
+C009,population,primary BRepCheck_InvalidWire parts,6,6,MATCH
+C010,population,primary BRepCheck_SelfIntersectingWire parts,6,6,MATCH
+C011,population,primary_cause vocabulary,BRepCheck_InvalidWire;BRepCheck_SelfIntersectingWire,BRepCheck_InvalidWire;BRepCheck_SelfIntersectingWire,MATCH
+C012,population,brepcheck_source=wire-census rows,12,12,MATCH
+C013,population,rows retaining generic BRepCheck_CheckFail,0,0,MATCH
+C014,population,primary == first occt_statuses token rows,12,12,MATCH
+C015,population,occt pure SelfIntersectingWire parts,6,6,MATCH
+C016,population,occt pure InvalidWire parts,2,2,MATCH
+C017,population,occt InvalidWire+SelfIntersectingWire parts,4,4,MATCH
+C018,rules,rule1_ok True rows,12,12,MATCH
+C019,rules,rule2_ok False rows,12,12,MATCH
+C020,rules,rule3_ok True rows,11,11,MATCH
+C021,rules,rule3_ok False rows,1,1,MATCH
+C022,rules,sole rule3-failing part prefix,75756ce67e,75756ce67e,MATCH
+C023,wires,bad wires total (sum over 12 rows),242,242,MATCH
+C024,wires,seam edges total (sum over 12 rows),174,174,MATCH
+C025,wires,rows with bad_wires > 0,12,12,MATCH
+C026,wires,n_solids sum over 12 rows (11x1 + 1x2),13,13,MATCH
+C027,representative,04adbcb7d6 bad;seam;solids;rule3,66;3;1;True,66;3;1;True,MATCH
+C028,representative,75756ce67e bad;seam;solids;rule3,49;4;2;False,49;4;2;False,MATCH
+C029,row_derivation,refusal string matches row cells,12,12,MATCH
+C030,row_derivation,rel_volume_err == |vol-mesh|/mesh rows,12,12,MATCH
+C031,dyn125_cross,dyn-125 BRepCheck_CheckFail group rows,12,12,MATCH
+C032,dyn125_cross,phase2a set == dyn-125 group set,True,True,MATCH
+C033,dyn125_cross,dyn-125 group occt_statuses=CheckFail rows,12,12,MATCH
+C034,dyn125_cross,rule1/2/3 cells identical to dyn-125 rows,12,12,MATCH
+C035,dyn125_cross,matching n_solids/n_faces/mesh/maxdist rows,12,12,MATCH
+C036,dyn125_cross,identical volume_mm3 cells (sole diff: 04adbcb7d6),11,11,MATCH
+C037,dyn125_cross,identical rel_volume_err cells (sole diff: 04adbcb7d6),11,11,MATCH
+C038,dyn125_cross,sole volume-differing part prefix,04adbcb7d6,04adbcb7d6,MATCH
+C039,dyn125_cross,paths under corpus/,12,12,MATCH
+C040,dyn125_cross,paths naming heldout,0,0,MATCH
+C041,negvol,negative-volume rows,56,56,MATCH
+C042,negvol,unique part_ids,1,1,MATCH
+C043,negvol,part is the phase2a rule3-failing part,75756ce67e471aae0e02a8a640feaa8a73b709bb431a8fffd10fe468a10826b1,75756ce67e471aae0e02a8a640feaa8a73b709bb431a8fffd10fe468a10826b1,MATCH
+C044,negvol,summary rows,28,28,MATCH
+C045,negvol,solid-0 rows,14,14,MATCH
+C046,negvol,solid-1 rows,14,14,MATCH
+C047,negvol,"duplicate (scope,metric) pairs",0,0,MATCH
+C048,negvol_summary,summary step_sha256,c204166d76ce493d88fb20d981540a4321643f60de4e673f225ea0379930d13f,c204166d76ce493d88fb20d981540a4321643f60de4e673f225ea0379930d13f,MATCH
+C049,negvol_summary,summary step_bytes,462674,462674,MATCH
+C050,negvol_summary,summary n_solids,2,2,MATCH
+C051,negvol_summary,summary n_shells,2,2,MATCH
+C052,negvol_summary,summary n_faces_step,335,335,MATCH
+C053,negvol_summary,summary n_faces_occt,340,340,MATCH
+C054,negvol_summary,summary is_valid,0,0,MATCH
+C055,negvol_summary,summary total_volume_mm3,-5.983192359184385,-5.983192359184385,MATCH
+C056,negvol_summary,summary solid_volume_sum_mm3,-6.02231632069762,-6.02231632069762,MATCH
+C057,negvol_summary,summary reversed_solid_volume_sum_mm3,6.02231632069762,6.02231632069762,MATCH
+C058,negvol_summary,summary total_minus_solid_sum_mm3,0.039123961513234384,0.039123961513234384,MATCH
+C059,negvol_summary,summary per_solid_negative_count,2,2,MATCH
+C060,negvol_summary,summary has_voids,0,0,MATCH
+C061,negvol_summary,summary shared_faces,0,0,MATCH
+C062,negvol_summary,summary faces_extent_gt_10mm,13,13,MATCH
+C063,negvol_summary,summary mesh_volume_mm3,2.260608121834364,2.260608121834364,MATCH
+C064,negvol_solids,solid-0 volume_mm3,-2.809640138707448,-2.809640138707448,MATCH
+C065,negvol_solids,solid-1 volume_mm3,-3.2126761819901715,-3.2126761819901715,MATCH
+C066,negvol_solids,solid-0 reversed_volume = -volume,2.809640138707448,2.809640138707448,MATCH
+C067,negvol_solids,solid-1 reversed_volume = -volume,3.2126761819901715,3.2126761819901715,MATCH
+C068,negvol_solids,per-solid sum recomputed == summary,-6.02231632069762,-6.02231632069762,MATCH
+C069,negvol_solids,reversed sum recomputed == summary,6.02231632069762,6.02231632069762,MATCH
+C070,negvol_solids,total - per-solid sum recomputed == summary,0.039123961513234384,0.039123961513234384,MATCH
+C071,negvol_solids,negative per-solid volumes count,2,2,MATCH
+C072,negvol_solids,shell orientations (solid-0;solid-1),TopAbs_REVERSED;TopAbs_REVERSED,TopAbs_REVERSED;TopAbs_REVERSED,MATCH
+C073,negvol_solids,solid orientations (solid-0;solid-1),TopAbs_FORWARD;TopAbs_FORWARD,TopAbs_FORWARD;TopAbs_FORWARD,MATCH
+C074,negvol_solids,per-solid n_shells sum == summary n_shells,2,2,MATCH
+C075,negvol_solids,per-solid n_faces sum (169+171) == n_faces_occt,340,340,MATCH
+C076,negvol_solids,per-solid faces>10mm sum (8+5) == summary,13,13,MATCH
+C077,negvol_solids,per-solid is_valid (solid-0;solid-1),0;0,0;0,MATCH
+C078,negvol_cross,statuses volume == summary total_volume,-5.983192359184385,-5.983192359184385,MATCH
+C079,negvol_cross,statuses mesh_volume == summary mesh_volume,2.260608121834364,2.260608121834364,MATCH
+C080,negvol_cross,statuses n_solids == summary n_solids,2,2,MATCH
+C081,negvol_cross,statuses n_faces == summary n_faces_step,335,335,MATCH
+C082,negvol_bbox,step bbox axes exactly equal to per-solid union,5,5,MATCH
+C083,negvol_bbox,step bbox == per-solid union within 1e-9 mm (all 6 axes),True,True,MATCH
+C084,negvol_bbox,mesh bbox xmin,-1.2312843799591064,-1.2312843799591064,MATCH
+C085,negvol_bbox,mesh bbox xmax,1.2812716960906982,1.2812716960906982,MATCH
+C086,negvol_bbox,step bbox xmin,-656.8021130207189,-656.8021130207189,MATCH
+C087,negvol_bbox,step bbox xmax,657.1731905161804,657.1731905161804,MATCH
+C088,negvol_bbox,step bbox zmin,-0.6370131041607638,-0.6370131041607638,MATCH
+C089,negvol_bbox,step bbox zmax,912.7729861775923,912.7729861775923,MATCH
+C090,dyn186_cross,"dyn-186 family (rule1=1,rule2=0,rule3=1 in dyn-125 group)",11,11,MATCH
+C091,dyn186_cross,family == phase2a 12 minus 75756ce67e,True,True,MATCH
+C092,dyn186_cross,family subset of phase2a 12,True,True,MATCH
+C093,dyn186_cross,dyn-52 occt-checkfail join rows (dyn-186 claim),10,10,MATCH
+C094,dyn186_cross,dyn-52 join bad wires (dyn-186 claim),87,87,MATCH
+C095,dyn186_cross,dyn-52 join seam edges (dyn-186 claim),167,167,MATCH
+C096,dyn186_cross,dyn-52 join bad shells (dyn-186 claim),0,0,MATCH
+C097,dyn186_cross,join subset of family subset of phase2a 12,True,True,MATCH
+C098,dyn186_cross,sole family part outside dyn-52 join prefix,04adbcb7d6,04adbcb7d6,MATCH
+C099,dyn186_cross,04adbcb7d6 dyn-52 sub_mechanism,corner-refit-shift-exceeded,corner-refit-shift-exceeded,MATCH
+C100,dyn186_cross,75756ce67e dyn-52 sub_mechanism (outside join),corner-refit-shift-exceeded,corner-refit-shift-exceeded,MATCH
+C101,overlap,phase2a rows in dyn-52 join,10,10,MATCH
+C102,overlap,non-join phase2a rows (04adbcb7d6 family + 75756ce67e outlier),04adbcb7d6;75756ce67e,04adbcb7d6;75756ce67e,MATCH
+C103,overlap,join-subset bad wires in phase2a vintage,127,127,MATCH
+C104,overlap,join-subset seam edges in phase2a vintage,167,167,MATCH
+C105,overlap,bad decomposition 127(join)+66(04ad)+49(757) == 242,242,242,MATCH
+C106,overlap,seam decomposition 167(join)+3(04ad)+4(757) == 174,174,174,MATCH
+C107,overlap,join rows bad_wires phase2a == dyn-52,9,9,MATCH
+C108,overlap,join rows seam_edges phase2a == dyn-52,10,10,MATCH
+C109,overlap,sole bad-wires vintage diff part prefix,3586266398,3586266398,MATCH
+C110,overlap,3586266398 bad wires phase2a;dyn-52,70;30,70;30,MATCH
+C111,overlap,bad delta phase2a-join minus dyn-52 join (127-87),40,40,MATCH
+C112,dyn195_source,dyn-195 checks rows,111,111,MATCH
+C113,dyn195_source,"dyn-195 checks MATCH rows (expected == observed, result MATCH)",111,111,MATCH
+C114,dyn195_source,dyn-195 checks sha256,9fb9e371f8db37d811d0da80fc8a8ca463ccf76f141736fb9ede44ff3cfb787e,9fb9e371f8db37d811d0da80fc8a8ca463ccf76f141736fb9ede44ff3cfb787e,MATCH
+C115,dyn213_composition,dyn-213 checks = 114 rows (111 dyn-206 byte-identical + C112-C114 provenance),114 rows; first111==dyn206:True; tail3==provenance:True,114 rows; first111==dyn206:True; tail3==provenance:True,MATCH
+C116,dyn220_composition,"dyn-220 checks = 115 rows (first 114 == dyn-213 CSV, all MATCH)",115 rows; first114==dyn213:True; allMATCH:True,115 rows; first114==dyn213:True; allMATCH:True,MATCH
+C117,per_part,04adbcb7d6 primary;bad;seam;solids;rule3,SelfIntersectingWire;66;3;1;True,SelfIntersectingWire;66;3;1;True,MATCH
+C118,per_part,2b7d5e73dd primary;bad;seam;solids;rule3,InvalidWire;16;6;1;True,InvalidWire;16;6;1;True,MATCH
+C119,per_part,3586266398 primary;bad;seam;solids;rule3,InvalidWire;70;0;1;True,InvalidWire;70;0;1;True,MATCH
+C120,per_part,5eac5773b3 primary;bad;seam;solids;rule3,InvalidWire;9;21;1;True,InvalidWire;9;21;1;True,MATCH
+C121,per_part,6a53ddc2d2 primary;bad;seam;solids;rule3,SelfIntersectingWire;3;4;1;True,SelfIntersectingWire;3;4;1;True,MATCH
+C122,per_part,75756ce67e primary;bad;seam;solids;rule3,InvalidWire;49;4;2;False,InvalidWire;49;4;2;False,MATCH
+C123,per_part,998e4b3944 primary;bad;seam;solids;rule3,SelfIntersectingWire;4;40;1;True,SelfIntersectingWire;4;40;1;True,MATCH
+C124,per_part,9da604ebd4 primary;bad;seam;solids;rule3,InvalidWire;10;18;1;True,InvalidWire;10;18;1;True,MATCH
+C125,per_part,b04ed01f8a primary;bad;seam;solids;rule3,SelfIntersectingWire;4;40;1;True,SelfIntersectingWire;4;40;1;True,MATCH
+C126,per_part,c0315f35c8 primary;bad;seam;solids;rule3,SelfIntersectingWire;1;8;1;True,SelfIntersectingWire;1;8;1;True,MATCH
+C127,per_part,c93c92f909 primary;bad;seam;solids;rule3,InvalidWire;3;24;1;True,InvalidWire;3;24;1;True,MATCH
+C128,per_part,e4f41b6c48 primary;bad;seam;solids;rule3,SelfIntersectingWire;7;6;1;True,SelfIntersectingWire;7;6;1;True,MATCH
+C129,dyn231_composition,"dyn-231 checks = 140 rows (first 128 == dyn-225 CSV, all MATCH)",140 rows; first128==dyn225:True; allMATCH:True,140 rows; first128==dyn225:True; allMATCH:True,MATCH
+C130,dyn231_composition,dyn-231 checks sha256,557ce8d24b710db9c708f4b598f16280732cc96153e6e558ee503e1e7b9e7042,557ce8d24b710db9c708f4b598f16280732cc96153e6e558ee503e1e7b9e7042,MATCH
+C131,dyn52_per_part,2b7d5e73dd dyn-52 bad_wires;seam_edges,16;6,16;6,MATCH
+C132,dyn52_per_part,3586266398 dyn-52 bad_wires;seam_edges,30;0,30;0,MATCH
+C133,dyn52_per_part,5eac5773b3 dyn-52 bad_wires;seam_edges,9;21,9;21,MATCH
+C134,dyn52_per_part,6a53ddc2d2 dyn-52 bad_wires;seam_edges,3;4,3;4,MATCH
+C135,dyn52_per_part,998e4b3944 dyn-52 bad_wires;seam_edges,4;40,4;40,MATCH
+C136,dyn52_per_part,9da604ebd4 dyn-52 bad_wires;seam_edges,10;18,10;18,MATCH
+C137,dyn52_per_part,b04ed01f8a dyn-52 bad_wires;seam_edges,4;40,4;40,MATCH
+C138,dyn52_per_part,c0315f35c8 dyn-52 bad_wires;seam_edges,1;8,1;8,MATCH
+C139,dyn52_per_part,c93c92f909 dyn-52 bad_wires;seam_edges,3;24,3;24,MATCH
+C140,dyn52_per_part,e4f41b6c48 dyn-52 bad_wires;seam_edges,7;6,7;6,MATCH
+C141,dyn235_composition,"dyn-235 checks = 140 rows (first 140 == recomputed C001-C140, all MATCH)",140 rows; first140==recomputed:True; allMATCH:True,140 rows; first140==recomputed:True; allMATCH:True,MATCH
+C142,dyn235_composition,dyn-235 checks sha256,67bbbccf6689935a93412c84577be87f0951bbe10b7589cace21bd589144474f,67bbbccf6689935a93412c84577be87f0951bbe10b7589cace21bd589144474f,MATCH
+C143,new_decomposition,bad wires by primary Invalid;Self;total,157;85;242,157;85;242,MATCH
+C144,new_decomposition,seam edges by primary Invalid;Self;total,73;101;174,73;101;174,MATCH
+C145,new_decomposition,bad;seam by n_solids (1-solid;2-solid) bad1;bad2;seam1;seam2,193;49;170;4,193;49;170;4,MATCH
+C146,new_decomposition,n_faces sum total;1-solid;2-solid,1642;1307;335,1642;1307;335,MATCH
+C147,new_decomposition,sole zero-seam-edge part prefix,3586266398,3586266398,MATCH
+C148,new_decomposition,dyn-52 join bad delta phase2a-dyn52 per sorted prefix; seam delta,0;40;0;0;0;0;0;0;0;0|0;0;0;0;0;0;0;0;0;0,0;40;0;0;0;0;0;0;0;0|0;0;0;0;0;0;0;0;0;0,MATCH
+C149,new_decomposition,sole bbox axis not exactly per-solid union,xmin,xmin,MATCH
+C150,new_decomposition,04adbcb7d6 volume phase2a;dyn-125,1.1405553497629766;1.140415583606917,1.1405553497629766;1.140415583606917,MATCH
+C151,dyn239_composition,"dyn-239 checks = 150 rows (first 150 == recomputed C001-C150, all MATCH)",150 rows; first150==recomputed:True; allMATCH:True,150 rows; first150==recomputed:True; allMATCH:True,MATCH
+C152,dyn239_composition,dyn-239 checks sha256,3361bcb0ad83a55462f8fff745ff97c049da888776cb46a5d48e8de532bdb022,3361bcb0ad83a55462f8fff745ff97c049da888776cb46a5d48e8de532bdb022,MATCH
+C153,new_decomposition,n_faces by primary Invalid;Self;total,934;708;1642,934;708;1642,MATCH
+C154,new_decomposition,bad+seam by primary Invalid;Self;total,230;186;416,230;186;416,MATCH
+C155,new_decomposition,max bad part:value; max seam parts:value,"3586266398:70;998e4b3944:40,b04ed01f8a:40","3586266398:70;998e4b3944:40,b04ed01f8a:40",MATCH
+C156,new_decomposition,parts with bad_wires>=10 count;prefixes (file order),5;04adbcb7d6;2b7d5e73dd;3586266398;75756ce67e;9da604ebd4,5;04adbcb7d6;2b7d5e73dd;3586266398;75756ce67e;9da604ebd4,MATCH
+C157,new_decomposition,parts with seam_edges>=20 count;prefixes (file order),4;5eac5773b3;998e4b3944;b04ed01f8a;c93c92f909,4;5eac5773b3;998e4b3944;b04ed01f8a;c93c92f909,MATCH
+C158,new_decomposition,rel_volume_err max part:value; min part:value,75756ce67e:3.646718067317807;c0315f35c8:1.0386916764387186e-05,75756ce67e:3.646718067317807;c0315f35c8:1.0386916764387186e-05,MATCH
+C159,new_decomposition,negvol solid-0 minus solid-1 volume;faces;faces>10mm,0.40303604328272336;-2;3,0.40303604328272336;-2;3,MATCH
+C160,new_decomposition,occt_statuses token occurrences Invalid;Self,6;10,6;10,MATCH
+C161,dyn241_composition,"dyn-241 checks = 160 rows (first 160 == recomputed C001-C160, all MATCH)",160 rows; first160==recomputed:True; allMATCH:True,160 rows; first160==recomputed:True; allMATCH:True,MATCH
+C162,dyn241_composition,dyn-241 checks sha256,3ffe6e2e6d0ecdc2ff8ded60c1ec69f660a3bb87932db1fe1f574eebd4a7fb92,3ffe6e2e6d0ecdc2ff8ded60c1ec69f660a3bb87932db1fe1f574eebd4a7fb92,MATCH
+C163,new_decomposition,bad+seam by n_solids 1-solid;2-solid;total,363;53;416,363;53;416,MATCH
+C164,new_decomposition,n_faces max part:value; min part:value,04adbcb7d6:374;6a53ddc2d2:18,04adbcb7d6:374;6a53ddc2d2:18,MATCH
+C165,new_decomposition,parts with bad+seam>=20 count;prefixes (file order),9;04adbcb7d6;2b7d5e73dd;3586266398;5eac5773b3;75756ce67e;998e4b3944;9da604ebd4;b04ed01f8a;c93c92f909,9;04adbcb7d6;2b7d5e73dd;3586266398;5eac5773b3;75756ce67e;998e4b3944;9da604ebd4;b04ed01f8a;c93c92f909,MATCH
+C166,new_decomposition,dyn-52 join bad+seam dyn52-vintage;phase2a-vintage,254;294,254;294,MATCH
+C167,new_decomposition,negvol mesh minus total volume; abs(total)/mesh,8.243800481018749;2.6467180673178072,8.243800481018749;2.6467180673178072,MATCH
+C168,new_decomposition,primary x occt pattern InvalidPure;InvalidMixed;SelfPure,2;4;6,2;4;6,MATCH
+C169,new_decomposition,bad wires descending part:value (all 12),3586266398:70;04adbcb7d6:66;75756ce67e:49;2b7d5e73dd:16;9da604ebd4:10;5eac5773b3:9;e4f41b6c48:7;998e4b3944:4;b04ed01f8a:4;6a53ddc2d2:3;c93c92f909:3;c0315f35c8:1,3586266398:70;04adbcb7d6:66;75756ce67e:49;2b7d5e73dd:16;9da604ebd4:10;5eac5773b3:9;e4f41b6c48:7;998e4b3944:4;b04ed01f8a:4;6a53ddc2d2:3;c93c92f909:3;c0315f35c8:1,MATCH
+C170,new_decomposition,rel_volume_err second-max part:value; second-min part:value,2b7d5e73dd:0.07566022184018963;04adbcb7d6:1.1882575466828569e-05,2b7d5e73dd:0.07566022184018963;04adbcb7d6:1.1882575466828569e-05,MATCH
