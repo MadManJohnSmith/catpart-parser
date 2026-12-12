@@ -58,7 +58,7 @@ open family with a measured diagnosis — expected landing
   floor `1e-7·scale` for cross-record writer rounding, split arc
   chains in cylinder strips, planar+simple plane loops (bent end
   faces, collinear intermediates); +1 (Jack_Branch_3),
-  run `6cd6c4`.
+  run `6cd6c4`, commit `6b911e2`.
 
 ## Frontier (next decision tickets, in order)
 
