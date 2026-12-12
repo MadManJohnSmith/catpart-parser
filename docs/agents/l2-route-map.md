@@ -48,6 +48,10 @@ open family with a measured diagnosis — expected landing
   90-byte axis-aligned plane records (selector byte + axis signs),
   Jack face/loop tails, class-0xc1 composite curve references;
   +1 (CATIA1 Part2), run `17fe99`, commit `8020fa3`.
+- [Remaining plane forms + dual-parameter offsets](../evidence/2026-12-11-e5-planar-body.md):
+  98/106/114/122-byte plane layouts, whole-turn and constant-offset
+  dual-parameter equivalences; +1 (PCB-Coiffe), run `00bbf7`,
+  commit `efaabcf`.
 
 ## Frontier (next decision tickets, in order)
 
@@ -61,9 +65,9 @@ open family with a measured diagnosis — expected landing
 3. **Class 0xf1 surfaces** — four faces of
    `SP02_ALPHA_Bague-Vissage-Propu` (and Support-Servo rejects);
    question: identify from payload + adjacent-face seams.
-4. **Other plane payload lengths** (98/106/114/122 B) — the
-   remaining class-0xc8 writer forms; question: axis encoding per
-   length, fitted like the 90-byte form.
+4. **Remaining plane selectors** (114 B byte 2; rare 106 B bytes)
+   — ambiguous or unsampled layouts; question: resolve from more
+   solved straight edges.
 5. **AB-frame-only parts** — `CAASddCreatePlate`/`CAASfdCreatePlate`,
    WT profiles, `PalmDown5motors2`: geometry lives in the compact
    A/B store the exporter does not locate; question: locate without
